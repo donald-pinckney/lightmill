@@ -82,10 +82,15 @@ final class DenoiseTests: XCTestCase {
         let a: Float = 2e-4, b: Float = 4e-6
         let img = Self.noisy(width: 1024, height: 768, a: a, b: b).noisy
         let p = DenoiseModule.estimate(img)
-        let gain: Float = 1 - 2 * (36.0 / 256) + (70.0 / 256) * (70.0 / 256)
+        // In steps, with types spelled out: as one expression, Swift on a slow Linux
+        // machine couldn't type-check it in time (CI, 2026-12-10).
+        let centre: Float = 36.0 / 256, tap: Float = 70.0 / 256
+        let gain: Float = 1 - 2 * centre + tap * tap
         // Y = mean of RGB, whose own mean is ≈ 0.97 × the green channel used for μ here.
+        let meanOfChannels: Float = (1.1 + 1 + 0.9) / 3
         for mu: Float in [0.02, 0.1, 0.3] {
-            let expected = gain * (a * mu * (1.1 + 1 + 0.9) / 3 + b) / 3
+            let variance: Float = a * mu * meanOfChannels + b
+            let expected: Float = gain * variance / 3
             let got = p.variance(level: 0, channel: 0, mu: mu)
             XCTAssertEqual(got / expected, 1, accuracy: 0.2, "Y at μ = \(mu): \(got) vs \(expected)")
         }

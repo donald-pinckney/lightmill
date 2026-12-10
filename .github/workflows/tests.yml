@@ -10,7 +10,7 @@ jobs:
     name: Local-only check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: tools/check-local-only.sh
 
   linux:
@@ -20,7 +20,7 @@ jobs:
     # Mesa's software driver for the GPU tests.
     container: swift:6.1-noble
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install libraries
         run: |
           apt-get update -qq
@@ -37,7 +37,7 @@ jobs:
     if: ${{ !github.event.repository.private }}
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Test
         working-directory: ScenicCore
         run: swift test
