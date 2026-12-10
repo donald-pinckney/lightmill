@@ -28,3 +28,9 @@
 - **Never commit as anyone but the maintainer's no-reply address**
   (`4752260+donald-pinckney@users.noreply.github.com`), set in the repository's git
   config.
+- **Changes go through pull requests, opened by `scenic-bot`, and the maintainer merges.**
+  Branch from `main`, commit as the maintainer, push the branch to the `bot` remote (the
+  scenic-bot GitHub App's token), and open the pull request with `gh-bot pr create`,
+  requesting review from @donald-pinckney. Never push to `main`, never push through the
+  maintainer's own login (`origin`), and never merge: `.claude/settings.json` refuses
+  those commands. Merges are "Rebase and merge" only, so every commit keeps its author.

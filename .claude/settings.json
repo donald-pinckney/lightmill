@@ -3,5 +3,17 @@
     "commit": "",
     "pr": "",
     "sessionUrl": false
+  },
+  "permissions": {
+    "deny": [
+      "Bash(git push origin*)",
+      "Bash(git push bot main*)",
+      "Bash(git push bot HEAD:main*)",
+      "Bash(git push bot *:main*)",
+      "Bash(git push bot *:refs/heads/main*)",
+      "Bash(gh pr merge*)",
+      "Bash(*gh-bot pr merge*)",
+      "Bash(gh auth token*)"
+    ]
   }
 }
