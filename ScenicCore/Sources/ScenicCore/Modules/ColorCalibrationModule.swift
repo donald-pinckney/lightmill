@@ -1,0 +1,198 @@
+import Foundation
+
+/// Color calibration: white balance by chromatic adaptation (the scene illuminant is
+/// mapped to neutral), followed by an RGB channel mixer. Binary compatible with
+/// darktable's `channelmixerrgb` v4, and reads and writes v3 (darktable 5.6, the latest
+/// release).
+///
+/// Scenic's raw decoder delivers "camera reference" data (D65 renders neutral), which is
+/// the modern darktable workflow, so this module is where white balance happens.
+public struct ColorCalibrationModule: EditModule {
+    public static let operation = "channelmixerrgb"
+    public static let version: Int32 = 4
+    public static let sidecarVersion: Int32 = 3
+    public static let displayName = "White Balance & Color"
+
+    public enum Illuminant: Int32, Sendable, CaseIterable {
+        case pipeline = 0, a = 1, daylight = 2, e = 3, fluorescent = 4, led = 5, blackBody = 6, custom = 7
+        case detectSurfaces = 8, detectEdges = 9, asShot = 10, fromWhiteBalance = 11
+    }
+
+    public enum Adaptation: Int32, Sendable {
+        case linearBradford = 0, cat16 = 1, fullBradford = 2, xyz = 3, none = 4
+    }
+
+    public var red: [Float] = [1, 0, 0, 0]
+    public var green: [Float] = [0, 1, 0, 0]
+    public var blue: [Float] = [0, 0, 1, 0]
+    public var saturation: [Float] = [0, 0, 0, 0]
+    public var lightness: [Float] = [0, 0, 0, 0]
+    public var grey: [Float] = [0, 0, 0, 0]
+    public var normalizeR = false, normalizeG = false, normalizeB = false
+    public var normalizeSaturation = false, normalizeLightness = false, normalizeGrey = true
+    public var illuminant: Int32 = Illuminant.daylight.rawValue
+    public var fluorescentType: Int32 = 2
+    public var ledType: Int32 = 4
+    public var adaptation: Int32 = Adaptation.cat16.rawValue
+    /// Illuminant chromaticity (CIE 1931 xy), used for custom and detected illuminants.
+    public var x: Float = 0.333
+    public var y: Float = 0.333
+    /// Illuminant temperature in kelvin, for daylight and black-body illuminants.
+    public var temperature: Float = 5003
+    public var gamut: Float = 1
+    public var clip = true
+    public var algorithmVersion: Int32 = 2
+    public var checkerBoxSet = false
+    public var checkerBox: [Float] = Array(repeating: 0, count: 8)
+
+    public init() {}
+
+    public init(darktable blob: Data, version: Int32) throws {
+        guard version == 3 || version == 4 else {
+            throw ModuleDecodeError.unsupportedVersion(operation: Self.operation, found: version, supported: Self.version)
+        }
+        var r = BlobReader(blob, op: Self.operation)
+        red = try r.floats(4); green = try r.floats(4); blue = try r.floats(4)
+        saturation = try r.floats(4); lightness = try r.floats(4); grey = try r.floats(4)
+        normalizeR = try r.bool(); normalizeG = try r.bool(); normalizeB = try r.bool()
+        normalizeSaturation = try r.bool(); normalizeLightness = try r.bool(); normalizeGrey = try r.bool()
+        illuminant = try r.i32(); fluorescentType = try r.i32(); ledType = try r.i32(); adaptation = try r.i32()
+        x = try r.f32(); y = try r.f32(); temperature = try r.f32(); gamut = try r.f32(); clip = try r.bool()
+        algorithmVersion = try r.i32()
+        // v4 added the colour checker's position on screen (UI only; no effect on the
+        // render). v3 has none.
+        if version == 4 { checkerBoxSet = try r.bool(); checkerBox = try r.floats(8) }
+        try r.finish()
+    }
+
+    public func darktableBlob(version: Int32) -> Data? {
+        switch version {
+        case 4: return darktableBlob()
+        case 3: return darktableBlob().dropLast(4 + 8 * 4)
+        default: return nil
+        }
+    }
+
+    public func darktableBlob() -> Data {
+        var w = BlobWriter()
+        for row in [red, green, blue, saturation, lightness, grey] { w.floats(row) }
+        for b in [normalizeR, normalizeG, normalizeB, normalizeSaturation, normalizeLightness, normalizeGrey] { w.bool(b) }
+        w.i32(illuminant); w.i32(fluorescentType); w.i32(ledType); w.i32(adaptation)
+        w.f32(x); w.f32(y); w.f32(temperature); w.f32(gamut); w.bool(clip)
+        w.i32(algorithmVersion); w.bool(checkerBoxSet); w.floats(checkerBox)
+        return w.data
+    }
+
+    /// A white-balance-only setup for a daylight illuminant at `kelvin`.
+    public static func whiteBalance(kelvin: Float) -> ColorCalibrationModule {
+        var m = ColorCalibrationModule()
+        m.illuminant = Illuminant.daylight.rawValue
+        m.temperature = kelvin
+        let xy = Chromaticity.daylight(kelvin: Double(kelvin))
+        m.x = Float(xy.x); m.y = Float(xy.y)
+        return m
+    }
+
+    public var unsupportedFeatures: [String] {
+        var f: [String] = []
+        if saturation.prefix(3).contains(where: { $0 != 0 }) || lightness.prefix(3).contains(where: { $0 != 0 }) {
+            f.append("colorfulness and brightness tabs")
+        }
+        return f
+    }
+
+    /// The scene illuminant as CIE xy in darktable's frame (see `matrix`), or nil when no
+    /// adaptation applies.
+    public func illuminantXY(context: RenderContext) -> SIMD2<Double>? {
+        let stored = SIMD2(Double(x), Double(y))
+        switch Illuminant(rawValue: illuminant) {
+        case .pipeline, .none: return nil
+        case .a: return SIMD2(0.44757, 0.40745)
+        case .daylight:
+            // Below 4000 K, where the CIE daylight locus isn't defined, darktable follows
+            // the black-body locus (measured: its D 2800 renders exactly as its black body
+            // 2800).
+            return temperature < 4000 ? Chromaticity.planckian(kelvin: Double(temperature))
+                                      : Chromaticity.daylight(kelvin: Double(temperature))
+        case .blackBody: return Chromaticity.planckian(kelvin: Double(temperature))
+        case .e: return SIMD2(1.0 / 3, 1.0 / 3)
+        case .asShot, .fromWhiteBalance:
+            // The decoder measures the as-shot illuminant physically; in darktable's frame
+            // a light reads as it would after the D65 → D50 shift its input conversion does.
+            return context.asShotIlluminant.map(Self.darktableFrame) ?? stored
+        case .fluorescent, .led, .custom, .detectSurfaces, .detectEdges: return stored
+        }
+    }
+
+    static let bradford = Mat3(rows: [
+        [0.8951, 0.2664, -0.1614],
+        [-0.7502, 1.7135, 0.0367],
+        [0.0389, -0.0685, 1.0296],
+    ])
+
+    /// The white of darktable's pipeline: the ICC connection space's D50.
+    static let pipelineWhite = SIMD3<Float>(0.9642, 1, 0.8249)
+
+    /// Bradford adaptation between two XYZ whites.
+    static func bradfordAdaptation(from source: SIMD3<Float>, to target: SIMD3<Float>) -> Mat3 {
+        bradford.inverse * Mat3.diagonal((bradford * target) / (bradford * source)) * bradford
+    }
+
+    /// Scenic's working RGB (linear Rec.2020) to XYZ as darktable's pipeline sees it: the
+    /// ICC convention, white at D50 (Rec.2020's D65 primaries, Bradford-adapted to D50).
+    static let workingToPipelineXYZ: Mat3 =
+        bradfordAdaptation(from: Chromaticity.xyToXYZ(RGBSpace.d65), to: pipelineWhite) * RGBSpace.rec2020.toXYZ
+
+    /// A physical chromaticity as it reads in darktable's frame.
+    static func darktableFrame(_ xy: SIMD2<Double>) -> SIMD2<Double> {
+        let v = bradfordAdaptation(from: Chromaticity.xyToXYZ(RGBSpace.d65), to: pipelineWhite) * Chromaticity.xyToXYZ(xy)
+        let sum = Double(v.x + v.y + v.z)
+        return SIMD2(Double(v.x) / sum, Double(v.y) / sum)
+    }
+
+    /// The full RGB→RGB matrix this module applies (adaptation, then mixer), in the
+    /// working space.
+    ///
+    /// The adaptation follows darktable's colour calibration: it works relative to the
+    /// pipeline's D50 white, the ICC convention, mapping the scene illuminant to D50 in
+    /// XYZ whose white is D50. Every illuminant in darktable's settings (a temperature,
+    /// x/y, "as shot") means what it means in that frame, so a D50 illuminant changes
+    /// nothing, as "same as pipeline (D50)" does. Measured against darktable 5.6 on real
+    /// raws: adapting to D65 in a D65 frame instead turned a typical daylight edit ~35%
+    /// bluer and ~20% less red.
+    public func matrix(context: RenderContext) -> Mat3 {
+        let toXYZ = Self.workingToPipelineXYZ
+        var adapt = Mat3.identity
+        if let xy = illuminantXY(context: context), let mode = Adaptation(rawValue: adaptation), mode != .none {
+            let src = Chromaticity.xyToXYZ(xy), dst = Self.pipelineWhite
+            let xyzAdapt: Mat3
+            switch mode {
+            case .cat16: xyzAdapt = Chromaticity.cat16Adaptation(from: src, to: dst)
+            case .linearBradford, .fullBradford:
+                let b = Self.bradford
+                xyzAdapt = b.inverse * Mat3.diagonal((b * dst) / (b * src)) * b
+            case .xyz: xyzAdapt = Mat3.diagonal(dst / src)
+            case .none: xyzAdapt = .identity
+            }
+            adapt = toXYZ.inverse * xyzAdapt * toXYZ
+        }
+        func row(_ r: [Float], _ normalize: Bool) -> SIMD3<Float> {
+            var v = SIMD3(r[0], r[1], r[2])
+            if normalize, abs(v.sum()) > 1e-6 { v /= v.sum() }
+            return v
+        }
+        let mixer = Mat3(row(red, normalizeR), row(green, normalizeG), row(blue, normalizeB))
+        return mixer * adapt
+    }
+
+    public func process(_ image: inout ImageBuffer, context: RenderContext) {
+        let m = matrix(context: context)
+        var g = SIMD3(grey[0], grey[1], grey[2])
+        let mono = abs(g.sum()) > 1e-6
+        if mono && normalizeGrey { g /= g.sum() }
+        image.mapRGB { rgb in
+            let out = m * rgb
+            return mono ? SIMD3(repeating: (g * out).sum()) : out
+        }
+    }
+}

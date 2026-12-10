@@ -1,0 +1,103 @@
+import Foundation
+#if DEBUG
+import CoreGraphics
+import ImageIO
+import UniformTypeIdentifiers
+#endif
+
+/// Where the app keeps things on this device.
+///
+/// UI tests launch the app with `-ScenicUITest` (debug builds only). They get their own
+/// library, proxies, copied originals and settings, emptied at every launch, and sync
+/// doesn't start, so tests never touch real photos, settings or the live service.
+/// `-ScenicUITestPhotos <folder>` then imports that folder's photos, as the app's own
+/// copies, so tests have something to work with without the system pickers.
+enum LocalData {
+    /// Decided once, on first use, which is before any folder or setting is touched; a UI
+    /// test run's data is emptied at that moment.
+    static let uiTesting: Bool = {
+        #if DEBUG
+        guard ProcessInfo.processInfo.arguments.contains("-ScenicUITest") else { return false }
+        let fm = FileManager.default
+        for base in [FileManager.SearchPathDirectory.applicationSupportDirectory, .cachesDirectory, .documentDirectory] {
+            try? fm.removeItem(at: fm.urls(for: base, in: .userDomainMask)[0].appendingPathComponent("ScenicUITest"))
+        }
+        UserDefaults(suiteName: "app.scenic.uitest")?.removePersistentDomain(forName: "app.scenic.uitest")
+        return true
+        #else
+        return false
+        #endif
+    }()
+
+    /// The folder name under Application Support, Caches and Documents.
+    static var folderName: String { uiTesting ? "ScenicUITest" : "Scenic" }
+
+    /// Settings: the user's, or a separate suite for UI tests.
+    static let defaults: UserDefaults = uiTesting ? (UserDefaults(suiteName: "app.scenic.uitest") ?? .standard) : .standard
+
+    static func folder(_ base: FileManager.SearchPathDirectory, _ path: String) -> URL {
+        let url = FileManager.default.urls(for: base, in: .userDomainMask)[0].appendingPathComponent(path, isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    static var support: URL { folder(.applicationSupportDirectory, folderName) }
+    static var proxies: URL { folder(.cachesDirectory, folderName + "/Proxies") }
+    /// lensfun's database, as downloaded (it can always be downloaded again).
+    static var lensProfiles: URL { folder(.cachesDirectory, folderName).appendingPathComponent("LensProfiles", isDirectory: true) }
+    /// Originals the app holds itself (copied out of Photos, or a UI test's photos).
+    static var ownedOriginals: URL { folder(.documentDirectory, uiTesting ? "ScenicUITest/Originals" : "Originals") }
+
+    /// The photos a UI test asked to start with: a folder, or "generate" for a few the app
+    /// makes itself (a sandboxed Mac build can't read a folder it wasn't given).
+    static var uiTestPhotos: [URL] {
+        let args = ProcessInfo.processInfo.arguments
+        guard uiTesting, let i = args.firstIndex(of: "-ScenicUITestPhotos"), i + 1 < args.count else { return [] }
+        #if DEBUG
+        if args[i + 1] == "generate" { return generatedTestPhotos() }
+        #endif
+        let folder = URL(fileURLWithPath: args[i + 1], isDirectory: true)
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { !$0.lastPathComponent.hasPrefix(".") }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    #if DEBUG
+    /// For looking at the editor in a simulator, where it can't be tapped: open the first
+    /// photo's editor at launch at this tab ("-ScenicOpenEditor Crop"), optionally with a
+    /// slider brought forward ("-ScenicFocus Exposure").
+    static var debugEditorTab: String? { argument("-ScenicOpenEditor") }
+    static var debugFocus: String? { argument("-ScenicFocus") }
+
+    static func argument(_ name: String) -> String? {
+        let args = ProcessInfo.processInfo.arguments
+        guard uiTesting, let i = args.firstIndex(of: name), i + 1 < args.count else { return nil }
+        return args[i + 1]
+    }
+
+    /// Six JPEGs: colour fields with a white square, a day apart, so the grid has sections.
+    static func generatedTestPhotos() -> [URL] {
+        let folder = folder(.cachesDirectory, "ScenicUITest/Generated")
+        let colours: [(CGFloat, CGFloat, CGFloat)] = [(0.8, 0.3, 0.2), (0.2, 0.6, 0.3), (0.2, 0.3, 0.8),
+                                                       (0.7, 0.7, 0.65), (0.9, 0.8, 0.2), (0.4, 0.2, 0.5)]
+        var urls: [URL] = []
+        for (i, c) in colours.enumerated() {
+            let w = 600, h = 400
+            guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { continue }
+            ctx.setFillColor(red: c.0, green: c.1, blue: c.2, alpha: 1)
+            ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+            ctx.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
+            ctx.fill(CGRect(x: 40 + i * 60, y: 150, width: 100, height: 100))
+            guard let image = ctx.makeImage() else { continue }
+            let url = folder.appendingPathComponent(String(format: "TEST_%02d.jpg", i))
+            guard let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else { continue }
+            let date = String(format: "2026:03:%02d 12:00:00", i + 1)
+            let props: [CFString: Any] = [kCGImagePropertyExifDictionary: [kCGImagePropertyExifDateTimeOriginal: date]]
+            CGImageDestinationAddImage(dest, image, props as CFDictionary)
+            if CGImageDestinationFinalize(dest) { urls.append(url) }
+        }
+        return urls
+    }
+    #endif
+}

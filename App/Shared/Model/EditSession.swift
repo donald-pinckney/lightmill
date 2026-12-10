@@ -1,0 +1,644 @@
+import CoreGraphics
+import Foundation
+import Observation
+import ScenicApple
+import ScenicCore
+#if canImport(UIKit)
+import UIKit
+#endif
+
+/// Editing one photo: the history, the preview, undo and redo.
+@MainActor @Observable
+final class EditSession {
+    let photoID: String
+    let filename: String
+    private let library: Library
+
+    private(set) var history: EditHistory
+    /// Where the preview lives on a Metal device: on the GPU, drawn straight to the screen
+    /// by `MetalPreview`. Nil otherwise, when `preview` and `original` images are used.
+    let surface: PreviewSurface?
+    /// The surface has the edit (and the before view) to draw.
+    private(set) var surfaceHasPreview = false
+    private(set) var surfaceHasOriginal = false
+    private(set) var preview: CGImage?
+    private(set) var original: CGImage?
+    private(set) var notes: [RenderNote] = []
+    private(set) var isLoading = true
+    /// Shown when this device has neither the original nor a proxy.
+    private(set) var unavailable: String?
+    /// Set when editing from the proxy because the original isn't on this device: where
+    /// the original is, for the banner.
+    private(set) var proxyOf: String?
+    var error: String?
+
+    /// The sharp preview: big enough for a full-screen iPad or a Mac window. Rendered
+    /// once a change settles.
+    static let previewEdge = 2560
+
+    /// The live preview while a slider moves: about the size of the photo on screen, so
+    /// each frame is a fraction of the work and keeps up with the finger.
+    static var interactiveEdge: Int {
+        #if os(iOS)
+        UIDevice.current.userInterfaceIdiom == .phone ? 1440 : 2048
+        #else
+        2048
+        #endif
+    }
+
+    /// How long after the last change the sharp preview is rendered.
+    static let settleDelay: Duration = .milliseconds(200)
+
+    enum Quality { case interactive, full }
+
+    private var decoded: DecodedPhoto?
+    /// `decoded`, downscaled to `interactiveEdge` (or `decoded` itself when it's small).
+    private var interactive: DecodedPhoto?
+    /// Bumped whenever the decoded image changes, so the GPU never reuses a stale one.
+    private var sourceGeneration = 0
+    private var renderTask: Task<Void, Never>?
+    private var settleTask: Task<Void, Never>?
+    private var saveTask: Task<Void, Never>?
+    /// The next render to run when the current one finishes; the latest request wins.
+    private var pendingRender: Quality?
+
+    /// Show the preview in HDR on screens that can: tone mapping lets highlights go up to
+    /// the screen's headroom, while mid-grey stays put. Exports stay SDR for now.
+    var hdr = false {
+        didSet { if hdr != oldValue { rerenderAll() } }
+    }
+
+    /// The headroom to render the preview for, or nil for SDR.
+    var hdrPeak: Float? { hdr && surface != nil && Platform.supportsHDR ? Platform.hdrHeadroom : nil }
+
+    /// What the view is zoomed into, when that needs more detail than the preview has.
+    struct DetailRequest: Equatable {
+        /// The part of the finished photo to render, as fractions of it.
+        var region: NormalizedRect
+        /// How wide the whole finished photo is on screen at this zoom, in pixels.
+        var photoWidthOnScreen: Double
+    }
+
+    private var detailRequest: DetailRequest?
+    /// What the detail on screen was rendered from, to skip rendering it again.
+    private struct DetailKey: Equatable {
+        var request: DetailRequest
+        var history: EditHistory
+        var peak: Float?
+    }
+    private var lastDetail: DetailKey?
+    private var detailTask: Task<Void, Never>?
+    private var pendingDetail = false
+    /// The original at full resolution, loaded the first time the view zooms in past the
+    /// preview, and held as half floats: a 24 MP raw takes about 145 MB (385 MB as floats).
+    private var full: (image: CompactImage, context: RenderContext)?
+    private var fullTask: Task<Void, Never>?
+    private var originalURL: URL?
+
+    init(photo: PhotoSummary, library: Library) {
+        photoID = photo.id
+        filename = photo.info.filename
+        self.library = library
+        history = library.edit(for: photo.id)
+        surface = library.makePreviewSurface()
+    }
+
+    /// Whether there's an edited preview to show (on the surface or as an image).
+    var hasPreview: Bool { surface == nil ? preview != nil : surfaceHasPreview }
+    var hasOriginal: Bool { surface == nil ? original != nil : surfaceHasOriginal }
+
+    var fileOrientation: Int32 { decoded?.context.fileOrientation ?? 0 }
+
+    /// A raw (or other scene-referred) photo: the ones lens profiles are for.
+    var isSceneReferred: Bool { decoded?.context.sceneReferred ?? true }
+
+    /// The camera and lens, once the original is decoded (proxies don't carry them).
+    var cameraInfo: CameraInfo? { decoded?.context.camera }
+
+    /// What Lens Correction can say about this photo, for its panel.
+    var lensStatus: String {
+        let m = settings(LensModule.self)
+        switch library.lensProfiles {
+        case .downloading: return "Downloading lens profiles from lensfun…"
+        case .failed(let message) where LensProfiles.shared.database == nil: return message
+        default: break
+        }
+        if history.pipe.contains(where: { $0.operation == LensModule.operation }) {
+            if m.correction() == nil {
+                return LensProfiles.shared.database == nil ? "Lens profiles aren't downloaded yet" : "No profile for \(m.lens)"
+            }
+            let focal = m.focalLength > 0 ? String(format: " · %.0f mm", m.focalLength) : ""
+            let fstop = m.aperture > 0 ? String(format: " f/%.1f", m.aperture) : ""
+            return m.lens + focal + fstop
+        }
+        guard let info = cameraInfo else { return "Reading the photo…" }
+        if let db = LensProfiles.shared.database, LensModule(camera: info, database: db) == nil {
+            return info.lens.isEmpty ? "This photo doesn't say which lens took it" : "No profile for \(info.lens)"
+        }
+        return info.lens.isEmpty ? "Corrects the lens's distortion and shading" : info.lens
+    }
+
+    /// Turns Lens Correction on for this photo's lens, downloading the profiles first if
+    /// this device hasn't got them.
+    func correctLens() {
+        Task {
+            if history.pipe.contains(where: { $0.operation == LensModule.operation }) {
+                setEnabled(true, operation: LensModule.operation)
+                if await library.ensureLensProfiles() { render() }
+                return
+            }
+            guard let info = cameraInfo, await library.ensureLensProfiles(), let db = LensProfiles.shared.database,
+                  let m = LensModule(camera: info, database: db) else { return }
+            update(m)
+        }
+    }
+
+    /// The photo's orientation as shown (the Orientation module's, or the file's).
+    var shownOrientation: Int32 {
+        let o = settings(FlipModule.self).orientation
+        return o == FlipModule.auto ? fileOrientation : o
+    }
+
+    /// The decoded photo's size, before orientation (for choosing a straightened crop).
+    var sourceSize: (width: Int, height: Int)? { decoded.map { ($0.image.width, $0.image.height) } }
+
+    /// Changes the straightening as seen on screen, and re-chooses its crop so the
+    /// result is all photo.
+    func straighten(rotation: Float? = nil, vertical: Float? = nil, horizontal: Float? = nil) {
+        var m = settings(RotatePerspectiveModule.self)
+        let o = shownOrientation
+        let shown = m.displayed(orientation: o)
+        m.setDisplayed(rotation: rotation ?? shown.rotation, vertical: vertical ?? shown.vertical,
+                       horizontal: horizontal ?? shown.horizontal, orientation: o)
+        if let size = sourceSize, m.cropMode != 0 { m = m.autoCropped(width: size.width, height: size.height) }
+        update(m)
+    }
+
+    func load() async {
+        // An edit that corrects its lens needs lensfun's profiles: fetch them if this
+        // device hasn't yet, and redraw when they arrive.
+        if library.editsNeedLensProfiles(history), LensProfiles.shared.database == nil {
+            Task { if await library.ensureLensProfiles() { render() } }
+        }
+        do {
+            let decoded: DecodedPhoto
+            if let url = library.originalURL(for: photoID) {
+                originalURL = url
+                // Show the proxy at once while the original decodes (a raw takes a
+                // second or two); editing works on it in the meantime.
+                let proxies = library.proxies, id = photoID
+                if let proxy = await Task.detached(operation: { proxies.proxy(id) }).value {
+                    await use(DecodedPhoto(proxy: proxy))
+                    isLoading = false
+                    request(.full)
+                }
+                let edge = Self.previewEdge
+                decoded = try await DecodeQueue.run(priority: .veryHigh) {
+                    try Platform.withAccess(to: url) { try RawDecoder.decode($0, maxEdge: edge) }
+                }
+                // Photos imported before proxies existed get one now.
+                if (try? library.store.proxy(Proxy.kind, for: photoID)) == nil {
+                    library.queueProxy(for: photoID, bookmark: nil)
+                }
+            } else if let proxy = await library.proxy(for: photoID) {
+                // Edits are resolution-independent, so editing the proxy edits the photo.
+                decoded = DecodedPhoto(proxy: proxy)
+                proxyOf = library.originalDescription(for: photoID)
+            } else {
+                unavailable = library.originalDescription(for: photoID)
+                isLoading = false
+                return
+            }
+            await use(decoded)
+            isLoading = false
+            request(.full)
+            await renderBefore()
+        } catch {
+            self.error = error.localizedDescription
+            Log.editor.error("\(String(describing: error), privacy: .public)")
+            isLoading = false
+        }
+    }
+
+    // MARK: Editing
+
+    /// Current settings of a module (defaults if it isn't in the edit yet).
+    func settings<M: EditModule>(_ type: M.Type, instance: Int32 = 0) -> M {
+        history.settings(type, multiPriority: instance) ?? M()
+    }
+
+    func isEnabled(_ operation: String, instance: Int32 = 0) -> Bool {
+        // Counts a converted tone mapper (an AgX edit from darktable) as Tone Mapping.
+        history.isEnabled(ModuleInstanceID(operation: operation, multiPriority: instance))
+    }
+
+    /// Applies a change. Consecutive changes to the same module merge into one history
+    /// item, so a slider drag is one undo step.
+    func update<M: EditModule>(_ module: M, instance: Int32 = 0) {
+        history.update(module, multiPriority: instance)
+        changed()
+    }
+
+    func setEnabled(_ enabled: Bool, operation: String, instance: Int32 = 0) {
+        let id = ModuleInstanceID(operation: operation, multiPriority: instance)
+        if history.current(id) == nil, enabled, let type = ModuleRegistry.type(for: operation) {
+            history.record(type.init().historyItem(multiPriority: instance))
+        } else {
+            history.setEnabled(enabled, for: id)
+        }
+        changed()
+    }
+
+    /// Puts a module back where this photo's develop started, as Reset All does: on a raw,
+    /// its starting settings; on a JPEG or HEIC, or for a module the start doesn't use,
+    /// default settings and switched off.
+    func reset<M: EditModule>(_ type: M.Type, instance: Int32 = 0) {
+        let before = history
+        history.reset(ModuleInstanceID(operation: M.operation, multiPriority: instance), to: library.defaultEdit(for: photoID))
+        if history != before { changed() }
+    }
+
+    /// The Crop tab's modules: orientation, straightening and perspective, and the crop.
+    static let cropTabOperations = [FlipModule.operation, RotatePerspectiveModule.operation, CropModule.operation]
+
+    /// Whether anything on the Crop tab differs from where the photo started (what its
+    /// tab's dot shows, and when its Reset is offered).
+    var isCropTabChanged: Bool { Self.cropTabOperations.contains(where: isChanged) }
+
+    /// Puts rotation, flips, straightening, perspective and the crop back where the photo
+    /// started.
+    func resetCropTab() {
+        let before = history
+        let start = library.defaultEdit(for: photoID)
+        for op in Self.cropTabOperations {
+            history.reset(ModuleInstanceID(operation: op, multiPriority: 0), to: start)
+        }
+        if history != before { changed() }
+    }
+
+    var canUndo: Bool { history.end > 0 }
+    var canRedo: Bool { history.end < history.items.count }
+
+    // MARK: What's changed
+
+    /// The develop this photo started from, for marking what's been changed since: what
+    /// reset goes back to, and what the Edited view compares against.
+    @ObservationIgnored private(set) lazy var start: EditHistory = library.defaultEdit(for: photoID)
+
+    /// Whether a module differs from where this photo started (settings or on/off).
+    func isChanged(_ operation: String) -> Bool {
+        let id = ModuleInstanceID(operation: operation, multiPriority: 0)
+        let a = history.current(id), b = start.current(id)
+        let onA = a?.enabled ?? false, onB = b?.enabled ?? false
+        if onA != onB { return true }
+        return onA && a?.params != b?.params
+    }
+
+    // MARK: Cropping on the photo
+
+    /// While cropping, the preview shows the whole photo (straightened, but not cropped),
+    /// so the crop can be moved and widened; the crop is drawn over it.
+    var cropEditing = false {
+        didSet {
+            guard cropEditing != oldValue else { return }
+            if cropEditing { requestDetail(nil) } else { levelling = false }
+            render()
+        }
+    }
+
+    /// While cropping: a line drawn on the photo levels it (`level(from:to:)`) instead of
+    /// moving the crop.
+    var levelling = false {
+        didSet {
+            guard levelling != oldValue else { return }
+            if levelling { renderLevelImage() } else { levelImage = nil }
+        }
+    }
+
+    /// The photo as shown while levelling, as an image, for the magnifier that helps put
+    /// the line's ends exactly on an edge. (The preview itself is drawn on the GPU.)
+    private(set) var levelImage: CGImage?
+
+    private func renderLevelImage() {
+        guard let source = decoded else { return }
+        let history = shownHistory, renderer = library.renderer
+        Task {
+            let image = try? await renderer.renderImage(source, history: history).0
+            if self.levelling { self.levelImage = image }
+        }
+    }
+
+    /// Turns the photo so the line between two points (fractions of the photo as shown
+    /// while cropping) is level, or upright if it's nearer vertical; then leaves levelling.
+    func level(from a: CGPoint, to b: CGPoint) {
+        levelling = false
+        guard let size = shownSize else { return }
+        let turn = RotatePerspectiveModule.levelling(dx: Double((b.x - a.x) * size.width), dy: Double((b.y - a.y) * size.height))
+        let current = settings(RotatePerspectiveModule.self).displayed(orientation: shownOrientation).rotation
+        straighten(rotation: min(max(current + turn, -45), 45))
+    }
+
+    /// The edit as the preview shows it: the edit itself, or without Crop while cropping.
+    var shownHistory: EditHistory {
+        guard cropEditing else { return history }
+        var h = history
+        h.setEnabled(false, for: ModuleInstanceID(operation: CropModule.operation, multiPriority: 0))
+        return h
+    }
+
+    /// The size, in pixels of the decoded photo, of what the preview shows (after
+    /// straightening, orientation and, unless cropping, the crop): for drawing over it.
+    var shownSize: CGSize? {
+        guard let d = decoded else { return nil }
+        let s = RegionRender.outputSize(sourceWidth: d.image.width, sourceHeight: d.image.height, history: shownHistory, context: d.context)
+        return CGSize(width: s.width, height: s.height)
+    }
+
+    /// The crop, as fractions of the uncropped photo (as shown).
+    var cropRect: CGRect {
+        let c = settings(CropModule.self)
+        guard isEnabled(CropModule.operation) else { return CGRect(x: 0, y: 0, width: 1, height: 1) }
+        return CGRect(x: CGFloat(c.left), y: CGFloat(c.top), width: CGFloat(c.right - c.left), height: CGFloat(c.bottom - c.top))
+    }
+
+    func setCrop(_ r: CGRect, ratio: CropAspect? = nil) {
+        var c = settings(CropModule.self)
+        c.left = Float(max(0, r.minX)); c.top = Float(max(0, r.minY))
+        c.right = Float(min(1, r.maxX)); c.bottom = Float(min(1, r.maxY))
+        if let ratio { (c.ratioNumerator, c.ratioDenominator) = ratio.darktable }
+        update(c)
+    }
+
+    /// The crop's aspect ratio setting.
+    var cropAspect: CropAspect { CropAspect(settings(CropModule.self)) }
+
+    /// Chooses an aspect ratio: the largest crop of it around the current crop's centre.
+    func setCropAspect(_ aspect: CropAspect) {
+        guard let size = shownSize, size.width > 0, size.height > 0 else { return }
+        let r = cropRect
+        guard let ratio = aspect.ratio(imageAspect: size.width / size.height) else { setCrop(r, ratio: aspect); return }
+        // In fractions of the photo, a crop of pixel aspect `ratio` has w / h = ratio · H / W.
+        let k = ratio * size.height / size.width
+        var w = r.width, h = w / k
+        if h > r.height { h = r.height; w = h * k }
+        // As large as fits in the photo around the centre.
+        let cx = r.midX, cy = r.midY
+        let grow = min(min(cx, 1 - cx) * 2 / w, min(cy, 1 - cy) * 2 / h)
+        if grow > 1 { w *= grow; h *= grow }
+        setCrop(CGRect(x: cx - w / 2, y: cy - h / 2, width: w, height: h), ratio: aspect)
+    }
+
+    /// Quarter turns and flips carry the crop with the photo.
+    func rotateLeft() {
+        let r = cropRect, a = cropAspect
+        update(settings(FlipModule.self).rotatedCounterClockwise(fileOrientation: fileOrientation))
+        if r != Self.whole { setCrop(CGRect(x: r.minY, y: 1 - r.maxX, width: r.height, height: r.width), ratio: a.turned) }
+    }
+
+    func rotateRight() {
+        let r = cropRect, a = cropAspect
+        update(settings(FlipModule.self).rotatedClockwise(fileOrientation: fileOrientation))
+        if r != Self.whole { setCrop(CGRect(x: 1 - r.maxY, y: r.minX, width: r.height, height: r.width), ratio: a.turned) }
+    }
+
+    func flipHorizontally() {
+        let r = cropRect
+        update(settings(FlipModule.self).flippedHorizontally(fileOrientation: fileOrientation))
+        if r != Self.whole { setCrop(CGRect(x: 1 - r.maxX, y: r.minY, width: r.width, height: r.height)) }
+    }
+
+    static let whole = CGRect(x: 0, y: 0, width: 1, height: 1)
+
+    // MARK: Controls and commands
+
+    func value(_ control: EditControl) -> Float { control.value(in: history) }
+
+    /// Sets one control, as a slider does (a drag's changes merge into one undo step).
+    func set(_ control: EditControl, _ value: Float) {
+        var h = history
+        control.set(value, in: &h)
+        guard h != history else { return }
+        history = h
+        changed()
+    }
+
+    /// Runs what the command bar or a key asked for (controls and modules; the view runs
+    /// actions and focus).
+    func apply(_ commands: [EditCommand]) {
+        var h = history
+        h.apply(commands, start: start)
+        guard h != history else { return }
+        history = h
+        changed()
+    }
+
+    /// Pastes a copied edit over this one (each module a step, so Undo takes it back).
+    func paste(_ source: EditHistory) {
+        let h = history.pasting(source)
+        guard h != history else { return }
+        history = h
+        changed()
+    }
+
+    func undo() { guard canUndo else { return }; history.end -= 1; changed() }
+    func redo() { guard canRedo else { return }; history.end += 1; changed() }
+
+    /// Back to where this photo's develop started: Scenic's develop for a raw, the photo
+    /// as it is for a JPEG or HEIC.
+    func resetAll() {
+        history = library.defaultEdit(for: photoID)
+        changed()
+    }
+
+    /// Picks up changes that arrived from other devices.
+    func reloadFromStore() {
+        let latest = library.edit(for: photoID)
+        guard latest != history else { return }
+        history = latest
+        render()
+    }
+
+    private func changed() {
+        render()
+        scheduleSave()
+    }
+
+    // MARK: Rendering
+
+    /// Makes `photo` the image being edited, with its smaller copy for live previews.
+    private func use(_ photo: DecodedPhoto) async {
+        let edge = Self.interactiveEdge
+        let small = await Task.detached(priority: .userInitiated) { () -> DecodedPhoto in
+            guard max(photo.image.width, photo.image.height) > edge else { return photo }
+            let image = photo.image.resampled(maxEdge: edge)
+            var context = photo.context
+            context.scale = Float(image.width) / Float(max(photo.fullSize.width, 1))
+            return DecodedPhoto(image: image, context: context, fullSize: photo.fullSize)
+        }.value
+        decoded = photo
+        interactive = small
+        sourceGeneration += 1
+    }
+
+    /// The "before" view: the photo's default develop (for a raw, not the raw data).
+    private func renderBefore() async {
+        guard let decoded else { return }
+        var before = library.defaultEdit(for: photoID)
+        before.update(history.settings(FlipModule.self) ?? FlipModule())
+        do {
+            if let surface {
+                _ = try await library.renderer.renderToSurface(decoded, history: before, sourceKey: nil,
+                                                               surface: surface, slot: .before, hdrPeak: hdrPeak)
+                surfaceHasOriginal = true
+            } else {
+                original = try await library.renderer.renderImage(decoded, history: before).0
+            }
+        } catch {
+            self.error = error.localizedDescription
+            Log.editor.error("\(String(describing: error), privacy: .public)")
+        }
+    }
+
+    /// After switching HDR: everything again, in the new format.
+    private func rerenderAll() {
+        guard decoded != nil else { return }
+        request(.full)
+        lastDetail = nil
+        renderDetail()
+        Task { await renderBefore() }
+    }
+
+    /// Renders the preview after a change: the live, screen-size preview now, and the
+    /// sharp one once changes stop for a moment. Zoomed in past the preview, the live
+    /// render is the zoomed-in detail itself (it's screen-sized too).
+    func render() {
+        guard decoded != nil else { return }
+        if detailRequest != nil && full != nil {
+            renderDetail()
+        } else {
+            surface?.clear(.detail)
+            lastDetail = nil
+            request(.interactive)
+        }
+        settleTask?.cancel()
+        settleTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.settleDelay)
+            guard !Task.isCancelled else { return }
+            self?.request(.full)
+        }
+    }
+
+    /// Runs a render, or queues it behind the one running. Only the latest request waits,
+    /// so a drag never builds up a backlog of stale frames.
+    private func request(_ quality: Quality) {
+        if renderTask != nil { pendingRender = quality; return }
+        guard let source = quality == .full ? decoded : (interactive ?? decoded) else { return }
+        // Same key while the same image is rendered, so it stays on the GPU between frames.
+        // Lens profiles change what the first (CPU) steps make, so they're part of the key.
+        let key = "\(photoID)#\(sourceGeneration)-\(LensProfiles.shared.revision)-\(quality == .full ? "full" : "live")"
+        let history = self.shownHistory
+        let renderer = library.renderer
+        let surface = self.surface
+        let peak = hdrPeak
+        renderTask = Task {
+            do {
+                if let surface {
+                    self.notes = try await renderer.renderToSurface(source, history: history, sourceKey: key,
+                                                                    surface: surface, slot: .edited, hdrPeak: peak)
+                    self.surfaceHasPreview = true
+                    if quality == .full { self.renderDetail() }
+                } else {
+                    let (image, notes) = try await renderer.renderImage(source, history: history, sourceKey: key)
+                    self.preview = image
+                    self.notes = notes
+                }
+            } catch {
+                self.error = error.localizedDescription
+                Log.editor.error("\(String(describing: error), privacy: .public)")
+            }
+            self.renderTask = nil
+            if let next = self.pendingRender {
+                self.pendingRender = nil
+                self.request(next)
+            }
+        }
+    }
+
+    // MARK: True zoom
+
+    /// Called by the view as it zooms and pans: the region it needs at screen resolution,
+    /// or nil when the preview is sharp enough.
+    func requestDetail(_ request: DetailRequest?) {
+        // Cropping shows the whole photo at fit; no zoomed-in detail.
+        let request = cropEditing ? nil : request
+        guard request != detailRequest else { return }
+        detailRequest = request
+        if request == nil {
+            lastDetail = nil
+            surface?.clear(.detail)
+        } else {
+            renderDetail()
+        }
+    }
+
+    /// Renders the requested region from the full-resolution original, decoding it first
+    /// if needed. Like the preview, only the latest request waits behind a running render.
+    private func renderDetail() {
+        guard let surface, let request = detailRequest else { return }
+        guard let full else { return loadFullResolution() }
+        let key = DetailKey(request: request, history: history, peak: hdrPeak)
+        guard key != lastDetail else { return }
+        if detailTask != nil { pendingDetail = true; return }
+
+        let output = RegionRender.outputSize(sourceWidth: full.image.width, sourceHeight: full.image.height,
+                                             history: history, context: full.context)
+        let image = full.image, context = full.context
+        // Output pixels per original pixel; at most 1 (beyond that the GPU magnifies).
+        let scale = min(1, request.photoWidthOnScreen / Double(max(output.width, 1)))
+        let renderer = library.renderer, sourceID = "\(photoID)#full"
+        detailTask = Task {
+            do {
+                try await renderer.renderDetail(image, context: context, sourceID: sourceID, history: key.history,
+                                                region: request.region, scale: scale, surface: surface, hdrPeak: key.peak)
+                self.lastDetail = key
+            } catch {
+                self.error = error.localizedDescription
+                Log.editor.error("\(String(describing: error), privacy: .public)")
+            }
+            self.detailTask = nil
+            if self.pendingDetail {
+                self.pendingDetail = false
+                self.renderDetail()
+            }
+        }
+    }
+
+    private func loadFullResolution() {
+        guard full == nil, fullTask == nil, let url = originalURL else { return }
+        fullTask = Task {
+            // Converted as soon as it's decoded, so the float copy only lives briefly.
+            let decoded = try? await DecodeQueue.run(priority: .high) { () -> (CompactImage, RenderContext) in
+                let photo = try Platform.withAccess(to: url) { try RawDecoder.decode($0) }
+                return (CompactImage(photo.image), photo.context)
+            }
+            self.full = decoded.map { (image: $0.0, context: $0.1) }
+            self.fullTask = nil
+            if decoded != nil { self.renderDetail() }
+        }
+    }
+
+    private func scheduleSave() {
+        saveTask?.cancel()
+        let history = self.history
+        saveTask = Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            library.save(history, for: photoID)
+        }
+    }
+
+    func saveNow() {
+        saveTask?.cancel()
+        library.save(history, for: photoID)
+    }
+}

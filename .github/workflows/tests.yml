@@ -1,0 +1,43 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  local-only:
+    name: Local-only check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: tools/check-local-only.sh
+
+  linux:
+    name: Engine on Linux
+    runs-on: ubuntu-latest
+    # The same image as tools/linux/test.sh: Swift, SQLite, zlib, bzip2, and Vulkan with
+    # Mesa's software driver for the GPU tests.
+    container: swift:6.1-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install libraries
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends \
+            libsqlite3-dev zlib1g-dev libbz2-dev libvulkan-dev mesa-vulkan-drivers
+      - name: Test
+        working-directory: ScenicCore
+        run: swift test
+
+  macos:
+    name: Engine on macOS
+    # macOS minutes are expensive on private repositories; this runs once the repo is
+    # public, where they're free.
+    if: ${{ !github.event.repository.private }}
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        working-directory: ScenicCore
+        run: swift test

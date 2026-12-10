@@ -1,0 +1,260 @@
+import Foundation
+
+/// Where a control lives in the editor: the inspector's groups (the Mac's rail, the
+/// phone's tabs).
+public enum ToolGroup: String, CaseIterable, Sendable {
+    case light = "Light", tone = "Tone", color = "Color", grade = "Grade", detail = "Detail", geometry = "Geometry"
+}
+
+/// How a control's value reads: the stored value shown as `(value − offset) × scale`, with
+/// a number of decimals and a unit. Typing a value goes the other way, so "sat -20" means
+/// −20 % even though Color Grading stores −0.2.
+public struct ValueDisplay: Sendable, Equatable {
+    public var scale: Float = 1
+    public var offset: Float = 0
+    public var decimals = 2
+    public var unit = ""
+    /// Show a + on positive values (adjustments around zero).
+    public var signed = true
+
+    public init(scale: Float = 1, offset: Float = 0, decimals: Int = 2, unit: String = "", signed: Bool = true) {
+        self.scale = scale; self.offset = offset; self.decimals = decimals; self.unit = unit; self.signed = signed
+    }
+
+    public func shown(_ stored: Float) -> Float { (stored - offset) * scale }
+    public func stored(_ shown: Float) -> Float { shown / scale + offset }
+
+    public func format(_ stored: Float) -> String {
+        let v = shown(stored)
+        var s = String(format: "%\(signed ? "+" : "").\(decimals)f", v)
+        // "−0.00" and "+0.00" both read as zero.
+        if Float(s) == 0 { s = String(format: "%.\(decimals)f", 0.0); if signed { s = "±" + s } }
+        s = s.replacingOccurrences(of: "-", with: "−")
+        return unit.isEmpty ? s : (unit == "%" || unit == "°" ? s + unit : s + " " + unit)
+    }
+
+    public static let ev = ValueDisplay(unit: "EV")
+    public static let percent = ValueDisplay(scale: 100, decimals: 0, unit: "%")
+    public static let plain = ValueDisplay(decimals: 2, signed: false)
+    public static let degrees = ValueDisplay(decimals: 0, unit: "°")
+}
+
+/// One adjustable number in an edit: the vocabulary every way of editing shares. The
+/// inspector's sliders, the command bar, keyboard adjusting, the Edited view, and later
+/// agent tools and the node editor's inspectors all read and write controls, rather than
+/// each wiring its own bindings to module settings (docs/develop-ui-design.md).
+public struct EditControl: Identifiable {
+    /// Stable, for remembering the active control: "<operation>.<field>".
+    public let id: String
+    public let title: String
+    /// Other names people type: "ev", "wb", "kelvin", "vib".
+    public let aliases: [String]
+    public let group: ToolGroup
+    /// The darktable operation of the module it belongs to.
+    public let operation: String
+    public let moduleName: String
+    public let range: ClosedRange<Float>
+    /// The slider's own default (double-click resets to it). The Edited view and "reset"
+    /// compare against the photo's start instead.
+    public let defaultValue: Float
+    public let display: ValueDisplay
+    /// A custom reading (Tone Mapping's skew in words); nil uses `display`.
+    public let words: ((Float) -> String)?
+    /// Only on raws (scene-referred edits): denoise and lens corrections.
+    public let rawOnly: Bool
+    let read: (EditHistory) -> Float
+    let write: (inout EditHistory, Float) -> Void
+
+    /// One keyboard step: a fiftieth of the range, in shown units rounded to something
+    /// people would type (0.05 EV, 1 %, 100 K).
+    public var step: Float {
+        let shownSpan = abs(display.shown(range.upperBound) - display.shown(range.lowerBound))
+        let raw = shownSpan / 80
+        let nice: [Float] = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500]
+        let shown = nice.first { $0 >= raw } ?? raw
+        return shown / abs(display.scale)
+    }
+
+    public func value(in history: EditHistory) -> Float { read(history) }
+
+    /// Sets the value, held to the range; records a history item as a slider would.
+    public func set(_ value: Float, in history: inout EditHistory) {
+        write(&history, min(max(value, range.lowerBound), range.upperBound))
+    }
+
+    public func format(_ value: Float) -> String { words?(value) ?? display.format(value) }
+
+    /// Every word a search can match.
+    public var searchNames: [String] { [title] + aliases }
+}
+
+extension EditControl {
+    /// A control over one `Float` field of a module.
+    static func field<M: EditModule>(_ type: M.Type, _ key: WritableKeyPath<M, Float>, _ name: String, id: String,
+                                     group: ToolGroup, range: ClosedRange<Float>, default def: Float = 0,
+                                     display: ValueDisplay, aliases: [String] = [], words: ((Float) -> String)? = nil,
+                                     rawOnly: Bool = false) -> EditControl {
+        EditControl(id: M.operation + "." + id, title: name, aliases: aliases, group: group, operation: M.operation,
+                    moduleName: M.displayName, range: range, defaultValue: def, display: display, words: words,
+                    rawOnly: rawOnly,
+                    read: { ($0.settings(M.self) ?? M())[keyPath: key] },
+                    write: { h, v in var m = h.settings(M.self) ?? M(); m[keyPath: key] = v; h.update(m) })
+    }
+}
+
+/// The controls, in the order the inspector shows them.
+public enum EditControls {
+    public static let all: [EditControl] = light + tone + color + grade + detail
+
+    public static func control(_ id: String) -> EditControl? { all.first { $0.id == id } }
+
+    /// Other names for modules, as people type them.
+    public static let moduleAliases: [String: [String]] = [
+        ExposureModule.operation: ["exposure"],
+        SigmoidModule.operation: ["tone mapping", "tonemap", "sigmoid", "filmic"],
+        ToneEqualizerModule.operation: ["tone eq", "tone equalizer", "zones", "equalizer"],
+        LocalContrastModule.operation: ["local contrast", "clarity"],
+        ColorCalibrationModule.operation: ["white balance", "wb", "calibration"],
+        ColorEqualizerModule.operation: ["mixer", "color mixer", "colour mixer", "hsl"],
+        ColorBalanceRGBModule.operation: ["grade", "grading", "color grading", "colour grading"],
+        DenoiseModule.operation: ["denoise", "noise reduction", "nr"],
+        SharpenModule.operation: ["sharpen", "sharpening"],
+    ]
+
+    public static func controls(in group: ToolGroup) -> [EditControl] { all.filter { $0.group == group } }
+
+    public static func controls(of operation: String) -> [EditControl] { all.filter { $0.operation == operation } }
+
+    // MARK: Light
+
+    public static let exposure = EditControl.field(ExposureModule.self, \.exposure, "Exposure", id: "exposure", group: .light,
+                                                   range: -4...4, display: .ev, aliases: ["ev", "brightness", "exp"])
+    static let light: [EditControl] = [
+        exposure,
+        .field(ExposureModule.self, \.black, "Black level", id: "black", group: .light, range: -0.05...0.05,
+               display: ValueDisplay(decimals: 3), aliases: ["black point"]),
+        .field(SigmoidModule.self, \.contrast, "Contrast", id: "contrast", group: .light, range: 0.5...3, default: 1.5,
+               display: .plain, aliases: ["ctr"]),
+        .field(SigmoidModule.self, \.skew, "Skew", id: "skew", group: .light, range: -1...1, display: .plain,
+               aliases: ["contrast balance"],
+               words: { $0 < -0.05 ? "more highlight contrast" : $0 > 0.05 ? "more shadow contrast" : "balanced" }),
+        .field(SigmoidModule.self, \.huePreservation, "Keep hue", id: "hue", group: .light, range: 0...100, default: 100,
+               display: ValueDisplay(decimals: 0, unit: "%", signed: false), aliases: ["hue preservation"]),
+    ]
+
+    // MARK: Tone
+
+    /// The tone equalizer's zones, darkest first, as the inspector's faders label them.
+    public static let zoneNames = ["−8 EV", "−7 EV", "−6 EV", "−5 EV", "−4 EV", "−3 EV", "−2 EV", "−1 EV", "0 EV"]
+    static let zoneAliases: [[String]] = [["blacks", "deepest shadows"], ["deep shadows"], ["shadows"], ["low shadows"],
+                                          ["midtones low", "lower mids"], ["midtones"], ["upper mids"], ["highlights"],
+                                          ["whites", "brightest"]]
+
+    // Built in parts, with types spelled out: as one expression, Swift on Linux couldn't
+    // type-check it in time.
+    static let zones: [EditControl] = (0..<9).map { (i: Int) -> EditControl in
+        let names: [String] = zoneAliases[i]
+        let aliases: [String] = names.map { "zone " + $0 } + names
+        return EditControl.field(ToneEqualizerModule.self, \.gains[i], "Zone \(zoneNames[i])", id: "zone\(i)", group: .tone,
+                                 range: -2...2, display: .ev, aliases: aliases)
+    }
+
+    static let tone: [EditControl] = zones + toneRest
+
+    static let toneRest: [EditControl] = [
+        .field(ToneEqualizerModule.self, \.blending, "Mask smoothing", id: "blending", group: .tone, range: 1...30, default: 5,
+               display: ValueDisplay(decimals: 0, unit: "%", signed: false)),
+        .field(ToneEqualizerModule.self, \.feathering, "Edge detection", id: "feathering", group: .tone, range: 0.1...10, default: 1,
+               display: ValueDisplay(decimals: 1, signed: false)),
+        .field(ToneEqualizerModule.self, \.exposureBoost, "Mask exposure", id: "exposureBoost", group: .tone, range: -4...4,
+               display: ValueDisplay(decimals: 1, unit: "EV")),
+        .field(ToneEqualizerModule.self, \.contrastBoost, "Mask contrast", id: "contrastBoost", group: .tone, range: -2...2,
+               display: ValueDisplay(decimals: 1, unit: "EV")),
+        .field(LocalContrastModule.self, \.detail, "Detail", id: "detail", group: .tone, range: -0.5...2, default: 0.25,
+               display: .percent, aliases: ["local contrast", "clarity", "texture"]),
+    ]
+
+    // MARK: Colour
+
+    /// White balance as a colour temperature: As Shot reads as 5003 K (the module's own
+    /// neutral), and setting a temperature picks daylight from 4000 K up and the
+    /// black-body locus below it (tungsten, candles), as darktable does.
+    public static let temperature = EditControl(
+        id: ColorCalibrationModule.operation + ".temperature", title: "Light temperature",
+        aliases: ["temperature", "temp", "wb", "white balance", "kelvin"], group: .color,
+        operation: ColorCalibrationModule.operation, moduleName: ColorCalibrationModule.displayName,
+        range: 2000...12000, defaultValue: 5003, display: ValueDisplay(decimals: 0, unit: "K", signed: false), words: nil,
+        rawOnly: false,
+        read: { h in
+            let m = h.settings(ColorCalibrationModule.self) ?? ColorCalibrationModule()
+            return m.illuminant == ColorCalibrationModule.Illuminant.asShot.rawValue ? 5003 : m.temperature
+        },
+        write: { h, k in
+            var m = h.settings(ColorCalibrationModule.self) ?? ColorCalibrationModule()
+            m.illuminant = (k < 4000 ? ColorCalibrationModule.Illuminant.blackBody : .daylight).rawValue
+            m.temperature = k
+            h.update(m)
+        })
+
+    static let mixerDisplay = ValueDisplay(scale: 100, offset: 1, decimals: 0, unit: "%")
+
+    static let color: [EditControl] = [temperature] + mixer
+
+    static let mixer: [EditControl] = (0..<8).flatMap { (i: Int) -> [EditControl] in
+        let n = ColorEqualizerModule.nodeNames[i]
+        return [
+            .field(ColorEqualizerModule.self, \.hue[i], "\(n) hue", id: "hue\(i)", group: .color, range: -60...60,
+                   display: .degrees, aliases: [n.lowercased() + " h"]),
+            .field(ColorEqualizerModule.self, \.saturation[i], "\(n) saturation", id: "saturation\(i)", group: .color,
+                   range: 0...2, default: 1, display: mixerDisplay, aliases: [n.lowercased() + " sat", n.lowercased() + " s"]),
+            .field(ColorEqualizerModule.self, \.brightness[i], "\(n) brightness", id: "brightness\(i)", group: .color,
+                   range: 0...2, default: 1, display: mixerDisplay,
+                   aliases: [n.lowercased() + " lum", n.lowercased() + " luminance", n.lowercased() + " l"]),
+        ]
+    }
+
+    // MARK: Grade
+
+    static let grade: [EditControl] = {
+        typealias G = ColorBalanceRGBModule
+        let pct = ValueDisplay.percent
+        let wheelHue = ValueDisplay(decimals: 0, unit: "°", signed: false)
+        let strength = ValueDisplay(scale: 200, decimals: 0, unit: "%", signed: false)   // 0…0.5 reads 0…100 %
+        func wheel(_ key: WritableKeyPath<G, G.Wheel>, _ name: String, _ id: String) -> [EditControl] {
+            [.field(G.self, key.appending(path: \.hue), "\(name) hue", id: id + "Hue", group: .grade, range: 0...360,
+                    display: wheelHue, aliases: [name.lowercased() + " tint"]),
+             .field(G.self, key.appending(path: \.chroma), "\(name) strength", id: id + "Chroma", group: .grade, range: 0...0.5,
+                    display: strength, aliases: [name.lowercased() + " chroma"])]
+        }
+        return wheel(\.shadows, "Shadows", "shadows") + wheel(\.midtones, "Midtones", "midtones") + wheel(\.highlights, "Highlights", "highlights") + [
+            .field(G.self, \.vibrance, "Vibrance", id: "vibrance", group: .grade, range: -1...1, display: pct, aliases: ["vib"]),
+            .field(G.self, \.chroma.global, "Chroma", id: "chroma", group: .grade, range: -1...1, display: pct),
+            .field(G.self, \.saturation.global, "Saturation", id: "saturation", group: .grade, range: -1...1, display: pct,
+                   aliases: ["sat"]),
+            .field(G.self, \.contrast, "Grade contrast", id: "contrast", group: .grade, range: -1...1, display: pct),
+            .field(G.self, \.hueAngle, "Hue shift", id: "hueAngle", group: .grade, range: -180...180, display: .degrees),
+            .field(G.self, \.shadows.luminance, "Shadows brightness", id: "shadowsLuminance", group: .grade, range: -1...1, display: pct),
+            .field(G.self, \.midtones.luminance, "Midtones brightness", id: "midtonesLuminance", group: .grade, range: -1...1, display: pct),
+            .field(G.self, \.highlights.luminance, "Highlights brightness", id: "highlightsLuminance", group: .grade, range: -1...1, display: pct),
+            .field(G.self, \.saturation.shadows, "Shadows saturation", id: "shadowsSaturation", group: .grade, range: -1...1, display: pct),
+            .field(G.self, \.saturation.highlights, "Highlights saturation", id: "highlightsSaturation", group: .grade, range: -1...1, display: pct),
+        ]
+    }()
+
+    // MARK: Detail
+
+    static let detail: [EditControl] = [
+        .field(DenoiseModule.self, \.luminance, "Luminance noise", id: "luminance", group: .detail, range: 0...1, default: 0.5,
+               display: ValueDisplay(scale: 100, decimals: 0, unit: "%", signed: false), aliases: ["denoise", "noise", "grain"],
+               rawOnly: true),
+        .field(DenoiseModule.self, \.color, "Color noise", id: "color", group: .detail, range: 0...1, default: 0.5,
+               display: ValueDisplay(scale: 100, decimals: 0, unit: "%", signed: false), aliases: ["colour noise", "chroma noise"],
+               rawOnly: true),
+        .field(SharpenModule.self, \.amount, "Sharpen amount", id: "amount", group: .detail, range: 0...2, default: 0.5,
+               display: ValueDisplay(scale: 100, decimals: 0, unit: "%", signed: false), aliases: ["sharpen", "sharpness"]),
+        .field(SharpenModule.self, \.radius, "Sharpen radius", id: "radius", group: .detail, range: 0.3...6, default: 2,
+               display: ValueDisplay(decimals: 1, unit: "px", signed: false)),
+        .field(SharpenModule.self, \.threshold, "Sharpen threshold", id: "threshold", group: .detail, range: 0...5, default: 0.5,
+               display: ValueDisplay(decimals: 1, unit: "L*", signed: false)),
+    ]
+}

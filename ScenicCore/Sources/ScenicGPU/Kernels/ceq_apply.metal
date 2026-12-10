@@ -1,0 +1,229 @@
+#include <metal_stdlib>
+#include <metal_math>
+#include <metal_texture>
+using namespace metal;
+
+#line 16 "Shaders/Kernels.slang"
+bool outside_0(uint3 id_0, float device* p_0, uint thread* i_0)
+{
+    uint w_0 = uint(p_0[int(0)]);
+
+#line 18
+    uint h_0 = uint(p_0[int(1)]);
+    uint _S1 = id_0.y;
+
+#line 19
+    uint _S2 = id_0.x;
+
+#line 19
+    *i_0 = _S1 * w_0 + _S2;
+
+#line 19
+    bool _S3;
+    if(_S2 >= w_0)
+    {
+
+#line 20
+        _S3 = true;
+
+#line 20
+    }
+    else
+    {
+
+#line 20
+        _S3 = _S1 >= h_0;
+
+#line 20
+    }
+
+#line 20
+    return _S3;
+}
+
+
+#line 246
+float3 mul3_0(float device* p_1, int o_0, float3 v_0)
+{
+    float _S4 = v_0.x;
+
+#line 248
+    float _S5 = v_0.y;
+
+#line 248
+    float _S6 = v_0.z;
+
+#line 248
+    return float3(p_1[o_0] * _S4 + p_1[o_0 + int(1)] * _S5 + p_1[o_0 + int(2)] * _S6, p_1[o_0 + int(3)] * _S4 + p_1[o_0 + int(4)] * _S5 + p_1[o_0 + int(5)] * _S6, p_1[o_0 + int(6)] * _S4 + p_1[o_0 + int(7)] * _S5 + p_1[o_0 + int(8)] * _S6);
+}
+
+
+#line 255
+float signedCbrt_0(float v_1)
+{
+
+#line 255
+    float _S7;
+
+#line 255
+    if(v_1 < 0.0f)
+    {
+
+#line 255
+        _S7 = - pow(- v_1, 0.3333333432674408f);
+
+#line 255
+    }
+    else
+    {
+
+#line 255
+        _S7 = pow(v_1, 0.3333333432674408f);
+
+#line 255
+    }
+
+#line 255
+    return _S7;
+}
+
+
+#line 674
+struct KernelContext_0
+{
+    packed_float4 device* entryPointParams_image_0;
+    float device* entryPointParams_lut_0;
+    float device* entryPointParams_p_0;
+};
+
+
+#line 674
+[[kernel]] void ceq_apply(uint3 id_1 [[thread_position_in_grid]], packed_float4 device* entryPointParams_image_1 [[buffer(0)]], float device* entryPointParams_lut_1 [[buffer(1)]], float device* entryPointParams_p_1 [[buffer(2)]])
+{
+
+#line 674
+    thread KernelContext_0 kernelContext_0;
+
+#line 674
+    (&kernelContext_0)->entryPointParams_image_0 = entryPointParams_image_1;
+
+#line 674
+    (&kernelContext_0)->entryPointParams_lut_0 = entryPointParams_lut_1;
+
+#line 674
+    (&kernelContext_0)->entryPointParams_p_0 = entryPointParams_p_1;
+
+#line 679
+    thread uint i_1;
+
+#line 679
+    bool _S8 = outside_0(id_1, entryPointParams_p_1, &i_1);
+
+#line 679
+    if(_S8)
+    {
+
+#line 679
+        return;
+    }
+
+#line 679
+    float4 _S9 = float4(*((&kernelContext_0)->entryPointParams_image_0+i_1)) ;
+
+    float3 lms_0 = mul3_0((&kernelContext_0)->entryPointParams_p_0, int(5), _S9.xyz);
+    float3 lab_0 = mul3_0((&kernelContext_0)->entryPointParams_p_0, int(23), float3(signedCbrt_0(lms_0.x), signedCbrt_0(lms_0.y), signedCbrt_0(lms_0.z)));
+    float _S10 = lab_0.y;
+
+#line 683
+    float _S11 = lab_0.z;
+
+#line 683
+    float c_0 = sqrt(_S10 * _S10 + _S11 * _S11);
+    if(c_0 <= 9.99999997475242708e-07f)
+    {
+
+#line 684
+        return;
+    }
+
+#line 685
+    float threshold_0 = (&kernelContext_0)->entryPointParams_p_0[int(4)];
+
+#line 685
+    float w_1;
+
+    if(threshold_0 > 0.0f)
+    {
+
+#line 688
+        float _S12 = min(c_0 / (0.15000000596046448f * threshold_0), 1.0f);
+
+#line 688
+        w_1 = _S12 * _S12 * (3.0f - 2.0f * _S12);
+
+#line 687
+    }
+    else
+    {
+
+#line 687
+        w_1 = 1.0f;
+
+#line 687
+    }
+
+
+
+    if(w_1 <= 0.0f)
+    {
+
+#line 691
+        return;
+    }
+
+#line 692
+    float h_1 = atan2(_S11, _S10) * 180.0f / 3.1415927410125732f;
+
+#line 692
+    float h_2;
+    if(h_1 < 0.0f)
+    {
+
+#line 693
+        h_2 = h_1 + 360.0f;
+
+#line 693
+    }
+    else
+    {
+
+#line 693
+        h_2 = h_1;
+
+#line 693
+    }
+    int n_0 = int((&kernelContext_0)->entryPointParams_p_0[int(2)]);
+    float xf_0 = h_2 * (&kernelContext_0)->entryPointParams_p_0[int(3)];
+    int _S13 = min(int(xf_0), n_0 - int(1));
+    float f_0 = xf_0 - float(_S13);
+    int i1_0 = (_S13 + int(1)) % n_0;
+
+    int _S14 = n_0 + _S13;
+    int _S15 = int(2) * n_0;
+
+#line 701
+    int _S16 = _S15 + _S13;
+
+    float newHue_0 = (h_2 + (*((&kernelContext_0)->entryPointParams_lut_0+_S14) + (*((&kernelContext_0)->entryPointParams_lut_0+(n_0 + i1_0)) - *((&kernelContext_0)->entryPointParams_lut_0+_S14)) * f_0) * w_1) * 3.1415927410125732f / 180.0f;
+    float _S17 = lab_0.x;
+    float k_0 = exp2((*((&kernelContext_0)->entryPointParams_lut_0+_S16) + (*((&kernelContext_0)->entryPointParams_lut_0+(_S15 + i1_0)) - *((&kernelContext_0)->entryPointParams_lut_0+_S16)) * f_0) * min(11.199999809265137f * c_0 / max(_S17, 0.05000000074505806f), 3.0f) * w_1 / 3.0f);
+    float newC_0 = max(c_0 * (1.0f + (*((&kernelContext_0)->entryPointParams_lut_0+_S13) + (*((&kernelContext_0)->entryPointParams_lut_0+i1_0) - *((&kernelContext_0)->entryPointParams_lut_0+_S13)) * f_0 - 1.0f) * w_1), 0.0f) * k_0;
+
+    float3 l_0 = mul3_0((&kernelContext_0)->entryPointParams_p_0, int(32), float3(_S17 * k_0, newC_0 * cos(newHue_0), newC_0 * sin(newHue_0)));
+
+#line 708
+    *((&kernelContext_0)->entryPointParams_image_0+i_1) = packed_float4(float4(mul3_0((&kernelContext_0)->entryPointParams_p_0, int(14), l_0 * l_0 * l_0), _S9.w)) ;
+
+    return;
+}
+

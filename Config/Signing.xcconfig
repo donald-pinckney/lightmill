@@ -1,0 +1,7 @@
+// Code signing for running on your own devices. Put your Apple Developer team in
+// Config/Signing.local.xcconfig (not committed), e.g.:
+//
+//     DEVELOPMENT_TEAM = ABCDE12345
+//
+// so it survives `xcodegen` regenerating the project.
+#include? "Signing.local.xcconfig"

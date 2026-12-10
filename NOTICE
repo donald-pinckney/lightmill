@@ -1,0 +1,31 @@
+Scenic
+Copyright 2026 Donald Pinckney
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It includes or uses the following third-party work.
+
+LibRaw 0.22.3
+  Copyright (C) 2008-2025 LibRaw LLC (https://www.libraw.org)
+  Vendored unmodified in ScenicCore/Sources/CLibRaw/LibRaw, used under the Common
+  Development and Distribution License (CDDL) Version 1.0. See
+  ScenicCore/Sources/CLibRaw/LibRaw/LICENSE.CDDL and COPYRIGHT there, which also lists
+  the code LibRaw itself includes (dcraw by Dave Coffin; DCB and FBDD by Jacek Gozdz;
+  and others). LibRaw's source is available from https://www.libraw.org.
+
+lensfun lens database
+  By the lensfun contributors, under the Creative Commons Attribution-ShareAlike 3.0
+  licence (https://lensfun.github.io). Not included in this repository or the apps: the
+  apps download it, unmodified, from lensfun's site when lens correction is first used.
+
+darktable
+  Scenic reads and writes darktable's library and XMP sidecar formats so edits can move
+  between the two. darktable (https://www.darktable.org) is GPL-licensed; Scenic contains
+  none of its code. Only file-format facts (structure layouts, enumerations, XMP keys)
+  were taken from it, and Scenic's algorithms come from published sources or from
+  measurement. Scenic is not affiliated with the darktable project.
+
+Slang
+  The GPU kernels are written in Slang (https://github.com/shader-slang/slang) and
+  compiled with its compiler; the compiled outputs are committed. Slang is licensed
+  under the Apache License 2.0 with LLVM exceptions.

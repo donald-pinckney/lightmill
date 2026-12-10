@@ -1,0 +1,176 @@
+// Decodes raws with LibRaw into what Scenic's pipeline starts from: linear,
+// camera-reference white balance, stored orientation. For three-colour sensors the
+// pixels stay in the camera's RGB and unclipped, so Scenic can rebuild clipped
+// highlights before converting to Rec.2020 (see scenic_libraw.h).
+#include "../include/scenic_libraw.h"
+#include "../LibRaw/libraw/libraw.h"
+#include "../LibRaw/libraw/libraw_internal.h"
+
+#include <cstdlib>
+#include <cstring>
+#include <memory>
+
+namespace {
+
+void copy_string(char *dst, size_t n, const char *src) {
+    std::strncpy(dst, src ? src : "", n - 1);
+    dst[n - 1] = 0;
+}
+
+int fail(scenic_raw_image *out, const char *what, int code) {
+    std::snprintf(out->error, sizeof out->error, "%s: %s", what, libraw_strerror(code));
+    return code ? code : -1;
+}
+
+int decode_into(LibRaw &raw, int opened, int half_size, scenic_raw_image *out) {
+    if (opened != LIBRAW_SUCCESS) return fail(out, "open", opened);
+
+    libraw_output_params_t &p = raw.imgdata.params;
+    // Three-colour sensors: the camera's RGB, unclipped (Scenic converts and rebuilds
+    // highlights). Others (CMYG and the like): Rec.2020 from LibRaw, clipped.
+    const bool camera_space = raw.imgdata.idata.colors == 3;
+    p.output_color = camera_space ? 0 : 8;
+    p.output_bps = 16;
+    p.gamm[0] = 1.0;         // linear
+    p.gamm[1] = 1.0;
+    p.no_auto_bright = 1;    // white level maps to 1.0, no automatic brightening
+    p.use_camera_wb = 0;     // camera reference (daylight multipliers): Scenic's own
+    p.use_auto_wb = 0;       // white balance happens later, in color calibration
+    p.user_flip = 0;         // keep the stored orientation; Scenic rotates
+    // Unclipped: white balance scaling leaves every channel below the converter's range
+    // instead of clipping the scaled-up ones (Scenic rebuilds them). Clip otherwise.
+    p.highlight = camera_space ? 1 : 0;
+    p.half_size = half_size ? 1 : 0;
+    // White is the file's white level, never this photo's brightest value. LibRaw's
+    // default (0.75) raises or lowers white to the brightest value when that's above 75%
+    // of it, so the same scene would develop brighter or darker depending on the rest of
+    // the frame, and proxies wouldn't match their originals.
+    p.adjust_maximum_thr = 0.0f;
+
+    int rc = raw.unpack();
+    if (rc != LIBRAW_SUCCESS) return fail(out, "unpack", rc);
+
+    // Where the file records where its sensor actually saturates (Canon's specular white
+    // level, a DNG's WhiteLevel, other makers' equivalents; LibRaw collects them in
+    // linear_max), use that: it's below the converter's full range (Canon R50 at ISO 100:
+    // 11606 of 16383), and scaling to the full range leaves clipped highlights at ~70% and
+    // the whole photo ~0.5 EV darker than darktable develops it. The lowest channel's
+    // level is where clipping starts. Set in rawdata.color: processing starts by copying
+    // it over imgdata.color, so a change made only there would be lost.
+    {
+        libraw_colordata_t &c = raw.imgdata.rawdata.color;
+        unsigned level = 0;
+        for (int k = 0; k < 4; k++)
+            if (c.linear_max[k] > c.black && (level == 0 || c.linear_max[k] < level)) level = c.linear_max[k];
+        if (level > 0 && level < c.maximum) c.maximum = level;
+    }
+    out->full_width = raw.imgdata.sizes.width;
+    out->full_height = raw.imgdata.sizes.height;
+    // Read before processing: with user_flip = 0, processing overwrites flip with 0.
+    out->flip = raw.imgdata.sizes.flip;
+    rc = raw.dcraw_process();
+    if (rc != LIBRAW_SUCCESS) return fail(out, "process", rc);
+
+    int err = 0;
+    libraw_processed_image_t *img = raw.dcraw_make_mem_image(&err);
+    if (!img) return fail(out, "image", err);
+    std::unique_ptr<libraw_processed_image_t, void (*)(libraw_processed_image_t *)> guard(img, LibRaw::dcraw_clear_mem);
+    if (img->type != LIBRAW_IMAGE_BITMAP || img->colors != 3 || img->bits != 16) {
+        std::snprintf(out->error, sizeof out->error, "unexpected image layout");
+        return -1;
+    }
+
+    // After processing, pre_mul is normalised so the largest is 1 (unclipped) and channel
+    // c saturates at pre_mul[c] of the output range. The smallest saturates first; Scenic's
+    // white (1.0) is there, as when clipping.
+    out->camera_space = camera_space ? 1 : 0;
+    out->exposure = 1.0f;
+    if (camera_space) {
+        const float *m = raw.imgdata.color.pre_mul;
+        float lowest = m[0];
+        for (int k = 0; k < 3; k++) { out->clip[k] = m[k]; if (m[k] < lowest) lowest = m[k]; }
+        out->exposure = lowest > 0 ? 1.0f / lowest : 1.0f;
+        // As LibRaw itself would for Rec.2020 output: its sRGB-to-Rec.2020 matrix after
+        // rgb_cam (camera to linear sRGB).
+        for (int i = 0; i < 3; i++)
+            for (int j = 0; j < 3; j++) {
+                double v = 0;
+                for (int k = 0; k < 3; k++) v += LibRaw_constants::rec2020_rgb[i][k] * raw.imgdata.color.rgb_cam[k][j];
+                out->camera_to_rec2020[i][j] = float(v);
+            }
+    }
+
+    const size_t n = size_t(img->width) * img->height;
+    out->pixels = static_cast<float *>(std::malloc(n * 4 * sizeof(float)));
+    if (!out->pixels) return fail(out, "memory", LIBRAW_UNSUFFICIENT_MEMORY);
+    const unsigned short *src = reinterpret_cast<const unsigned short *>(img->data);
+    for (size_t i = 0; i < n; i++) {
+        out->pixels[4 * i] = src[3 * i] / 65535.0f;
+        out->pixels[4 * i + 1] = src[3 * i + 1] / 65535.0f;
+        out->pixels[4 * i + 2] = src[3 * i + 2] / 65535.0f;
+        out->pixels[4 * i + 3] = 1.0f;
+    }
+    out->width = img->width;
+    out->height = img->height;
+
+    // As-shot white: the camera's multipliers say a neutral surface under the shooting
+    // light recorded 1/cam_mul in camera RGB. Under camera-reference balance (pre_mul)
+    // that becomes pre_mul/cam_mul; rgb_cam takes it to linear sRGB.
+    const libraw_colordata_t &c = raw.imgdata.color;
+    if (c.cam_mul[0] > 0 && c.cam_mul[1] > 0 && c.cam_mul[2] > 0 && raw.imgdata.idata.colors >= 3) {
+        float cam[3];
+        for (int k = 0; k < 3; k++) cam[k] = c.pre_mul[k] / c.cam_mul[k];
+        for (int i = 0; i < 3; i++) {
+            float v = 0;
+            for (int k = 0; k < 3; k++) v += c.rgb_cam[i][k] * cam[k];
+            out->as_shot_srgb[i] = v;
+        }
+        out->has_as_shot = 1;
+    }
+
+    // Highlight preservation, from the maker notes (what the settings mean is the cameras'
+    // convention: Canon ALO Standard/Low/Strong hold back about 0.5/0.33/0.66 EV,
+    // Fujifilm DR200/DR400 one and two stops).
+    out->highlight_preservation = 0;
+    const libraw_makernotes_t &mn = raw.imgdata.makernotes;
+    switch (mn.canon.AutoLightingOptimizer) {
+    case 0: out->highlight_preservation = 0.5f; break;
+    case 1: out->highlight_preservation = 0.33f; break;
+    case 2: out->highlight_preservation = 0.66f; break;
+    default: break;
+    }
+    unsigned dr = mn.fuji.DevelopmentDynamicRange != 0xffff ? mn.fuji.DevelopmentDynamicRange : mn.fuji.AutoDynamicRange;
+    if (dr == 200) out->highlight_preservation = 1.0f;
+    else if (dr == 400) out->highlight_preservation = 2.0f;
+
+    copy_string(out->make, sizeof out->make, raw.imgdata.idata.make);
+    copy_string(out->model, sizeof out->model, raw.imgdata.idata.model);
+    copy_string(out->lens, sizeof out->lens, raw.imgdata.lens.Lens);
+    out->iso = raw.imgdata.other.iso_speed;
+    out->shutter = raw.imgdata.other.shutter;
+    out->aperture = raw.imgdata.other.aperture;
+    out->focal_length = raw.imgdata.other.focal_len;
+    out->timestamp = (long long)raw.imgdata.other.timestamp;
+    return 0;
+}
+
+} // namespace
+
+extern "C" int scenic_libraw_decode_file(const char *path, int half_size, scenic_raw_image *out) {
+    std::memset(out, 0, sizeof *out);
+    auto raw = std::make_unique<LibRaw>();
+    return decode_into(*raw, raw->open_file(path), half_size, out);
+}
+
+extern "C" int scenic_libraw_decode_buffer(const void *data, size_t size, int half_size, scenic_raw_image *out) {
+    std::memset(out, 0, sizeof *out);
+    auto raw = std::make_unique<LibRaw>();
+    return decode_into(*raw, raw->open_buffer(data, size), half_size, out);
+}
+
+extern "C" void scenic_libraw_free(scenic_raw_image *img) {
+    std::free(img->pixels);
+    img->pixels = nullptr;
+}
+
+extern "C" const char *scenic_libraw_version(void) { return LibRaw::version(); }
