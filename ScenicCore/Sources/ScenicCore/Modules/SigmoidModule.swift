@@ -281,7 +281,8 @@ enum PrimariesMath {
         let B = bradford
         let cone = (0..<3).map { mul(B, d50)[$0] / mul(B, d65)[$0] }
         let adapt = mul(inv(B), mul((0..<3).map { r in (0..<3).map { c in r == c ? cone[r] : 0 } }, B))
-        let baseToXYZ65: M = (0..<3).map { r in [base.toXYZ.r0, base.toXYZ.r1, base.toXYZ.r2][r] }.map { row in [Double(row.x), Double(row.y), Double(row.z)] }
+        let rows: [SIMD3<Float>] = [base.toXYZ.r0, base.toXYZ.r1, base.toXYZ.r2]
+        let baseToXYZ65: M = rows.map { (row: SIMD3<Float>) -> [Double] in [Double(row.x), Double(row.y), Double(row.z)] }
         let white = xy(d50)
         let prims: [SIMD2<Double>] = (0..<3).map { c in xy(mul(adapt, (0..<3).map { r in baseToXYZ65[r][c] })) }
         func moved(insetScale: Double) -> [SIMD2<Double>] {
