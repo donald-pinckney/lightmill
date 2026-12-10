@@ -21,3 +21,10 @@
   read from it; algorithms come from published sources. Never translate its code.
 - **Honest status.** `docs/status.md` ("What's been verified, and what hasn't") must say
   what was actually built, run and tested, and what wasn't (e.g. not compiled with Xcode).
+- **Commits and pull requests name only the maintainer.** No `Co-Authored-By` or
+  `Claude-Session` trailers, and no "Generated with Claude Code" lines in pull request
+  descriptions. `.claude/settings.json` turns Claude Code's attribution off for this
+  repository; keep it that way.
+- **Never commit as anyone but the maintainer's no-reply address**
+  (`4752260+donald-pinckney@users.noreply.github.com`), set in the repository's git
+  config.
