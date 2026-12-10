@@ -9,7 +9,15 @@ phone app.
 > between alpha versions. Please don't use it as the only home of your photos. "Scenic"
 > is a working name.
 
-<!-- Screenshots go here: the library, Develop, and culling. -->
+![The library: an album of raw photos, with ratings and a reject from culling](docs/screenshots/library.webp)
+
+| Develop, with Saturation nudged from the keyboard | The command palette (⌘K) |
+|---|---|
+| ![Develop: the photo, the colour grading tools, and the active control's readout](docs/screenshots/develop-active.webp) | ![The command palette finding every saturation control](docs/screenshots/palette.webp) |
+
+![Culling: one photo at a time, with a filmstrip of the queue and its marks](docs/screenshots/culling.webp)
+
+<sub>Sample photos: CC0 raws from [raw.pixls.us](https://raw.pixls.us).</sub>
 
 ## What it does
 
