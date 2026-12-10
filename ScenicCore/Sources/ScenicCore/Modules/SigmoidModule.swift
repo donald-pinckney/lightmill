@@ -78,7 +78,7 @@ public struct SigmoidModule: EditModule {
     /// darktable's "smooth" preset: per channel, with each primary attenuated and turned a
     /// little, so the brightest, purest colours fade smoothly to white instead of clipping
     /// (sigmoid's answer to AgX). Scenic's tone mapping for new raws, and what it uses when
-    /// an edit's tone mapper can't be rendered (decided by a blind test; see DECISIONS.md).
+    /// an edit's tone mapper can't be rendered (decided by a blind test).
     public static let smooth: SigmoidModule = {
         var m = SigmoidModule()
         m.contrast = 1.5

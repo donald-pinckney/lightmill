@@ -247,7 +247,7 @@ extension MacModule where Extra == EmptyView {
 
 /// The Mac's inspector: Find at the top, one group of tools at a time, and a rail of
 /// groups on the edge, with Edited (only what differs from the photo's start) first.
-/// ⌘0 shows Edited and ⌘1…⌘6 the groups. See docs/develop-ui-design.md.
+/// ⌘0 shows Edited and ⌘1…⌘6 the groups.
 struct MacInspector: View {
     let session: EditSession
     @Environment(InspectorState.self) private var state

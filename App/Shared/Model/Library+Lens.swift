@@ -28,7 +28,7 @@ extension Library {
     }
 
     /// Downloads lensfun's profiles from lensfun's site if this device doesn't have them
-    /// (DECISIONS.md: downloaded on demand, never bundled). Returns whether they're ready.
+    /// (downloaded on demand, never bundled). Returns whether they're ready.
     @discardableResult
     func ensureLensProfiles(refresh: Bool = false) async -> Bool {
         if LensProfiles.shared.database != nil && !refresh { return true }

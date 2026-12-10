@@ -2,7 +2,7 @@ import Foundation
 
 /// darktable's "shadows and highlights" (`shadhi` v5), rendered as Scenic's Tone Equalizer:
 /// lifting shadows and holding back highlights is that module's job, so Scenic has no
-/// module of its own for it (DECISIONS.md, "Product").
+/// module of its own for it: one module per job.
 ///
 /// darktable's module runs after tone mapping, on display values, with a blurred copy of
 /// the photo deciding what is shadow and what is highlight. On areas larger than its blur

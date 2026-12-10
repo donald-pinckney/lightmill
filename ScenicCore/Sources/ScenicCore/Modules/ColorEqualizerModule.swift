@@ -4,7 +4,7 @@ import Foundation
 /// green, cyan, blue, lavender, magenta), a hue shift, a saturation and a brightness.
 /// Stored as darktable's color equalizer (`colorequal` v4), so edits round-trip; the
 /// model is Scenic's own, in Oklab (Björn Ottosson, 2020), and its meaning was measured
-/// against darktable 5.6 on a hue wheel (see DECISIONS.md):
+/// against darktable 5.6 on a hue wheel:
 ///
 /// - **Nodes** sit where darktable's do in Oklab hue (measured: 25°, 70°, 116°, 159°,
 ///   201°, 245°, 293° and 340°; evenly spaced in darktable's own colour space), moved

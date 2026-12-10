@@ -1,7 +1,10 @@
 # Working on Scenic
 
-- **Decisions log.** `DECISIONS.md` records what's been decided, what's open and what was
-  superseded. Update it after every *major* implementation milestone (a new subsystem, a
+- **The maintainer's notes live in a private repository** checked out beside this one,
+  `../scenic-cloud`: the decisions log (`DECISIONS.md`), the status page, the roadmap,
+  and the design docs (`docs/`). They don't go in this repository.
+- **Decisions log.** `../scenic-cloud/DECISIONS.md` records what's been decided, what's
+  open and what was superseded. Update it after every *major* implementation milestone (a new subsystem, a
   change of approach, finishing or replacing something it lists), not after minor
   changes. Move replaced decisions to "Superseded" with the date and reason rather than
   deleting them.
@@ -19,7 +22,8 @@
   `CLibRaw/shim` instead.
 - **darktable's code is for file formats only.** Struct layouts, schema and XMP keys may be
   read from it; algorithms come from published sources. Never translate its code.
-- **Honest status.** `docs/status.md` ("What's been verified, and what hasn't") must say
+- **Honest status.** `../scenic-cloud/docs/status.md` ("What's been verified, and what
+  hasn't") must say
   what was actually built, run and tested, and what wasn't (e.g. not compiled with Xcode).
 - **Commits and pull requests name only the maintainer.** No `Co-Authored-By` or
   `Claude-Session` trailers, and no "Generated with Claude Code" lines in pull request

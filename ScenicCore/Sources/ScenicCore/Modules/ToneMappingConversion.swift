@@ -1,7 +1,7 @@
 import Foundation
 
 /// darktable tone mappers Scenic doesn't have, rendered as its one tone mapping module
-/// (sigmoid) with settings fitted to look the same (DECISIONS.md, "Tone mapping").
+/// (sigmoid) with settings fitted to look the same.
 ///
 /// The original item stays in the edit, so a sidecar written back for darktable restores
 /// it, until the user changes tone mapping in Scenic: then it's switched off and a

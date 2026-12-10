@@ -84,17 +84,28 @@ cd ScenicCore
 swift test
 ```
 
-[docs/architecture.md](docs/architecture.md) covers the layout, the engine, the GPU
-kernels, the command-line tool, and testing on Linux.
+On Linux the engine needs `libsqlite3-dev`, `zlib1g-dev` and `libbz2-dev` (and
+`libvulkan-dev` and `mesa-vulkan-drivers` for the GPU tests). From a Mac,
+`tools/linux/test.sh` runs the tests in Docker.
+
+The GPU kernels are written once, in Slang (`ScenicCore/Shaders/Kernels.slang`). Their
+compiled outputs are committed; `ScenicCore/Shaders/build.sh` rebuilds them with
+[`slangc`](https://github.com/shader-slang/slang/releases).
+
+## Layout
+
+- `ScenicCore/`: the engine, a Swift package that builds and tests on Linux and Apple
+  platforms:
+  - image processing, the modules and the pipeline;
+  - darktable interop;
+  - the library store and its sync model;
+  - GPU rendering on Metal and Vulkan;
+  - raw decoding with LibRaw;
+  - `scenic-cli`, a command-line renderer and library inspector.
+- `App/`: the apps, in SwiftUI (`Shared/`, `iOS/`, `macOS/`).
+- `tools/`: test, release and comparison scripts.
 
 ## How it's made
-
-- [Architecture](docs/architecture.md): how the engine and apps are put together.
-- [Decisions](DECISIONS.md): what's been decided and why, including what was tried and
-  replaced.
-- [Status](docs/status.md): what has been verified, and what hasn't.
-- [Roadmap](docs/roadmap.md).
-- Design notes in [docs/](docs).
 
 Scenic is developed with heavy use of AI coding agents (Claude), directed and reviewed
 by its maintainer. [CLAUDE.md](CLAUDE.md) holds the working rules they follow.

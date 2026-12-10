@@ -6,8 +6,8 @@ import Foundation
 ///
 /// The unsharp mask is the classic one: detail `d = L − G_σ * L` (G a Gaussian of σ =
 /// `radius` pixels), and `L' = L + amount · sign(d) · max(|d| − threshold, 0)` with L and
-/// the threshold in L* units. Measured against darktable 5.6 on step edges (see
-/// DECISIONS.md), that is its module to 0.06 L*.
+/// the threshold in L* units. Measured against darktable 5.6 on step edges, that is its
+/// module to 0.06 L*.
 ///
 /// `radius` is in pixels of the full-size photo, scaled with the render (`context.scale`),
 /// so a proxy and the original sharpen alike.

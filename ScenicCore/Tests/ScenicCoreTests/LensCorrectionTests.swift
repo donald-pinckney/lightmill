@@ -120,7 +120,7 @@ final class LensCorrectionTests: XCTestCase {
         XCTAssertEqual(c(60, 8, 1000).vignetting!, [-0.1, 0, 0], "only f/4 at 60 mm")
     }
 
-    /// The conventions measured against darktable (DECISIONS.md): unit radius from the
+    /// The conventions measured against darktable: unit radius from the
     /// half-diagonal and the calibration's aspect ratio, scaled by the crop factors.
     func testFrameConventions() {
         let same = LensCorrection(calibrationCrop: 1.5, cameraCrop: 1.5, aspectRatio: 1.5)

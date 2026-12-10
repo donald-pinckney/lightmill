@@ -42,7 +42,7 @@ public struct ValueDisplay: Sendable, Equatable {
 /// One adjustable number in an edit: the vocabulary every way of editing shares. The
 /// inspector's sliders, the command bar, keyboard adjusting, the Edited view, and later
 /// agent tools and the node editor's inspectors all read and write controls, rather than
-/// each wiring its own bindings to module settings (docs/develop-ui-design.md).
+/// each wiring its own bindings to module settings.
 public struct EditControl: Identifiable {
     /// Stable, for remembering the active control: "<operation>.<field>".
     public let id: String

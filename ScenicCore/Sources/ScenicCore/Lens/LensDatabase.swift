@@ -5,7 +5,7 @@ import Foundation
 /// calibrated at some focal lengths (and, for vignetting, apertures and distances).
 ///
 /// Scenic doesn't ship lensfun's data: it's downloaded from lensfun's own site when a
-/// photo needs it (see `LensProfileUpdater` and DECISIONS.md).
+/// photo needs it (see `LensProfileUpdater`).
 public struct LensProfile: Sendable, Hashable {
     public var maker: String
     public var model: String

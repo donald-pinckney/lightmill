@@ -25,7 +25,7 @@ public struct RawImage: Sendable {
     public var highlights: HighlightReconstruction.Result?
 }
 
-/// Raw decoding with LibRaw, the same on every platform and OS version (DECISIONS.md).
+/// Raw decoding with LibRaw, the same on every platform and OS version.
 public enum LibRawDecoder {
     public struct Failure: Error, CustomStringConvertible {
         public let description: String

@@ -1,6 +1,6 @@
 import Foundation
 
-/// One-time transfers between darktable and Scenic (see DECISIONS.md: no live sync).
+/// One-time transfers between darktable and Scenic (no live sync between the two).
 public enum DarktableTransfer {
     public struct ImportResult: Equatable, Sendable {
         public var added: [String] = []

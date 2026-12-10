@@ -4,7 +4,7 @@ import XCTest
 final class RotatePerspectiveTests: XCTestCase {
     /// darktable 5.6's renders of a 3000×2000 dot grid ("generic" model, no crop): each
     /// case's canvas, and where dots went (source x, y → output x, y; pixel centres at
-    /// whole numbers). Measured with darktable-cli; see DECISIONS.md.
+    /// whole numbers). Measured with darktable-cli.
     struct Reference { var rot = 0.0, lv = 0.0, lh = 0.0, shear = 0.0; var canvas: (Int, Int); var pairs: [[Double]]; var tolerance: Double }
     let references: [Reference] = [
         .init(rot: 5, canvas: (3162, 2253), pairs: [[100, 100, 108.34, 352.28], [2900, 100, 2897.68, 108.24], [100, 1900, 265.22, 2145.44], [2900, 1900, 3054.56, 1901.4]], tolerance: 0.6),

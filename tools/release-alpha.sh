@@ -4,9 +4,9 @@
 #   tools/release-alpha.sh 0.1.0-alpha.1 [--dry-run]
 #
 # The build is universal (Apple silicon and Intel), Release, and ad-hoc signed with the
-# app's entitlements: alphas aren't notarized until there's a Developer ID (see
-# DECISIONS.md, "Open source, alpha first"), so the README tells people how to open it.
-# --dry-run builds and zips but doesn't tag or publish.
+# app's entitlements: alphas aren't notarized until there's a Developer ID, so the
+# README tells people how to open them. --dry-run builds and zips but doesn't tag or
+# publish. GH names the gh to publish with (default: gh).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -41,11 +41,11 @@ echo "Built $zip ($(du -h "$zip" | cut -f1))"
 if [ $dry = 1 ]; then exit 0; fi
 git tag "v$version"
 git push origin "v$version"
-gh release create "v$version" "$zip" --prerelease --title "Scenic $version" --notes "$(cat <<EOF
+${GH:-gh} release create "v$version" "$zip" --prerelease --title "Scenic $version" --notes "$(cat <<EOF
 An alpha build of Scenic for the Mac (macOS 14 or later, Apple silicon and Intel).
 
 It isn't notarized yet: after the first launch is blocked, open System Settings → Privacy
 & Security and click **Open Anyway** next to Scenic. See the README for what works and
-what doesn't (docs/status.md).
+what doesn't.
 EOF
 )"

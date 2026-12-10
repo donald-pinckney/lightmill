@@ -152,7 +152,7 @@ public struct WarpChain: EditModule {
 /// Binary compatible with darktable's `ashift` v5 ("rotate and perspective").
 ///
 /// The geometry is Scenic's own, measured against darktable 5.6's "generic" lens model
-/// (renders of a dot grid; see DECISIONS.md): in pixel coordinates centred on the photo,
+/// (renders of a dot grid): in pixel coordinates centred on the photo,
 /// rotate by `rotation` degrees (positive turns the photo counter-clockwise), then the
 /// keystone `p → c·p / (1 + v·y/H + h·x/W)` with `c = (1 − (v·Ĥ/H)²)(1 − (h·Ŵ/W)²)` (Ĥ, Ŵ
 /// half the photo's height and width), then shear `(x + s·y, y + s·x)`. That matches

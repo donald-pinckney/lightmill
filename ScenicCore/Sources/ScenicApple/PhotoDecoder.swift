@@ -32,7 +32,7 @@ public struct DecodedPhoto: Sendable {
 /// Decodes photos into Scenic's raw-stage output.
 ///
 /// - Raws go through LibRaw (ScenicRaw), so every device and OS version decodes a file
-///   identically (DECISIONS.md). Core Image's `CIRAWFilter` is the fallback for the few
+///   identically. Core Image's `CIRAWFilter` is the fallback for the few
 ///   raws LibRaw can't read (e.g. lossy or JPEG XL DNGs).
 /// - Everything else (JPEG, HEIC, PNG, TIFF) goes through ImageIO and ColorSync: the same
 ///   decoder and colour conversion as Photos and Preview, so an untouched photo looks

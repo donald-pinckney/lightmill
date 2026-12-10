@@ -127,7 +127,7 @@ public struct NoiseProfile: Sendable, Equatable, Codable {
 ///   gentle): up to 1.2 for luminance (less on coarse levels, which carry texture people
 ///   want to keep) and 5.6 for colour (blotchy colour noise is never wanted). At 0.5,
 ///   darktable's default, both remove what darktable 5.6's default removes, measured on
-///   an ISO 6400 raw (see DECISIONS.md).
+///   an ISO 6400 raw.
 ///
 /// The noise is measured from the photo itself (`estimate`), not from a database of camera
 /// profiles: the raw decoder measures the full-size decode and the profile travels with

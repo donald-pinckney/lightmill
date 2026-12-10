@@ -1,7 +1,7 @@
 import XCTest
 @testable import ScenicCore
 
-/// The control catalog and the command palette (docs/develop-ui-design.md).
+/// The control catalog and the command palette.
 final class EditCommandsTests: XCTestCase {
     let start = EditHistory.sceneReferredDefaults()
     let actions = [

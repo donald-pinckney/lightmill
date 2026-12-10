@@ -85,7 +85,7 @@ public enum OriginalLocation: Equatable, Hashable, Sendable {
     }
 }
 
-/// A reduced-size, scene-referred copy of the raw stage output (see DECISIONS.md).
+/// A reduced-size, scene-referred copy of the raw stage output.
 public struct ProxyInfo: Equatable, Sendable {
     public var kind: String          // e.g. "proxy512"
     public var format: String        // e.g. "jxl-f16"

@@ -3,7 +3,7 @@ import ScenicCore
 import SwiftUI
 
 /// Develop: the photo, the inspector beside it (a rail of tool groups, Find, and an Edited
-/// view), and a filmstrip below. Keyboard first (docs/develop-ui-design.md):
+/// view), and a filmstrip below. Keyboard first:
 /// - ⌘K or / opens the command palette (tools, modules, actions);
 /// - an active control (clicked, or chosen in the palette) takes ← → (⇧ ×10, ⌥ fine), ↑ ↓
 ///   move between controls, ⌫ resets it, = types a value, Esc lets go; h j k l too;

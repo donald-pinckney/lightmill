@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The open-source build is local-only (DECISIONS.md, "Data and sync"): nothing leaves the
+# The open-source build is local-only: nothing leaves the
 # device except the lens-profile download from lensfun's site. This fails if any other
 # Swift source makes a network request or links a cloud SDK, so a change that would
 # quietly add one is caught in CI.

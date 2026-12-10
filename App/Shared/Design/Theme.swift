@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Scenic's design language. The reasoning is in `docs/design-language.md`; in short:
+/// Scenic's design language, in short:
 ///
 /// - **Darkroom surfaces.** Always dark, warm-neutral graphite in three steps (canvas,
 ///   surface, raised), so photos are the brightest thing on screen and colours read true.

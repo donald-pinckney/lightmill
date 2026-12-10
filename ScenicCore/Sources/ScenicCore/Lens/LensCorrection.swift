@@ -3,8 +3,8 @@ import Foundation
 /// A lens profile resolved for one photo (its focal length, aperture and focus distance,
 /// and the camera's crop factor), ready to correct pixels.
 ///
-/// Conventions, measured against darktable 5.6 running lensfun (dot grids and flat fields;
-/// see DECISIONS.md), with lensfun's documented models:
+/// Conventions, measured against darktable 5.6 running lensfun (dot grids and flat
+/// fields), with lensfun's documented models:
 /// - Coordinates are centred on the image (pixel centres at whole numbers).
 /// - Distortion and TCA radii are 1 at half the image diagonal divided by √(1 + A²), A the
 ///   calibration's aspect ratio (half the shorter side when the aspects match); vignetting's

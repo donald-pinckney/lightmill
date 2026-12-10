@@ -2,7 +2,7 @@ import Foundation
 
 /// darktable's "rgb primaries" (`primaries` v1), rendered as Scenic's Color Calibration
 /// mixer: changing the colours of the primaries is that module's job, so Scenic has no
-/// module of its own for it (DECISIONS.md, "darktable's rgb primaries").
+/// module of its own for it.
 ///
 /// Measured with darktable-cli (raw stages and the module only, linear Rec.2020 out):
 /// every setting is an exact linear map of the photo that keeps grey grey (a 3×3 matrix

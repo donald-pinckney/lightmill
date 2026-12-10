@@ -5,8 +5,8 @@ import FoundationNetworking
 #endif
 
 /// Fetches lensfun's lens database from lensfun's own site and keeps it in a folder of
-/// its XML files, unmodified. Scenic never bundles or redistributes it (DECISIONS.md:
-/// "Lens profiles come from lensfun, downloaded on demand").
+/// its XML files, unmodified. Scenic never bundles or redistributes it: profiles are
+/// downloaded on demand.
 ///
 /// lensfun publishes `versions.json` (`[timestamp, [format versions], [other base URLs]]`)
 /// and an archive per format version, `version_N.tar.bz2`, next to it.
