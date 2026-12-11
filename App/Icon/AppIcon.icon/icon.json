@@ -1,77 +1,60 @@
 {
   "fill": {
     "linear-gradient": [
-      "srgb:0.24000,0.13000,0.12000,1.00000",
-      "srgb:0.06000,0.04500,0.05000,1.00000"
+      "srgb:0.98000,0.76000,0.42000,1.00000",
+      "srgb:0.80000,0.38000,0.12000,1.00000"
     ]
   },
   "groups": [
     {
       "layers": [
         {
-          "image-name": "crop.svg",
-          "name": "crop",
-          "glass": true
+          "image-name": "vanes.svg",
+          "name": "vanes",
+          "glass": false
         }
       ],
       "shadow": {
         "kind": "neutral",
         "opacity": 0.5
-      },
-      "translucency": {
-        "enabled": true,
-        "value": 0.2
-      }
-    },
-    {
-      "layers": [
-        {
-          "image-name": "near.svg",
-          "name": "near",
-          "glass": true
-        }
-      ],
-      "shadow": {
-        "kind": "neutral",
-        "opacity": 0.5
-      },
-      "translucency": {
-        "enabled": true,
-        "value": 0.3
-      }
-    },
-    {
-      "layers": [
-        {
-          "image-name": "far.svg",
-          "name": "far",
-          "glass": true
-        }
-      ],
-      "shadow": {
-        "kind": "neutral",
-        "opacity": 0.5
-      },
-      "translucency": {
-        "enabled": true,
-        "value": 0.2
-      }
-    },
-    {
-      "layers": [
-        {
-          "image-name": "sun.svg",
-          "name": "sun",
-          "glass": true
-        }
-      ],
-      "shadow": {
-        "kind": "layer-color",
-        "opacity": 0.7
       },
       "translucency": {
         "enabled": false,
         "value": 0
+      }
+    },
+    {
+      "layers": [
+        {
+          "image-name": "needle.svg",
+          "name": "needle",
+          "glass": false
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.3
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    },
+    {
+      "layers": [
+        {
+          "image-name": "bulb.svg",
+          "name": "bulb",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.3
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.5
       }
     }
   ],

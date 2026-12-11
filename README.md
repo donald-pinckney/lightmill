@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="120" alt="Lightmill's icon: a light mill, four vanes on a needle in a glass bulb">
+
 # Lightmill
 
 A raw photo editor for the Mac, iPhone and iPad, built from scratch. It takes the best

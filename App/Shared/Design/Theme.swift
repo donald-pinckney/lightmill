@@ -331,49 +331,84 @@ struct FormMessage: View {
 
 // MARK: - Brand
 
-/// Lightmill's mark: an aperture of six blades in a ring, drawn as strokes so it stays crisp
-/// at any size. Colour it with `foregroundStyle`.
+/// Lightmill's mark: a light mill's rotor, four vanes on a needle seen from a little above.
+/// Lit faces are filled and dark faces outlined, and each vane cuts a small gap out of
+/// what's behind it. It's the same drawing as the app icon (`App/Icon/AppIcon.icon`), with
+/// the same pose and proportions (`LightMillRotor`). Colour it with `foregroundStyle`.
 struct BrandMark: View {
     var body: some View {
-        GeometryReader { g in
-            let side = min(g.size.width, g.size.height)
-            ApertureShape()
-                .stroke(style: StrokeStyle(lineWidth: max(1, side / 15), lineCap: .round, lineJoin: .round))
-                .frame(width: side, height: side)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        Canvas { context, size in
+            let side = min(size.width, size.height)
+            context.translateBy(x: (size.width - side) / 2, y: (size.height - side) / 2)
+            let rotor = LightMillRotor(side: side)
+            let line = side * 0.045, gap = line * 1.3
+
+            // The needle and the arms, behind every vane.
+            var spokes = Path()
+            spokes.move(to: rotor.hub)
+            spokes.addLine(to: rotor.foot)
+            for vane in rotor.vanes {
+                spokes.move(to: rotor.hub)
+                spokes.addLine(to: vane.arm)
+            }
+            context.stroke(spokes, with: .foreground, style: StrokeStyle(lineWidth: line, lineCap: .round))
+
+            for vane in rotor.vanes { // back to front
+                let plate = Path { $0.addLines(vane.corners); $0.closeSubpath() }
+                var cut = context
+                cut.blendMode = .clear
+                cut.fill(plate, with: .color(.black))
+                cut.stroke(plate, with: .color(.black), style: StrokeStyle(lineWidth: gap * 2, lineJoin: .round))
+                if vane.dark {
+                    context.stroke(plate, with: .foreground, style: StrokeStyle(lineWidth: line, lineJoin: .round))
+                } else {
+                    context.fill(plate, with: .foreground)
+                    context.stroke(plate, with: .foreground, style: StrokeStyle(lineWidth: line * 0.6, lineJoin: .round))
+                }
+            }
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityHidden(true)
     }
 }
 
-/// A ring, with each edge of an inner hexagon carried on until it meets the ring.
-struct ApertureShape: Shape {
-    var blades = 6
+/// The light mill's rotor in a side × side box: turned 52° from face-on, its circle of
+/// travel 0.62 as tall as it is wide, with vanes from 0.306 to 1 of the radius and 0.56
+/// of it tall.
+struct LightMillRotor {
+    struct Vane {
+        var depth: Double
+        var corners: [CGPoint]
+        /// Whether it shows its black face.
+        var dark: Bool
+        /// Where its arm meets it.
+        var arm: CGPoint
+    }
 
-    func path(in rect: CGRect) -> Path {
-        let c = CGPoint(x: rect.midX, y: rect.midY)
-        let outer = min(rect.width, rect.height) / 2
-        let inner = outer * 0.42
-        var path = Path()
-        path.addEllipse(in: CGRect(x: c.x - outer, y: c.y - outer, width: outer * 2, height: outer * 2))
-        let corners: [CGPoint] = (0..<blades).map { i in
-            let angle = CGFloat(i) / CGFloat(blades) * 2 * .pi - .pi / 2
-            return CGPoint(x: c.x + inner * cos(angle), y: c.y + inner * sin(angle))
+    let hub: CGPoint
+    let foot: CGPoint
+    /// Back to front.
+    let vanes: [Vane]
+
+    init(side: CGFloat) {
+        let pad = 0.06, radius = Double(side) * (1 - 2 * pad) / 2
+        let angle = 52 * Double.pi / 180, tilt = 0.62, inner = 0.306, height = 0.56
+        let hub = CGPoint(x: side / 2, y: side * 0.40)
+        func place(_ x: Double, _ y: Double) -> CGPoint {
+            CGPoint(x: hub.x + x * radius, y: hub.y + y * radius)
         }
-        for i in 0..<blades {
-            let a = corners[i], b = corners[(i + 1) % blades]
-            let dx = b.x - a.x, dy = b.y - a.y
-            let length = (dx * dx + dy * dy).squareRoot()
-            let ux = dx / length, uy = dy / length
-            // Where the line through a and b leaves the ring, past b.
-            let fx = b.x - c.x, fy = b.y - c.y
-            let half = fx * ux + fy * uy
-            let t = -half + (half * half - (fx * fx + fy * fy - outer * outer)).squareRoot()
-            path.move(to: a)
-            path.addLine(to: CGPoint(x: b.x + t * ux, y: b.y + t * uy))
+        self.hub = hub
+        foot = CGPoint(x: hub.x, y: side * (1 - pad))
+        vanes = (0..<4).map { i in
+            let p = angle + Double(i) * .pi / 2, c = cos(p), s = sin(p)
+            func corner(_ r: Double, _ dy: Double) -> CGPoint { place(r * c, r * s * tilt + dy) }
+            return Vane(depth: s,
+                        corners: [corner(inner, -height / 2), corner(1, -height / 2),
+                                  corner(1, height / 2), corner(inner, height / 2)],
+                        dark: c > 0,
+                        arm: place(inner * c, inner * s * tilt))
         }
-        return path
+        .sorted { $0.depth < $1.depth }
     }
 }
 

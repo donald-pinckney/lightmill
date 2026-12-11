@@ -41,3 +41,7 @@
   `gh-bot pr create`, requesting review from @donald-pinckney. Never push to `main` and
   never merge: `.claude/settings.json` refuses both. Merges are "Rebase and merge" only,
   so every commit keeps its author.
+- **The app icon is generated** (`App/Icon/AppIcon.icon`, an Icon Composer document) by
+  `../lightmill-cloud/brand/brand.py`, from the same drawing as the website's mark and
+  wordmark. Change the drawing there and regenerate; don't edit the layers by hand.
+  `BrandMark` (`Theme.swift`) draws the same rotor in the app.
