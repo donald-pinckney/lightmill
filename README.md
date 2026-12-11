@@ -21,7 +21,7 @@ On iPhone: the library, the editor's dial, and culling with a thumb.
 
 ![The iPhone app: an album, the Saturation dial in the editor, and culling](docs/screenshots/iphone.webp)
 
-<sub>Sample photos: CC0 raws from [raw.pixls.us](https://raw.pixls.us). The screenshots are retaken with `tools/screenshots/take.sh`.</sub>
+<sub>Sample photos: CC0 raws from [raw.pixls.us](https://raw.pixls.us).</sub>
 
 ## What it does
 
