@@ -30,8 +30,10 @@ extension LightmillStore {
     }
 
     /// The default name for a new shoot: the source folder's name if it's meaningful,
-    /// otherwise the capture date ("22 Nov 2026", or a range).
-    public static func defaultShootName(sourceFolder: String?, captureDates: [Date], calendar: Calendar = .current) -> String {
+    /// otherwise the capture date ("22 Nov 2026", or a range), as the camera's clock had it
+    /// (`captureCalendar`), whatever this device's time zone.
+    public static func defaultShootName(sourceFolder: String?, captureDates: [Date],
+                                        calendar: Calendar = LightmillStore.captureCalendar) -> String {
         if let folder = sourceFolder.map({ ($0 as NSString).lastPathComponent }), !folder.isEmpty, !isGenericFolderName(folder) {
             return folder
         }
@@ -116,7 +118,8 @@ extension LightmillStore {
     /// or the capture dates), stacks RAW+JPEG pairs and gives them the import template's
     /// metadata (`ImportTemplate`). Returns the shoot's id.
     @discardableResult
-    public func finishImport(_ photoIDs: [String], sourceFolder: String?, calendar: Calendar = .current) throws -> String? {
+    public func finishImport(_ photoIDs: [String], sourceFolder: String?,
+                             calendar: Calendar = LightmillStore.captureCalendar) throws -> String? {
         let infos = try photoIDs.compactMap { try photo($0) }
         guard !infos.isEmpty else { return nil }
         return try withoutUndo {

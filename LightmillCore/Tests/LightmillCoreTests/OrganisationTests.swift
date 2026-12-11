@@ -324,6 +324,25 @@ final class OrganisationTests: XCTestCase {
         XCTAssertEqual(LightmillStore.defaultShootName(sourceFolder: nil, captureDates: [], calendar: cal), "Import")
     }
 
+    /// Capture times are the camera's clock stored as if UTC, so the shoot's name and the
+    /// rights year come from that clock, as the library's date headings do, whatever this
+    /// device's time zone. Evening photos were named a day late east of UTC (#23).
+    func testImportDatesFollowTheCamerasClock() throws {
+        let saved = NSTimeZone.default
+        defer { NSTimeZone.default = saved }
+        NSTimeZone.default = TimeZone(identifier: "Asia/Singapore")!   // UTC+8
+        let d = try Device("mac", dir: dir)
+        // 31 Dec 2025 at 22:00 on the camera.
+        let p = photo(1, at: ISO8601DateFormatter().date(from: "2025-12-31T22:00:00Z")!.timeIntervalSince1970)
+        try d.store.addPhoto(p)
+        var t = ImportTemplate()
+        t.rights = "© {year} Ana Lee"
+        try d.store.setImportTemplate(t)
+        let shoot = try XCTUnwrap(d.store.finishImport([p.id], sourceFolder: nil))
+        XCTAssertEqual(try d.store.shoots().first { $0.id == shoot }?.name, "31 Dec 2025")
+        XCTAssertEqual(try d.store.metadata("rights", for: p.id), "© 2025 Ana Lee")
+    }
+
     /// The import template fills in creator, rights and keywords on new photos, leaves
     /// what a photo already has, syncs as a setting, and can be switched off.
     func testImportTemplate() throws {

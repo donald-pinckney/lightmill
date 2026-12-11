@@ -25,7 +25,7 @@ public struct ImportTemplate: Codable, Equatable, Sendable {
     public var applies: Bool { enabled && !isEmpty }
 
     /// The rights text for a photo taken at `date` (nil: now).
-    public func rights(for date: Date?, calendar: Calendar = .current) -> String {
+    public func rights(for date: Date?, calendar: Calendar = LightmillStore.captureCalendar) -> String {
         let year = calendar.component(.year, from: date ?? Date())
         return rights.replacingOccurrences(of: "{year}", with: String(year))
     }

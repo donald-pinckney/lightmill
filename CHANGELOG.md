@@ -16,6 +16,7 @@ and the GitHub release notes are made from this file (`tools/changelog.py`).
 - Opening Develop no longer puts the keyboard in Find a tool, and Esc leaves it.
 - Typing in a text field no longer rates, rejects or resets the photo (X, U, the digits, Delete).
 - Esc ends culling on the Mac wherever the keyboard is, and at 100 % goes back to the fitted view first.
+- New shoots are named with the date the camera recorded, not one shifted by the Mac's time zone.
 
 ## 0.1.0-alpha.1 (2026-12-10)
 
