@@ -175,7 +175,7 @@ case "darktable-check":
     let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("scenic-dt-check-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: scratch) }
-    let store = try ScenicStore(path: scratch.appendingPathComponent("scenic.db").path, device: "check")
+    let store = try ScenicStore(path: scratch.appendingPathComponent("lightmill.db").path, device: "check")
     let started = Date()
     let result = try DarktableTransfer.importLibrary(lib, into: store, locate: { image in
         FileManager.default.fileExists(atPath: image.path) ? URL(fileURLWithPath: image.path) : nil

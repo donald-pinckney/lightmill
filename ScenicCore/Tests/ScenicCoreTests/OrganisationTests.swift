@@ -817,7 +817,7 @@ final class OrganisationTests: XCTestCase {
             VALUES (1, 2, 1, 'A.RAF', 0, 0, 10, 10, 1, 1, 0, 0, 0), (2, 2, 1, 'B.RAF', 0, 0, 10, 10, 1, 1, 0, 0, 0),
                    (3, 3, 2, 'C.RAF', 0, 0, 10, 10, 1, 1, 0, 0, 0)
             """)
-        let store = try ScenicStore(path: dir.appendingPathComponent("scenic.db").path, device: "mac")
+        let store = try ScenicStore(path: dir.appendingPathComponent("lightmill.db").path, device: "mac")
         let lib = try DarktableLibrary(path: dir.appendingPathComponent("library.db").path, readOnly: true)
         let result = try DarktableTransfer.importLibrary(lib, into: store) { raws.appendingPathComponent($0.filename) }
         XCTAssertEqual(result.added.count, 3)
@@ -890,7 +890,7 @@ final class OrganisationTests: XCTestCase {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
-        let store = try ScenicStore(path: dir.appendingPathComponent("scenic.db").path, device: "phone")
+        let store = try ScenicStore(path: dir.appendingPathComponent("lightmill.db").path, device: "phone")
         let info = photo(1, name: "IMG_1.HEIC")
         XCTAssertEqual(try store.importStatus(info.id), .new)
         try store.addPhoto(info)

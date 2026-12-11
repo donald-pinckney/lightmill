@@ -17,8 +17,8 @@ import Foundation
 enum DecodeQueue {
     enum Lane { case interactive, background }
 
-    private static let interactive = makeQueue("app.scenic.decode.interactive", limit: 2, qos: .userInitiated)
-    private static let background = makeQueue("app.scenic.decode.background", limit: 1, qos: .utility)
+    private static let interactive = makeQueue("app.lightmill.decode.interactive", limit: 2, qos: .userInitiated)
+    private static let background = makeQueue("app.lightmill.decode.background", limit: 1, qos: .utility)
 
     private static func makeQueue(_ name: String, limit: Int, qos: QualityOfService) -> OperationQueue {
         let q = OperationQueue()

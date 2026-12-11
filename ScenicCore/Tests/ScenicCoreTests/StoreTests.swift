@@ -377,7 +377,7 @@ final class DarktableTransferTests: XCTestCase {
             CREATE TABLE tags (id INTEGER PRIMARY KEY, name VARCHAR, synonyms VARCHAR, flags INTEGER);
             INSERT INTO tags VALUES (10, 'places|Spain|Granada', NULL, 0), (11, 'darktable|format|cr3', NULL, 0), (12, 'app|art', NULL, 0);
             """)
-        let store = try ScenicStore(path: dir.appendingPathComponent("scenic.db").path, device: "mac")
+        let store = try ScenicStore(path: dir.appendingPathComponent("lightmill.db").path, device: "mac")
         let lib = try DarktableLibrary(path: libURL.path, readOnly: true)
         let result = try DarktableTransfer.importLibrary(lib, into: store) { raws.appendingPathComponent($0.filename) }
         let id = try XCTUnwrap(result.photoIDs[1])
@@ -409,7 +409,7 @@ final class DarktableTransferTests: XCTestCase {
                      [.blob(e.darktableBlob())])
         try db.query("INSERT INTO color_labels VALUES (1, 1)")
 
-        let store = try ScenicStore(path: dir.appendingPathComponent("scenic.db").path, device: "mac")
+        let store = try ScenicStore(path: dir.appendingPathComponent("lightmill.db").path, device: "mac")
         let lib = try DarktableLibrary(path: libURL.path, readOnly: true)
         let result = try DarktableTransfer.importLibrary(lib, into: store) { image in
             let url = raws.appendingPathComponent(image.filename)

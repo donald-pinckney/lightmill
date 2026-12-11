@@ -21,7 +21,7 @@ import ScenicCore
 ///     -ScenicCommand "sat"                             open the Mac's command palette
 ///
 /// When everything is applied and has had time to render, the app logs "launch arguments
-/// applied" (subsystem app.scenic), for a script to wait on.
+/// applied" (subsystem app.lightmill), for a script to wait on.
 enum DebugLaunch {
     static var album: String? { LocalData.argument("-ScenicAlbum") }
     static var albumOrder: [String] {

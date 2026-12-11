@@ -69,7 +69,7 @@ wait_ready() {
   local since="$1"; shift
   for _ in $(seq 1 120); do
     if "$@" log show --start "$since" --style compact \
-         --predicate 'subsystem == "app.scenic" AND eventMessage CONTAINS "launch arguments applied"' 2>/dev/null \
+         --predicate 'subsystem == "app.lightmill" AND eventMessage CONTAINS "launch arguments applied"' 2>/dev/null \
          | grep -q "launch arguments applied"; then return 0; fi
     sleep 3
   done
@@ -97,7 +97,7 @@ if [ $want_mac = 1 ]; then
     wait_ready "$since"
     # Bring it in front, so its window is the active one, and check that it is.
     open "$app"; sleep 1
-    if ! lsappinfo info -only bundleid "$(lsappinfo front)" | grep -q app.scenic.editor; then
+    if ! lsappinfo info -only bundleid "$(lsappinfo front)" | grep -q app.lightmill.editor; then
       echo "Scenic isn't the active app, so its window would look inactive." >&2; kill "$pid"; exit 1
     fi
     window=$("$work/window-id" "$pid")
@@ -129,12 +129,12 @@ for runtime, ds in json.load(sys.stdin)['devices'].items():
   for scene in library develop culling; do
     IFS='|' read -r -a extra <<< "$(scene_args "$scene")"
     since="$(date '+%Y-%m-%d %H:%M:%S')"
-    xcrun simctl launch --terminate-running-process "$udid" app.scenic.editor "${base[@]}" "${extra[@]}" >/dev/null
+    xcrun simctl launch --terminate-running-process "$udid" app.lightmill.editor "${base[@]}" "${extra[@]}" >/dev/null
     wait_ready "$since" xcrun simctl spawn "$udid"
     xcrun simctl io "$udid" screenshot "$raw/iphone-$scene.png" >/dev/null
     echo "Captured iphone-$scene"
   done
-  xcrun simctl terminate "$udid" app.scenic.editor || true
+  xcrun simctl terminate "$udid" app.lightmill.editor || true
   xcrun simctl status_bar "$udid" clear || true
 fi
 

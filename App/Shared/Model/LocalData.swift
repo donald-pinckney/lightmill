@@ -20,9 +20,9 @@ enum LocalData {
         guard ProcessInfo.processInfo.arguments.contains("-ScenicUITest") else { return false }
         let fm = FileManager.default
         for base in [FileManager.SearchPathDirectory.applicationSupportDirectory, .cachesDirectory, .documentDirectory] {
-            try? fm.removeItem(at: fm.urls(for: base, in: .userDomainMask)[0].appendingPathComponent("ScenicUITest"))
+            try? fm.removeItem(at: fm.urls(for: base, in: .userDomainMask)[0].appendingPathComponent("LightmillUITest"))
         }
-        UserDefaults(suiteName: "app.scenic.uitest")?.removePersistentDomain(forName: "app.scenic.uitest")
+        UserDefaults(suiteName: "app.lightmill.uitest")?.removePersistentDomain(forName: "app.lightmill.uitest")
         return true
         #else
         return false
@@ -30,10 +30,10 @@ enum LocalData {
     }()
 
     /// The folder name under Application Support, Caches and Documents.
-    static var folderName: String { uiTesting ? "ScenicUITest" : "Scenic" }
+    static var folderName: String { uiTesting ? "LightmillUITest" : "Lightmill" }
 
     /// Settings: the user's, or a separate suite for UI tests.
-    static let defaults: UserDefaults = uiTesting ? (UserDefaults(suiteName: "app.scenic.uitest") ?? .standard) : .standard
+    static let defaults: UserDefaults = uiTesting ? (UserDefaults(suiteName: "app.lightmill.uitest") ?? .standard) : .standard
 
     static func folder(_ base: FileManager.SearchPathDirectory, _ path: String) -> URL {
         let url = FileManager.default.urls(for: base, in: .userDomainMask)[0].appendingPathComponent(path, isDirectory: true)
@@ -46,7 +46,7 @@ enum LocalData {
     /// lensfun's database, as downloaded (it can always be downloaded again).
     static var lensProfiles: URL { folder(.cachesDirectory, folderName).appendingPathComponent("LensProfiles", isDirectory: true) }
     /// Originals the app holds itself (copied out of Photos, or a UI test's photos).
-    static var ownedOriginals: URL { folder(.documentDirectory, uiTesting ? "ScenicUITest/Originals" : "Originals") }
+    static var ownedOriginals: URL { folder(.documentDirectory, uiTesting ? "LightmillUITest/Originals" : "Originals") }
 
     /// The photos a UI test asked to start with: a folder, or "generate" for a few the app
     /// makes itself (a sandboxed Mac build can't read a folder it wasn't given).
@@ -76,7 +76,7 @@ enum LocalData {
 
     /// Six JPEGs: colour fields with a white square, a day apart, so the grid has sections.
     static func generatedTestPhotos() -> [URL] {
-        let folder = folder(.cachesDirectory, "ScenicUITest/Generated")
+        let folder = folder(.cachesDirectory, "LightmillUITest/Generated")
         let colours: [(CGFloat, CGFloat, CGFloat)] = [(0.8, 0.3, 0.2), (0.2, 0.6, 0.3), (0.2, 0.3, 0.8),
                                                        (0.7, 0.7, 0.65), (0.9, 0.8, 0.2), (0.4, 0.2, 0.5)]
         var urls: [URL] = []

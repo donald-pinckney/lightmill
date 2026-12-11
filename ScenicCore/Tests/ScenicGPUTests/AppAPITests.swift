@@ -175,7 +175,7 @@ final class AppAPITests: XCTestCase {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("scenic-app-api-\(UUID())")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
-        let store = try ScenicStore(path: dir.appendingPathComponent("scenic.db").path, device: "test")
+        let store = try ScenicStore(path: dir.appendingPathComponent("lightmill.db").path, device: "test")
         let file = dir.appendingPathComponent("a.raf")
         try Data(repeating: 1, count: 1000).write(to: file)
         let info = PhotoInfo(key: try PhotoKey.forFile(at: file, version: 0), filename: "a.raf", captureTime: Date(),

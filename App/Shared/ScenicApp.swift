@@ -34,7 +34,7 @@ struct ScenicApp: App {
             .preferredColorScheme(.dark)
             .tint(Theme.accent)
             .task { if !LocalData.uiTesting { await library.cloud.start() } }
-            // Email links and social sign-in come back as scenic://auth-callback.
+            // Email links and social sign-in come back as lightmill://auth-callback.
             .onOpenURL { url in _ = library.cloud.handle(url) }
             .alert("Lightmill", isPresented: Binding(get: { library.lastError != nil }, set: { if !$0 { library.lastError = nil } })) {
                 Button("OK") { library.lastError = nil }

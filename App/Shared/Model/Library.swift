@@ -78,7 +78,7 @@ final class Library {
             return id
         }()
         do {
-            store = try ScenicStore(path: support.appendingPathComponent("scenic.db").path, device: device)
+            store = try ScenicStore(path: support.appendingPathComponent("lightmill.db").path, device: device)
         } catch {
             fatalError("Lightmill can't open its database: \(error)")
         }
@@ -520,7 +520,7 @@ final class Library {
         guard let originals = try? store.originals(for: id) else { return nil }
         for case .scenicCloud(let key) in originals {
             let cached = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-                .appendingPathComponent("Scenic/Originals", isDirectory: true).appendingPathComponent(key)
+                .appendingPathComponent(LocalData.folderName + "/Originals", isDirectory: true).appendingPathComponent(key)
             if FileManager.default.fileExists(atPath: cached.path) { return cached }
             guard let data = await cloud.downloadRaw(storageKey: key) else { continue }
             try? FileManager.default.createDirectory(at: cached.deletingLastPathComponent(), withIntermediateDirectories: true)
