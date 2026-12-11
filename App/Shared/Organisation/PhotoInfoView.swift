@@ -21,7 +21,7 @@ struct PhotoInfoView: View {
         Form {
             Section("Photo") {
                 row("File", info?.filename)
-                row("Taken", info?.captureTime.map { $0.formatted(date: .abbreviated, time: .shortened) })
+                row("Taken", info?.captureTime.map { LightmillStore.captureTimeText($0) })
                 row("Camera", info?.camera)
                 row("Lens", info?.lens)
                 if let w = info?.width, let h = info?.height, w > 0 {

@@ -18,6 +18,7 @@ and the GitHub release notes are made from this file (`tools/changelog.py`).
 - Esc ends culling on the Mac wherever the keyboard is, and at 100 % goes back to the fitted view first.
 - New shoots are named with the date the camera recorded, not one shifted by the Mac's time zone.
 - In the Mac library, a click below the photos clears the selection, and photos no longer keep a selection outline after you make an album from them.
+- Capture times show the time the camera recorded, not one shifted by the Mac's time zone.
 
 ## 0.1.0-alpha.1 (2026-12-10)
 

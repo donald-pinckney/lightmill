@@ -343,6 +343,18 @@ final class OrganisationTests: XCTestCase {
         XCTAssertEqual(try d.store.metadata("rights", for: p.id), "© 2025 Ana Lee")
     }
 
+    /// A capture time is shown as the camera's clock had it, whatever this device's time
+    /// zone (#24).
+    func testCaptureTimesShowTheCamerasClock() {
+        let saved = NSTimeZone.default
+        defer { NSTimeZone.default = saved }
+        NSTimeZone.default = TimeZone(identifier: "Asia/Singapore")!   // UTC+8
+        let taken = ISO8601DateFormatter().date(from: "2025-01-15T18:20:00Z")!
+        let text = LightmillStore.captureTimeText(taken, locale: Locale(identifier: "en_US"))
+        XCTAssertTrue(text.contains("Jan 15, 2025"), text)
+        XCTAssertTrue(text.contains("6:20"), text)
+    }
+
     /// The import template fills in creator, rights and keywords on new photos, leaves
     /// what a photo already has, syncs as a setting, and can be switched off.
     func testImportTemplate() throws {

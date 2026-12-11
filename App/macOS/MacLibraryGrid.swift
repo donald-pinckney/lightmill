@@ -2,13 +2,6 @@ import AppKit
 import LightmillCore
 import SwiftUI
 
-/// Capture times are the camera's clock, stored as UTC: show them as they are.
-let captureDateTimeStyle: Date.FormatStyle = {
-    var s = Date.FormatStyle.dateTime.year().month().day().hour().minute()
-    s.timeZone = LightmillStore.captureCalendar.timeZone
-    return s
-}()
-
 /// The library grid. Click to select, ⌘-click to add or remove, ⇧-click for a range,
 /// double-click (or Return) to develop; click the space between photos, or Esc, to select
 /// none. Keys: 0–5, X, U, 6–9 apply to the selection,
@@ -176,7 +169,7 @@ struct MacLibraryGrid<MenuContent: View>: View {
                 if let camera = p.info.camera { Text(camera) }
                 if let lens = p.info.lens { Text(lens) }
                 if let date = p.info.captureTime {
-                    Text(date, format: captureDateTimeStyle)
+                    Text(LightmillStore.captureTimeText(date))
                 }
                 Text(library.originalDescription(for: id)).foregroundStyle(.secondary)
             } else {

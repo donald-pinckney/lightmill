@@ -16,6 +16,15 @@ extension LightmillStore {
         return c
     }
 
+    /// A capture time as the camera's clock showed it ("Jan 15, 2025 at 6:20 PM"), not
+    /// shifted into this device's time zone. Format to a string with it: SwiftUI's
+    /// `Text(date, format:)` puts the view's own time zone back.
+    public static func captureTimeText(_ date: Date, locale: Locale = .autoupdatingCurrent) -> String {
+        var style = Date.FormatStyle(date: .abbreviated, time: .shortened, locale: locale, calendar: captureCalendar)
+        style.timeZone = captureCalendar.timeZone
+        return date.formatted(style)
+    }
+
     public static let colorNames = ["Red", "Yellow", "Green", "Blue", "Purple"]
 
     /// A colour label's name: the user's, or the colour's.
