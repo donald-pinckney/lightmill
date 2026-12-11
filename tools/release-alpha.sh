@@ -7,6 +7,10 @@
 # app's entitlements: alphas aren't notarized until there's a Developer ID, so the
 # README tells people how to open them. --dry-run builds and zips but doesn't tag or
 # publish. GH names the gh to publish with (default: gh).
+#
+# The release notes come from CHANGELOG.md. Before releasing, open a pull request that
+# runs `tools/changelog.py release <version>` (it moves Unreleased under the version), and
+# release once it's merged. Then bring the website up to date with the release.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -16,6 +20,10 @@ dry=0; [ "${2:-}" = "--dry-run" ] && dry=1
 if [ $dry = 0 ]; then
   [ -z "$(git status --porcelain)" ] || { echo "Commit or stash changes first." >&2; exit 1; }
   [ "$(git rev-parse --abbrev-ref HEAD)" = main ] || { echo "Release from main." >&2; exit 1; }
+  notes="$(tools/changelog.py notes "$version")" || {
+    echo "Run tools/changelog.py release $version in a pull request first, and merge it." >&2
+    exit 1
+  }
 fi
 
 out="$(mktemp -d)"
@@ -42,10 +50,10 @@ if [ $dry = 1 ]; then exit 0; fi
 git tag "v$version"
 git push origin "v$version"
 ${GH:-gh} release create "v$version" "$zip" --prerelease --title "Lightmill $version" --notes "$(cat <<EOF
-An alpha build of Lightmill for the Mac (macOS 14 or later, Apple silicon and Intel).
+$notes
 
-It isn't notarized yet: after the first launch is blocked, open System Settings → Privacy
-& Security and click **Open Anyway** next to Lightmill. See the README for what works and
-what doesn't.
+**Install.** For macOS 14 or later, Apple silicon and Intel. This build isn't notarized:
+after macOS blocks the first launch, open System Settings → Privacy & Security and click
+**Open Anyway** next to Lightmill.
 EOF
 )"

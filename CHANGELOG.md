@@ -1,0 +1,20 @@
+# Changelog
+
+What changed in each release, for people who use Lightmill. Newest first.
+
+Each pull request that changes something people will notice adds a line under
+Unreleased: one plain sentence about what's different, not how it was done. The website
+and the GitHub release notes are made from this file (`tools/changelog.py`).
+
+## Unreleased
+
+- Renamed to Lightmill.
+- New app icon.
+
+## 0.1.0-alpha.1 (2026-12-10)
+
+- First Mac build. macOS 14 or later, Apple silicon and Intel.
+- Raw editing with a scene-referred module pipeline, rendered on the GPU.
+- Keyboard editing on the Mac: command palette, active control, Edited view, copy and paste of edits.
+- Library: shoots, albums, smart albums, keywords, labels, ratings, stacks, culling, compare and search.
+- darktable library import and XMP sidecar export.

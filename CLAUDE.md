@@ -45,3 +45,14 @@
   `../lightmill-cloud/brand/brand.py`, from the same drawing as the website's mark and
   wordmark. Change the drawing there and regenerate; don't edit the layers by hand.
   `BrandMark` (`Theme.swift`) draws the same rotor in the app.
+- **Every pull request that changes what people see adds a line to `CHANGELOG.md`** under
+  Unreleased: one plain sentence about what's different, not how it was done. GitHub
+  release notes and the website's changelog are made from it. If nobody will notice the
+  change, put `Changelog: none` on its own line in the pull request's description.
+- **Every pull request that changes the apps says what it means for the website**, on its
+  own line in the description: `Site: none`, or `Site:` and what the page should say. A
+  substantial new feature, or a change that makes the page's copy wrong, needs one. The
+  website is private (`../lightmill-cloud/site`) and changes with the release that ships
+  the feature: `site/build.py pending` there lists these lines since the last release.
+- CI checks both lines (or a changelog entry) on pull requests that touch `App/` or
+  `LightmillCore/Sources/`.

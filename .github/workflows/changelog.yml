@@ -1,0 +1,41 @@
+name: Changelog
+
+on:
+  push:
+    branches: [main]
+  # Its own workflow so that editing a pull request's description reruns only this.
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+jobs:
+  changelog:
+    name: Changelog
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: CHANGELOG.md parses
+        run: |
+          python3 tools/test_changelog.py
+          python3 tools/changelog.py check
+      - name: Changes to the apps say what they mean for the changelog and the website
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          changed="$(git diff --name-only "$BASE"...HEAD)"
+          if ! grep -qE '^(App/|LightmillCore/Sources/)' <<<"$changed"; then exit 0; fi
+          failed=0
+          if ! grep -qx 'CHANGELOG.md' <<<"$changed" && ! grep -qiE '^Changelog: *none' <<<"$BODY"; then
+            echo "::error::This changes the apps but not CHANGELOG.md. Add a line under Unreleased, or put"
+            echo "::error::'Changelog: none' on its own line in the description if people won't notice."
+            failed=1
+          fi
+          if ! grep -qiE '^Site: *[^ ]' <<<"$BODY"; then
+            echo "::error::Say whether the website needs to change: 'Site: none', or 'Site:' and what the"
+            echo "::error::page should say, on its own line in the pull request's description."
+            failed=1
+          fi
+          exit $failed
