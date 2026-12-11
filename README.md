@@ -109,22 +109,7 @@ compiled outputs are committed; `ScenicCore/Shaders/build.sh` rebuilds them with
 - `App/`: the apps, in SwiftUI (`Shared/`, `iOS/`, `macOS/`).
 - `tools/`: test, release and comparison scripts.
 
-## How it's made
-
-Scenic is developed with heavy use of AI coding agents (Claude), directed and reviewed
-by its maintainer. [CLAUDE.md](CLAUDE.md) holds the working rules they follow.
-
-## Sync
-
-Scenic is designed to sync libraries and edits between devices, and the engine includes
-the sync model (a hybrid-logical-clock merge, tested against a reference server). The
-hosted sync service is a separate project and isn't part of this repository; builds
-from here are local-only.
-
 ## License
 
 Apache License 2.0; see [LICENSE](LICENSE). Scenic includes LibRaw under the CDDL 1.0
 and downloads lensfun's lens database (CC BY-SA 3.0) at run time; see [NOTICE](NOTICE).
-
-Scenic is not affiliated with darktable or Adobe. It reads darktable's file formats but
-contains none of darktable's code.
