@@ -115,8 +115,21 @@ struct PhoneRoot: View {
             }
             #if DEBUG
             .task(id: library.photos.count) {
-                guard LocalData.debugEditorTab != nil, libraryPath.isEmpty, let first = library.photos.first else { return }
+                guard ScreenshotScene.current == nil, LocalData.debugEditorTab != nil, libraryPath.isEmpty,
+                      let first = library.photos.first else { return }
                 libraryPath.append(PhotoRoute(id: first.id, neighbours: library.photos.map(\.id)))
+            }
+            // The README's screenshots (ScreenshotScene, tools/screenshots/take.sh): the
+            // album, then the editor or culling over it. The editor's tool and dial come
+            // from -ScenicOpenEditor and -ScenicFocus.
+            .task {
+                guard let scene = ScreenshotScene.current, let shot = await library.prepareScreenshotLibrary() else { return }
+                libraryPath.append(LibraryScope.album(shot.albumID))
+                if scene == .develop {
+                    try? await Task.sleep(for: .milliseconds(800))
+                    libraryPath.append(PhotoRoute(id: shot.developed, neighbours: shot.photoIDs))
+                }
+                await library.screenshotSceneReady(scene)
             }
             #endif
             .tabItem { Label("Library", systemImage: "photo.on.rectangle") }
@@ -305,6 +318,14 @@ struct ScopeView: View {
                 }
             }
             .fullScreenCover(item: $cull) { model in CullView(model: model, title: scope.title(library)) }
+            #if DEBUG
+            .task {
+                // The culling screenshot: the album's culling, three decisions in.
+                guard ScreenshotScene.current == .culling, case .album = scope, cull == nil else { return }
+                try? await Task.sleep(for: .milliseconds(800))
+                cull = ScreenshotScene.prepared?.cull
+            }
+            #endif
             .fullScreenCover(item: $compare) { request in CompareView(request: request) }
             .confirmationDialog("Empty the Trash?", isPresented: $confirmEmptyTrash, titleVisibility: .visible) {
                 Button("Empty Trash", role: .destructive) { library.emptyTrash() }

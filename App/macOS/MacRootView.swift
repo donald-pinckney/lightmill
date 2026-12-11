@@ -197,6 +197,33 @@ struct MacRootView: View {
             inspector.page = .from(tab)
             mode = .develop
         }
+        // The README's screenshots (ScreenshotScene, tools/screenshots/take.sh).
+        .task {
+            guard let scene = ScreenshotScene.current, let shot = await library.prepareScreenshotLibrary() else { return }
+            scope = .album(shot.albumID)
+            // After the change of scope has cleared the selection and mode.
+            try? await Task.sleep(for: .milliseconds(500))
+            switch scene {
+            case .library:
+                focus = shot.developed
+                selection = [shot.developed]
+            case .develop, .palette:
+                focus = shot.developed
+                selection = [shot.developed]
+                inspector.page = .group(.grade)
+                mode = .develop
+                if scene == .palette {
+                    inspector.commandText = "sat"
+                    inspector.commandBarOpen = true
+                } else {
+                    inspector.active = ScreenshotScene.saturation
+                }
+            case .culling:
+                cull = shot.cull
+                mode = .cull
+            }
+            await library.screenshotSceneReady(scene)
+        }
         #endif
         .task {
             // Pick up exports other devices queued for photos whose raws are on this Mac.

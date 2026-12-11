@@ -9,15 +9,19 @@ phone app.
 > between alpha versions. Please don't use it as the only home of your photos. "Scenic"
 > is a working name.
 
-![The library: an album of raw photos, with ratings and a reject from culling](docs/screenshots/library.webp)
+![Scenic's Develop view on a Mac, with the same photo open in the iPhone editor](docs/screenshots/hero.webp)
 
-| Develop, with Saturation nudged from the keyboard | The command palette (⌘K) |
+| The library | Culling |
 |---|---|
-| ![Develop: the photo, the colour grading tools, and the active control's readout](docs/screenshots/develop-active.webp) | ![The command palette finding every saturation control](docs/screenshots/palette.webp) |
+| ![An album of raw photos, with ratings and a reject from culling](docs/screenshots/mac-library.webp) | ![One photo at a time, with a filmstrip of the queue and its marks](docs/screenshots/mac-culling.webp) |
+| **Develop, with Saturation nudged from the keyboard** | **The command palette (⌘K)** |
+| ![The photo, the colour grading tools, and the active control's readout](docs/screenshots/mac-develop.webp) | ![The command palette finding every saturation control](docs/screenshots/mac-palette.webp) |
 
-![Culling: one photo at a time, with a filmstrip of the queue and its marks](docs/screenshots/culling.webp)
+On iPhone: the library, the editor's dial, and culling with a thumb.
 
-<sub>Sample photos: CC0 raws from [raw.pixls.us](https://raw.pixls.us).</sub>
+![The iPhone app: an album, the Saturation dial in the editor, and culling](docs/screenshots/iphone.webp)
+
+<sub>Sample photos: CC0 raws from [raw.pixls.us](https://raw.pixls.us). The screenshots are retaken with `tools/screenshots/take.sh`.</sub>
 
 ## What it does
 

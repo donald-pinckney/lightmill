@@ -92,6 +92,9 @@ struct EditorView: View {
                 // A straightened, cropped photo, to see the overlay line up.
                 session.straighten(rotation: 3)
                 session.setCrop(CGRect(x: 0.12, y: 0.1, width: 0.7, height: 0.75))
+            } else if name == "Saturation" {
+                focused = FocusedControl(title: "Saturation", value: binding(session, ColorBalanceRGBModule.self, \.saturation.global),
+                                         range: -1...1, defaultValue: 0, format: { String(format: "%+.0f%%", $0 * 100) })
             } else if name.hasPrefix("Exposure") {
                 focused = FocusedControl(title: "Exposure", value: binding(session, ExposureModule.self, \.exposure), range: -4...4,
                                          defaultValue: 0, format: { String(format: "%+.2f EV", $0) })

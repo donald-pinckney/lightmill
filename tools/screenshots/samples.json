@@ -1,0 +1,81 @@
+{
+  "source": "https://raw.pixls.us",
+  "license": "CC0 1.0 (public domain)",
+  "photos": [
+    {
+      "name": "Panasonic DC-FZ83.RW2",
+      "url": "https://raw.pixls.us/getfile.php/9551/nice/Panasonic - DC-FZ83 - 16:9.RW2",
+      "sha256": "320900fa99261efd24cf716410e2c2d27d80231f39f68ceecac945b685c187b5"
+    },
+    {
+      "name": "Nikon D2X.NEF",
+      "url": "https://raw.pixls.us/getfile.php/9064/nice/Nikon - D2X - 12bit uncompressed (3:2).NEF",
+      "sha256": "4d4b89f85bdfef233ef9b8aa7ecfeb609874ab592cb44e777f5b36814df5883c"
+    },
+    {
+      "name": "Fujifilm X-T30 III.RAF",
+      "url": "https://raw.pixls.us/getfile.php/8769/nice/Fujifilm - X-T30 III - 14bit compressed (3:2).RAF",
+      "sha256": "49f77d6162abfa5c94d2d8b90e4e926b7386c42bcf7e84a152c9ffe1ebd584da"
+    },
+    {
+      "name": "OM System OM-5 Mark II.ORF",
+      "url": "https://raw.pixls.us/getfile.php/8552/nice/OM System - OM-5 Mark II - 16bit (4:3).ORF",
+      "sha256": "4d79adadf1f736cdbd666bc5f750ee75235b365ecb5fa8dcbc6cd7ca461343ed"
+    },
+    {
+      "name": "Fujifilm X-E5.RAF",
+      "url": "https://raw.pixls.us/getfile.php/8508/nice/Fujifilm - X-E5 - 14bit lossless compressed (3:2).RAF",
+      "sha256": "ff94e2e0d90ba29cacfacceab150a666e329945bd9e281cfced9564d06fc4070"
+    },
+    {
+      "name": "Canon EOS M200.CR3",
+      "url": "https://raw.pixls.us/getfile.php/8469/nice/Canon - EOS M200 - RAW (3:2).CR3",
+      "sha256": "9b900c04ae37ba827b7894e66907657a0b174a74855c40039a8ca0c95583f141"
+    },
+    {
+      "name": "Sony ZV-1M2.ARW",
+      "url": "https://raw.pixls.us/getfile.php/8461/nice/Sony - ZV-1M2 - 12bit (3:2).ARW",
+      "sha256": "2a45845a93ab5e428868366d6575a264818b184541b1c114ab4de980872a7184"
+    },
+    {
+      "name": "Nikon D5300.NEF",
+      "url": "https://raw.pixls.us/getfile.php/8366/nice/Nikon - D5300 - 14bit compressed (Lossy (type 2)) (3:2).NEF",
+      "sha256": "8751a0a3bc491bb5c79ed6b32f83b3923b119ae9d950b851ad26db2a0fbb3b91"
+    },
+    {
+      "name": "Canon EOS R10.CR3",
+      "url": "https://raw.pixls.us/getfile.php/8185/nice/Canon - EOS R10 - RAW (3:2).CR3",
+      "sha256": "2dc0bbdf04c93ca62c914604f644c735286037912d6fba609d0cb78d00acd097"
+    },
+    {
+      "name": "Sony DSC-RX100M7A.ARW",
+      "url": "https://raw.pixls.us/getfile.php/8096/nice/Sony - DSC-RX100M7A - 12bit (3:2).ARW",
+      "sha256": "80adbc5b1cb3342058d5998cf2eda1e6b408565169462d6d26dfe02f0c140b30"
+    },
+    {
+      "name": "Sony ZV-E10M2.ARW",
+      "url": "https://raw.pixls.us/getfile.php/8021/nice/Sony - ZV-E10M2 - 12bit (4:3).ARW",
+      "sha256": "49db06da969cf3894cf070d9171fe0ed4d0f125e16a87b5eba7eaec27cd75595"
+    },
+    {
+      "name": "Panasonic DC-G100D.RW2",
+      "url": "https://raw.pixls.us/getfile.php/7999/nice/Panasonic - DC-G100D - 4:3.RW2",
+      "sha256": "bc0a304c5f2d483747767d4a71b0f136a6104e293917ad2bad6467007f07cdab"
+    },
+    {
+      "name": "Sony ILCE-6400A.ARW",
+      "url": "https://raw.pixls.us/getfile.php/7895/nice/Sony - ILCE-6400A - 14bit (3:2).ARW",
+      "sha256": "0bd1d7f0e5666d1d0a72830e03f95fe173fd7b4c854b30f5e79585c9d86a6107"
+    },
+    {
+      "name": "Canon EOS R100.CR3",
+      "url": "https://raw.pixls.us/getfile.php/7896/nice/Canon - EOS R100 - RAW (3:2).CR3",
+      "sha256": "6d83217d58a5e6d2dabcf470430e91a16676b60531c025b81fa7453fc74b0521"
+    },
+    {
+      "name": "Sony ILCE-1M2.ARW",
+      "url": "https://raw.pixls.us/getfile.php/7832/nice/Sony - ILCE-1M2 - 14bit uncompressed (3:2).ARW",
+      "sha256": "780847d7bbe951b2271389d69f2e798aec03154799622df008914977665c9070"
+    }
+  ]
+}
