@@ -367,8 +367,11 @@ struct MacRootView: View {
                 Label("Exporting \(running)", systemImage: "arrow.down.circle").labelStyle(.titleAndIcon)
             }
             if mode == .cull {
-                Button("Done Culling") { endCull() }
+                // Esc, as the window's shortcut: it ended culling only while the cull view
+                // had the keyboard, which it didn't always (#4). At 100 % it leaves 100 %.
+                Button("Done Culling") { if cull?.zoomed == true { cull?.zoomed = false } else { endCull() } }
                     .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.cancelAction)
                     .help("Back to the library (Esc)")
             } else {
                 Button { startCull() } label: { Label("Cull", systemImage: "rectangle.stack.badge.play") }

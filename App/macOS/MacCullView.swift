@@ -9,7 +9,8 @@ import SwiftUI
 /// Done is in the window's toolbar and Undo in the Edit menu, like any Mac app.
 ///
 /// Keys: → keep, ← or X reject, ↑ or space skip, 1–5 stars, Z or a click to check focus
-/// at 100 % (drag to look around), Esc done, ⌘Z undo. Click a photo in the filmstrip to
+/// at 100 % (drag to look around), Esc done (the toolbar's Done Culling, so it works
+/// wherever the keyboard is; at 100 % it goes back to the fitted view first), ⌘Z undo. Click a photo in the filmstrip to
 /// go back to it.
 struct MacCullView: View {
     @Environment(Library.self) private var library
@@ -19,7 +20,10 @@ struct MacCullView: View {
     @State private var images: [String: CGImage] = [:]
     /// Full-size renders for checking focus, of the current photo only.
     @State private var fullSize: [String: CGImage] = [:]
-    @State private var zoomed = false
+    private var zoomed: Bool {
+        get { model.zoomed }
+        nonmutating set { model.zoomed = newValue }
+    }
     @State private var zoomAnchor: UnitPoint = .center
     @State private var pan: CGSize = .zero
     @State private var panStart: CGSize = .zero
@@ -63,10 +67,6 @@ struct MacCullView: View {
         .onKeyPress(.space) { decide(.skip); return .handled }
         .onKeyPress("x") { decide(.reject); return .handled }
         .onKeyPress("z") { toggleZoom(at: .center); return .handled }
-        .onKeyPress(.escape) {
-            if zoomed { toggleZoom(at: .center) } else { done() }
-            return .handled
-        }
         .onKeyPress(characters: .decimalDigits) { press in
             guard let n = press.characters.first?.wholeNumberValue, (1...5).contains(n) else { return .ignored }
             decide(.rate(n))

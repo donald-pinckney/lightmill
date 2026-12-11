@@ -16,6 +16,9 @@ final class CullModel {
     /// Goes up with every decision, for haptics.
     private(set) var decisions = 0
     var error: String?
+    /// The Mac's 100 % view of the current photo. Here, not in the view, so the window's
+    /// Esc (Done Culling) can leave 100 % first.
+    var zoomed = false
 
     init(session: CullSession) {
         self.session = session
