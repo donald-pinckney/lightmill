@@ -56,3 +56,8 @@
   the feature: `site/build.py pending` there lists these lines since the last release.
 - CI checks both lines (or a changelog entry) on pull requests that touch `App/` or
   `LightmillCore/Sources/`.
+- **Every bug goes on GitHub as soon as it's noticed**, by you or the maintainer, even if
+  it's off topic or you mean to fix it straight away: `gh-bot issue create --label bug`.
+  Say what was done, what happened, what should have happened, where (app, device, build)
+  and the date. Not only in chat, a TODO or the status page. A pull request that fixes
+  one says `Fixes #N` in its description, so merging it closes the issue.
