@@ -57,27 +57,32 @@ struct MacLibraryGrid<MenuContent: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollViewReader { scroller in
-                ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: thumbSize, maximum: thumbSize * 1.5), spacing: 6)],
-                              spacing: 6, pinnedViews: [.sectionHeaders]) {
-                        ForEach(sections) { section in
-                            Section {
-                                ForEach(section.photos) { cell($0) }
-                            } header: {
-                                if let title = section.title {
-                                    Text(title).font(.headline)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .padding(.horizontal, 4).padding(.vertical, 4)
-                                        .background(.background)
+                GeometryReader { viewport in
+                    ScrollView {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: thumbSize, maximum: thumbSize * 1.5), spacing: 6)],
+                                  spacing: 6, pinnedViews: [.sectionHeaders]) {
+                            ForEach(sections) { section in
+                                Section {
+                                    ForEach(section.photos) { cell($0) }
+                                } header: {
+                                    if let title = section.title {
+                                        Text(title).font(.headline)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .padding(.horizontal, 4).padding(.vertical, 4)
+                                            .background(.background)
+                                    }
                                 }
                             }
                         }
+                        .padding(8)
+                        // At least as tall as the window, so the space below the last row
+                        // counts too.
+                        .frame(minHeight: viewport.size.height, alignment: .top)
+                        // A click between or below the photos selects none. Each photo's own
+                        // click wins over this one.
+                        .contentShape(Rectangle())
+                        .onTapGesture { selection = []; focused = true }
                     }
-                    .padding(8)
-                    // A click between photos selects none. Each photo's own click wins
-                    // over this one.
-                    .contentShape(Rectangle())
-                    .onTapGesture { selection = []; focused = true }
                 }
                 .onChange(of: focus) { _, id in if let id { withAnimation { scroller.scrollTo(id) } } }
                 // Back from Develop (or another view): where the last photo looked at is,
@@ -111,7 +116,7 @@ struct MacLibraryGrid<MenuContent: View>: View {
     }
 
     func cell(_ photo: PhotoSummary) -> some View {
-        Thumbnail(photo: photo, selected: selection.contains(photo.id), applied: applyHits?.contains(photo.id) == true ? applyMark : nil)
+        GridThumbnail(photo: photo, selection: $selection, applied: applyHits?.contains(photo.id) == true ? applyMark : nil)
             .accessibilityIdentifier("photoCell")
             .id(photo.id)
             // One gesture for single and double clicks: a separate double-tap gesture made
@@ -188,5 +193,18 @@ struct MacLibraryGrid<MenuContent: View>: View {
         .font(.callout)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
+    }
+}
+
+/// A grid cell that reads the selection itself, so it redraws whenever the selection
+/// changes. Handed `selected` by the grid, cells the lazy grid kept across a change of
+/// album kept their old outline after the selection was cleared (#9).
+private struct GridThumbnail: View {
+    let photo: PhotoSummary
+    @Binding var selection: Set<String>
+    var applied: ApplyMark?
+
+    var body: some View {
+        Thumbnail(photo: photo, selected: selection.contains(photo.id), applied: applied)
     }
 }
