@@ -191,38 +191,39 @@ struct MacRootView: View {
         // UI tests and looks at a screen: open Develop on the first photo at launch
         // ("-ScenicOpenEditor Tone" picks the inspector page too).
         .onChange(of: results.count) { _, n in
-            guard n > 0, mode == .library, focus == nil, let tab = LocalData.debugEditorTab else { return }
+            guard n > 0, mode == .library, focus == nil, !DebugLaunch.arranges, let tab = LocalData.debugEditorTab else { return }
             focus = results.first?.id
             selection = focus.map { [$0] } ?? []
             inspector.page = .from(tab)
             mode = .develop
         }
-        // The README's screenshots (ScreenshotScene, tools/screenshots/take.sh).
+        // Launch arguments that arrange the library and open a screen (DebugLaunch).
         .task {
-            guard let scene = ScreenshotScene.current, let shot = await library.prepareScreenshotLibrary() else { return }
-            scope = .album(shot.albumID)
-            // After the change of scope has cleared the selection and mode.
-            try? await Task.sleep(for: .milliseconds(500))
-            switch scene {
-            case .library:
-                focus = shot.developed
-                selection = [shot.developed]
-            case .develop, .palette:
-                focus = shot.developed
-                selection = [shot.developed]
-                inspector.page = .group(.grade)
-                mode = .develop
-                if scene == .palette {
-                    inspector.commandText = "sat"
-                    inspector.commandBarOpen = true
-                } else {
-                    inspector.active = ScreenshotScene.saturation
-                }
-            case .culling:
-                cull = shot.cull
-                mode = .cull
+            guard let arranged = await library.arrangeForDebugLaunch() else { return }
+            if let album = arranged.albumID {
+                scope = .album(album)
+                // After the change of scope has cleared the selection and mode.
+                try? await Task.sleep(for: .milliseconds(500))
             }
-            await library.screenshotSceneReady(scene)
+            if let id = arranged.open {
+                focus = id
+                selection = [id]
+            }
+            if let model = arranged.cull {
+                cull = model
+                mode = .cull
+            } else if let tab = LocalData.debugEditorTab, let id = arranged.open ?? arranged.photoIDs.first {
+                focus = id
+                selection = [id]
+                inspector.page = .from(tab)
+                mode = .develop
+                inspector.active = DebugLaunch.focusControl?.id
+            }
+            if let text = DebugLaunch.command {
+                inspector.commandText = text
+                inspector.commandBarOpen = true
+            }
+            await library.debugLaunchApplied()
         }
         #endif
         .task {

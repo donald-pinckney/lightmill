@@ -115,21 +115,20 @@ struct PhoneRoot: View {
             }
             #if DEBUG
             .task(id: library.photos.count) {
-                guard ScreenshotScene.current == nil, LocalData.debugEditorTab != nil, libraryPath.isEmpty,
+                guard !DebugLaunch.arranges, LocalData.debugEditorTab != nil, libraryPath.isEmpty,
                       let first = library.photos.first else { return }
                 libraryPath.append(PhotoRoute(id: first.id, neighbours: library.photos.map(\.id)))
             }
-            // The README's screenshots (ScreenshotScene, tools/screenshots/take.sh): the
-            // album, then the editor or culling over it. The editor's tool and dial come
-            // from -ScenicOpenEditor and -ScenicFocus.
+            // Launch arguments that arrange the library and open a screen (DebugLaunch):
+            // the album, then the editor on a photo, or culling over the album (ScopeView).
             .task {
-                guard let scene = ScreenshotScene.current, let shot = await library.prepareScreenshotLibrary() else { return }
-                libraryPath.append(LibraryScope.album(shot.albumID))
-                if scene == .develop {
+                guard let arranged = await library.arrangeForDebugLaunch() else { return }
+                if let album = arranged.albumID { libraryPath.append(LibraryScope.album(album)) }
+                if arranged.cull == nil, LocalData.debugEditorTab != nil, let id = arranged.open ?? arranged.photoIDs.first {
                     try? await Task.sleep(for: .milliseconds(800))
-                    libraryPath.append(PhotoRoute(id: shot.developed, neighbours: shot.photoIDs))
+                    libraryPath.append(PhotoRoute(id: id, neighbours: arranged.photoIDs))
                 }
-                await library.screenshotSceneReady(scene)
+                await library.debugLaunchApplied()
             }
             #endif
             .tabItem { Label("Library", systemImage: "photo.on.rectangle") }
@@ -320,10 +319,10 @@ struct ScopeView: View {
             .fullScreenCover(item: $cull) { model in CullView(model: model, title: scope.title(library)) }
             #if DEBUG
             .task {
-                // The culling screenshot: the album's culling, three decisions in.
-                guard ScreenshotScene.current == .culling, case .album = scope, cull == nil else { return }
+                // -ScenicCull: culling over the album, its decisions made (DebugLaunch).
+                guard case .album(let id) = scope, cull == nil else { return }
                 try? await Task.sleep(for: .milliseconds(800))
-                cull = ScreenshotScene.prepared?.cull
+                if let arranged = DebugLaunch.arranged, arranged.albumID == id { cull = arranged.cull }
             }
             #endif
             .fullScreenCover(item: $compare) { request in CompareView(request: request) }
