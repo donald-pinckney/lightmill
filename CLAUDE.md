@@ -19,7 +19,10 @@
   After changing `Shaders/Kernels.slang`, run `Shaders/build.sh` and commit the outputs.
 - **Vendored LibRaw is never edited** (`LightmillCore/Sources/CLibRaw/LibRaw`). It's used under
   CDDL, which requires publishing changes to its files; adapt behaviour in
-  `CLibRaw/shim` instead.
+  `CLibRaw/shim` instead. It's upgraded only to releases, and each upgrade runs
+  `tools/cameras/check.py` to see what changed for the cameras on our list
+  (`tools/cameras/cameras.json`, shown in `docs/cameras.md`). A camera checked for the
+  first time joins the list.
 - **darktable's code is for file formats only.** Struct layouts, schema and XMP keys may be
   read from it; algorithms come from published sources. Never translate its code.
 - **Honest status.** `../lightmill-cloud/docs/status.md` ("What's been verified, and what

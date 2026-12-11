@@ -8,5 +8,9 @@ Left out: `src/Makefile` and the three `*_ph.cpp` files LibRaw's own build doesn
 RawSpeed, DNG SDK, JPEG and GoPro integrations (off by default). zlib support is on
 (`USE_ZLIB`), for deflate-compressed DNGs.
 
-To update: replace these directories with a newer release's and rebuild. Don't edit the
-files here: changes to CDDL-covered files must be published as source.
+To update: only to a release, never a snapshot of LibRaw's master branch. Replace these
+directories with the release's, rebuild, and run `tools/cameras/check.py`: it renders
+every camera on Lightmill's list (`tools/cameras/cameras.json`) and reports what the new
+LibRaw changed (crops, white balance, colour). Look at each change, update the cameras'
+status, then record the new baseline with `--update`. Don't edit the files here: changes
+to CDDL-covered files must be published as source.
