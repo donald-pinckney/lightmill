@@ -75,7 +75,9 @@ struct LightmillCommands: Commands {
         CommandGroup(after: .saveItem) {
             Button("Sync Now") { actions?.syncNow() }.keyboardShortcut("s", modifiers: [.command, .option])
         }
-        CommandMenu("View") {
+        // In the system's View menu, above its toolbar and sidebar items: a second
+        // CommandMenu("View") would add another View menu beside it.
+        CommandGroup(before: .toolbar) {
             Button("Library") { actions?.showLibrary() }.keyboardShortcut("g", modifiers: [])
             Button("Develop") { actions?.showDevelop() }.keyboardShortcut("d", modifiers: [])
             Divider()
@@ -94,6 +96,7 @@ struct LightmillCommands: Commands {
                     .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
                     .disabled(actions?.showInspectorPage == nil)
             }
+            Divider()
         }
         CommandMenu("Photo") {
             Button("Add to Album…") { actions?.addToAlbum() }

@@ -11,6 +11,7 @@ and the GitHub release notes are made from this file (`tools/changelog.py`).
 - Renamed to Lightmill.
 - New app icon.
 - The Mac status bar no longer repeats the camera's make ("Canon Canon EOS R100").
+- The Mac menu bar has one View menu, not two.
 
 ## 0.1.0-alpha.1 (2026-12-10)
 
