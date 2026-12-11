@@ -118,7 +118,7 @@ struct LightPanel: View {
     var body: some View {
         ModuleSection(type: ExposureModule.self, session: session, subtitle: "Brightness of the scene, in stops") {
             LightmillSlider(title: "Exposure", value: binding(session, ExposureModule.self, \.exposure), range: -4...4,
-                         format: { String(format: "%+.2f EV", $0) })
+                         defaultValue: session.startValue(ExposureModule.self, \.exposure), format: { String(format: "%+.2f EV", $0) })
             LightmillSlider(title: "Black level", value: binding(session, ExposureModule.self, \.black), range: -0.05...0.05,
                          format: { String(format: "%+.3f", $0) })
             Toggle("Undo camera exposure compensation", isOn: binding(session, ExposureModule.self, \.compensateExposureBias))
@@ -126,11 +126,11 @@ struct LightPanel: View {
         }
         ModuleSection(type: SigmoidModule.self, session: session, subtitle: "Fits the scene's range to the screen") {
             LightmillSlider(title: "Contrast", value: binding(session, SigmoidModule.self, \.contrast), range: 0.5...3,
-                         defaultValue: 1.5, format: { String(format: "%.2f", $0) })
+                         defaultValue: session.startValue(SigmoidModule.self, \.contrast), format: { String(format: "%.2f", $0) })
             LightmillSlider(title: "Skew", value: binding(session, SigmoidModule.self, \.skew), range: -1...1,
-                         format: { $0 < -0.05 ? "more highlight contrast" : $0 > 0.05 ? "more shadow contrast" : "balanced" })
+                         defaultValue: session.startValue(SigmoidModule.self, \.skew), format: { $0 < -0.05 ? "more highlight contrast" : $0 > 0.05 ? "more shadow contrast" : "balanced" })
             LightmillSlider(title: "Keep hue", value: binding(session, SigmoidModule.self, \.huePreservation), range: 0...100,
-                         defaultValue: 100, format: { String(format: "%.0f%%", $0) })
+                         defaultValue: session.startValue(SigmoidModule.self, \.huePreservation), format: { String(format: "%.0f%%", $0) })
         }
     }
 }

@@ -413,6 +413,16 @@ final class EditSession {
 
     func value(_ control: EditControl) -> Float { control.value(in: history) }
 
+    /// Where a control started on this photo: what its slider shows change from, and what
+    /// a double-click puts back. On a raw that's Lightmill's develop (+0.7 EV, Tone
+    /// Mapping's smooth look), not each control's own default.
+    func startValue(_ control: EditControl) -> Float { control.value(in: start) }
+
+    /// The same for one field of a module's settings.
+    func startValue<M: EditModule, V>(_ type: M.Type, _ keyPath: KeyPath<M, V>) -> V {
+        (start.settings(type) ?? M())[keyPath: keyPath]
+    }
+
     /// Sets one control, as a slider does (a drag's changes merge into one undo step).
     func set(_ control: EditControl, _ value: Float) {
         var h = history

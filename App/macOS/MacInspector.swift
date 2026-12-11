@@ -89,10 +89,11 @@ struct MacSlider: View {
     var body: some View {
         let v = value
         let active = state.active == control.id
-        let changed = abs(v - control.defaultValue) > 1e-6
+        let origin = session.startValue(control)
+        let changed = abs(v - origin) > 1e-6
         GeometryReader { geo in
             let w = geo.size.width
-            let a = position(control.defaultValue) * w, b = position(v) * w
+            let a = position(origin) * w, b = position(v) * w
             ZStack(alignment: .leading) {
                 RoundedRectangle(cornerRadius: 5).fill(active ? Theme.accent.opacity(0.12) : Theme.raised)
                 Rectangle().fill(Theme.accent.opacity(changed ? 0.32 : 0.18))
@@ -137,7 +138,7 @@ struct MacSlider: View {
                 // One gesture, reading the click count, so a single click isn't held back
                 // waiting to see if it's a double one.
                 if NSApp.currentEvent?.clickCount ?? 1 >= 2 {
-                    session.set(control, control.defaultValue)
+                    session.set(control, session.startValue(control))
                 } else {
                     state.active = control.id
                 }

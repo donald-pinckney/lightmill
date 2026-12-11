@@ -104,7 +104,7 @@ struct EditorView: View {
                 // Any control, by its title or id ("Saturation", "colorbalancergb.saturation").
                 focused = FocusedControl(title: control.title,
                                          value: Binding(get: { session.value(control) }, set: { session.set(control, $0) }),
-                                         range: control.range, defaultValue: control.defaultValue, format: control.format)
+                                         range: control.range, defaultValue: session.startValue(control), format: control.format)
             }
         }
         #endif
