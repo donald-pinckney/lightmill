@@ -28,6 +28,19 @@ public struct PhotoInfo: Equatable, Sendable {
     /// agrees on it without talking to each other.
     public var id: String { key.description }
 
+    /// The camera's name to show: "Canon EOS R100", not "Canon Canon EOS R100". Many
+    /// cameras repeat the make in the model, sometimes spelled differently ("NIKON
+    /// CORPORATION", "NIKON Z fc"; "OM Digital Solutions", "OM-1"), so the model stands
+    /// alone when it starts with the make's first word.
+    public var camera: String? { Self.camera(maker: maker, model: model) }
+
+    public static func camera(maker: String?, model: String?) -> String? {
+        let maker = maker?.trimmingCharacters(in: .whitespaces), model = model?.trimmingCharacters(in: .whitespaces)
+        guard let model, !model.isEmpty else { return maker?.isEmpty == false ? maker : nil }
+        guard let maker, !maker.isEmpty, let first = maker.split(separator: " ").first else { return model }
+        return model.lowercased().hasPrefix(first.lowercased()) ? model : maker + " " + model
+    }
+
     /// Whether the file is a camera raw (by its extension), so its develop starts from
     /// the scene-referred defaults rather than from the photo as it is.
     public var isRaw: Bool { Self.isRaw(filename: filename) }

@@ -22,7 +22,7 @@ struct PhotoInfoView: View {
             Section("Photo") {
                 row("File", info?.filename)
                 row("Taken", info?.captureTime.map { $0.formatted(date: .abbreviated, time: .shortened) })
-                row("Camera", Self.camera(maker: info?.maker, model: info?.model))
+                row("Camera", info?.camera)
                 row("Lens", info?.lens)
                 if let w = info?.width, let h = info?.height, w > 0 {
                     row("Size", "\(w) × \(h) · \(String(format: "%.0f", Double(w * h) / 1e6)) MP")
@@ -60,13 +60,6 @@ struct PhotoInfoView: View {
             for f in Self.editable { fields[f.key] = (try? library.store.metadata(f.key, for: photoID)) ?? "" }
             loaded = true
         }
-    }
-
-    /// "Canon EOS R50", not "Canon Canon EOS R50": many cameras repeat the make in the model.
-    static func camera(maker: String?, model: String?) -> String? {
-        guard let model, !model.isEmpty else { return maker }
-        guard let maker, !maker.isEmpty, !model.lowercased().hasPrefix(maker.lowercased().split(separator: " ").first.map(String.init) ?? maker.lowercased()) else { return model }
-        return maker + " " + model
     }
 
     func row(_ title: String, _ value: String?) -> some View {

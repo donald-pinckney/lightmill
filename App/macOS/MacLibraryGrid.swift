@@ -168,7 +168,7 @@ struct MacLibraryGrid<MenuContent: View>: View {
         HStack(spacing: 12) {
             if let id = focus, let p = photos.first(where: { $0.id == id }) {
                 Text(p.info.filename).bold()
-                if let model = p.info.model { Text([p.info.maker, model].compactMap { $0 }.joined(separator: " ")) }
+                if let camera = p.info.camera { Text(camera) }
                 if let lens = p.info.lens { Text(lens) }
                 if let date = p.info.captureTime {
                     Text(date, format: captureDateTimeStyle)
