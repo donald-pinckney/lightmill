@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Compare Scenic's renders of darktable edits with darktable's own.
+"""Compare Lightmill's renders of darktable edits with darktable's own.
 
 For each raw (with its darktable XMP sidecar next to it), renders the edit with
-darktable-cli and with `scenic-cli develop`, both fitted to the same size, then
+darktable-cli and with `lightmill-cli develop`, both fitted to the same size, then
 measures how they differ in CIELAB (also 4× smaller, so grain from different
 demosaicing doesn't count as a difference) and writes a side-by-side for looking at.
 
@@ -10,10 +10,10 @@ Nothing is written next to the originals: each raw and sidecar is copied into th
 work folder first, and darktable-cli runs with its own throwaway config directory and
 an in-memory library, so it never touches the user's darktable setup.
 
-    tools/compare_darktable.py LIST WORKDIR [--max 1600] [--scenic PATH] [--darktable-cli PATH] [--scenic-arg ARG]…
+    tools/compare_darktable.py LIST WORKDIR [--max 1600] [--lightmill PATH] [--darktable-cli PATH] [--lightmill-arg ARG]…
 
 LIST has one raw path per line. Needs Pillow and NumPy. Results: WORKDIR/report.txt,
-WORKDIR/report.json, and WORKDIR/<n>-<name>/compare.jpg (darktable | Scenic | ΔE map).
+WORKDIR/report.json, and WORKDIR/<n>-<name>/compare.jpg (darktable | Lightmill | ΔE map).
 """
 import argparse, json, os, shutil, subprocess, sys
 import numpy as np
@@ -71,9 +71,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("list"); ap.add_argument("workdir")
     ap.add_argument("--max", type=int, default=1600)
-    ap.add_argument("--scenic", default=os.path.join(os.path.dirname(__file__), "../ScenicCore/.build/release/scenic-cli"))
+    ap.add_argument("--lightmill", default=os.path.join(os.path.dirname(__file__), "../LightmillCore/.build/release/lightmill-cli"))
     ap.add_argument("--darktable-cli", default="/Applications/darktable.app/Contents/MacOS/darktable-cli")
-    ap.add_argument("--scenic-arg", action="append", default=[], help="passed on to scenic-cli develop (repeatable)")
+    ap.add_argument("--lightmill-arg", action="append", default=[], help="passed on to lightmill-cli develop (repeatable)")
     a = ap.parse_args()
     os.makedirs(a.workdir, exist_ok=True)
     config = os.path.join(a.workdir, "darktable-config")
@@ -89,17 +89,17 @@ def main():
         src, xmp = os.path.join(d, name), os.path.join(d, name + ".xmp")
         if not os.path.exists(src): shutil.copy2(raw, src)
         shutil.copy2(raw + ".xmp", xmp)
-        dt_out, sc_out = os.path.join(d, "darktable.png"), os.path.join(d, "scenic.png")
+        dt_out, sc_out = os.path.join(d, "darktable.png"), os.path.join(d, "lightmill.png")
         for f in (dt_out, sc_out):
             if os.path.exists(f): os.remove(f)
         run([a.darktable_cli, src, xmp, dt_out, "--width", str(a.max), "--height", str(a.max), "--hq", "true",
              "--apply-custom-presets", "false", "--core", "--configdir", config, "--library", ":memory:",
              "--conf", "plugins/imageio/format/png/bpp=8"], log)
-        run([a.scenic, "develop", src, sc_out, "--xmp", xmp, "--max", str(a.max)] + a.scenic_arg, log)
+        run([a.lightmill, "develop", src, sc_out, "--xmp", xmp, "--max", str(a.max)] + a.lightmill_arg, log)
         if not (os.path.exists(dt_out) and os.path.exists(sc_out)):
             results.append({"image": name, "error": f"a render failed; see {log}"}); continue
         dt, sc = Image.open(dt_out).convert("RGB"), Image.open(sc_out).convert("RGB")
-        entry = {"image": name, "darktable_size": dt.size, "scenic_size": sc.size}
+        entry = {"image": name, "darktable_size": dt.size, "lightmill_size": sc.size}
         if abs(dt.size[0] - sc.size[0]) > 2 or abs(dt.size[1] - sc.size[1]) > 2:
             entry["error"] = "sizes differ"; results.append(entry); continue
         w, h = min(dt.size[0], sc.size[0]), min(dt.size[1], sc.size[1])
@@ -127,8 +127,8 @@ def main():
             "bright_fraction": round(float(bright.mean()), 4),
         })
         notes = [l.strip()[6:] for l in open(log) if l.strip().startswith("note: ")]
-        entry["scenic_notes"] = notes
-        # darktable | Scenic | ΔE (0 black … 10+ white)
+        entry["lightmill_notes"] = notes
+        # darktable | Lightmill | ΔE (0 black … 10+ white)
         heat = Image.fromarray(np.clip(de * 25.5, 0, 255).astype(np.uint8)).convert("RGB")
         gap = 12
         canvas = Image.new("RGB", (3 * w + 2 * gap, h + 44), (30, 30, 30))

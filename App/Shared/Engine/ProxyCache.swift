@@ -1,10 +1,10 @@
 import Foundation
-import ScenicApple
-import ScenicCore
+import LightmillApple
+import LightmillCore
 
 /// Proxies on this device: the encoded `.scpx` files, by photo id. Lives in Caches, so the
 /// system may clear it; everything in it can be made again (from the original) or
-/// downloaded again (from Scenic's storage).
+/// downloaded again (from Lightmill's storage).
 final class ProxyCache: @unchecked Sendable {
     let folder: URL
 

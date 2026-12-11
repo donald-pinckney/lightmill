@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import ScenicCore
+import LightmillCore
 
 /// Runs export jobs queued on other devices for photos whose original is on this one.
 /// The results go to the export folder chosen in Settings (or the app's Exports folder).

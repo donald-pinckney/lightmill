@@ -1,4 +1,4 @@
-import ScenicCore
+import LightmillCore
 import SwiftUI
 import UIKit
 
@@ -277,7 +277,7 @@ struct EditorView: View {
         exporting = true
         Task {
             defer { exporting = false }
-            // The original from this device, or downloaded from Scenic's storage (paid plan).
+            // The original from this device, or downloaded from Lightmill's storage (paid plan).
             guard let original = await library.fetchOriginal(for: session.photoID) else {
                 guard library.cloud.isAvailable else {
                     queuedMessage = "The original isn't on this device: \(library.originalDescription(for: session.photoID))."

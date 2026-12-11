@@ -1,5 +1,5 @@
 import CoreGraphics
-import ScenicCore
+import LightmillCore
 
 /// A crop's aspect ratio choice. Stored in darktable's crop settings (its ratio fields:
 /// −1/−1 free, 0/0 the photo's own, otherwise width/height), so darktable's crop tool

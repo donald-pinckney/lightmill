@@ -73,17 +73,17 @@ You need a Mac with Xcode 26 or later, and [XcodeGen](https://github.com/yonasko
 ```sh
 brew install xcodegen
 xcodegen
-open Scenic.xcodeproj
+open Lightmill.xcodeproj
 ```
 
 Choose your team under Signing & Capabilities, or put
 `DEVELOPMENT_TEAM = <your team id>` in `Config/Signing.local.xcconfig` (not committed).
-The schemes are **ScenicMac** and **Scenic** (iPhone and iPad).
+The schemes are **LightmillMac** and **Lightmill** (iPhone and iPad).
 
 The engine is a Swift package that also builds and tests on Linux:
 
 ```sh
-cd ScenicCore
+cd LightmillCore
 swift test
 ```
 
@@ -91,20 +91,20 @@ On Linux the engine needs `libsqlite3-dev`, `zlib1g-dev` and `libbz2-dev` (and
 `libvulkan-dev` and `mesa-vulkan-drivers` for the GPU tests). From a Mac,
 `tools/linux/test.sh` runs the tests in Docker.
 
-The GPU kernels are written once, in Slang (`ScenicCore/Shaders/Kernels.slang`). Their
-compiled outputs are committed; `ScenicCore/Shaders/build.sh` rebuilds them with
+The GPU kernels are written once, in Slang (`LightmillCore/Shaders/Kernels.slang`). Their
+compiled outputs are committed; `LightmillCore/Shaders/build.sh` rebuilds them with
 [`slangc`](https://github.com/shader-slang/slang/releases).
 
 ## Layout
 
-- `ScenicCore/`: the engine, a Swift package that builds and tests on Linux and Apple
+- `LightmillCore/`: the engine, a Swift package that builds and tests on Linux and Apple
   platforms:
   - image processing, the modules and the pipeline;
   - darktable interop;
   - the library store and its sync model;
   - GPU rendering on Metal and Vulkan;
   - raw decoding with LibRaw;
-  - `scenic-cli`, a command-line renderer and library inspector.
+  - `lightmill-cli`, a command-line renderer and library inspector.
 - `App/`: the apps, in SwiftUI (`Shared/`, `iOS/`, `macOS/`).
 - `tools/`: test, release and comparison scripts.
 

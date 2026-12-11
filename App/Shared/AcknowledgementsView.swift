@@ -1,7 +1,7 @@
-import ScenicCore
+import LightmillCore
 import SwiftUI
 
-/// Credits for the work Scenic builds on, and the terms it's used under.
+/// Credits for the work Lightmill builds on, and the terms it's used under.
 struct AcknowledgementsView: View {
     @Environment(\.dismiss) private var dismiss
 

@@ -11,7 +11,7 @@ import AppKit
 /// - the value turns accent when it differs from the default;
 /// - in the editor, tap the name to bring the dial forward on its own;
 /// - on Mac, scroll over it to nudge (⌥ for fine).
-struct ScenicSlider: View {
+struct LightmillSlider: View {
     let title: String
     @Binding var value: Float
     let range: ClosedRange<Float>

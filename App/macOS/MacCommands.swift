@@ -1,10 +1,10 @@
 import AppKit
-import ScenicCore
+import LightmillCore
 import SwiftUI
 
 /// The menu bar. Everything has a menu item and a shortcut, as Mac users expect.
-struct ScenicCommands: Commands {
-    @FocusedValue(\.scenicActions) private var actions
+struct LightmillCommands: Commands {
+    @FocusedValue(\.lightmillActions) private var actions
 
     var inLibrary: Bool { actions?.mode == .library }
 

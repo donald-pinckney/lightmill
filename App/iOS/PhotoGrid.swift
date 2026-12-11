@@ -1,4 +1,4 @@
-import ScenicCore
+import LightmillCore
 import SwiftUI
 import UIKit
 
@@ -232,7 +232,7 @@ final class PhotoGridCoordinator: NSObject, UICollectionViewDelegate, UICollecti
         let photos = grid.photos.filter { seen.insert($0.id).inserted }
         guard grid.grouped else { return [Section(id: "all", title: nil, ids: photos.map(\.id))] }
         let grouping = PhotoGrid.levels[layoutState.zoom].grouping
-        return DateGrouping.group(photos, by: grouping, calendar: ScenicStore.captureCalendar).map { g in
+        return DateGrouping.group(photos, by: grouping, calendar: LightmillStore.captureCalendar).map { g in
             Section(id: g.start.map { "\(grouping)-\($0.timeIntervalSince1970)" } ?? "undated",
                     title: g.start.map { Self.title($0, grouping) } ?? "No date",
                     ids: g.photoIDs)
@@ -245,7 +245,7 @@ final class PhotoGridCoordinator: NSObject, UICollectionViewDelegate, UICollecti
         case .month: .dateTime.year().month(.wide)
         case .day: .dateTime.weekday(.abbreviated).day().month(.abbreviated).year()
         }
-        style.timeZone = ScenicStore.captureCalendar.timeZone
+        style.timeZone = LightmillStore.captureCalendar.timeZone
         return date.formatted(style)
     }
 
@@ -749,7 +749,7 @@ final class DateHeader: UICollectionReusableView {
 
     func show(title text: String, large: Bool) {
         title.text = text
-        // Serif, like Scenic's other titles; bigger when grouped by month or year.
+        // Serif, like Lightmill's other titles; bigger when grouped by month or year.
         let size: CGFloat = large ? 22 : 17
         let base = UIFont.systemFont(ofSize: size, weight: .semibold)
         let font = base.fontDescriptor.withDesign(.serif).map { UIFont(descriptor: $0, size: size) } ?? base

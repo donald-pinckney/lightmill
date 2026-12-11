@@ -1,5 +1,5 @@
 import AppKit
-import ScenicCore
+import LightmillCore
 import SwiftUI
 
 /// Develop: the photo, the inspector beside it (a rail of tool groups, Find, and an Edited
@@ -272,7 +272,7 @@ struct MacDevelopView: View {
         exporting = true
         Task {
             defer { exporting = false }
-            // The original from this Mac, or downloaded from Scenic's storage (paid plan).
+            // The original from this Mac, or downloaded from Lightmill's storage (paid plan).
             guard let original = await library.fetchOriginal(for: session.photoID) else {
                 guard library.cloud.isAvailable else {
                     session.error = "The original isn't here: \(library.originalDescription(for: session.photoID))."

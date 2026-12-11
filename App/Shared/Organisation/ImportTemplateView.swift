@@ -1,4 +1,4 @@
-import ScenicCore
+import LightmillCore
 import SwiftUI
 
 /// The metadata every newly imported photo gets: creator, copyright and keywords. Synced,

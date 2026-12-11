@@ -1,8 +1,8 @@
 import CoreGraphics
 import Foundation
 import Observation
-import ScenicApple
-import ScenicCore
+import LightmillApple
+import LightmillCore
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -443,7 +443,7 @@ final class EditSession {
     func undo() { guard canUndo else { return }; history.end -= 1; changed() }
     func redo() { guard canRedo else { return }; history.end += 1; changed() }
 
-    /// Back to where this photo's develop started: Scenic's develop for a raw, the photo
+    /// Back to where this photo's develop started: Lightmill's develop for a raw, the photo
     /// as it is for a JPEG or HEIC.
     func resetAll() {
         history = library.defaultEdit(for: photoID)

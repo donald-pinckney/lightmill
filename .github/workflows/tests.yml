@@ -27,7 +27,7 @@ jobs:
           apt-get install -y -qq --no-install-recommends \
             libsqlite3-dev zlib1g-dev libbz2-dev libvulkan-dev mesa-vulkan-drivers
       - name: Test
-        working-directory: ScenicCore
+        working-directory: LightmillCore
         run: swift test
 
   macos:
@@ -39,5 +39,5 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Test
-        working-directory: ScenicCore
+        working-directory: LightmillCore
         run: swift test

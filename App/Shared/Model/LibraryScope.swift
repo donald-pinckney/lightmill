@@ -1,5 +1,5 @@
 import Foundation
-import ScenicCore
+import LightmillCore
 
 /// What a library view shows: a sidebar item. Each is a `PhotoQuery`; the search field's
 /// tokens narrow it further.

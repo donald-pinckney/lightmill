@@ -1,5 +1,5 @@
 import Foundation
-import ScenicCore
+import LightmillCore
 import SwiftUI
 
 /// A short message after an organising action, offering Undo.
@@ -88,7 +88,7 @@ extension Library {
         organise("Couldn't put back", "Put back \(plural(ids.count, "photo"))") { try store.restore(ids) }
     }
 
-    /// Removes photos from Scenic now, on every device. Not undoable; files aren't touched.
+    /// Removes photos from Lightmill now, on every device. Not undoable; files aren't touched.
     func deleteNow(_ ids: [String]) {
         attempt("Couldn't delete") {
             deleteOwnedOriginals(ids)   // while the store still knows where they are
@@ -327,7 +327,7 @@ extension Library {
         if case .album(let id) = tool { targetAlbumID = id }
     }
 
-    /// Toggles a tool on photos (see `ScenicStore.toggle`). No toast: the photos show it.
+    /// Toggles a tool on photos (see `LightmillStore.toggle`). No toast: the photos show it.
     func apply(_ tool: ApplyTool, to ids: [String]) {
         attempt("Couldn't apply \(title(of: tool))") { try store.toggle(tool, on: ids) }
         if case .keyword(let id) = tool { noteKeywordUsed(id) }
@@ -373,10 +373,10 @@ extension Library {
     }
 }
 
-/// Photos dragged inside Scenic: a list of ids in a plain string, so no custom type has
+/// Photos dragged inside Lightmill: a list of ids in a plain string, so no custom type has
 /// to be declared.
 enum PhotoDrag {
-    static let prefix = "scenic-photos:"
+    static let prefix = "lightmill-photos:"
 
     static func payload(_ ids: [String]) -> String { prefix + ids.joined(separator: ",") }
 

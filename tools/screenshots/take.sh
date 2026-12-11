@@ -22,7 +22,7 @@ want_mac=1; want_iphone=1
 if [ $# -gt 0 ]; then want_mac=0; want_iphone=0; for a in "$@"; do [ "$a" = mac ] && want_mac=1; [ "$a" = iphone ] && want_iphone=1; done; fi
 
 samples="$HOME/Pictures/Lightmill CC0 Samples"
-work="${SCENIC_SCREENSHOTS_WORK:-$(mktemp -d)}"
+work="${LIGHTMILL_SCREENSHOTS_WORK:-$(mktemp -d)}"
 raw="$work/raw"; mkdir -p "$samples" "$raw"
 echo "Working in $work"
 
@@ -50,16 +50,16 @@ xcodegen generate >/dev/null
 # The scenes. Every one starts the same: the samples in an album (in an order that reads
 # well as a grid), the harbour photo's saturation nudged up and selected, and the first
 # three photos culled.
-base=(-ScenicUITest -ScenicUITestPhotos "$samples" -ApplePersistenceIgnoreState YES
-      -ScenicAlbum "Sample Raws" -ScenicOpen "Canon EOS M200"
-      -ScenicAlbumOrder "Canon EOS R100, Canon EOS R10, Sony ILCE-1M2, Sony DSC-RX100M7A, Sony ILCE-6400A, Panasonic DC-G100D, Sony ZV-E10M2, Nikon D5300, Sony ZV-1M2, Canon EOS M200, Fujifilm X-E5, OM System OM-5 Mark II, Fujifilm X-T30 III, Nikon D2X, Panasonic DC-FZ83"
-      -ScenicEdit "Canon EOS M200: colorbalancergb.saturation=0.2")
+base=(-LightmillUITest -LightmillUITestPhotos "$samples" -ApplePersistenceIgnoreState YES
+      -LightmillAlbum "Sample Raws" -LightmillOpen "Canon EOS M200"
+      -LightmillAlbumOrder "Canon EOS R100, Canon EOS R10, Sony ILCE-1M2, Sony DSC-RX100M7A, Sony ILCE-6400A, Panasonic DC-G100D, Sony ZV-E10M2, Nikon D5300, Sony ZV-1M2, Canon EOS M200, Fujifilm X-E5, OM System OM-5 Mark II, Fujifilm X-T30 III, Nikon D2X, Panasonic DC-FZ83"
+      -LightmillEdit "Canon EOS M200: colorbalancergb.saturation=0.2")
 scene_args() {
   case "$1" in
-    library) echo '-ScenicCull|4,keep,reject,done' ;;
-    develop) echo '-ScenicCull|4,keep,reject,done|-ScenicOpenEditor|Grade|-ScenicFocus|Saturation' ;;
-    palette) echo '-ScenicCull|4,keep,reject,done|-ScenicOpenEditor|Grade|-ScenicCommand|sat' ;;
-    culling) echo '-ScenicCull|4,keep,reject' ;;
+    library) echo '-LightmillCull|4,keep,reject,done' ;;
+    develop) echo '-LightmillCull|4,keep,reject,done|-LightmillOpenEditor|Grade|-LightmillFocus|Saturation' ;;
+    palette) echo '-LightmillCull|4,keep,reject,done|-LightmillOpenEditor|Grade|-LightmillCommand|sat' ;;
+    culling) echo '-LightmillCull|4,keep,reject' ;;
   esac
 }
 
@@ -82,7 +82,7 @@ if [ $want_mac = 1 ]; then
   if ioreg -n Root -d1 -a | plutil -extract IOConsoleUsers.0.CGSSessionScreenIsLocked raw -o - - 2>/dev/null | grep -q true; then
     echo "The screen is locked: unlock the Mac, then run this again." >&2; exit 1
   fi
-  xcodebuild -project Scenic.xcodeproj -scheme ScenicMac -configuration Debug -derivedDataPath "$work/mac" \
+  xcodebuild -project Lightmill.xcodeproj -scheme LightmillMac -configuration Debug -derivedDataPath "$work/mac" \
     build 2>&1 | grep -E "error:|BUILD" || true
   app="$work/mac/Build/Products/Debug/Lightmill.app"
   swiftc -O tools/screenshots/window-id.swift -o "$work/window-id"
@@ -91,14 +91,14 @@ if [ $want_mac = 1 ]; then
     IFS='|' read -r -a extra <<< "$(scene_args "$scene")"
     open -n "$app" --args "${base[@]}" "${extra[@]}"
     sleep 3
-    pid=$(pgrep -nf "$app/Contents/MacOS/Scenic")
+    pid=$(pgrep -nf "$app/Contents/MacOS/Lightmill")
     # Launched from a shell, the app starts without a window; reopening it makes one.
     open "$app"
     wait_ready "$since"
     # Bring it in front, so its window is the active one, and check that it is.
     open "$app"; sleep 1
     if ! lsappinfo info -only bundleid "$(lsappinfo front)" | grep -q app.lightmill.editor; then
-      echo "Scenic isn't the active app, so its window would look inactive." >&2; kill "$pid"; exit 1
+      echo "Lightmill isn't the active app, so its window would look inactive." >&2; kill "$pid"; exit 1
     fi
     window=$("$work/window-id" "$pid")
     screencapture -l "$window" -o -x "$raw/mac-$scene.png"
@@ -111,7 +111,7 @@ fi
 
 # 2–3. iPhone, in the simulator.
 if [ $want_iphone = 1 ]; then
-  device="${SCENIC_SIMULATOR:-iPhone 18 Pro}"
+  device="${LIGHTMILL_SIMULATOR:-iPhone 18 Pro}"
   udid=$(xcrun simctl list devices available -j | python3 -c "
 import json, sys
 for runtime, ds in json.load(sys.stdin)['devices'].items():
@@ -123,7 +123,7 @@ for runtime, ds in json.load(sys.stdin)['devices'].items():
   xcrun simctl ui "$udid" appearance dark
   xcrun simctl status_bar "$udid" override --time 9:41 --dataNetwork wifi --wifiBars 3 \
     --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
-  xcodebuild -project Scenic.xcodeproj -scheme Scenic -configuration Debug -derivedDataPath "$work/ios" \
+  xcodebuild -project Lightmill.xcodeproj -scheme Lightmill -configuration Debug -derivedDataPath "$work/ios" \
     -destination "id=$udid" CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|BUILD" || true
   xcrun simctl install "$udid" "$work/ios/Build/Products/Debug-iphonesimulator/Lightmill.app"
   for scene in library develop culling; do

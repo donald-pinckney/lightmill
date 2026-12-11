@@ -1,4 +1,4 @@
-import ScenicCore
+import LightmillCore
 import SwiftUI
 
 /// The editing tools, grouped the way people think about a photo rather than by
@@ -117,19 +117,19 @@ struct LightPanel: View {
     let session: EditSession
     var body: some View {
         ModuleSection(type: ExposureModule.self, session: session, subtitle: "Brightness of the scene, in stops") {
-            ScenicSlider(title: "Exposure", value: binding(session, ExposureModule.self, \.exposure), range: -4...4,
+            LightmillSlider(title: "Exposure", value: binding(session, ExposureModule.self, \.exposure), range: -4...4,
                          format: { String(format: "%+.2f EV", $0) })
-            ScenicSlider(title: "Black level", value: binding(session, ExposureModule.self, \.black), range: -0.05...0.05,
+            LightmillSlider(title: "Black level", value: binding(session, ExposureModule.self, \.black), range: -0.05...0.05,
                          format: { String(format: "%+.3f", $0) })
             Toggle("Undo camera exposure compensation", isOn: binding(session, ExposureModule.self, \.compensateExposureBias))
                 .font(.subheadline).tint(Theme.accent)
         }
         ModuleSection(type: SigmoidModule.self, session: session, subtitle: "Fits the scene's range to the screen") {
-            ScenicSlider(title: "Contrast", value: binding(session, SigmoidModule.self, \.contrast), range: 0.5...3,
+            LightmillSlider(title: "Contrast", value: binding(session, SigmoidModule.self, \.contrast), range: 0.5...3,
                          defaultValue: 1.5, format: { String(format: "%.2f", $0) })
-            ScenicSlider(title: "Skew", value: binding(session, SigmoidModule.self, \.skew), range: -1...1,
+            LightmillSlider(title: "Skew", value: binding(session, SigmoidModule.self, \.skew), range: -1...1,
                          format: { $0 < -0.05 ? "more highlight contrast" : $0 > 0.05 ? "more shadow contrast" : "balanced" })
-            ScenicSlider(title: "Keep hue", value: binding(session, SigmoidModule.self, \.huePreservation), range: 0...100,
+            LightmillSlider(title: "Keep hue", value: binding(session, SigmoidModule.self, \.huePreservation), range: 0...100,
                          defaultValue: 100, format: { String(format: "%.0f%%", $0) })
         }
     }
@@ -150,19 +150,19 @@ struct TonePanel: View {
                 Text("Highlights").font(.caption)
             }.foregroundStyle(Theme.inkSecondary)
             DisclosureGroup("Mask") {
-                ScenicSlider(title: "Smoothing", value: binding(session, ToneEqualizerModule.self, \.blending), range: 1...30,
+                LightmillSlider(title: "Smoothing", value: binding(session, ToneEqualizerModule.self, \.blending), range: 1...30,
                              defaultValue: 5, format: { String(format: "%.0f%%", $0) })
-                ScenicSlider(title: "Edge detection", value: binding(session, ToneEqualizerModule.self, \.feathering),
+                LightmillSlider(title: "Edge detection", value: binding(session, ToneEqualizerModule.self, \.feathering),
                              range: 0.1...10, defaultValue: 1, format: { String(format: "%.1f", $0) })
-                ScenicSlider(title: "Mask exposure", value: binding(session, ToneEqualizerModule.self, \.exposureBoost),
+                LightmillSlider(title: "Mask exposure", value: binding(session, ToneEqualizerModule.self, \.exposureBoost),
                              range: -4...4, format: { String(format: "%+.1f EV", $0) })
-                ScenicSlider(title: "Mask contrast", value: binding(session, ToneEqualizerModule.self, \.contrastBoost),
+                LightmillSlider(title: "Mask contrast", value: binding(session, ToneEqualizerModule.self, \.contrastBoost),
                              range: -2...2, format: { String(format: "%+.1f EV", $0) })
             }
             .font(.subheadline).tint(Theme.inkSecondary)
         }
         ModuleSection(type: LocalContrastModule.self, session: session, subtitle: "Brings out texture and detail, without halos") {
-            ScenicSlider(title: "Detail", value: binding(session, LocalContrastModule.self, \.detail), range: -0.5...2,
+            LightmillSlider(title: "Detail", value: binding(session, LocalContrastModule.self, \.detail), range: -0.5...2,
                          defaultValue: 0.25, format: { String(format: "%+.0f%%", $0 * 100) })
         }
     }
@@ -204,11 +204,11 @@ struct ColorPanel: View {
                 } label: {
                     Label("As Shot", systemImage: isAsShot ? "checkmark.circle.fill" : "camera")
                 }
-                .buttonStyle(ScenicButtonStyle(.secondary))
+                .buttonStyle(LightmillButtonStyle(.secondary))
                 .fixedSize()
                 Spacer()
             }
-            ScenicSlider(title: "Light temperature", value: kelvin, range: 2000...12000, defaultValue: 5003,
+            LightmillSlider(title: "Light temperature", value: kelvin, range: 2000...12000, defaultValue: 5003,
                          format: { String(format: "%.0f K", $0) },
                          track: [.orange, .white, .cyan])
         }
@@ -252,11 +252,11 @@ struct ColorMixerSection: View {
             }
             .padding(.bottom, 4)
             let name = ColorEqualizerModule.nodeNames[node]
-            ScenicSlider(title: "\(name) hue", value: binding(session, ColorEqualizerModule.self, \.hue[node]), range: -60...60,
+            LightmillSlider(title: "\(name) hue", value: binding(session, ColorEqualizerModule.self, \.hue[node]), range: -60...60,
                          format: { String(format: "%+.0f°", $0) })
-            ScenicSlider(title: "\(name) saturation", value: binding(session, ColorEqualizerModule.self, \.saturation[node]),
+            LightmillSlider(title: "\(name) saturation", value: binding(session, ColorEqualizerModule.self, \.saturation[node]),
                          range: 0...2, defaultValue: 1, format: Self.percent)
-            ScenicSlider(title: "\(name) brightness", value: binding(session, ColorEqualizerModule.self, \.brightness[node]),
+            LightmillSlider(title: "\(name) brightness", value: binding(session, ColorEqualizerModule.self, \.brightness[node]),
                          range: 0...2, defaultValue: 1, format: Self.percent)
         }
     }
@@ -294,18 +294,18 @@ struct GradePanel: View {
                 wheel("Midtones", \.midtones)
                 wheel("Highlights", \.highlights)
             }
-            ScenicSlider(title: "Vibrance", value: binding(session, ColorBalanceRGBModule.self, \.vibrance), range: -1...1, format: pct)
-            ScenicSlider(title: "Chroma", value: binding(session, ColorBalanceRGBModule.self, \.chroma.global), range: -1...1, format: pct)
-            ScenicSlider(title: "Saturation", value: binding(session, ColorBalanceRGBModule.self, \.saturation.global), range: -1...1, format: pct)
-            ScenicSlider(title: "Contrast", value: binding(session, ColorBalanceRGBModule.self, \.contrast), range: -1...1, format: pct)
-            ScenicSlider(title: "Hue shift", value: binding(session, ColorBalanceRGBModule.self, \.hueAngle), range: -180...180,
+            LightmillSlider(title: "Vibrance", value: binding(session, ColorBalanceRGBModule.self, \.vibrance), range: -1...1, format: pct)
+            LightmillSlider(title: "Chroma", value: binding(session, ColorBalanceRGBModule.self, \.chroma.global), range: -1...1, format: pct)
+            LightmillSlider(title: "Saturation", value: binding(session, ColorBalanceRGBModule.self, \.saturation.global), range: -1...1, format: pct)
+            LightmillSlider(title: "Contrast", value: binding(session, ColorBalanceRGBModule.self, \.contrast), range: -1...1, format: pct)
+            LightmillSlider(title: "Hue shift", value: binding(session, ColorBalanceRGBModule.self, \.hueAngle), range: -180...180,
                          format: { String(format: "%+.0f°", $0) })
             DisclosureGroup("By tonal range") {
-                ScenicSlider(title: "Shadows brightness", value: binding(session, ColorBalanceRGBModule.self, \.shadows.luminance), range: -1...1, format: pct)
-                ScenicSlider(title: "Midtones brightness", value: binding(session, ColorBalanceRGBModule.self, \.midtones.luminance), range: -1...1, format: pct)
-                ScenicSlider(title: "Highlights brightness", value: binding(session, ColorBalanceRGBModule.self, \.highlights.luminance), range: -1...1, format: pct)
-                ScenicSlider(title: "Shadows saturation", value: binding(session, ColorBalanceRGBModule.self, \.saturation.shadows), range: -1...1, format: pct)
-                ScenicSlider(title: "Highlights saturation", value: binding(session, ColorBalanceRGBModule.self, \.saturation.highlights), range: -1...1, format: pct)
+                LightmillSlider(title: "Shadows brightness", value: binding(session, ColorBalanceRGBModule.self, \.shadows.luminance), range: -1...1, format: pct)
+                LightmillSlider(title: "Midtones brightness", value: binding(session, ColorBalanceRGBModule.self, \.midtones.luminance), range: -1...1, format: pct)
+                LightmillSlider(title: "Highlights brightness", value: binding(session, ColorBalanceRGBModule.self, \.highlights.luminance), range: -1...1, format: pct)
+                LightmillSlider(title: "Shadows saturation", value: binding(session, ColorBalanceRGBModule.self, \.saturation.shadows), range: -1...1, format: pct)
+                LightmillSlider(title: "Highlights saturation", value: binding(session, ColorBalanceRGBModule.self, \.saturation.highlights), range: -1...1, format: pct)
             }
             .font(.subheadline).tint(Theme.inkSecondary)
         }
@@ -323,18 +323,18 @@ struct DetailPanel: View {
         if session.isSceneReferred {
             // First, as in the pipeline: noise is taken out before anything sharpens it.
             ModuleSection(type: DenoiseModule.self, session: session, subtitle: "Grain and colour speckle, measured from the photo") {
-                ScenicSlider(title: "Luminance", value: binding(session, DenoiseModule.self, \.luminance), range: 0...1,
+                LightmillSlider(title: "Luminance", value: binding(session, DenoiseModule.self, \.luminance), range: 0...1,
                              defaultValue: 0.5, format: { String(format: "%.0f%%", $0 * 100) })
-                ScenicSlider(title: "Color", value: binding(session, DenoiseModule.self, \.color), range: 0...1,
+                LightmillSlider(title: "Color", value: binding(session, DenoiseModule.self, \.color), range: 0...1,
                              defaultValue: 0.5, format: { String(format: "%.0f%%", $0 * 100) })
             }
         }
         ModuleSection(type: SharpenModule.self, session: session, subtitle: "Crisper edges and fine detail") {
-            ScenicSlider(title: "Amount", value: binding(session, SharpenModule.self, \.amount), range: 0...2,
+            LightmillSlider(title: "Amount", value: binding(session, SharpenModule.self, \.amount), range: 0...2,
                          defaultValue: 0.5, format: { String(format: "%.0f%%", $0 * 100) })
-            ScenicSlider(title: "Radius", value: binding(session, SharpenModule.self, \.radius), range: 0.3...6,
+            LightmillSlider(title: "Radius", value: binding(session, SharpenModule.self, \.radius), range: 0.3...6,
                          defaultValue: 2, format: { String(format: "%.1f px", $0) })
-            ScenicSlider(title: "Threshold", value: binding(session, SharpenModule.self, \.threshold), range: 0...5,
+            LightmillSlider(title: "Threshold", value: binding(session, SharpenModule.self, \.threshold), range: 0...5,
                          defaultValue: 0.5, format: { String(format: "%.1f L*", $0) })
         }
         if session.isSceneReferred { LensPanel(session: session) }
@@ -370,7 +370,7 @@ struct LensPanel: View {
                             Label("Correct for This Lens", systemImage: "camera.aperture")
                         }
                     }
-                    .buttonStyle(ScenicButtonStyle(.secondary))
+                    .buttonStyle(LightmillButtonStyle(.secondary))
                     .fixedSize()
                     .disabled(session.cameraInfo == nil || library.lensProfiles == .downloading)
                 }

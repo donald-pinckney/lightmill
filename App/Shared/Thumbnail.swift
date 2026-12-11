@@ -1,4 +1,4 @@
-import ScenicCore
+import LightmillCore
 import SwiftUI
 
 /// A library grid cell: the photo with its current edit, plus rating, reject, labels, a

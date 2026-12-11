@@ -1,6 +1,6 @@
 import CryptoKit
 import Foundation
-import ScenicCore
+import LightmillCore
 import SwiftUI
 
 /// Where the cloud stands, for the views that show it.
@@ -17,9 +17,9 @@ enum CloudStatus: Equatable {
 /// fetching proxies and originals other devices uploaded, and the account screen.
 ///
 /// The open-source build has no cloud (`LocalOnlyCloud`): the library, editing, culling
-/// and export all work on the device alone. Scenic's hosted sync (Supabase and R2) is a
+/// and export all work on the device alone. Lightmill's hosted sync (Supabase and R2) is a
 /// separate, private module that supplies its own `CloudServices` when the app is built
-/// with `SCENIC_CLOUD`.
+/// with `LIGHTMILL_CLOUD`.
 @MainActor
 protocol CloudService: AnyObject {
     var status: CloudStatus { get }
@@ -63,11 +63,11 @@ final class LocalOnlyCloud: CloudService {
     func accountView() -> AnyView? { nil }
 }
 
-#if !SCENIC_CLOUD
-/// Makes the app's cloud. Built with `SCENIC_CLOUD`, the private cloud module provides
+#if !LIGHTMILL_CLOUD
+/// Makes the app's cloud. Built with `LIGHTMILL_CLOUD`, the private cloud module provides
 /// this instead.
 enum CloudServices {
-    @MainActor static func make(store: ScenicStore, proxies: ProxyCache) -> any CloudService { LocalOnlyCloud() }
+    @MainActor static func make(store: LightmillStore, proxies: ProxyCache) -> any CloudService { LocalOnlyCloud() }
 }
 #endif
 

@@ -8,16 +8,16 @@
   change of approach, finishing or replacing something it lists), not after minor
   changes. Move replaced decisions to "Superseded" with the date and reason rather than
   deleting them.
-- **Engine first, verified.** Logic goes in `ScenicCore` (or `ScenicGPU`) with tests, so it
+- **Engine first, verified.** Logic goes in `LightmillCore` (or `LightmillGPU`) with tests, so it
   can be built and tested on Linux. The apps in `App/` stay thin.
 - **Apple-only code is tested too.** Anything that needs Core Image, ImageIO or other
-  Apple frameworks goes in `ScenicApple` (or another package target), not `App/`, with
+  Apple frameworks goes in `LightmillApple` (or another package target), not `App/`, with
   tests that run on a Mac. Test the property the user sees, end to end (file in, file
   or screen out), not only the step that changed. A change there isn't verified until
   those tests have run on a Mac; until then, say so.
 - **CPU is the reference.** Every GPU kernel has a CPU implementation and a parity test.
   After changing `Shaders/Kernels.slang`, run `Shaders/build.sh` and commit the outputs.
-- **Vendored LibRaw is never edited** (`ScenicCore/Sources/CLibRaw/LibRaw`). It's used under
+- **Vendored LibRaw is never edited** (`LightmillCore/Sources/CLibRaw/LibRaw`). It's used under
   CDDL, which requires publishing changes to its files; adapt behaviour in
   `CLibRaw/shim` instead.
 - **darktable's code is for file formats only.** Struct layouts, schema and XMP keys may be

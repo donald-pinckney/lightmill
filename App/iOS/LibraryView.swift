@@ -1,5 +1,5 @@
 import PhotosUI
-import ScenicCore
+import LightmillCore
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -111,7 +111,7 @@ struct PhoneRoot: View {
         TabView {
             NavigationStack(path: $libraryPath) {
                 ScopeView(scope: .allPhotos, path: $libraryPath, showsAppMenu: true)
-                    .scenicDestinations($libraryPath)
+                    .lightmillDestinations($libraryPath)
             }
             #if DEBUG
             .task(id: library.photos.count) {
@@ -183,7 +183,7 @@ struct SplitRoot: View {
             if let scope {
                 NavigationStack(path: $path) {
                     ScopeView(scope: scope, path: $path)
-                        .scenicDestinations($path)
+                        .lightmillDestinations($path)
                 }
                 .id(scope)
             } else {
@@ -198,7 +198,7 @@ struct SplitRoot: View {
 
 extension View {
     /// Where library views lead: photos (the editor) and other scopes (a stack, an album).
-    func scenicDestinations(_ path: Binding<NavigationPath>) -> some View {
+    func lightmillDestinations(_ path: Binding<NavigationPath>) -> some View {
         navigationDestination(for: PhotoRoute.self) { route in
             PhotoDestination(route: route, path: path)
         }
@@ -319,7 +319,7 @@ struct ScopeView: View {
             .fullScreenCover(item: $cull) { model in CullView(model: model, title: scope.title(library)) }
             #if DEBUG
             .task {
-                // -ScenicCull: culling over the album, its decisions made (DebugLaunch).
+                // -LightmillCull: culling over the album, its decisions made (DebugLaunch).
                 guard case .album(let id) = scope, cull == nil else { return }
                 try? await Task.sleep(for: .milliseconds(800))
                 if let arranged = DebugLaunch.arranged, arranged.albumID == id { cull = arranged.cull }
@@ -366,18 +366,18 @@ struct ScopeView: View {
             EmptyState(title: "Start your library",
                        message: "Bring in raw files from Files or Photos. Your originals stay where they are.") {
                 Button { presenter.importingFiles = true } label: { Label("Import from Files", systemImage: "folder") }
-                    .buttonStyle(ScenicButtonStyle(.primary))
+                    .buttonStyle(LightmillButtonStyle(.primary))
                 Button { presenter.pickingPhotos = true } label: { Label("Import from Photos", systemImage: "photo.on.rectangle") }
-                    .buttonStyle(ScenicButtonStyle(.secondary))
+                    .buttonStyle(LightmillButtonStyle(.secondary))
                 if library.cloud.status == .signedOut {
                     Button("Sign In to Bring Your Library Across") { presenter.showingAccount = true }
-                        .buttonStyle(ScenicButtonStyle(.quiet))
+                        .buttonStyle(LightmillButtonStyle(.quiet))
                 }
             }
         } else if !search.isEmpty {
             EmptyState(symbol: "magnifyingglass", title: "No matches",
                        message: "Nothing here matches that search.") {
-                Button("Clear Search") { search = SearchState() }.buttonStyle(ScenicButtonStyle(.secondary))
+                Button("Clear Search") { search = SearchState() }.buttonStyle(LightmillButtonStyle(.secondary))
             }
         } else {
             switch scope {

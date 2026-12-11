@@ -1,4 +1,4 @@
-import ScenicCore
+import LightmillCore
 import SwiftUI
 
 /// A node of the album or keyword tree, for `OutlineGroup`.
@@ -107,7 +107,7 @@ struct OrganiserSidebar<Footer: View>: View {
         }
         .listStyle(.sidebar)
         #if os(iOS)
-        .scenicList()
+        .lightmillList()
         #endif
         .alert("Rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { target in
             TextField("Name", text: $newName)

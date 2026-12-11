@@ -1,5 +1,5 @@
 import AppKit
-import ScenicCore
+import LightmillCore
 import SwiftUI
 
 /// The command palette (⌘K, or /): one field over the window, like Spotlight. Type to

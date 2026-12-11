@@ -1,4 +1,4 @@
-import ScenicCore
+import LightmillCore
 import SwiftUI
 
 /// Pinch to zoom, drag to pan, double-tap to toggle fit / 100 %.

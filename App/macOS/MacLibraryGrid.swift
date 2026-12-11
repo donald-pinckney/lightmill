@@ -1,11 +1,11 @@
 import AppKit
-import ScenicCore
+import LightmillCore
 import SwiftUI
 
 /// Capture times are the camera's clock, stored as UTC: show them as they are.
 let captureDateTimeStyle: Date.FormatStyle = {
     var s = Date.FormatStyle.dateTime.year().month().day().hour().minute()
-    s.timeZone = ScenicStore.captureCalendar.timeZone
+    s.timeZone = LightmillStore.captureCalendar.timeZone
     return s
 }()
 
@@ -46,8 +46,8 @@ struct MacLibraryGrid<MenuContent: View>: View {
         guard grouped else { return [DaySection(id: "all", title: nil, photos: photos)] }
         let byID = Dictionary(photos.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         var style = Date.FormatStyle.dateTime.weekday(.wide).day().month(.wide).year()
-        style.timeZone = ScenicStore.captureCalendar.timeZone
-        return DateGrouping.group(photos, by: .day, calendar: ScenicStore.captureCalendar).map { g in
+        style.timeZone = LightmillStore.captureCalendar.timeZone
+        return DateGrouping.group(photos, by: .day, calendar: LightmillStore.captureCalendar).map { g in
             DaySection(id: g.start.map { "\($0.timeIntervalSince1970)" } ?? "undated",
                        title: g.start.map { $0.formatted(style) } ?? "No date",
                        photos: g.photoIDs.compactMap { byID[$0] })

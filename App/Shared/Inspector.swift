@@ -1,4 +1,4 @@
-import ScenicCore
+import LightmillCore
 import SwiftUI
 
 /// Every tool in one scrolling column, each section collapsible: how the Mac shows the

@@ -7,17 +7,17 @@ import UniformTypeIdentifiers
 
 /// Where the app keeps things on this device.
 ///
-/// UI tests launch the app with `-ScenicUITest` (debug builds only). They get their own
+/// UI tests launch the app with `-LightmillUITest` (debug builds only). They get their own
 /// library, proxies, copied originals and settings, emptied at every launch, and sync
 /// doesn't start, so tests never touch real photos, settings or the live service.
-/// `-ScenicUITestPhotos <folder>` then imports that folder's photos, as the app's own
+/// `-LightmillUITestPhotos <folder>` then imports that folder's photos, as the app's own
 /// copies, so tests have something to work with without the system pickers.
 enum LocalData {
     /// Decided once, on first use, which is before any folder or setting is touched; a UI
     /// test run's data is emptied at that moment.
     static let uiTesting: Bool = {
         #if DEBUG
-        guard ProcessInfo.processInfo.arguments.contains("-ScenicUITest") else { return false }
+        guard ProcessInfo.processInfo.arguments.contains("-LightmillUITest") else { return false }
         let fm = FileManager.default
         for base in [FileManager.SearchPathDirectory.applicationSupportDirectory, .cachesDirectory, .documentDirectory] {
             try? fm.removeItem(at: fm.urls(for: base, in: .userDomainMask)[0].appendingPathComponent("LightmillUITest"))
@@ -52,7 +52,7 @@ enum LocalData {
     /// makes itself (a sandboxed Mac build can't read a folder it wasn't given).
     static var uiTestPhotos: [URL] {
         let args = ProcessInfo.processInfo.arguments
-        guard uiTesting, let i = args.firstIndex(of: "-ScenicUITestPhotos"), i + 1 < args.count else { return [] }
+        guard uiTesting, let i = args.firstIndex(of: "-LightmillUITestPhotos"), i + 1 < args.count else { return [] }
         #if DEBUG
         if args[i + 1] == "generate" { return generatedTestPhotos() }
         #endif
@@ -63,10 +63,10 @@ enum LocalData {
 
     #if DEBUG
     /// For looking at the editor in a simulator, where it can't be tapped: open the first
-    /// photo's editor at launch at this tab ("-ScenicOpenEditor Crop"), optionally with a
-    /// slider brought forward ("-ScenicFocus Exposure").
-    static var debugEditorTab: String? { argument("-ScenicOpenEditor") }
-    static var debugFocus: String? { argument("-ScenicFocus") }
+    /// photo's editor at launch at this tab ("-LightmillOpenEditor Crop"), optionally with a
+    /// slider brought forward ("-LightmillFocus Exposure").
+    static var debugEditorTab: String? { argument("-LightmillOpenEditor") }
+    static var debugFocus: String? { argument("-LightmillFocus") }
 
     static func argument(_ name: String) -> String? {
         let args = ProcessInfo.processInfo.arguments

@@ -1,6 +1,6 @@
 import Metal
 import QuartzCore
-import ScenicCore
+import LightmillCore
 import SwiftUI
 
 /// The editor's photo, drawn straight from the GPU (`PreviewSurface`) into a Metal layer:

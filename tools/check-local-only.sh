@@ -5,9 +5,9 @@
 # quietly add one is caught in CI.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-allowed='ScenicCore/Sources/ScenicCore/Lens/LensProfileUpdater.swift'
+allowed='LightmillCore/Sources/LightmillCore/Lens/LensProfileUpdater.swift'
 hits=$(grep -rlE 'URLSession|NWConnection|URLSessionWebSocketTask|import (Supabase|Network|FirebaseCore|Alamofire)' \
-          --include='*.swift' App ScenicCore/Sources | grep -vx "$allowed" || true)
+          --include='*.swift' App LightmillCore/Sources | grep -vx "$allowed" || true)
 if [ -n "$hits" ]; then
   echo "Network use outside the lens-profile download:" >&2
   echo "$hits" >&2

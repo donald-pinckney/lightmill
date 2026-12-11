@@ -1,4 +1,4 @@
-import ScenicCore
+import LightmillCore
 import SwiftUI
 
 /// A photo's details: what the camera recorded, and its title, caption, creator and

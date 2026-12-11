@@ -1,4 +1,4 @@
-import ScenicCore
+import LightmillCore
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -20,7 +20,7 @@ enum MacSheet: Identifiable {
 }
 
 /// Actions the menu bar can trigger in the frontmost window.
-struct ScenicActions {
+struct LightmillActions {
     var importPhotos: () -> Void
     var importDarktable: () -> Void
     var exportSelected: () -> Void
@@ -65,11 +65,11 @@ struct ScenicActions {
     var pasteEdit: (() -> Void)?
 }
 
-struct ScenicActionsKey: FocusedValueKey { typealias Value = ScenicActions }
+struct LightmillActionsKey: FocusedValueKey { typealias Value = LightmillActions }
 extension FocusedValues {
-    var scenicActions: ScenicActions? {
-        get { self[ScenicActionsKey.self] }
-        set { self[ScenicActionsKey.self] = newValue }
+    var lightmillActions: LightmillActions? {
+        get { self[LightmillActionsKey.self] }
+        set { self[LightmillActionsKey.self] = newValue }
     }
 }
 
@@ -145,7 +145,7 @@ struct MacRootView: View {
         }
         .task(id: Reload(revision: library.revision, scope: current, search: search, tool: applyTool)) { reload() }
         .toolbar { toolbar }
-        .focusedSceneValue(\.scenicActions, actions)
+        .focusedSceneValue(\.lightmillActions, actions)
         .fileImporter(isPresented: $importing, allowedContentTypes: [.rawImage, .image, .folder], allowsMultipleSelection: true) {
             if case .success(let urls) = $0 { library.importFolders(urls) }
         }
@@ -189,7 +189,7 @@ struct MacRootView: View {
         .toasts()
         #if DEBUG
         // UI tests and looks at a screen: open Develop on the first photo at launch
-        // ("-ScenicOpenEditor Tone" picks the inspector page too).
+        // ("-LightmillOpenEditor Tone" picks the inspector page too).
         .onChange(of: results.count) { _, n in
             guard n > 0, mode == .library, focus == nil, !DebugLaunch.arranges, let tab = LocalData.debugEditorTab else { return }
             focus = results.first?.id
@@ -307,9 +307,9 @@ struct MacRootView: View {
                 EmptyState(title: "Start your library",
                            message: "Drag raw files or folders here, or import them. Your originals stay where they are.") {
                     Button { importing = true } label: { Label("Import Photos…", systemImage: "folder") }
-                        .buttonStyle(ScenicButtonStyle(.primary))
+                        .buttonStyle(LightmillButtonStyle(.primary))
                     Button("Open a darktable Library…") { sheet = .darktable }
-                        .buttonStyle(ScenicButtonStyle(.secondary))
+                        .buttonStyle(LightmillButtonStyle(.secondary))
                 }
                 .dropDestination(for: URL.self) { urls, _ in library.importFolders(urls); return true }
             } else if !search.isEmpty {
@@ -408,11 +408,11 @@ struct MacRootView: View {
         }
     }
 
-    var actions: ScenicActions {
+    var actions: LightmillActions {
         let ids = targets
         let target = library.album(library.targetAlbumID).flatMap { $0.kind == .album ? $0 : nil }
         let stackID = ids.count == 1 ? results.first(where: { $0.id == ids[0] })?.stackID : nil
-        return ScenicActions(
+        return LightmillActions(
             importPhotos: { importing = true },
             importDarktable: { sheet = .darktable },
             exportSelected: { exportSelected() },

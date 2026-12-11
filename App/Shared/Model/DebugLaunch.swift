@@ -1,38 +1,38 @@
 #if DEBUG
 import Foundation
-import ScenicCore
+import LightmillCore
 
 /// Launch arguments that arrange a debug build's throwaway UI-test library and open a
 /// screen, for UI tests and for looking at a screen without tapping through to it.
 /// They combine; each is optional:
 ///
-///     -ScenicUITest -ScenicUITestPhotos <folder>       import copies of these photos
-///     -ScenicAlbum "Sample Raws"                       put them in a new album, opened
-///     -ScenicAlbumOrder "IMG_0003, IMG_0001"           these first, in this order (the
+///     -LightmillUITest -LightmillUITestPhotos <folder>       import copies of these photos
+///     -LightmillAlbum "Sample Raws"                       put them in a new album, opened
+///     -LightmillAlbumOrder "IMG_0003, IMG_0001"           these first, in this order (the
 ///                                                      rest follow by file name)
-///     -ScenicEdit "IMG_0001: colorbalancergb.saturation=0.2; IMG_0002: exposure.exposure=1"
-///     -ScenicCull "4,keep,reject,done"                 cull the album: these decisions,
+///     -LightmillEdit "IMG_0001: colorbalancergb.saturation=0.2; IMG_0002: exposure.exposure=1"
+///     -LightmillCull "4,keep,reject,done"                 cull the album: these decisions,
 ///                                                      then (with "done") leave culling
-///     -ScenicOpen "IMG_0001"                           select this photo (file name
+///     -LightmillOpen "IMG_0001"                           select this photo (file name
 ///                                                      without its extension)
-///     -ScenicOpenEditor Grade                          edit it, at this tool group
-///     -ScenicFocus Saturation                          bring a control forward (its
+///     -LightmillOpenEditor Grade                          edit it, at this tool group
+///     -LightmillFocus Saturation                          bring a control forward (its
 ///                                                      title or id)
-///     -ScenicCommand "sat"                             open the Mac's command palette
+///     -LightmillCommand "sat"                             open the Mac's command palette
 ///
 /// When everything is applied and has had time to render, the app logs "launch arguments
 /// applied" (subsystem app.lightmill), for a script to wait on.
 enum DebugLaunch {
-    static var album: String? { LocalData.argument("-ScenicAlbum") }
+    static var album: String? { LocalData.argument("-LightmillAlbum") }
     static var albumOrder: [String] {
-        LocalData.argument("-ScenicAlbumOrder")?.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) } ?? []
+        LocalData.argument("-LightmillAlbumOrder")?.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) } ?? []
     }
-    static var open: String? { LocalData.argument("-ScenicOpen") }
-    static var command: String? { LocalData.argument("-ScenicCommand") }
+    static var open: String? { LocalData.argument("-LightmillOpen") }
+    static var command: String? { LocalData.argument("-LightmillCommand") }
 
     /// "stem: control=value; …"
     static var edits: [(stem: String, control: EditControl, value: Float)] {
-        guard let arg = LocalData.argument("-ScenicEdit") else { return [] }
+        guard let arg = LocalData.argument("-LightmillEdit") else { return [] }
         return arg.split(separator: ";").compactMap { item in
             let parts = item.split(separator: ":", maxSplits: 1)
             guard parts.count == 2 else { return nil }
@@ -45,7 +45,7 @@ enum DebugLaunch {
 
     /// The culling decisions, and whether culling ends after them ("done").
     static var cull: (decisions: [CullSession.Decision], done: Bool)? {
-        guard let arg = LocalData.argument("-ScenicCull") else { return nil }
+        guard let arg = LocalData.argument("-LightmillCull") else { return nil }
         var decisions: [CullSession.Decision] = []
         var done = false
         for word in arg.split(separator: ",").map({ $0.trimmingCharacters(in: .whitespaces).lowercased() }) {
@@ -60,7 +60,7 @@ enum DebugLaunch {
         return (decisions, done)
     }
 
-    /// The control -ScenicFocus names, by id or title.
+    /// The control -LightmillFocus names, by id or title.
     static var focusControl: EditControl? {
         guard let name = LocalData.debugFocus else { return nil }
         return EditControls.control(name) ?? EditControls.all.first { $0.title.caseInsensitiveCompare(name) == .orderedSame }
@@ -76,9 +76,9 @@ enum DebugLaunch {
         let albumID: String?
         /// The photos in it, or every photo, in order.
         let photoIDs: [String]
-        /// The photo -ScenicOpen names.
+        /// The photo -LightmillOpen names.
         let open: String?
-        /// The culling session, if -ScenicCull asked for one that stays open.
+        /// The culling session, if -LightmillCull asked for one that stays open.
         let cull: CullModel?
     }
 
@@ -104,7 +104,7 @@ extension Library {
         func id(_ stem: String) -> String? {
             photos.first { ($0.info.filename as NSString).deletingPathExtension == stem }?.id
         }
-        // -ScenicAlbumOrder's photos first, then the rest by file name.
+        // -LightmillAlbumOrder's photos first, then the rest by file name.
         let first = DebugLaunch.albumOrder.compactMap(id)
         var ordered = first + photos.sorted { $0.info.filename < $1.info.filename }.map(\.id).filter { !first.contains($0) }
         var albumID: String?
@@ -114,7 +114,7 @@ extension Library {
         }
         for edit in DebugLaunch.edits {
             guard let photo = id(edit.stem) else {
-                Log.library.error("-ScenicEdit: no photo named \(edit.stem, privacy: .public)")
+                Log.library.error("-LightmillEdit: no photo named \(edit.stem, privacy: .public)")
                 continue
             }
             var history = self.edit(for: photo)

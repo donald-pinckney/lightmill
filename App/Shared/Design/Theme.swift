@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Scenic's design language, in short:
+/// Lightmill's design language, in short:
 ///
 /// - **Darkroom surfaces.** Always dark, warm-neutral graphite in three steps (canvas,
 ///   surface, raised), so photos are the brightest thing on screen and colours read true.
@@ -9,7 +9,7 @@ import SwiftUI
 /// - **Editorial type.** Serif display titles (New York) for screens and empty states;
 ///   SF for everything you read or tap; small expanded capitals for section labels; and
 ///   monospaced digits for anything that counts or measures.
-/// - **Quiet controls.** Buttons and fields are drawn by Scenic, not left to the system's
+/// - **Quiet controls.** Buttons and fields are drawn by Lightmill, not left to the system's
 ///   defaults, with hairline borders rather than shadows.
 enum Theme {
     // MARK: Colour
@@ -67,20 +67,20 @@ extension Color {
 
 // MARK: - Buttons
 
-/// Scenic's buttons. `primary` is the one main action on a screen (ember); `secondary` is
+/// Lightmill's buttons. `primary` is the one main action on a screen (ember); `secondary` is
 /// any other full-width action; `light` is for Sign in with Apple, which Apple asks to be
 /// white on dark screens; `quiet` is a text action; `destructive` a quiet red one.
-struct ScenicButtonStyle: ButtonStyle {
+struct LightmillButtonStyle: ButtonStyle {
     enum Kind { case primary, secondary, light, quiet, destructive }
     var kind: Kind
 
     init(_ kind: Kind = .primary) { self.kind = kind }
 
     func makeBody(configuration: Configuration) -> some View {
-        ScenicButton(configuration: configuration, kind: kind)
+        LightmillButton(configuration: configuration, kind: kind)
     }
 
-    private struct ScenicButton: View {
+    private struct LightmillButton: View {
         let configuration: ButtonStyleConfiguration
         let kind: Kind
         @Environment(\.isEnabled) private var isEnabled
@@ -144,9 +144,9 @@ struct ScenicButtonStyle: ButtonStyle {
 
 // MARK: - Fields
 
-/// A text field drawn in Scenic's style: a raised, rounded well with an optional icon,
+/// A text field drawn in Lightmill's style: a raised, rounded well with an optional icon,
 /// an ember border while focused, and a show/hide control for passwords.
-struct ScenicField: View {
+struct LightmillField: View {
     enum Kind { case plain, email, password, newPassword }
 
     let placeholder: String
@@ -212,7 +212,7 @@ struct ScenicField: View {
 
 /// Keyboard, AutoFill and capitalisation for each kind of field.
 private struct FieldTraits: ViewModifier {
-    let kind: ScenicField.Kind
+    let kind: LightmillField.Kind
 
     @ViewBuilder
     func body(content: Content) -> some View {
@@ -264,7 +264,7 @@ struct SectionLabel: View {
 
 extension View {
     /// A panel: the surface colour, rounded, with a hairline edge.
-    func scenicPanel(padding: CGFloat = 18) -> some View {
+    func lightmillPanel(padding: CGFloat = 18) -> some View {
         self
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -275,8 +275,8 @@ extension View {
             }
     }
 
-    /// A list on Scenic's canvas instead of the system's grouped grey.
-    func scenicList() -> some View {
+    /// A list on Lightmill's canvas instead of the system's grouped grey.
+    func lightmillList() -> some View {
         self
             .scrollContentBackground(.hidden)
             .background(Theme.canvas)
@@ -297,7 +297,7 @@ struct LabeledDivider: View {
     }
 }
 
-/// A small capsule badge ("Free", "Scenic Plus").
+/// A small capsule badge ("Free", "Lightmill Plus").
 struct Pill: View {
     let text: String
     var prominent = false
@@ -331,7 +331,7 @@ struct FormMessage: View {
 
 // MARK: - Brand
 
-/// Scenic's mark: an aperture of six blades in a ring, drawn as strokes so it stays crisp
+/// Lightmill's mark: an aperture of six blades in a ring, drawn as strokes so it stays crisp
 /// at any size. Colour it with `foregroundStyle`.
 struct BrandMark: View {
     var body: some View {
@@ -382,7 +382,7 @@ struct ApertureShape: Shape {
 /// What a screen shows when it has nothing in it: a mark, a serif title, one or two
 /// sentences, and the actions that fill it.
 struct EmptyState<Actions: View>: View {
-    /// An SF Symbol; nil shows Scenic's mark.
+    /// An SF Symbol; nil shows Lightmill's mark.
     var symbol: String? = nil
     let title: String
     let message: String

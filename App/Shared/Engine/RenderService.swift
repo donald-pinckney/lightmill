@@ -1,9 +1,9 @@
 import CoreGraphics
 import Foundation
 import Metal
-import ScenicApple
-import ScenicCore
-import ScenicGPU
+import LightmillApple
+import LightmillCore
+import LightmillGPU
 
 /// Renders edits off the main thread. Uses the GPU (Metal) when available and falls back
 /// to the CPU reference pipeline otherwise.

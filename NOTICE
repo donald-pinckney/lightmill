@@ -7,9 +7,9 @@ It includes or uses the following third-party work.
 
 LibRaw 0.22.3
   Copyright (C) 2008-2025 LibRaw LLC (https://www.libraw.org)
-  Vendored unmodified in ScenicCore/Sources/CLibRaw/LibRaw, used under the Common
+  Vendored unmodified in LightmillCore/Sources/CLibRaw/LibRaw, used under the Common
   Development and Distribution License (CDDL) Version 1.0. See
-  ScenicCore/Sources/CLibRaw/LibRaw/LICENSE.CDDL and COPYRIGHT there, which also lists
+  LightmillCore/Sources/CLibRaw/LibRaw/LICENSE.CDDL and COPYRIGHT there, which also lists
   the code LibRaw itself includes (dcraw by Dave Coffin; DCB and FBDD by Jacek Gozdz;
   and others). LibRaw's source is available from https://www.libraw.org.
 

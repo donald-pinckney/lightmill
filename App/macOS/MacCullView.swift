@@ -1,5 +1,5 @@
 import AppKit
-import ScenicCore
+import LightmillCore
 import SwiftUI
 
 /// Culling on the Mac: the photo as big as the window allows, a filmstrip of the queue

@@ -1,4 +1,4 @@
-import ScenicCore
+import LightmillCore
 import SwiftUI
 
 /// The filter bar under the search field: a row of categories (stars, labels, keywords,
@@ -339,12 +339,12 @@ struct FilterOptions: View {
                 ForEach(library.shoots) { s in chip(.shoot(s.id), title: s.name) }
             }
         case .date:
-            let year = ScenicStore.captureCalendar.component(.year, from: Date())
+            let year = LightmillStore.captureCalendar.component(.year, from: Date())
             FlowLayout {
                 chip(.capturedInLast(days: 7), title: "Last 7 days")
                 chip(.capturedInLast(days: 30), title: "Last 30 days")
                 ForEach(0..<4, id: \.self) { back in
-                    chip(ScenicStore.capturedIn(year: year - back))
+                    chip(LightmillStore.capturedIn(year: year - back))
                 }
             }
         case .camera:

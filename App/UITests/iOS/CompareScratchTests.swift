@@ -4,9 +4,9 @@ final class CompareScratchTests: XCTestCase {
     func shot(_ name: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
 
     func testCompare() throws {
-        let folder = ProcessInfo.processInfo.environment["SCENIC_UITEST_PHOTOS"] ?? ""
+        let folder = ProcessInfo.processInfo.environment["LIGHTMILL_UITEST_PHOTOS"] ?? ""
         let app = XCUIApplication()
-        app.launchArguments = ["-ScenicUITest", "-ScenicUITestPhotos", folder]
+        app.launchArguments = ["-LightmillUITest", "-LightmillUITestPhotos", folder]
         app.launch()
         let cells = app.collectionViews.firstMatch.cells
         XCTAssertTrue(cells.element(boundBy: 5).waitForExistence(timeout: 60))

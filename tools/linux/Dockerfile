@@ -1,4 +1,4 @@
-# Scenic's Linux test environment: Swift plus the C libraries ScenicCore links
+# Lightmill's Linux test environment: Swift plus the C libraries LightmillCore links
 # (SQLite, zlib, bzip2) and Vulkan with Mesa's software driver for the GPU tests.
 # Build once, then run the tests in it (tools/linux/test.sh).
 FROM swift:6.1-noble

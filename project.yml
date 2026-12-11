@@ -1,7 +1,7 @@
-# XcodeGen spec for Scenic: an iPhone/iPad app and a Mac app sharing App/Shared and the
-# ScenicCore package. On a Mac:
-#   brew install xcodegen && xcodegen && open Scenic.xcodeproj
-name: Scenic
+# XcodeGen spec for Lightmill: an iPhone/iPad app and a Mac app sharing App/Shared and the
+# LightmillCore package. On a Mac:
+#   brew install xcodegen && xcodegen && open Lightmill.xcodeproj
+name: Lightmill
 options:
   bundleIdPrefix: app.lightmill
   deploymentTarget:
@@ -9,15 +9,15 @@ options:
     macOS: "14.0"
   createIntermediateGroups: true
 packages:
-  ScenicCore:
-    path: ScenicCore
+  LightmillCore:
+    path: LightmillCore
 settings:
   base:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
 targets:
-  Scenic:
+  Lightmill:
     type: application
     configFiles:
       Debug: Config/Signing.xcconfig
@@ -31,14 +31,14 @@ targets:
         type: file
         buildPhase: resources
     dependencies:
-      - package: ScenicCore
-        product: ScenicCore
-      - package: ScenicCore
-        product: ScenicGPU
-      - package: ScenicCore
-        product: ScenicRaw
-      - package: ScenicCore
-        product: ScenicApple
+      - package: LightmillCore
+        product: LightmillCore
+      - package: LightmillCore
+        product: LightmillGPU
+      - package: LightmillCore
+        product: LightmillRaw
+      - package: LightmillCore
+        product: LightmillApple
     info:
       path: App/iOS/Info.plist
       properties:
@@ -65,7 +65,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic
-  ScenicUITests:
+  LightmillUITests:
     type: bundle.ui-testing
     configFiles:
       Debug: Config/Signing.xcconfig
@@ -74,13 +74,13 @@ targets:
     sources:
       - path: App/UITests/iOS
     dependencies:
-      - target: Scenic
+      - target: Lightmill
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.lightmill.editor.uitests
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_STYLE: Automatic
-  ScenicMac:
+  LightmillMac:
     type: application
     configFiles:
       Debug: Config/Signing.xcconfig
@@ -93,16 +93,16 @@ targets:
         type: file
         buildPhase: resources
     dependencies:
-      - package: ScenicCore
-        product: ScenicCore
-      - package: ScenicCore
-        product: ScenicGPU
-      - package: ScenicCore
-        product: ScenicRaw
-      - package: ScenicCore
-        product: ScenicApple
+      - package: LightmillCore
+        product: LightmillCore
+      - package: LightmillCore
+        product: LightmillGPU
+      - package: LightmillCore
+        product: LightmillRaw
+      - package: LightmillCore
+        product: LightmillApple
     entitlements:
-      path: App/macOS/ScenicMac.entitlements
+      path: App/macOS/LightmillMac.entitlements
       properties:
         # Sandboxed for the Mac App Store; the direct (notarized) build uses the same
         # entitlements so both behave alike.
@@ -130,7 +130,7 @@ targets:
         CODE_SIGN_STYLE: Automatic
         ENABLE_HARDENED_RUNTIME: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-  ScenicMacUITests:
+  LightmillMacUITests:
     type: bundle.ui-testing
     configFiles:
       Debug: Config/Signing.xcconfig
@@ -139,27 +139,27 @@ targets:
     sources:
       - path: App/UITests/macOS
     dependencies:
-      - target: ScenicMac
+      - target: LightmillMac
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.lightmill.editor.macuitests
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_STYLE: Automatic
 schemes:
-  Scenic:
+  Lightmill:
     build:
       targets:
-        Scenic: all
+        Lightmill: all
     test:
       targets:
-        - ScenicUITests
-  ScenicMac:
+        - LightmillUITests
+  LightmillMac:
     build:
       targets:
-        ScenicMac: all
+        LightmillMac: all
     test:
       # Xcode's automatic capture records the whole Mac screen (other apps' windows too);
-      # the tests attach screenshots of Scenic's own window instead.
+      # the tests attach screenshots of Lightmill's own window instead.
       captureScreenshotsAutomatically: false
       targets:
-        - ScenicMacUITests
+        - LightmillMacUITests

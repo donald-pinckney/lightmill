@@ -1,5 +1,5 @@
 import Foundation
-import ScenicCore
+import LightmillCore
 
 /// Where lensfun's lens profiles stand on this device.
 enum LensProfilesState: Equatable {

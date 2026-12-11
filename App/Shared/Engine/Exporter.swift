@@ -1,6 +1,6 @@
 import Foundation
-import ScenicApple
-import ScenicCore
+import LightmillApple
+import LightmillCore
 
 /// Full-resolution export.
 enum Exporter {

@@ -1,0 +1,710 @@
+// Lightmill's GPU kernels. One source for both backends: `build.sh` compiles each entry point
+// to SPIR-V (Vulkan) and to Metal Shading Language.
+//
+// Conventions, relied on by LightmillGPU's Swift side:
+// - Every kernel runs on a 16×16 threadgroup over a width × height grid.
+// - Buffers are entry-point parameters, bound in declaration order: Vulkan set 0,
+//   bindings 0, 1, 2…; Metal buffer indices 0, 1, 2….
+// - The last buffer is always `p`, a float array of parameters. p[0] = width, p[1] = height.
+//   (A plain float array has the same layout in std430 and Metal, unlike a struct.)
+// - Images are float4 per pixel (linear Rec.2020 RGB + alpha), like ImageBuffer.
+//
+// Each kernel mirrors a CPU reference implementation in LightmillCore, and tests compare them.
+
+#define KERNEL [shader("compute")] [numthreads(16, 16, 1)]
+
+bool outside(uint3 id, StructuredBuffer<float> p, out uint i)
+{
+    uint w = uint(p[0]), h = uint(p[1]);
+    i = id.y * w + id.x;
+    return id.x >= w || id.y >= h;
+}
+
+// ---------------------------------------------------------------------------------------
+// Utility
+
+/// dst = src
+KERNEL void copy4(uint3 id : SV_DispatchThreadID,
+                  uniform RWStructuredBuffer<float4> src,
+                  uniform RWStructuredBuffer<float4> dst,
+                  uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    dst[i] = src[i];
+}
+
+/// image = before + (image − before) · opacity          p: w, h, opacity
+KERNEL void mix4(uint3 id : SV_DispatchThreadID,
+                 uniform RWStructuredBuffer<float4> image,
+                 uniform RWStructuredBuffer<float4> before,
+                 uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    float4 b = before[i];
+    image[i] = b + (image[i] - b) * p[2];
+}
+
+// ---------------------------------------------------------------------------------------
+// Exposure                                                        p: w, h, black, scale
+
+KERNEL void exposure(uint3 id : SV_DispatchThreadID,
+                     uniform RWStructuredBuffer<float4> image,
+                     uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    float4 v = image[i];
+    image[i] = float4((v.xyz - p[2]) * p[3], v.w);
+}
+
+// ---------------------------------------------------------------------------------------
+// 3×3 colour matrix, optionally followed by a weighted grey (monochrome).
+//                                       p: w, h, m00 m01 m02 m10 … m22, mono, g0, g1, g2
+
+KERNEL void matrix3(uint3 id : SV_DispatchThreadID,
+                    uniform RWStructuredBuffer<float4> image,
+                    uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    float4 v = image[i];
+    float3 c = v.xyz;
+    float3 o = float3(p[2] * c.x + p[3] * c.y + p[4] * c.z,
+                      p[5] * c.x + p[6] * c.y + p[7] * c.z,
+                      p[8] * c.x + p[9] * c.y + p[10] * c.z);
+    if (p[11] != 0.0)
+        o = float3(dot(float3(p[12], p[13], p[14]), o));
+    image[i] = float4(o, v.w);
+}
+
+// ---------------------------------------------------------------------------------------
+// Sigmoid tone mapping                         p: w, h, white, black, n, k, m, mode, keep
+// mode 0 = per channel with hue preservation `keep` (0…1), 1 = RGB ratio.
+
+// darktable's sigmoid as measured (see SigmoidModule.Curve): y = W·((x+f)^n/((x+f)^n+k))^m,
+// evaluated as W·(1 + exp(ln k − n·ln(x+f)))^(−m) so high contrasts can't overflow.
+float sigmoidCurve(float x, StructuredBuffer<float> p)
+{
+    float white = p[2], fog = p[3], n = p[4], logK = p[5], m = p[6];
+    float t = logK - n * log(max(max(x, 0.0) + fog, 1e-30));
+    return white * pow(1.0 / (1.0 + exp(min(t, 80.0))), m);
+}
+
+KERNEL void sigmoid(uint3 id : SV_DispatchThreadID,
+                    uniform RWStructuredBuffer<float4> image,
+                    uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    float4 px = image[i];
+    float3 v = max(px.xyz, float3(0.0));
+
+    if (p[7] != 0.0) {
+        float norm = max(v.x, max(v.y, v.z));
+        float3 o = norm > 1e-9 ? v * (sigmoidCurve(norm, p) / norm) : float3(sigmoidCurve(0.0, p));
+        image[i] = float4(o, px.w);
+        return;
+    }
+
+    float3 o = float3(sigmoidCurve(v.x, p), sigmoidCurve(v.y, p), sigmoidCurve(v.z, p));
+    float keep = p[8];
+    if (keep > 0.0) {
+        // Put the middle channel back at its original relative position.
+        int hi = 0, lo = 0;
+        for (int c = 1; c < 3; c++) {
+            if (v[c] > v[hi]) hi = c;
+            if (v[c] < v[lo]) lo = c;
+        }
+        float span = v[hi] - v[lo];
+        if (hi != lo && span > 1e-9) {
+            int mid = 3 - hi - lo;
+            float t = (v[mid] - v[lo]) / span;
+            o[mid] = lerp(o[mid], o[lo] + t * (o[hi] - o[lo]), keep);
+        }
+    }
+    image[i] = float4(o, px.w);
+}
+
+// ---------------------------------------------------------------------------------------
+// Tone equalizer
+//
+// mask:   log2 luminance per pixel (float)
+// pair:   two floats per pixel, reused for (p, p²) → (mean p, mean p²) → (a, b) → (mean a, mean b)
+//
+// Sequence per guided-filter iteration:
+//   box_h, box_v on pair  → teq_ab  → box_h, box_v on pair → teq_refine
+// then teq_apply.
+
+/// p: w, h, method, boost (linear), contrast (linear)
+KERNEL void teq_mask(uint3 id : SV_DispatchThreadID,
+                     uniform RWStructuredBuffer<float4> image,
+                     uniform RWStructuredBuffer<float> mask,
+                     uniform RWStructuredBuffer<float2> pair,
+                     uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    float3 c = max(image[i].xyz, float3(0.0));
+    int method = int(p[2]);
+    float lum;
+    switch (method) {
+    case 0: lum = (c.x + c.y + c.z) / 3.0; break;
+    case 1: lum = (max(c.x, max(c.y, c.z)) + min(c.x, min(c.y, c.z))) / 2.0; break;
+    case 2: lum = max(c.x, max(c.y, c.z)); break;
+    case 3: lum = c.x + c.y + c.z; break;
+    case 5: {
+        float3 c2 = c * c;
+        float den = c2.x + c2.y + c2.z;
+        lum = den > 0.0 ? dot(c2, c) / den : 0.0;
+        break;
+    }
+    case 6: lum = pow(c.x * c.y * c.z, 1.0 / 3.0); break;
+    default: lum = sqrt(dot(c, c)); break;  // the Euclidean norm as is (darktable's)
+    }
+    lum = max(lum * p[3], 1e-6);
+    float q = log2(lum / 0.1845) * p[4] + log2(0.1845);
+    mask[i] = q;
+    pair[i] = float2(q, q * q);
+}
+
+/// Horizontal box mean over [x−r, x+r], clamped to the image.        p: w, h, r
+KERNEL void box_h(uint3 id : SV_DispatchThreadID,
+                  uniform RWStructuredBuffer<float2> src,
+                  uniform RWStructuredBuffer<float2> dst,
+                  uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    int w = int(p[0]), r = int(p[2]);
+    int x = int(id.x);
+    int lo = max(0, x - r), hi = min(w - 1, x + r);
+    uint row = id.y * uint(w);
+    float2 acc = float2(0.0);
+    for (int k = lo; k <= hi; k++) acc += src[row + uint(k)];
+    dst[i] = acc / float(hi - lo + 1);
+}
+
+/// Vertical box mean over [y−r, y+r], clamped to the image.          p: w, h, r
+KERNEL void box_v(uint3 id : SV_DispatchThreadID,
+                  uniform RWStructuredBuffer<float2> src,
+                  uniform RWStructuredBuffer<float2> dst,
+                  uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    int w = int(p[0]), h = int(p[1]), r = int(p[2]);
+    int y = int(id.y);
+    int lo = max(0, y - r), hi = min(h - 1, y + r);
+    float2 acc = float2(0.0);
+    for (int k = lo; k <= hi; k++) acc += src[uint(k) * uint(w) + id.x];
+    dst[i] = acc / float(hi - lo + 1);
+}
+
+/// (mean p, mean p²) → guided-filter coefficients (a, b).            p: w, h, eps
+KERNEL void teq_ab(uint3 id : SV_DispatchThreadID,
+                   uniform RWStructuredBuffer<float2> pair,
+                   uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    float2 m = pair[i];
+    float variance = max(m.y - m.x * m.x, 0.0);
+    float a = variance / (variance + p[2]);
+    pair[i] = float2(a, m.x * (1.0 - a));
+}
+
+/// mask = mean a · mask + mean b; pair = (mask, mask²) for the next iteration.   p: w, h
+KERNEL void teq_refine(uint3 id : SV_DispatchThreadID,
+                       uniform RWStructuredBuffer<float> mask,
+                       uniform RWStructuredBuffer<float2> pair,
+                       uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    float2 ab = pair[i];
+    float q = ab.x * mask[i] + ab.y;
+    mask[i] = q;
+    pair[i] = float2(q, q * q);
+}
+
+/// image *= 2^curve(mask), curve = Σ wᵢ · exp(−(e − cᵢ)² / 2σ²), cᵢ = i − 8.
+///                                                            p: w, h, sigma, w0 … w8
+KERNEL void teq_apply(uint3 id : SV_DispatchThreadID,
+                      uniform RWStructuredBuffer<float4> image,
+                      uniform RWStructuredBuffer<float> mask,
+                      uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    float e = clamp(mask[i], -8.0, 0.0);
+    float sigma = p[2];
+    float kk = -1.0 / (2.0 * sigma * sigma);
+    float sum = 0.0;
+    for (int c = 0; c < 9; c++) {
+        float d = e - (float(c) - 8.0);
+        sum += p[3 + c] * exp(d * d * kk);
+    }
+    float4 v = image[i];
+    image[i] = float4(v.xyz * exp2(sum), v.w);
+}
+
+// ---------------------------------------------------------------------------------------
+// Color balance (Color Grading). Mirrors ColorBalanceRGBModule.process; see
+// ColorBalanceRGBModule+GPU.swift for the parameter layout, built by `gpuParams`.
+
+float3 mul3(StructuredBuffer<float> p, int o, float3 v)
+{
+    return float3(p[o] * v.x + p[o + 1] * v.y + p[o + 2] * v.z,
+                  p[o + 3] * v.x + p[o + 4] * v.y + p[o + 5] * v.z,
+                  p[o + 6] * v.x + p[o + 7] * v.y + p[o + 8] * v.z);
+}
+
+float3 p3(StructuredBuffer<float> p, int o) { return float3(p[o], p[o + 1], p[o + 2]); }
+
+float signedCbrt(float v) { return v < 0.0 ? -pow(-v, 1.0 / 3.0) : pow(v, 1.0 / 3.0); }
+
+// Parameter offsets.
+static const int CB_TO_XYZ = 2, CB_FROM_XYZ = 11, CB_OK_M1 = 20, CB_OK_M2 = 29, CB_OK_M1_INV = 38, CB_OK_M2_INV = 47;
+static const int CB_LUM = 56, CB_WHITE = 59, CB_SHADOWS_W = 60, CB_HIGHLIGHTS_W = 61;
+static const int CB_BRILLIANCE = 62;      // global, shadows, midtones, highlights
+static const int CB_OFFSET = 66;          // luminance, then tint xyz
+static const int CB_LIFT = 70, CB_GAIN = 74, CB_POWER = 78;
+static const int CB_FLAGS = 82;           // brilliance on, power on, contrast on, lab on, hue on
+static const int CB_CONTRAST = 87, CB_GREY = 88, CB_COS = 89, CB_SIN = 90;
+static const int CB_CHROMA = 91;          // global, shadows, midtones, highlights
+static const int CB_VIBRANCE = 95;
+static const int CB_SATURATION = 96;      // global, shadows, midtones, highlights
+
+KERNEL void colorbalance(uint3 id : SV_DispatchThreadID,
+                         uniform RWStructuredBuffer<float4> image,
+                         uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    float4 px = image[i];
+    float3 rgb = px.xyz;
+    float white = p[CB_WHITE];
+
+    // Tonal weights (shadows, midtones, highlights).
+    float y0 = dot(p3(p, CB_LUM), rgb);
+    float u = clamp(pow(max(y0, 0.0) / white, 1.0 / 2.4), 0.0, 1.0);
+    float ws = pow(1.0 - u, 2.0 * max(p[CB_SHADOWS_W], 0.01));
+    float wh = pow(u, 2.0 * max(p[CB_HIGHLIGHTS_W], 0.01));
+    float3 w = float3(ws, max(0.0, 1.0 - ws - wh), wh);
+
+    if (p[CB_FLAGS] != 0.0) {
+        float b = 1.0 + p[CB_BRILLIANCE] + dot(float3(p[CB_BRILLIANCE + 1], p[CB_BRILLIANCE + 2], p[CB_BRILLIANCE + 3]), w);
+        rgb *= max(b, 0.0);
+    }
+
+    rgb += 0.0185 * (float3(p[CB_OFFSET]) + p3(p, CB_OFFSET + 1));
+    rgb += 0.1845 * w.x * (float3(p[CB_LIFT]) + p3(p, CB_LIFT + 1));
+    rgb *= float3(1.0) + w.z * (float3(p[CB_GAIN]) + p3(p, CB_GAIN + 1));
+    if (p[CB_FLAGS + 1] != 0.0) {
+        float3 gamma = float3(1.0 + p[CB_POWER]) + p3(p, CB_POWER + 1);
+        for (int c = 0; c < 3; c++)
+            if (rgb[c] > 0.0) rgb[c] = white * pow(rgb[c] / white, 1.0 / max(gamma[c], 0.05));
+    }
+
+    if (p[CB_FLAGS + 2] != 0.0) {
+        float y = dot(p3(p, CB_LUM), rgb);
+        float grey = p[CB_GREY];
+        if (y > 1e-6) rgb *= grey * pow(y / grey, 1.0 + p[CB_CONTRAST]) / y;
+    }
+
+    if (p[CB_FLAGS + 3] != 0.0) {
+        float3 lms = mul3(p, CB_OK_M1, mul3(p, CB_TO_XYZ, rgb));
+        float3 lab = mul3(p, CB_OK_M2, float3(signedCbrt(lms.x), signedCbrt(lms.y), signedCbrt(lms.z)));
+        float a = lab.y, bb = lab.z;
+        if (p[CB_FLAGS + 4] != 0.0) {
+            float cs = p[CB_COS], sn = p[CB_SIN];
+            float a2 = a * cs - bb * sn;
+            bb = a * sn + bb * cs;
+            a = a2;
+        }
+        float c = sqrt(a * a + bb * bb);
+        if (c > 1e-6) {
+            float gainC = 1.0 + p[CB_CHROMA] + dot(float3(p[CB_CHROMA + 1], p[CB_CHROMA + 2], p[CB_CHROMA + 3]), w);
+            gainC *= 1.0 + p[CB_VIBRANCE] * max(0.0, 1.0 - c / 0.2);
+            float sat = p[CB_SATURATION] + dot(float3(p[CB_SATURATION + 1], p[CB_SATURATION + 2], p[CB_SATURATION + 3]), w);
+            gainC *= 1.0 + sat;
+            lab.x *= max(0.2, 1.0 - 0.5 * sat * c / (c + 0.05));
+            float newC = max(c * gainC, 0.0);
+            a *= newC / c;
+            bb *= newC / c;
+        }
+        lab.y = a; lab.z = bb;
+        float3 l = mul3(p, CB_OK_M2_INV, lab);
+        rgb = mul3(p, CB_FROM_XYZ, mul3(p, CB_OK_M1_INV, l * l * l));
+    }
+    image[i] = float4(rgb, px.w);
+}
+
+// ---------------------------------------------------------------------------------------
+// Display output
+
+float srgbEncode(float v)
+{
+    return v <= 0.0031308 ? 12.92 * max(v, 0.0) : 1.055 * pow(v, 1.0 / 2.4) - 0.055;
+}
+
+/// The preview's last step, so only 4 bytes a pixel come back from the GPU: Rec.2020 →
+/// the display space, out-of-gamut colours pulled toward their luminance, clipped, sRGB
+/// transfer, packed RGBA8 (R in the low byte). Mirrors OutputEncoder.rgba8.
+///                                             p: w, h, matrix (9, row-major), luminance (3)
+KERNEL void encode8(uint3 id : SV_DispatchThreadID,
+                    uniform RWStructuredBuffer<float4> image,
+                    uniform RWStructuredBuffer<uint> encoded,
+                    uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    float3 c = image[i].xyz;
+    float3 v = float3(p[2] * c.x + p[3] * c.y + p[4] * c.z,
+                      p[5] * c.x + p[6] * c.y + p[7] * c.z,
+                      p[8] * c.x + p[9] * c.y + p[10] * c.z);
+    float y = max(p[11] * v.x + p[12] * v.y + p[13] * v.z, 0.0);
+    float lo = min(v.x, min(v.y, v.z));
+    if (lo < 0.0) {
+        float t = y / max(y - lo, 1e-9);
+        v = float3(y) + (v - float3(y)) * t;
+    }
+    v = clamp(v, float3(0.0), float3(1.0));
+    uint r = uint(srgbEncode(v.x) * 255.0 + 0.5);
+    uint g = uint(srgbEncode(v.y) * 255.0 + 0.5);
+    uint b = uint(srgbEncode(v.z) * 255.0 + 0.5);
+    encoded[i] = r | (g << 8) | (b << 16) | (255u << 24);
+}
+
+/// The HDR preview's last step: Rec.2020 → the display space, still linear, with
+/// out-of-gamut colours pulled toward their luminance and values capped at the display's
+/// peak (p[14], relative to SDR white), packed as half floats (RGBA, 8 bytes a pixel) for
+/// an extended-range layer. Mirrors OutputEncoder.extendedLinear.
+///                                    p: w, h, matrix (9, row-major), luminance (3), peak
+KERNEL void encode_half(uint3 id : SV_DispatchThreadID,
+                       uniform RWStructuredBuffer<float4> image,
+                       uniform RWStructuredBuffer<uint2> encoded,
+                       uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    float3 c = image[i].xyz;
+    float3 v = float3(p[2] * c.x + p[3] * c.y + p[4] * c.z,
+                      p[5] * c.x + p[6] * c.y + p[7] * c.z,
+                      p[8] * c.x + p[9] * c.y + p[10] * c.z);
+    float y = max(p[11] * v.x + p[12] * v.y + p[13] * v.z, 0.0);
+    float lo = min(v.x, min(v.y, v.z));
+    if (lo < 0.0) {
+        float t = y / max(y - lo, 1e-9);
+        v = float3(y) + (v - float3(y)) * t;
+    }
+    v = clamp(v, float3(0.0), float3(p[14]));
+    encoded[i] = uint2(f32tof16(v.x) | (f32tof16(v.y) << 16), f32tof16(v.z) | (f32tof16(1.0) << 16));
+}
+
+// ---------------------------------------------------------------------------------------
+// Local contrast: a fast local Laplacian filter on lightness. Mirrors LocalContrastModule
+// (LightmillCore). Pyramid levels are single-channel buffers of their own sizes; p[0], p[1]
+// are always the size of the level the kernel writes.
+//
+// Sequence: lc_lightness; pyr_down per level (the guide pyramid); then for each of K
+// reference lightnesses: lc_remap, pyr_down per level, lc_accumulate per level; then
+// pyr_up from the coarsest level down (collapse); lc_apply.
+
+static const float LC_TAPS[5] = { 1.0 / 16.0, 4.0 / 16.0, 6.0 / 16.0, 4.0 / 16.0, 1.0 / 16.0 };
+
+float lcLightness(float y)
+{
+    return y > 216.0 / 24389.0 ? 1.16 * pow(y, 1.0 / 3.0) - 0.16 : y * (24389.0 / 27.0) / 100.0;
+}
+
+float lcLuminance(float l)
+{
+    return l > 0.08 ? pow((l + 0.16) / 1.16, 3.0) : l * 100.0 * 27.0 / 24389.0;
+}
+
+/// The 2× expansion of a coarse level at fine pixel (x, y): each coarse sample at fine
+/// position 2j weighs 2·tap(x − 2j) in each direction (edges clamped).
+float lcExpand(RWStructuredBuffer<float> coarse, int cw, int ch, int x, int y)
+{
+    float v = 0.0;
+    for (int jy = (y - 1) >> 1; 2 * jy <= y + 2; jy++) {
+        if (2 * jy < y - 2) continue;
+        float wy = 2.0 * LC_TAPS[2 * jy - y + 2];
+        int cy = clamp(jy, 0, ch - 1);
+        for (int jx = (x - 1) >> 1; 2 * jx <= x + 2; jx++) {
+            if (2 * jx < x - 2) continue;
+            float wx = 2.0 * LC_TAPS[2 * jx - x + 2];
+            v += wy * wx * coarse[uint(cy * cw + clamp(jx, 0, cw - 1))];
+        }
+    }
+    return v;
+}
+
+/// L = CIE L* / 100 of the pixel's luminance.                      p: w, h, lum r, g, b
+KERNEL void lc_lightness(uint3 id : SV_DispatchThreadID,
+                         uniform RWStructuredBuffer<float4> image,
+                         uniform RWStructuredBuffer<float> lightness,
+                         uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    float3 c = image[i].xyz;
+    lightness[i] = lcLightness(max(p[2] * c.x + p[3] * c.y + p[4] * c.z, 0.0));
+}
+
+/// dst = the 5×5 binomial blur of src (sw × sh) at every other pixel.  p: w, h, sw, sh
+KERNEL void pyr_down(uint3 id : SV_DispatchThreadID,
+                     uniform RWStructuredBuffer<float> src,
+                     uniform RWStructuredBuffer<float> dst,
+                     uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    int sw = int(p[2]), sh = int(p[3]);
+    int x = int(id.x) * 2, y = int(id.y) * 2;
+    float v = 0.0;
+    for (int ty = -2; ty <= 2; ty++) {
+        int sy = clamp(y + ty, 0, sh - 1);
+        float row = 0.0;
+        for (int tx = -2; tx <= 2; tx++) row += LC_TAPS[tx + 2] * src[uint(sy * sw + clamp(x + tx, 0, sw - 1))];
+        v += LC_TAPS[ty + 2] * row;
+    }
+    dst[i] = v;
+}
+
+/// dst = base + expand(coarse) (cw × ch): one step of collapsing a pyramid.  p: w, h, cw, ch
+KERNEL void pyr_up(uint3 id : SV_DispatchThreadID,
+                   uniform RWStructuredBuffer<float> coarse,
+                   uniform RWStructuredBuffer<float> base,
+                   uniform RWStructuredBuffer<float> dst,
+                   uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    dst[i] = base[i] + lcExpand(coarse, int(p[2]), int(p[3]), int(id.x), int(id.y));
+}
+
+/// dst = src remapped around g: differences up to about sigma × gain.   p: w, h, g, gain, sigma
+KERNEL void lc_remap(uint3 id : SV_DispatchThreadID,
+                     uniform RWStructuredBuffer<float> src,
+                     uniform RWStructuredBuffer<float> dst,
+                     uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    float g = p[2], gain = p[3], sigma = p[4];
+    float d = src[i] - g;
+    dst[i] = g + d * (1.0 + (gain - 1.0) * exp(-d * d / (2.0 * sigma * sigma)));
+}
+
+/// out (+)= weight of sample s at the guide's lightness × (fine − expand(coarse)), the
+/// remapped image's Laplacian at this level. Assigns for the first sample.
+///                                                       p: w, h, cw, ch, s, K, first
+KERNEL void lc_accumulate(uint3 id : SV_DispatchThreadID,
+                          uniform RWStructuredBuffer<float> guide,
+                          uniform RWStructuredBuffer<float> fine,
+                          uniform RWStructuredBuffer<float> coarse,
+                          uniform RWStructuredBuffer<float> output,
+                          uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    float t = clamp(guide[i], 0.0, 1.0) * (p[5] - 1.0);
+    float w = max(0.0, 1.0 - abs(t - p[4]));
+    float add = w > 0.0 ? w * (fine[i] - lcExpand(coarse, int(p[2]), int(p[3]), int(id.x), int(id.y))) : 0.0;
+    output[i] = (p[6] > 0.5 ? 0.0 : output[i]) + add;
+}
+
+/// image ·= Y(after) / Y(before), lightness in, lightness out.           p: w, h
+KERNEL void lc_apply(uint3 id : SV_DispatchThreadID,
+                     uniform RWStructuredBuffer<float4> image,
+                     uniform RWStructuredBuffer<float> before,
+                     uniform RWStructuredBuffer<float> after,
+                     uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    float y0 = lcLuminance(before[i]);
+    if (y0 <= 1e-6) return;
+    float k = lcLuminance(max(after[i], 0.0)) / y0;
+    float4 c = image[i];
+    image[i] = float4(c.xyz * k, c.w);
+}
+
+// ---------------------------------------------------------------------------------------
+// Sharpening: an unsharp mask on lightness (SharpenModule). L = CIE L* / 100 from
+// lc_lightness; gauss_h then gauss_v blur it (taps exp(−k²/2σ²) over |k| ≤ r, normalised,
+// edges clamped); sharpen_apply scales each pixel's RGB by the sharpened lightness.
+
+float gaussTap(int k, float sigma) { return exp(-float(k * k) / (2.0 * sigma * sigma)); }
+
+/// Horizontal Gaussian.                                              p: w, h, r, sigma
+KERNEL void gauss_h(uint3 id : SV_DispatchThreadID,
+                    uniform RWStructuredBuffer<float> src,
+                    uniform RWStructuredBuffer<float> dst,
+                    uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    int w = int(p[0]), r = int(p[2]);
+    float sigma = p[3];
+    int x = int(id.x);
+    uint row = id.y * uint(w);
+    float acc = 0.0, norm = 0.0;
+    for (int k = -r; k <= r; k++) {
+        float t = gaussTap(k, sigma);
+        acc += t * src[row + uint(clamp(x + k, 0, w - 1))];
+        norm += t;
+    }
+    dst[i] = acc / norm;
+}
+
+/// Vertical Gaussian.                                                p: w, h, r, sigma
+KERNEL void gauss_v(uint3 id : SV_DispatchThreadID,
+                    uniform RWStructuredBuffer<float> src,
+                    uniform RWStructuredBuffer<float> dst,
+                    uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    int w = int(p[0]), h = int(p[1]), r = int(p[2]);
+    float sigma = p[3];
+    int y = int(id.y);
+    float acc = 0.0, norm = 0.0;
+    for (int k = -r; k <= r; k++) {
+        float t = gaussTap(k, sigma);
+        acc += t * src[uint(clamp(y + k, 0, h - 1)) * uint(w) + id.x];
+        norm += t;
+    }
+    dst[i] = acc / norm;
+}
+
+/// L' = L + amount · sign(d) · max(|d| − threshold, 0), d = L − blurred; RGB scaled by
+/// the luminance ratio.                              p: w, h, amount, threshold (L*/100)
+KERNEL void sharpen_apply(uint3 id : SV_DispatchThreadID,
+                          uniform RWStructuredBuffer<float4> image,
+                          uniform RWStructuredBuffer<float> lightness,
+                          uniform RWStructuredBuffer<float> blurred,
+                          uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    float l = lightness[i];
+    float d = l - blurred[i];
+    float excess = abs(d) - p[3];
+    if (excess <= 0.0) return;
+    float s = l + p[2] * (d > 0.0 ? excess : -excess);
+    float before = lcLuminance(l);
+    if (before <= 1e-6) return;
+    float k = lcLuminance(max(s, 0.0)) / before;
+    float4 c = image[i];
+    image[i] = float4(c.xyz * k, c.w);
+}
+
+// ---------------------------------------------------------------------------------------
+// Denoise (DenoiseModule): à trous wavelet shrinkage in Y, U, V. dn_forward makes the
+// opponent image and clears the accumulator; per level, dn_atrous_h then dn_atrous_v blur
+// with the B3 kernel, taps `step` apart, and dn_shrink adds the garrote-shrunk detail
+// (fine − coarse) to the accumulator; dn_finish turns coarse + accumulated detail back
+// into RGB.
+
+static const float DN_TAPS[5] = { 1.0 / 16.0, 4.0 / 16.0, 6.0 / 16.0, 4.0 / 16.0, 1.0 / 16.0 };
+
+/// c = (Y, U, V, 0) of image; acc = 0.                                         p: w, h
+KERNEL void dn_forward(uint3 id : SV_DispatchThreadID,
+                       uniform RWStructuredBuffer<float4> image,
+                       uniform RWStructuredBuffer<float4> c,
+                       uniform RWStructuredBuffer<float4> acc,
+                       uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    float3 v = image[i].xyz;
+    c[i] = float4((v.x + v.y + v.z) / 3.0, (v.x - v.z) / 2.0, (v.x + v.z) / 2.0 - v.y, 0.0);
+    acc[i] = float4(0.0);
+}
+
+/// Horizontal B3 blur, taps `step` apart, edges clamped.                 p: w, h, step
+KERNEL void dn_atrous_h(uint3 id : SV_DispatchThreadID,
+                        uniform RWStructuredBuffer<float4> src,
+                        uniform RWStructuredBuffer<float4> dst,
+                        uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    int w = int(p[0]), step = int(p[2]);
+    uint row = id.y * uint(w);
+    float4 a = float4(0.0);
+    for (int k = -2; k <= 2; k++) a += DN_TAPS[k + 2] * src[row + uint(clamp(int(id.x) + k * step, 0, w - 1))];
+    dst[i] = a;
+}
+
+/// Vertical B3 blur, taps `step` apart, edges clamped.                   p: w, h, step
+KERNEL void dn_atrous_v(uint3 id : SV_DispatchThreadID,
+                        uniform RWStructuredBuffer<float4> src,
+                        uniform RWStructuredBuffer<float4> dst,
+                        uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    int w = int(p[0]), h = int(p[1]), step = int(p[2]);
+    float4 a = float4(0.0);
+    for (int k = -2; k <= 2; k++) a += DN_TAPS[k + 2] * src[uint(clamp(int(id.y) + k * step, 0, h - 1)) * uint(w) + id.x];
+    dst[i] = a;
+}
+
+/// acc += d·max(0, 1 − T²/d²) per channel, d = fine − coarse, T² = k²·(a·μ + b), μ the
+/// coarse Y.                                   p: w, h, a (3), b (3), k (3)
+KERNEL void dn_shrink(uint3 id : SV_DispatchThreadID,
+                      uniform RWStructuredBuffer<float4> fine,
+                      uniform RWStructuredBuffer<float4> coarse,
+                      uniform RWStructuredBuffer<float4> acc,
+                      uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    float4 f = fine[i], c = coarse[i];
+    float mu = max(c.x, 0.0);
+    float3 d = f.xyz - c.xyz;
+    float3 a = float3(p[2], p[3], p[4]), b = float3(p[5], p[6], p[7]), k = float3(p[8], p[9], p[10]);
+    float3 t2 = k * k * (a * mu + b);
+    float3 d2 = d * d;
+    float3 kept = float3(d2.x > t2.x ? d.x * (1.0 - t2.x / d2.x) : 0.0,
+                         d2.y > t2.y ? d.y * (1.0 - t2.y / d2.y) : 0.0,
+                         d2.z > t2.z ? d.z * (1.0 - t2.z / d2.z) : 0.0);
+    acc[i] = acc[i] + float4(kept, 0.0);
+}
+
+/// image.rgb = RGB of (coarse + acc); alpha kept.                              p: w, h
+KERNEL void dn_finish(uint3 id : SV_DispatchThreadID,
+                      uniform RWStructuredBuffer<float4> image,
+                      uniform RWStructuredBuffer<float4> coarse,
+                      uniform RWStructuredBuffer<float4> acc,
+                      uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    float4 s = coarse[i] + acc[i];
+    float y = s.x, u = s.y, v = s.z;
+    image[i] = float4(y + v / 3.0 + u, y - 2.0 * v / 3.0, y + v / 3.0 - u, image[i].w);
+}
+
+// ---------------------------------------------------------------------------------------
+// Color Mixer (ColorEqualizerModule): per-hue saturation, hue and brightness in Oklab.
+// lut holds three curves of p[2] entries over 0…360° of Oklab hue: chroma gain, hue shift
+// (degrees), brightness (log2).
+//                    p: w, h, lut size, entries per degree, threshold, to LMS (9), from LMS (9), M2 (9), M2⁻¹ (9)
+static const int CE_TO_LMS = 5, CE_FROM_LMS = 14, CE_M2 = 23, CE_M2_INV = 32;
+
+KERNEL void ceq_apply(uint3 id : SV_DispatchThreadID,
+                      uniform RWStructuredBuffer<float4> image,
+                      uniform RWStructuredBuffer<float> lut,
+                      uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    float4 px = image[i];
+    float3 lms = mul3(p, CE_TO_LMS, px.xyz);
+    float3 lab = mul3(p, CE_M2, float3(signedCbrt(lms.x), signedCbrt(lms.y), signedCbrt(lms.z)));
+    float c = sqrt(lab.y * lab.y + lab.z * lab.z);
+    if (c <= 1e-6) return;
+    float threshold = p[4];
+    float w = 1.0;
+    if (threshold > 0.0) {
+        float x = min(c / (0.15 * threshold), 1.0);
+        w = x * x * (3.0 - 2.0 * x);
+    }
+    if (w <= 0.0) return;
+    float h = atan2(lab.z, lab.y) * 180.0 / 3.14159265358979;
+    if (h < 0.0) h += 360.0;
+    int n = int(p[2]);
+    float xf = h * p[3];
+    int i0 = min(int(xf), n - 1);
+    float f = xf - float(i0);
+    int i1 = (i0 + 1) % n;
+    float gainL = lut[i0] + (lut[i1] - lut[i0]) * f;
+    float shift = lut[n + i0] + (lut[n + i1] - lut[n + i0]) * f;
+    float logB = lut[2 * n + i0] + (lut[2 * n + i1] - lut[2 * n + i0]) * f;
+    float gain = 1.0 + (gainL - 1.0) * w;
+    float newHue = (h + shift * w) * 3.14159265358979 / 180.0;
+    float stops = logB * min(11.2 * c / max(lab.x, 0.05), 3.0) * w;
+    float k = exp2(stops / 3.0);
+    float newC = max(c * gain, 0.0) * k;
+    float3 lab2 = float3(lab.x * k, newC * cos(newHue), newC * sin(newHue));
+    float3 l = mul3(p, CE_M2_INV, lab2);
+    image[i] = float4(mul3(p, CE_FROM_LMS, l * l * l), px.w);
+}

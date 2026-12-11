@@ -2,8 +2,8 @@ import CoreGraphics
 import Foundation
 import Metal
 import QuartzCore
-import ScenicApple
-import ScenicCore
+import LightmillApple
+import LightmillCore
 
 /// The editor's preview, kept on the GPU. Renders land in textures here and
 /// `MetalPreview` draws them straight to the screen. Nothing comes back to the CPU.
@@ -143,7 +143,7 @@ final class PreviewSurface: @unchecked Sendable {
             let pass = MTLRenderPassDescriptor()
             pass.colorAttachments[0].texture = drawable.texture
             pass.colorAttachments[0].loadAction = .clear
-            // Around the photo: Scenic's canvas (#0C0C0D), so the photo area is one
+            // Around the photo: Lightmill's canvas (#0C0C0D), so the photo area is one
             // surface with the screen. The HDR layer is linear; the SDR one stores sRGB codes.
             let canvas = layerIsLinear ? 0.0037 : 12.0 / 255
             pass.colorAttachments[0].clearColor = MTLClearColor(red: canvas, green: canvas, blue: canvas * 1.08, alpha: 1)

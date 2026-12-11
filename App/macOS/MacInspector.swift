@@ -1,5 +1,5 @@
 import AppKit
-import ScenicCore
+import LightmillCore
 import SwiftUI
 
 /// What the Mac's Develop view shares between the inspector, the command palette and the

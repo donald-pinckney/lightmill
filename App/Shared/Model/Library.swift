@@ -2,12 +2,12 @@ import Foundation
 import ImageIO
 import Observation
 import Metal
-import ScenicApple
-import ScenicCore
-import ScenicGPU
+import LightmillApple
+import LightmillCore
+import LightmillGPU
 import UniformTypeIdentifiers
 
-/// The app's view of the library: a thin, observable layer over `ScenicStore`.
+/// The app's view of the library: a thin, observable layer over `LightmillStore`.
 /// Organising actions are in `Library+Organisation.swift`.
 @MainActor @Observable
 final class Library {
@@ -51,7 +51,7 @@ final class Library {
         didSet { LocalData.defaults.set(recentKeywordIDs, forKey: "recentKeywordIDs") }
     }
 
-    let store: ScenicStore
+    let store: LightmillStore
     /// Syncing with other devices, when the build has a cloud (`CloudService`).
     let cloud: any CloudService
     /// The GPU, shared by rendering and the editor's preview (nil without Metal).
@@ -78,7 +78,7 @@ final class Library {
             return id
         }()
         do {
-            store = try ScenicStore(path: support.appendingPathComponent("lightmill.db").path, device: device)
+            store = try LightmillStore(path: support.appendingPathComponent("lightmill.db").path, device: device)
         } catch {
             fatalError("Lightmill can't open its database: \(error)")
         }
@@ -300,7 +300,7 @@ final class Library {
                         try store.withoutUndo {
                             try store.addPhoto(info)
                             try store.addOriginal(.device(id: deviceID, locator: file.bookmark), for: info.id)
-                            // A new photo starts from its defaults (a raw from Scenic's
+                            // A new photo starts from its defaults (a raw from Lightmill's
                             // develop, a JPEG or HEIC as it is); a known one keeps its edit.
                             if try store.edit(for: info.id).items.isEmpty {
                                 try store.saveEdit(.defaults(isRaw: info.isRaw), for: info.id)
@@ -514,11 +514,11 @@ final class Library {
     }
 
     /// The original as a local file: this device's copy, a copy downloaded before, or
-    /// (paid plan) a fresh download from Scenic's storage. Nil if none of those exist.
+    /// (paid plan) a fresh download from Lightmill's storage. Nil if none of those exist.
     func fetchOriginal(for id: String) async -> URL? {
         if let local = originalURL(for: id) { return local }
         guard let originals = try? store.originals(for: id) else { return nil }
-        for case .scenicCloud(let key) in originals {
+        for case .lightmillCloud(let key) in originals {
             let cached = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent(LocalData.folderName + "/Originals", isDirectory: true).appendingPathComponent(key)
             if FileManager.default.fileExists(atPath: cached.path) { return cached }
@@ -536,7 +536,7 @@ final class Library {
         for o in originals {
             switch o {
             case .device(let device, _) where device == deviceID: return "On this device"
-            case .scenicCloud: return "In Lightmill Cloud"
+            case .lightmillCloud: return "In Lightmill Cloud"
             case .provider(let name, _): return "In \(name.capitalized)"
             default: continue
             }
@@ -569,7 +569,7 @@ final class Library {
     }
 
     func labelTitle(_ label: Int) -> String {
-        labelNames[label] ?? ScenicStore.colorNames[min(max(label, 0), 4)]
+        labelNames[label] ?? LightmillStore.colorNames[min(max(label, 0), 4)]
     }
 
     // MARK: Edits
@@ -613,7 +613,7 @@ final class Library {
     }
 }
 
-/// Reads what Scenic records about a photo file, without decoding the image.
+/// Reads what Lightmill records about a photo file, without decoding the image.
 enum PhotoMetadata {
     struct NotAPhoto: LocalizedError {
         let filename: String

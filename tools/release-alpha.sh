@@ -21,7 +21,7 @@ fi
 out="$(mktemp -d)"
 build="$out/build"
 xcodegen generate >/dev/null
-xcodebuild -project Scenic.xcodeproj -scheme ScenicMac -configuration Release \
+xcodebuild -project Lightmill.xcodeproj -scheme LightmillMac -configuration Release \
   -destination 'generic/platform=macOS' -derivedDataPath "$build" \
   MARKETING_VERSION="${version%%-*}" CURRENT_PROJECT_VERSION="$(git rev-list --count HEAD)" \
   CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD" || true
@@ -30,7 +30,7 @@ app="$build/Build/Products/Release/Lightmill.app"
 
 # Ad-hoc signature with the sandbox entitlements (every Apple-silicon binary needs a
 # signature; an ad-hoc one needs no certificate).
-codesign --force --deep --options runtime --sign - --entitlements App/macOS/ScenicMac.entitlements "$app"
+codesign --force --deep --options runtime --sign - --entitlements App/macOS/LightmillMac.entitlements "$app"
 codesign --verify --deep --strict "$app"
 lipo -archs "$app/Contents/MacOS/Lightmill"
 

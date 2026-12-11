@@ -1,4 +1,4 @@
-import ScenicCore
+import LightmillCore
 import SwiftUI
 
 /// Apply mode: pick a tool (a keyword, label, rating, album or reject), then tap photos
@@ -150,7 +150,7 @@ struct KeywordSearchField: View {
                     Label(match.map(\.name).joined(separator: " › "), systemImage: "tag")
                 }
             }
-            let exists = matches.contains { m in m.map { ScenicStore.normalizedKeywordName($0.name) } == path.map(ScenicStore.normalizedKeywordName) }
+            let exists = matches.contains { m in m.map { LightmillStore.normalizedKeywordName($0.name) } == path.map(LightmillStore.normalizedKeywordName) }
             if !exists {
                 Button { create(path); text = "" } label: {
                     Label("Create “\(path.joined(separator: " › "))”", systemImage: "plus")
@@ -163,8 +163,8 @@ struct KeywordSearchField: View {
         let path = Library.keywordPath(typed: text)
         guard !path.isEmpty else { return }
         if let first = library.suggestKeywords(path.last!).first,
-           first.map({ ScenicStore.normalizedKeywordName($0.name) }) == path.map(ScenicStore.normalizedKeywordName)
-            || (path.count == 1 && ScenicStore.normalizedKeywordName(first.last!.name) == ScenicStore.normalizedKeywordName(path[0])) {
+           first.map({ LightmillStore.normalizedKeywordName($0.name) }) == path.map(LightmillStore.normalizedKeywordName)
+            || (path.count == 1 && LightmillStore.normalizedKeywordName(first.last!.name) == LightmillStore.normalizedKeywordName(path[0])) {
             pickExisting(first.last!.id)
         } else {
             create(path)
