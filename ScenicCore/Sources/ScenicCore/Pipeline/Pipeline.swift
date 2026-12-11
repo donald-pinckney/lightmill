@@ -99,10 +99,10 @@ public enum Pipeline {
                 guard let decoded = try ModuleRegistry.decode(item) else {
                     if ModuleRegistry.displayTransforms.contains(item.operation) {
                         notes.append(RenderNote(instance: item.instance, kind: .substituted,
-                                                detail: "\(item.operation) isn't in Scenic yet; using Tone Mapping (sigmoid) instead"))
+                                                detail: "\(item.operation) isn't in Lightmill yet; using Tone Mapping (sigmoid) instead"))
                     } else {
                         notes.append(RenderNote(instance: item.instance, kind: .moduleMissing,
-                                                detail: "\(item.operation) isn't in Scenic yet; skipped"))
+                                                detail: "\(item.operation) isn't in Lightmill yet; skipped"))
                     }
                     continue
                 }

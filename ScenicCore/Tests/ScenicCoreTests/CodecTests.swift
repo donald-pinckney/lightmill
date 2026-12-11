@@ -97,7 +97,7 @@ final class CodecTests: XCTestCase {
             XCTAssertTrue("\($0)".contains("newer darktable"), "\($0)")
         }
         XCTAssertThrowsError(try ExposureModule(darktable: Data(count: 20), version: 5)) {
-            XCTAssertTrue("\($0)".contains("older than Scenic reads"), "\($0)")
+            XCTAssertTrue("\($0)".contains("older than Lightmill reads"), "\($0)")
         }
     }
 

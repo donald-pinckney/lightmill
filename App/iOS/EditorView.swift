@@ -286,7 +286,7 @@ struct EditorView: View {
                 // Not reachable from here: queue the export for a device that has it.
                 let settings = (try? JSONEncoder().encode(Exporter.JobSettings(format: format.rawValue, space: "displayP3"))) ?? Data()
                 _ = try? library.store.requestExport(of: session.photoID, settings: settings)
-                queuedMessage = "\(library.originalDescription(for: session.photoID)). The export will run there next time Scenic opens."
+                queuedMessage = "\(library.originalDescription(for: session.photoID)). The export will run there next time Lightmill opens."
                 return
             }
             do {

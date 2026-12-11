@@ -25,13 +25,13 @@ struct DarktableImportView: View {
                         LabeledContent("Photos folder", value: folderURL?.lastPathComponent ?? "Choose folder…")
                     }
                 } footer: {
-                    Text("darktable keeps its library in ~/.config/darktable/library.db (on a Mac, ~/.config/darktable or ~/Library/Application Support/darktable). Scenic finds each photo by file name inside the folder you choose, including subfolders.")
+                    Text("darktable keeps its library in ~/.config/darktable/library.db (on a Mac, ~/.config/darktable or ~/Library/Application Support/darktable). Lightmill finds each photo by file name inside the folder you choose, including subfolders.")
                 }
                 if let result {
                     Section {
                         Text("Imported \(result.added.count) photo\(result.added.count == 1 ? "" : "s") with their edits.")
                         if !result.alreadyPresent.isEmpty {
-                            Text("\(result.alreadyPresent.count) were already in Scenic and were left as they are.")
+                            Text("\(result.alreadyPresent.count) were already in Lightmill and were left as they are.")
                                 .foregroundStyle(.secondary)
                         }
                         if !result.missing.isEmpty {

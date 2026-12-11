@@ -28,7 +28,7 @@ public enum ToneMappingConversion {
     public static func sigmoid(fromAgX item: HistoryItem) -> Result {
         var module = SigmoidModule.smooth
         guard item.operation == "agx", item.moduleVersion == 7, item.params.count >= 144 else {
-            return Result(module: module, detail: "AgX (version \(item.moduleVersion)) shown with Scenic's default tone mapping")
+            return Result(module: module, detail: "AgX (version \(item.moduleVersion)) shown with Lightmill's default tone mapping")
         }
         func f(_ i: Int) -> Float {
             Float(bitPattern: UInt32(littleEndian: item.params.subdata(in: 4 * i..<4 * i + 4).withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }))

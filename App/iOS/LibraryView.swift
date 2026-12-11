@@ -142,7 +142,7 @@ struct PhoneRoot: View {
 }
 
 struct PadRoot: View {
-    var body: some View { SplitRoot(title: "Scenic", initial: .allPhotos, showsAppMenu: true) }
+    var body: some View { SplitRoot(title: "Lightmill", initial: .allPhotos, showsAppMenu: true) }
 }
 
 /// Sidebar and library view.
@@ -329,7 +329,7 @@ struct ScopeView: View {
             .confirmationDialog("Empty the Trash?", isPresented: $confirmEmptyTrash, titleVisibility: .visible) {
                 Button("Empty Trash", role: .destructive) { library.emptyTrash() }
             } message: {
-                Text("Photos in the Trash are removed from Scenic on all your devices. The original files aren't touched.")
+                Text("Photos in the Trash are removed from Lightmill on all your devices. The original files aren't touched.")
             }
             .modifier(AppMenu(enabled: showsAppMenu))
             // The selection's toolbar takes the bottom of the screen, as in Photos.
@@ -606,7 +606,7 @@ struct AppMenu: ViewModifier {
                         case .idle: Image(systemName: "checkmark.icloud")
                         }
                     }
-                    .accessibilityLabel(library.cloud.isAvailable ? "Account and sync" : "About Scenic")
+                    .accessibilityLabel(library.cloud.isAvailable ? "Account and sync" : "About Lightmill")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {

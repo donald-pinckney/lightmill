@@ -273,7 +273,7 @@ public enum ProxyCodec {
     /// on a device.
     public static func metadata(_ data: Data) throws -> ProxyMetadata {
         let bytes = [UInt8](data.prefix(1 << 16))
-        guard bytes.count > 17, Array(bytes[0..<4]) == magic else { throw Failure(description: "not a Scenic proxy") }
+        guard bytes.count > 17, Array(bytes[0..<4]) == magic else { throw Failure(description: "not a Lightmill proxy") }
         guard bytes[4] == version || bytes[4] == compactVersion else { throw Failure(description: "proxy version \(bytes[4]) isn't supported") }
         let length = Int(bytes[13]) << 24 | Int(bytes[14]) << 16 | Int(bytes[15]) << 8 | Int(bytes[16])
         guard 17 + length <= bytes.count else { throw Failure(description: "damaged proxy header") }
@@ -282,7 +282,7 @@ public enum ProxyCodec {
 
     public static func decode(_ data: Data) throws -> Proxy {
         let bytes = [UInt8](data)
-        guard bytes.count > 17, Array(bytes[0..<4]) == magic else { throw Failure(description: "not a Scenic proxy") }
+        guard bytes.count > 17, Array(bytes[0..<4]) == magic else { throw Failure(description: "not a Lightmill proxy") }
         guard bytes[4] == version || bytes[4] == compactVersion else { throw Failure(description: "proxy version \(bytes[4]) isn't supported") }
         func u32(_ at: Int) -> Int { Int(bytes[at]) << 24 | Int(bytes[at + 1]) << 16 | Int(bytes[at + 2]) << 8 | Int(bytes[at + 3]) }
         let w = u32(5), h = u32(9), metaLength = u32(13)

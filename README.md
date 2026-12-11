@@ -1,15 +1,14 @@
-# Scenic
+# Lightmill
 
 A raw photo editor for the Mac, iPhone and iPad, built from scratch. It takes the best
 ideas from darktable (scene-referred processing, real colour science, a visible module
 pipeline) and pairs them with a fast, keyboard-friendly desktop editor and a touch-first
 phone app.
 
-> **Alpha.** Scenic is early and changing quickly. Edits and libraries may not survive
-> between alpha versions. Please don't use it as the only home of your photos. "Scenic"
-> is a working name.
+> **Alpha.** Lightmill is early and changing quickly. Edits and libraries may not survive
+> between alpha versions. Please don't use it as the only home of your photos.
 
-![Scenic's Develop view on a Mac, with the same photo open in the iPhone editor](docs/screenshots/hero.webp)
+![Lightmill's Develop view on a Mac, with the same photo open in the iPhone editor](docs/screenshots/hero.webp)
 
 | The library | Culling |
 |---|---|
@@ -61,9 +60,9 @@ On iPhone: the library, the editor's dial, and culling with a thumb.
 Download the latest build from [Releases](../../releases). It needs macOS 14 or later.
 
 Alpha builds aren't notarized yet, so macOS blocks the first launch:
-1. Open Scenic once; macOS says it can't be checked.
+1. Open Lightmill once; macOS says it can't be checked.
 2. Open **System Settings → Privacy & Security**, scroll to Security, and click **Open
-   Anyway** next to Scenic.
+   Anyway** next to Lightmill.
 
 The iPhone and iPad app isn't distributed yet. Build it from source (below).
 
@@ -111,5 +110,5 @@ compiled outputs are committed; `ScenicCore/Shaders/build.sh` rebuilds them with
 
 ## License
 
-Apache License 2.0; see [LICENSE](LICENSE). Scenic includes LibRaw under the CDDL 1.0
+Apache License 2.0; see [LICENSE](LICENSE). Lightmill includes LibRaw under the CDDL 1.0
 and downloads lensfun's lens database (CC BY-SA 3.0) at run time; see [NOTICE](NOTICE).

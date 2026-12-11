@@ -1,4 +1,4 @@
-Scenic
+Lightmill
 Copyright 2026 Donald Pinckney
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
@@ -19,11 +19,11 @@ lensfun lens database
   apps download it, unmodified, from lensfun's site when lens correction is first used.
 
 darktable
-  Scenic reads and writes darktable's library and XMP sidecar formats so edits can move
-  between the two. darktable (https://www.darktable.org) is GPL-licensed; Scenic contains
+  Lightmill reads and writes darktable's library and XMP sidecar formats so edits can move
+  between the two. darktable (https://www.darktable.org) is GPL-licensed; Lightmill contains
   none of its code. Only file-format facts (structure layouts, enumerations, XMP keys)
-  were taken from it, and Scenic's algorithms come from published sources or from
-  measurement. Scenic is not affiliated with the darktable project.
+  were taken from it, and Lightmill's algorithms come from published sources or from
+  measurement. Lightmill is not affiliated with the darktable project.
 
 Slang
   The GPU kernels are written in Slang (https://github.com/shader-slang/slang) and

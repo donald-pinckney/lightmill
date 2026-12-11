@@ -173,7 +173,7 @@ struct MacRootView: View {
         .confirmationDialog("Empty the Trash?", isPresented: $confirmEmptyTrash, titleVisibility: .visible) {
             Button("Empty Trash", role: .destructive) { library.emptyTrash() }
         } message: {
-            Text("\(library.plural(library.trashCount, "photo")) will be removed from Scenic on all your devices. The original files aren't touched.")
+            Text("\(library.plural(library.trashCount, "photo")) will be removed from Lightmill on all your devices. The original files aren't touched.")
         }
         .overlay(alignment: .top) {
             // Develop shows its own palette, with its tools.

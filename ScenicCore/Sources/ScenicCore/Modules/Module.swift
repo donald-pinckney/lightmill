@@ -135,8 +135,8 @@ public enum ModuleDecodeError: Error, Equatable, CustomStringConvertible {
         switch self {
         case let .unsupportedVersion(op, found, supported):
             return found > supported
-                ? "\(op) v\(found) is from a newer darktable than Scenic knows (it reads up to v\(supported))"
-                : "\(op) v\(found) is older than Scenic reads (v\(supported)); open the image in darktable once to upgrade it"
+                ? "\(op) v\(found) is from a newer darktable than Lightmill knows (it reads up to v\(supported))"
+                : "\(op) v\(found) is older than Lightmill reads (v\(supported)); open the image in darktable once to upgrade it"
         case let .malformed(op, detail):
             return "\(op) settings are damaged: \(detail)"
         }
@@ -197,7 +197,7 @@ public enum ModuleRegistry {
                 : -1
             guard preset != 3 && preset != 4 else { return nil }
             return RenderNote(instance: item.instance, kind: .partial,
-                              detail: "white balance in the legacy white balance module isn't applied; Scenic starts from camera reference")
+                              detail: "white balance in the legacy white balance module isn't applied; Lightmill starts from camera reference")
         case "highlights":
             // Scenic's decoder rebuilds clipped channels the way darktable's default,
             // "inpaint opposed" (mode 5), is described (`HighlightReconstruction`), at
@@ -212,9 +212,9 @@ public enum ModuleRegistry {
             case 5: return RenderNote(instance: item.instance, kind: .partial,
                                       detail: "highlight reconstruction uses the default clipping threshold, not \(String(format: "%.2f", threshold))")
             case 0: return RenderNote(instance: item.instance, kind: .partial,
-                                      detail: "highlights were clipped in darktable; Scenic rebuilds them")
+                                      detail: "highlights were clipped in darktable; Lightmill rebuilds them")
             default: return RenderNote(instance: item.instance, kind: .substituted,
-                                       detail: "highlights are rebuilt Scenic's way (like darktable's inpaint opposed), not with this method")
+                                       detail: "highlights are rebuilt Lightmill's way (like darktable's inpaint opposed), not with this method")
             }
         default:
             return nil

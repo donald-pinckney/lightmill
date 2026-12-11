@@ -4,7 +4,7 @@
 #   tools/screenshots/take.sh [mac] [iphone]      (both when neither is given)
 #
 # 1. Downloads the sample raws in samples.json (CC0, from raw.pixls.us) to
-#    ~/Pictures/Scenic CC0 Samples, checking each file's SHA-256. The Mac app is
+#    ~/Pictures/Lightmill CC0 Samples, checking each file's SHA-256. The Mac app is
 #    sandboxed, and Pictures is a folder it may read.
 # 2. Builds the debug apps. In UI-test mode they use a throwaway library of their own,
 #    never the real one.
@@ -21,7 +21,7 @@ root="$PWD"
 want_mac=1; want_iphone=1
 if [ $# -gt 0 ]; then want_mac=0; want_iphone=0; for a in "$@"; do [ "$a" = mac ] && want_mac=1; [ "$a" = iphone ] && want_iphone=1; done; fi
 
-samples="$HOME/Pictures/Scenic CC0 Samples"
+samples="$HOME/Pictures/Lightmill CC0 Samples"
 work="${SCENIC_SCREENSHOTS_WORK:-$(mktemp -d)}"
 raw="$work/raw"; mkdir -p "$samples" "$raw"
 echo "Working in $work"
@@ -42,7 +42,7 @@ for p in manifest["photos"]:
         sys.exit(f"{p['name']}: checksum mismatch")
     open(path, "wb").write(data)
 open(os.path.join(folder, "SOURCE.txt"), "w").write(
-    f"Raw photos from {manifest['source']}, {manifest['license']}.\nUsed for Scenic's screenshots (tools/screenshots/take.sh).\n")
+    f"Raw photos from {manifest['source']}, {manifest['license']}.\nUsed for Lightmill's screenshots (tools/screenshots/take.sh).\n")
 PY
 
 xcodegen generate >/dev/null
@@ -84,7 +84,7 @@ if [ $want_mac = 1 ]; then
   fi
   xcodebuild -project Scenic.xcodeproj -scheme ScenicMac -configuration Debug -derivedDataPath "$work/mac" \
     build 2>&1 | grep -E "error:|BUILD" || true
-  app="$work/mac/Build/Products/Debug/Scenic.app"
+  app="$work/mac/Build/Products/Debug/Lightmill.app"
   swiftc -O tools/screenshots/window-id.swift -o "$work/window-id"
   for scene in library develop palette culling; do
     since="$(date '+%Y-%m-%d %H:%M:%S')"
@@ -125,7 +125,7 @@ for runtime, ds in json.load(sys.stdin)['devices'].items():
     --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
   xcodebuild -project Scenic.xcodeproj -scheme Scenic -configuration Debug -derivedDataPath "$work/ios" \
     -destination "id=$udid" CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|BUILD" || true
-  xcrun simctl install "$udid" "$work/ios/Build/Products/Debug-iphonesimulator/Scenic.app"
+  xcrun simctl install "$udid" "$work/ios/Build/Products/Debug-iphonesimulator/Lightmill.app"
   for scene in library develop culling; do
     IFS='|' read -r -a extra <<< "$(scene_args "$scene")"
     since="$(date '+%Y-%m-%d %H:%M:%S')"

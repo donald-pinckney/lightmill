@@ -132,7 +132,7 @@ def main():
         heat = Image.fromarray(np.clip(de * 25.5, 0, 255).astype(np.uint8)).convert("RGB")
         gap = 12
         canvas = Image.new("RGB", (3 * w + 2 * gap, h + 44), (30, 30, 30))
-        for i, (im, label) in enumerate([(Image.fromarray(A), "darktable 5.6"), (Image.fromarray(B), "Scenic"), (heat, "ΔE2000 (white = 10+)")]):
+        for i, (im, label) in enumerate([(Image.fromarray(A), "darktable 5.6"), (Image.fromarray(B), "Lightmill"), (heat, "ΔE2000 (white = 10+)")]):
             canvas.paste(im, (i * (w + gap), 44))
             ImageDraw.Draw(canvas).text((i * (w + gap) + 8, 6), label, fill=(235, 235, 235), font=font)
         canvas.save(os.path.join(d, "compare.jpg"), quality=90)

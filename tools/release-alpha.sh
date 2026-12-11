@@ -25,27 +25,27 @@ xcodebuild -project Scenic.xcodeproj -scheme ScenicMac -configuration Release \
   -destination 'generic/platform=macOS' -derivedDataPath "$build" \
   MARKETING_VERSION="${version%%-*}" CURRENT_PROJECT_VERSION="$(git rev-list --count HEAD)" \
   CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD" || true
-app="$build/Build/Products/Release/Scenic.app"
+app="$build/Build/Products/Release/Lightmill.app"
 [ -d "$app" ] || { echo "The build failed." >&2; exit 1; }
 
 # Ad-hoc signature with the sandbox entitlements (every Apple-silicon binary needs a
 # signature; an ad-hoc one needs no certificate).
 codesign --force --deep --options runtime --sign - --entitlements App/macOS/ScenicMac.entitlements "$app"
 codesign --verify --deep --strict "$app"
-lipo -archs "$app/Contents/MacOS/Scenic"
+lipo -archs "$app/Contents/MacOS/Lightmill"
 
-zip="$out/Scenic-$version-mac.zip"
+zip="$out/Lightmill-$version-mac.zip"
 ditto -c -k --keepParent "$app" "$zip"
 echo "Built $zip ($(du -h "$zip" | cut -f1))"
 
 if [ $dry = 1 ]; then exit 0; fi
 git tag "v$version"
 git push origin "v$version"
-${GH:-gh} release create "v$version" "$zip" --prerelease --title "Scenic $version" --notes "$(cat <<EOF
-An alpha build of Scenic for the Mac (macOS 14 or later, Apple silicon and Intel).
+${GH:-gh} release create "v$version" "$zip" --prerelease --title "Lightmill $version" --notes "$(cat <<EOF
+An alpha build of Lightmill for the Mac (macOS 14 or later, Apple silicon and Intel).
 
 It isn't notarized yet: after the first launch is blocked, open System Settings → Privacy
-& Security and click **Open Anyway** next to Scenic. See the README for what works and
+& Security and click **Open Anyway** next to Lightmill. See the README for what works and
 what doesn't.
 EOF
 )"

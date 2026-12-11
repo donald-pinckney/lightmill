@@ -36,7 +36,7 @@ struct ScenicApp: App {
             .task { if !LocalData.uiTesting { await library.cloud.start() } }
             // Email links and social sign-in come back as scenic://auth-callback.
             .onOpenURL { url in _ = library.cloud.handle(url) }
-            .alert("Scenic", isPresented: Binding(get: { library.lastError != nil }, set: { if !$0 { library.lastError = nil } })) {
+            .alert("Lightmill", isPresented: Binding(get: { library.lastError != nil }, set: { if !$0 { library.lastError = nil } })) {
                 Button("OK") { library.lastError = nil }
             } message: { Text(library.lastError ?? "") }
     }

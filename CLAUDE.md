@@ -1,4 +1,4 @@
-# Working on Scenic
+# Working on Lightmill
 
 - **The maintainer's notes live in a private repository** checked out beside this one,
   `../scenic-cloud`: the decisions log (`DECISIONS.md`), the status page, the roadmap,

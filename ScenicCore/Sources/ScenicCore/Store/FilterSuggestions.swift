@@ -66,7 +66,7 @@ extension ScenicStore {
         case .originalOnThisDevice(let b):
             return .init(title: b ? "Original on this device" : "Original not on this device", symbol: "internaldrive")
         case .originalInCloud(let b):
-            return .init(title: b ? "Original in Scenic Cloud" : "Original not in Scenic Cloud", symbol: "icloud")
+            return .init(title: b ? "Original in Lightmill Cloud" : "Original not in Lightmill Cloud", symbol: "icloud")
         case .trashed(let b): return .init(title: b ? "In the Trash" : "Not in the Trash", symbol: "trash")
         case .not(let inner):
             let d = describe(inner)

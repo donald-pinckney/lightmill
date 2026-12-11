@@ -80,7 +80,7 @@ final class Library {
         do {
             store = try ScenicStore(path: support.appendingPathComponent("scenic.db").path, device: device)
         } catch {
-            fatalError("Scenic can't open its database: \(error)")
+            fatalError("Lightmill can't open its database: \(error)")
         }
         cloud = CloudServices.make(store: store, proxies: proxies)
         try? store.registerDevice(name: Platform.deviceName, platform: Platform.name)
@@ -215,7 +215,7 @@ final class Library {
         if added > 0 { parts.append("Added \(plural(added, "photo"))") }
         if putBack > 0 { parts.append("put back \(plural(putBack, "photo")) from the Trash") }
         if already > 0 { parts.append(already == 1 ? "1 was already in your library" : "\(already) were already in your library") }
-        if failed > 0 { parts.append(failed == 1 ? "1 file wasn't a photo Scenic can add" : "\(failed) files weren't photos Scenic can add") }
+        if failed > 0 { parts.append(failed == 1 ? "1 file wasn't a photo Lightmill can add" : "\(failed) files weren't photos Lightmill can add") }
         guard !parts.isEmpty else { return }
         let message = parts.joined(separator: "; ")
         toast = Toast(message: message.prefix(1).uppercased() + message.dropFirst(), undoable: putBack > 0 && added == 0)
@@ -536,7 +536,7 @@ final class Library {
         for o in originals {
             switch o {
             case .device(let device, _) where device == deviceID: return "On this device"
-            case .scenicCloud: return "In Scenic Cloud"
+            case .scenicCloud: return "In Lightmill Cloud"
             case .provider(let name, _): return "In \(name.capitalized)"
             default: continue
             }

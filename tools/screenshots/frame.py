@@ -81,7 +81,7 @@ def iphone(screen):
 
 
 def wallpaper(size):
-    """A dark wallpaper with a warm glow, in Scenic's accent."""
+    """A dark wallpaper with a warm glow, in Lightmill's accent."""
     w, h = size
     base = vertical_gradient((w, h), (28, 30, 38, 255), (12, 12, 16, 255))
     glow = Image.new("RGBA", (w, h), (0, 0, 0, 0))

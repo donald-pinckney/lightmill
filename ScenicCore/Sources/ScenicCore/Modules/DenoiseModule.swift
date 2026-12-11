@@ -239,9 +239,9 @@ public struct DenoiseModule: EditModule {
     public var unsupportedFeatures: [String] {
         var out: [String] = []
         let f = darktable
-        if f.mode == 0 || f.mode == 3 { out.append("non-local means denoising (rendered with Scenic's wavelets)") }
+        if f.mode == 0 || f.mode == 3 { out.append("non-local means denoising (rendered with Lightmill's wavelets)") }
         else if f.mode == 2 { out.append("denoise's variance mode") }
-        else if f.waveletColorMode == 0 { out.append("RGB wavelet denoising (rendered in Scenic's brightness and colour channels)") }
+        else if f.waveletColorMode == 0 { out.append("RGB wavelet denoising (rendered in Lightmill's brightness and colour channels)") }
         let curves = f.waveletColorMode == 0 ? [Self.channelAll] : [Self.channelY0, Self.channelU0V0]
         if f.mode == 1 || f.mode == 4,
            curves.contains(where: { ch in f.y[ch].contains { abs($0 - f.y[ch][0]) > 1e-3 } }) {

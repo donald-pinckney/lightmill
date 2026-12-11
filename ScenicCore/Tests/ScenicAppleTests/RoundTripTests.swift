@@ -119,7 +119,7 @@ final class RoundTripTests: XCTestCase {
         let url = TestPhotos.temporaryFile("not-here.CR3")
         try? FileManager.default.removeItem(at: url)
         XCTAssertThrowsError(try RawDecoder.decode(url)) {
-            XCTAssertEqual(($0 as? LocalizedError)?.errorDescription, "not-here.CR3 isn't where Scenic last saw it.")
+            XCTAssertEqual(($0 as? LocalizedError)?.errorDescription, "not-here.CR3 isn't where Lightmill last saw it.")
         }
     }
 

@@ -14,13 +14,13 @@ struct AcknowledgementsView: View {
 
     static let credits: [Credit] = [
         Credit(name: "lensfun", detail: "Lens profiles (distortion, chromatic aberration, vignetting) come from the lensfun "
-               + "database by the lensfun contributors, under CC BY-SA 3.0. Scenic downloads it from lensfun's site, unmodified, "
+               + "database by the lensfun contributors, under CC BY-SA 3.0. Lightmill downloads it from lensfun's site, unmodified, "
                + "when a photo first needs it.",
                url: "https://lensfun.github.io"),
         Credit(name: "LibRaw", detail: "Raw files are decoded with LibRaw, by LibRaw LLC, under the CDDL 1.0. Its source is "
-               + "included with Scenic's.",
+               + "included with Lightmill's.",
                url: "https://www.libraw.org"),
-        Credit(name: "darktable", detail: "Scenic reads and writes darktable's edits so they move between the two. "
+        Credit(name: "darktable", detail: "Lightmill reads and writes darktable's edits so they move between the two. "
                + "darktable is by the darktable developers.",
                url: "https://www.darktable.org"),
     ]

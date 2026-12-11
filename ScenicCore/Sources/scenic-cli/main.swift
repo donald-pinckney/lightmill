@@ -416,7 +416,7 @@ case "survey":
     }
     func table(_ d: [String: Int]) { for (k, v) in d.sorted(by: { $0.value > $1.value }) { print(String(format: "  %6d  %@", v, k)) } }
     print("darktable library, schema v\(lib.schemaVersion): \(images.count) images, \(edited) edited")
-    print("edits Scenic renders with no notes: \(exact) of \(edited)")
+    print("edits Lightmill renders with no notes: \(exact) of \(edited)")
     if !historyErrors.isEmpty { print("histories that couldn't be read:"); table(historyErrors) }
     print("\nnotes (images affected):")
     table(imagesByNote)

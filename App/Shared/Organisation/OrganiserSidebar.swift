@@ -268,7 +268,7 @@ struct OrganiserSidebar<Footer: View>: View {
 
     var deleteMessage: String {
         switch deleting {
-        case .trash: "\(library.plural(library.trashCount, "photo")) will be removed from Scenic on all your devices. The original files aren't touched. This can't be undone."
+        case .trash: "\(library.plural(library.trashCount, "photo")) will be removed from Lightmill on all your devices. The original files aren't touched. This can't be undone."
         case .album(let id) where library.album(id)?.kind == .folder: "Everything in the folder is deleted too. The photos stay in your library."
         case .album: "The photos stay in your library."
         case .keyword: "It's removed from every photo, along with the keywords under it."
