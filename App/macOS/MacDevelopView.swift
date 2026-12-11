@@ -31,6 +31,12 @@ struct MacDevelopView: View {
             HSplitView {
                 PhotoCanvas(session: session, showingOriginal: showingOriginal || pressing, pressing: $pressing)
                     .frame(minWidth: 400)
+                    // Develop's keys work while the photo has the keyboard: the handlers
+                    // below see what it gets. Not the whole view, as that would hand the
+                    // keyboard on to the first text field in it, Find.
+                    .focusable()
+                    .focusEffectDisabled()
+                    .focused($keyboard)
                     .overlay(alignment: .top) {
                         if let id = inspector.active, let control = EditControls.control(id) {
                             ActiveControlHUD(control: control, session: session).padding(.top, 14)
@@ -53,15 +59,15 @@ struct MacDevelopView: View {
             }
         }
         .animation(.snappy(duration: 0.15), value: inspector.commandBarOpen)
-        .cullingKeys(library, targets: { [session.photoID] }, previous: { arrow(-1) }, next: { arrow(1) })
-        .focused($keyboard)
-        .onAppear { DispatchQueue.main.async { keyboard = true } }
-        .onChange(of: inspector.commandBarOpen) { _, open in if !open { keyboard = true } }
-        .onChange(of: inspector.active) { _, id in if id != nil, !inspector.commandBarOpen { keyboard = true } }
-        .onKeyPress(.upArrow) { vertical(-1) }
-        .onKeyPress(.downArrow) { vertical(1) }
+        .cullingKeys(library, targets: { [session.photoID] }, previous: { arrow(-1) }, next: { arrow(1) }, focusable: false)
+        .onAppear { takeKeyboard() }
+        .onChange(of: inspector.keyboardReturned) { takeKeyboard() }
+        .onChange(of: inspector.commandBarOpen) { _, open in if !open { takeKeyboard() } }
+        .onChange(of: inspector.active) { _, id in if id != nil, !inspector.commandBarOpen { takeKeyboard() } }
+        .onKeyPress(.upArrow) { guard !TextEntry.active else { return .ignored }; return vertical(-1) }
+        .onKeyPress(.downArrow) { guard !TextEntry.active else { return .ignored }; return vertical(1) }
         .onKeyPress(characters: CharacterSet(charactersIn: "hjkl")) { press in
-            guard inspector.active != nil else { return .ignored }
+            guard inspector.active != nil, !TextEntry.active else { return .ignored }
             switch press.characters {
             case "h": arrow(-1)
             case "l": arrow(1)
@@ -72,23 +78,23 @@ struct MacDevelopView: View {
             return .handled
         }
         .onKeyPress(.escape) {
-            guard inspector.active != nil else { return .ignored }
+            guard inspector.active != nil, !TextEntry.active else { return .ignored }
             inspector.active = nil
             return .handled
         }
         .onKeyPress(.delete) {
-            guard let c = activeControl else { return .ignored }
+            guard let c = activeControl, !TextEntry.active else { return .ignored }
             session.apply([.reset(control: c.id)])
             return .handled
         }
         .onKeyPress(keys: ["=", .return]) { _ in
-            guard let c = activeControl else { return .ignored }
+            guard let c = activeControl, !TextEntry.active else { return .ignored }
             inspector.typing = c.id
             return .handled
         }
-        .onKeyPress("/") { openBar(""); return .handled }
+        .onKeyPress("/") { guard !TextEntry.active else { return .ignored }; openBar(""); return .handled }
         .task(id: hdr) { session.hdr = hdr && Platform.supportsHDR }
-        .onKeyPress("\\") { showingOriginal.toggle(); return .handled }
+        .onKeyPress("\\") { guard !TextEntry.active else { return .ignored }; showingOriginal.toggle(); return .handled }
         .toolbar {
             ToolbarItemGroup {
                 Button { session.undo() } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
@@ -133,6 +139,11 @@ struct MacDevelopView: View {
     // MARK: Keyboard
 
     var activeControl: EditControl? { inspector.active.flatMap(EditControls.control) }
+
+    /// Gives Develop's keys the keyboard (the photo takes it).
+    func takeKeyboard() {
+        DispatchQueue.main.async { keyboard = true }
+    }
 
     /// The keyboard step, with ⇧ ten times bigger and ⌥ ten times finer.
     func step(_ c: EditControl) -> Float {

@@ -9,7 +9,7 @@ struct LightmillCommands: Commands {
     var inLibrary: Bool { actions?.mode == .library }
 
     /// Whether a text field has the keyboard (its field editor is the first responder).
-    static var typing: Bool { NSApp.keyWindow?.firstResponder is NSText }
+    static var typing: Bool { TextEntry.active }
 
     var body: some Commands {
         // Library undo (albums, keywords, marks, stacks, trash). In Develop, the edit's

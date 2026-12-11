@@ -55,6 +55,8 @@ final class InspectorState {
     /// through its session.
     enum EditRequest { case copy, paste }
     var editRequest: EditRequest?
+    /// Bumped when Find lets go of the keyboard (Esc, Return): Develop takes it back.
+    var keyboardReturned = 0
 }
 
 // MARK: - The slider
@@ -295,8 +297,11 @@ struct MacInspector: View {
                     // keyboard nudges it.
                     if let first = state.visibleControls.first { state.active = first }
                     findFocused = false
+                    state.keyboardReturned += 1
                 }
-                .onKeyPress(.escape) { state.find = ""; findFocused = false; return .handled }
+                // Esc: the text field's editor takes the key before onKeyPress sees it, but
+                // passes it on as the exit command.
+                .onExitCommand { state.find = ""; findFocused = false; state.keyboardReturned += 1 }
             if !state.find.isEmpty {
                 Button { state.find = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.inkTertiary) }
                     .buttonStyle(.plain)
