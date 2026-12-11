@@ -127,7 +127,7 @@ public final class InMemorySyncServer: SyncTransport {
         lock.lock(); defer { lock.unlock() }
         var rejected: [SyncChange] = []
         if let limit = photoLimit {
-            // Same rule as scenic_push: deletions in the batch free room first, then new
+            // Same rule as the server's sync_push: deletions in the batch free room first, then new
             // photos are admitted in key order up to the limit.
             let isLive = { (c: SyncChange?) in c.map { !$0.deleted } ?? false }
             let deletedNow = Set(changes.filter { $0.table == "photos" && $0.deleted }.map { RowID(table: "photos", key: $0.key) })

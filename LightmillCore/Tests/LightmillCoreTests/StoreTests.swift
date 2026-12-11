@@ -240,10 +240,10 @@ final class StoreTests: XCTestCase {
         let p = photo()
         try d.store.addPhoto(p)
         try d.store.addOriginal(.provider(name: "dropbox", path: "/Photos/DSCF1.RAF"), for: p.id)
-        try d.store.addOriginal(.lightmillCloud(storageKey: "u/1/raw/abc"), for: p.id)
+        try d.store.addOriginal(.cloud(storageKey: "u/1/raw/abc"), for: p.id)
         XCTAssertEqual(Set(try d.store.originals(for: p.id)),
-                       [.provider(name: "dropbox", path: "/Photos/DSCF1.RAF"), .lightmillCloud(storageKey: "u/1/raw/abc")])
-        try d.store.removeOriginal(.lightmillCloud(storageKey: "u/1/raw/abc"), for: p.id)
+                       [.provider(name: "dropbox", path: "/Photos/DSCF1.RAF"), .cloud(storageKey: "u/1/raw/abc")])
+        try d.store.removeOriginal(.cloud(storageKey: "u/1/raw/abc"), for: p.id)
         XCTAssertEqual(try d.store.originals(for: p.id).count, 1)
         let proxy = ProxyInfo(kind: "proxy512", format: "jxl-f16", width: 512, height: 341, storageKey: "u/1/proxy/abc", contentHash: "ff")
         try d.store.setProxy(proxy, for: p.id)

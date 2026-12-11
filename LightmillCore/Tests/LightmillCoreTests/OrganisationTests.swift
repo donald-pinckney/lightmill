@@ -219,7 +219,7 @@ final class OrganisationTests: XCTestCase {
         try s.addKeyword(path: ["waterfall"], to: [p[1]])
         try s.addOriginal(.device(id: s.deviceID, locator: Data()), for: p[0])
         try s.addOriginal(.device(id: "other", locator: Data()), for: p[1])
-        try s.addOriginal(.lightmillCloud(storageKey: "k"), for: p[2])
+        try s.addOriginal(.cloud(storageKey: "k"), for: p[2])
 
         XCTAssertEqual(try ids(s, PhotoQuery(all: [.rating(min: 3, max: 5)])), [p[0], p[1], p[2]])
         XCTAssertEqual(try ids(s, PhotoQuery(all: [.rejected(true)])), [p[3]])

@@ -64,23 +64,22 @@ public struct PhotoSummary: Equatable, Sendable, Identifiable {
 /// Where a photo's original raw file can be found.
 public enum OriginalLocation: Equatable, Hashable, Sendable {
     /// Stored by Lightmill (paid tier). `storageKey` is the object's key in Lightmill's storage.
-    case lightmillCloud(storageKey: String)
+    case cloud(storageKey: String)
     /// In a linked storage provider, e.g. ("dropbox", "/Photos/2026/DSCF0001.RAF").
     case provider(name: String, path: String)
     /// On one device's disk. `locator` is device-specific (a path or a bookmark) and only
     /// meaningful on that device.
     case device(id: String, locator: Data)
 
-    /// Stored and synced, so these never change: "scenic" is from before the app was
-    /// renamed Lightmill (StoredNamesTests).
+    /// Stored and synced, so these don't change (StoredNamesTests).
     var kind: String {
-        switch self { case .lightmillCloud: "scenic"; case .provider: "provider"; case .device: "device" }
+        switch self { case .cloud: "cloud"; case .provider: "provider"; case .device: "device" }
     }
 
     /// Stable id for this location of this photo.
     var locationID: String {
         switch self {
-        case .lightmillCloud(let k): return "scenic:\(k)"
+        case .cloud(let k): return "cloud:\(k)"
         case .provider(let n, let p): return "provider:\(n):\(p)"
         case .device(let id, _): return "device:\(id)"
         }
@@ -519,7 +518,7 @@ public final class LightmillStore {
     public func addOriginal(_ location: OriginalLocation, for photoID: String) throws {
         var values: [String: SyncValue] = ["kind": .text(location.kind), "device_id": .null, "provider": .null, "locator": .null]
         switch location {
-        case .lightmillCloud(let k): values["locator"] = .text(k)
+        case .cloud(let k): values["locator"] = .text(k)
         case .provider(let n, let p): values["provider"] = .text(n); values["locator"] = .text(p)
         case .device(let id, let loc): values["device_id"] = .text(id); values["locator"] = .blob(loc)
         }
@@ -533,7 +532,7 @@ public final class LightmillStore {
     public func originals(for photoID: String) throws -> [OriginalLocation] {
         try live("originals", where: "photo_id = ? ORDER BY location_id", [.text(photoID)]).compactMap { r in
             switch r["kind"]?.string {
-            case "scenic": return r["locator"]?.string.map { .lightmillCloud(storageKey: $0) }
+            case "cloud": return r["locator"]?.string.map { .cloud(storageKey: $0) }
             case "provider":
                 guard let n = r["provider"]?.string, let p = r["locator"]?.string else { return nil }
                 return .provider(name: n, path: p)

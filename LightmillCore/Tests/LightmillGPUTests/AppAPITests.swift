@@ -194,7 +194,7 @@ final class AppAPITests: XCTestCase {
             switch o {
             case .device(let id, let locator): _ = (id, locator)
             case .provider(let name, let path): _ = (name, path)
-            case .lightmillCloud(let key): _ = key
+            case .cloud(let key): _ = key
             }
         }
         let job = try store.requestExport(of: info.id, settings: Data())

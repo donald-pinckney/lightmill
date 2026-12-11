@@ -518,7 +518,7 @@ final class Library {
     func fetchOriginal(for id: String) async -> URL? {
         if let local = originalURL(for: id) { return local }
         guard let originals = try? store.originals(for: id) else { return nil }
-        for case .lightmillCloud(let key) in originals {
+        for case .cloud(let key) in originals {
             let cached = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent(LocalData.folderName + "/Originals", isDirectory: true).appendingPathComponent(key)
             if FileManager.default.fileExists(atPath: cached.path) { return cached }
@@ -536,7 +536,7 @@ final class Library {
         for o in originals {
             switch o {
             case .device(let device, _) where device == deviceID: return "On this device"
-            case .lightmillCloud: return "In Lightmill Cloud"
+            case .cloud: return "In Lightmill Cloud"
             case .provider(let name, _): return "In \(name.capitalized)"
             default: continue
             }

@@ -195,7 +195,7 @@ extension EditHistory {
     /// (black levels, white balance multipliers, the input profile) belong to the camera
     /// and lens that took it.
     public static let pasteKeepsOwn: Set<String> = [
-        FlipModule.operation, CropModule.operation, RotatePerspectiveModule.operation, "scenic.warps",
+        FlipModule.operation, CropModule.operation, RotatePerspectiveModule.operation, WarpChain.operation,
         LensModule.operation, "clipping",
         "rawprepare", "demosaic", "highlights", "temperature", "colorin", "colorout", "gamma",
         "rawdenoise", "hotpixels", "cacorrect", "cacorrectrgb",

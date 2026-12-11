@@ -76,9 +76,9 @@ public enum AnyWarp: Hashable, Sendable {
 /// the result is as sharp as one resampling allows, and a region render (which traces the
 /// same way) matches it.
 public struct WarpChain: EditModule {
-    /// Stored in edits and sidecars, so it never changes: "scenic" is from before the app
-    /// was renamed Lightmill (StoredNamesTests).
-    public static let operation = "scenic.warps"
+    /// Stored in edits and sidecars, so it doesn't change (StoredNamesTests). Not a
+    /// darktable operation, and deliberately not branded.
+    public static let operation = "warps"
     public static let version: Int32 = 1
     public static let displayName = "Geometry"
 

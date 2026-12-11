@@ -296,7 +296,7 @@ struct QueryCompiler {
             return "\(b ? "" : "NOT ")EXISTS (SELECT 1 FROM originals o WHERE o.photo_id = p.id AND o.deleted = 0 "
                 + "AND o.kind = 'device' AND o.device_id = \(bind(.text(store.deviceID))))"
         case .originalInCloud(let b):
-            return "\(b ? "" : "NOT ")EXISTS (SELECT 1 FROM originals o WHERE o.photo_id = p.id AND o.deleted = 0 AND o.kind = 'scenic')"
+            return "\(b ? "" : "NOT ")EXISTS (SELECT 1 FROM originals o WHERE o.photo_id = p.id AND o.deleted = 0 AND o.kind = 'cloud')"
         case .trashed(let b):
             return "\(F("removed_time")) IS \(b ? "NOT " : "")NULL"
         case .not(let inner):
