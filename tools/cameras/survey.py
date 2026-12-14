@@ -1,0 +1,704 @@
+#!/usr/bin/env python3
+"""Which cameras work: every CC0 raw on raw.pixls.us, checked against the camera's own JPEG.
+
+    tools/cameras/survey.py                 check every raw not checked yet (resumes)
+    tools/cameras/survey.py --redo          check them all again (after a LibRaw upgrade,
+                                            or a change to decoding or the default develop)
+    tools/cameras/survey.py --only "X-E5"   only raws whose camera or mode contains this
+    tools/cameras/survey.py --jobs 2        raws checked at once (downloads are the slow part)
+    tools/cameras/survey.py --shard 0/8     every 8th raw from the first, to split the work
+                                            between machines (raw.pixls.us can be very slow
+                                            from home; a GitHub runner downloads fast)
+    tools/cameras/survey.py --doc           only rewrite docs/cameras.md from survey.json
+
+Each raw is downloaded, checked and deleted, so the disk never holds more than a few. Its
+embedded JPEG (what the camera made of it) is the reference. Two renders are compared
+with it: LibRaw's own development (`lightmill-cli libraw`) and Lightmill's, as the apps'
+previews make it (`lightmill-cli develop --preview`). A raw is supported when Lightmill's
+render has the JPEG's shape and content and its colors aren't cast or washed out;
+otherwise the LibRaw render says whose problem it is. Brightness and contrast aren't
+compared: the camera's picture style and Lightmill's defaults differ by design.
+
+Results go to tools/cameras/survey.json (one entry per raw, by SHA-256) and
+docs/cameras.md. Small copies of the three images stay in the work folder for a look
+(--work, default ~/Library/Caches/Lightmill/camera-survey). Needs exiftool, numpy and
+Pillow. Samples already in ~/Pictures/Lightmill CC0 Samples are used without
+downloading.
+"""
+import argparse
+import concurrent.futures as futures
+import datetime
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import urllib.parse
+import urllib.request
+
+import numpy as np
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+HERE = os.path.join(ROOT, "tools", "cameras")
+RESULTS = os.path.join(HERE, "survey.json")
+SAMPLES = os.path.expanduser("~/Pictures/Lightmill CC0 Samples")
+CLI = os.environ.get("LIGHTMILL_CLI") or os.path.join(ROOT, "LightmillCore", ".build", "release", "lightmill-cli")
+DARKTABLE = os.environ.get("DARKTABLE_CLI") or next(
+    (p for p in ("/Applications/darktable.app/Contents/MacOS/darktable-cli", "/usr/bin/darktable-cli") if os.path.exists(p)), None)
+REPOSITORY = "https://raw.pixls.us/json/getrepository.php"
+SIZE = 800          # Lightmill's preview, long edge
+COMPARE = 128       # long edge the comparison runs at
+# Where a render stops counting as the JPEG's (see compare()).
+LIMITS = {
+    "aspect": 0.04,      # |log| of the aspect ratios
+    "structure": 0.5,    # rank correlation of brightness, at least (a lens-corrected JPEG ~0.7, a moon on black ~0.54)
+    "cast": 12.0,        # mean a*b* of what the camera left gray, in a brightness band, at most
+    "slight cast": 7.0,  # above this, a slight cast: noted, not a failure
+    "saturation": 0.45,  # median chroma ratio, at least
+    "edge": 18.0,        # mean a*b* difference along an edge, beyond the interior's, at most
+}
+lock = threading.Lock()
+
+
+# raw.pixls.us
+
+def repository():
+    """Every raw on raw.pixls.us: make, model, mode, file id and name, SHA-256, licence."""
+    with urllib.request.urlopen(REPOSITORY, timeout=300) as r:
+        data = json.load(r)["data"]
+    raws = []
+    for row in data:
+        make, model, mode, licence, added, link = row[0], row[1], row[2], row[5], row[6], row[7]
+        file = re.search(r"getfile\.php/(\d+)/nice/([^']+)'", link)
+        sha = re.search(r"sha256 Checksum'>([0-9a-f]{64})<", link)
+        mb = re.search(r"\(([\d.]+)MB\)", link)
+        if not (file and sha):
+            continue
+        raws.append({"make": make, "model": model, "mode": mode, "id": int(file.group(1)),
+                     "file": file.group(2), "sha256": sha.group(1), "mb": float(mb.group(1)) if mb else None,
+                     "cc0": "Creative Commons 0" in licence, "added": added})
+    return raws
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+_local = None
+
+
+def local_samples():
+    """SHA-256 → path of the samples already on this machine."""
+    global _local
+    with lock:
+        if _local is None:
+            _local = {}
+            if os.path.isdir(SAMPLES):
+                for name in os.listdir(SAMPLES):
+                    if not name.endswith(".txt"):
+                        _local[sha256(os.path.join(SAMPLES, name))] = os.path.join(SAMPLES, name)
+        return _local
+
+
+def fetch(raw, folder):
+    """A local copy of the raw: from the samples folder if it's there, else downloaded.
+    Returns (path, downloaded)."""
+    if raw["sha256"] in local_samples():
+        return local_samples()[raw["sha256"]], False
+    ext = os.path.splitext(raw["file"])[1]
+    path = os.path.join(folder, raw["sha256"][:16] + ext)
+    url = f"https://raw.pixls.us/getfile.php/{raw['id']}/nice/" + urllib.parse.quote(raw["file"])
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(url, timeout=300) as r, open(path + ".part", "wb") as f:
+                while block := r.read(1 << 20):
+                    f.write(block)
+            if sha256(path + ".part") == raw["sha256"]:
+                os.replace(path + ".part", path)
+                return path, True
+        except OSError:
+            pass
+    if os.path.exists(path + ".part"):
+        os.remove(path + ".part")
+    raise RuntimeError("download failed (or its SHA-256 didn't match)")
+
+
+# The camera's JPEG
+
+ROTATE = {3: Image.Transpose.ROTATE_180, 6: Image.Transpose.ROTATE_270, 8: Image.Transpose.ROTATE_90}
+
+
+def camera_jpeg(path, out):
+    """The largest JPEG the camera embedded, upright, saved to `out`. None when there's none
+    at least 400 px on its long edge."""
+    tags = ["JpgFromRaw", "PreviewImage", "OtherImage", "ThumbnailImage", "PreviewTIFF"]
+    meta = subprocess.run(["exiftool", "-j", "-n", "-Orientation", path], capture_output=True, text=True).stdout
+    orientation = json.loads(meta or "[{}]")[0].get("Orientation", 1)
+    best = None
+    for tag in tags:
+        data = subprocess.run(["exiftool", "-b", f"-{tag}", path], capture_output=True).stdout
+        if len(data) > 1000 and (best is None or len(data) > len(best)):
+            best = data
+    if best is None:
+        return None
+    tmp = out + ".embedded"
+    open(tmp, "wb").write(best)
+    try:
+        image = Image.open(tmp)
+        image.load()
+    except Exception:
+        return None
+    finally:
+        os.remove(tmp)
+    if max(image.size) < 400:
+        return None
+    if isinstance(orientation, int) and orientation in ROTATE:
+        image = image.transpose(ROTATE[orientation])
+    image = image.convert("RGB")
+    image.thumbnail((SIZE, SIZE))
+    image.save(out, quality=90)
+    return out
+
+
+# Comparing
+
+def lab(rgb):
+    """sRGB (0–255) to CIELAB (D65)."""
+    c = rgb / 255.0
+    c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+    m = np.array([[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]])
+    xyz = c @ m.T / np.array([0.95047, 1.0, 1.08883])
+    f = np.where(xyz > 0.008856, np.cbrt(xyz), 7.787 * xyz + 16 / 116)
+    return np.stack([116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])], -1)
+
+
+def trim_bars(image):
+    """Crops black or white bars a camera put around a preview of another shape."""
+    a = np.asarray(image.convert("L"), dtype=np.float32)
+    def flat(line):
+        return line.std() < 3 and (line.mean() < 12 or line.mean() > 245)
+    top, bottom, left, right = 0, a.shape[0], 0, a.shape[1]
+    while top < bottom - 10 and flat(a[top]): top += 1
+    while bottom > top + 10 and flat(a[bottom - 1]): bottom -= 1
+    while left < right - 10 and flat(a[:, left]): left += 1
+    while right > left + 10 and flat(a[:, right - 1]): right -= 1
+    if (bottom - top) * (right - left) < 0.5 * a.size:
+        return image
+    return image.crop((left, top, right, bottom))
+
+
+def ranks(v):
+    r = np.empty(v.size)
+    r[np.argsort(v, kind="stable")] = np.arange(v.size)
+    return r
+
+
+def compare(render_path, jpeg_path):
+    """How a render differs from the camera's JPEG, and whether that's too much."""
+    render, jpeg = Image.open(render_path).convert("RGB"), trim_bars(Image.open(jpeg_path).convert("RGB"))
+    ra, ja = render.width / render.height, jpeg.width / jpeg.height
+    aspect = abs(np.log(ra / ja))
+    found = {"aspect": round(float(aspect), 3)}
+    if aspect > LIMITS["aspect"] and abs(np.log(ra * ja)) < LIMITS["aspect"]:
+        found["problems"] = ["rotated"]   # the JPEG turned a quarter
+        return found
+    if aspect > LIMITS["aspect"]:
+        # A camera crop (16:9 from a 3:2 sensor, say): compare the middle of the render.
+        if ra > ja:
+            w = render.height * ja
+            render = render.crop((round((render.width - w) / 2), 0, round((render.width + w) / 2), render.height))
+        else:
+            h = render.width / ja
+            render = render.crop((0, round((render.height - h) / 2), render.width, round((render.height + h) / 2)))
+    w, h = (COMPARE, max(8, round(COMPARE / ja))) if ja >= 1 else (max(8, round(COMPARE * ja)), COMPARE)
+    r = lab(np.asarray(render.resize((w, h), Image.Resampling.BOX), dtype=np.float64))
+    j = lab(np.asarray(jpeg.resize((w, h), Image.Resampling.BOX), dtype=np.float64))
+
+    # Structure: the same scene, the same way up, the same framing.
+    structure = np.corrcoef(ranks(r[..., 0].ravel()), ranks(j[..., 0].ravel()))[0, 1]
+    found["structure"] = round(float(structure), 3) if np.isfinite(structure) else 0.0
+
+    # Color: what the camera left gray should stay gray. Picture styles change how
+    # colorful colors are, not whether grays are gray, so a cast shows in the grays:
+    # the render's mean a*b* there, in each brightness band (shadows, middle, highlights).
+    # Away from the edges, which have their own measure (a band there would read as a
+    # cast).
+    diff = r[..., 1:] - j[..., 1:]
+    m = max(2, round(0.04 * min(w, h)))
+    interior = np.zeros(diff.shape[:2], bool)
+    interior[2 * m:-2 * m, 2 * m:-2 * m] = True
+    gray = (np.hypot(j[..., 1], j[..., 2]) < 8) & interior
+    casts = []
+    for low, high in ((3, 35), (35, 70), (70, 98)):
+        band = gray & (j[..., 0] >= low) & (j[..., 0] < high)
+        if band.sum() > 0.03 * band.size:
+            casts.append(float(np.linalg.norm(diff[band].mean(0))))
+    found["cast"] = round(max(casts), 1) if casts else None
+    chroma_j, chroma_r = np.hypot(j[..., 1], j[..., 2]), np.hypot(r[..., 1], r[..., 2])
+    colorful = chroma_j > 12
+    found["saturation"] = round(float(np.median(chroma_r[colorful] / chroma_j[colorful])), 2) if colorful.mean() > 0.05 else None
+    # Edges: a band of wrong pixels along a side shows as a difference there that the
+    # interior doesn't have.
+    inner = float(np.linalg.norm(diff[m:-m, m:-m], axis=-1).mean())
+    edges = [diff[:m], diff[-m:], diff[:, :m], diff[:, -m:]]
+    found["edge"] = round(max(float(np.linalg.norm(e, axis=-1).mean()) for e in edges) - inner, 1)
+
+    problems = []
+    if aspect > LIMITS["aspect"]:
+        # Not a problem in itself: the camera's JPEG may be cropped (a 16:9 setting, or a
+        # 16:9 preview) where the raw keeps the whole sensor. Its middle must still match.
+        found["note"] = f"the camera's JPEG is {jpeg.width / jpeg.height:.2f}:1, the render {ra:.2f}:1"
+    if found["structure"] < LIMITS["structure"]:
+        problems.append("garbled")
+    if found["cast"] is not None and found["cast"] > LIMITS["cast"]:
+        problems.append("color cast")
+    elif found["cast"] is not None and found["cast"] > LIMITS["slight cast"]:
+        found["slight"] = True   # a slight cast: noted, not a failure
+    if found["saturation"] is not None and found["saturation"] < LIMITS["saturation"]:
+        problems.append("washed out")
+    if found["edge"] > LIMITS["edge"]:
+        problems.append("band along an edge")
+    found["problems"] = problems
+    return found
+
+
+# Checking one raw
+
+def run(args):
+    p = subprocess.run([CLI] + args, capture_output=True, text=True, timeout=600)
+    return p.returncode, p.stdout + p.stderr
+
+
+def check(raw, work, cameras):
+    folder = os.path.join(work, "renders")
+    base = os.path.join(folder, raw["sha256"][:16])
+    entry = {k: raw[k] for k in ("make", "model", "mode", "file", "id", "sha256")}
+    entry["in_libraw_list"] = libraw_lists(raw, cameras)
+    path, downloaded = fetch(raw, work)
+    try:
+        jpeg = camera_jpeg(path, base + ".camera.jpg")
+        code, text = run(["libraw", path, base + ".libraw.png", "--half"])
+        entry["libraw"] = {"ok": code == 0}
+        if code == 0:
+            entry["libraw"]["color_matrix"] = "none" not in re.search(r"colou?r matrix: (.*)", text).group(1)
+            entry["libraw"]["size"] = [int(x) for x in re.search(r"— (\d+)×(\d+)", text).groups()]
+            shrink(base + ".libraw.png")
+        else:
+            entry["libraw"]["error"] = failure(text, code)
+        code, text = run(["develop", path, base + ".lightmill.png", "--preview", str(SIZE), "--max", str(SIZE)])
+        entry["lightmill"] = {"ok": code == 0}
+        if code == 0:
+            decoder = re.search(r"with (.+?) in \d+ ms", text)
+            entry["lightmill"]["decoder"] = decoder.group(1) if decoder else None
+            shrink(base + ".lightmill.png")
+        else:
+            entry["lightmill"]["error"] = failure(text, code)
+        entry["darktable"] = darktable(path, base + ".darktable.jpg", work)
+    finally:
+        if downloaded:
+            os.remove(path)
+    entry["camera_jpeg"] = jpeg is not None
+    judge(entry, base)
+    return entry
+
+
+def failure(text, code):
+    """lightmill-cli's error, without Swift's wrapping."""
+    lines = text.strip().splitlines()
+    if not lines:
+        return f"exit {code}"
+    # The error's own line (on Linux a backtrace follows it).
+    line = next((l for l in lines if "Fatal error:" in l or l.startswith("error:")), lines[-1])
+    return re.sub(r"^.*?(Fatal error: Error raised at top level: |Fatal error: |error: )", "", line)[:200]
+
+
+def darktable(path, out, work):
+    """darktable's render of the raw with its defaults (rawspeed decodes it, independently
+    of LibRaw), in a configuration folder of its own so nobody's darktable is touched."""
+    if not DARKTABLE:
+        return {"ok": False, "error": "darktable-cli isn't installed"}
+    config = os.path.join(work, "darktable", str(threading.get_ident()))
+    os.makedirs(config, exist_ok=True)
+    try:
+        p = subprocess.run([DARKTABLE, path, out, "--width", str(SIZE), "--height", str(SIZE), "--core",
+                            "--configdir", config, "--library", ":memory:"], capture_output=True, text=True, timeout=600)
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "error": "timed out"}
+    if os.path.exists(out):
+        return {"ok": True}
+    errors = [l for l in (p.stdout + p.stderr).splitlines() if "rawspeed" in l or "error" in l.lower()]
+    return {"ok": False, "error": re.sub(r"^\s*[\d.]+\s*", "", errors[0])[:200] if errors else f"exit {p.returncode}"}
+
+
+def judge(entry, base):
+    """Compares the kept renders with the reference, and decides. The reference is the
+    camera's own JPEG, or darktable's render when the camera didn't keep one."""
+    if "colour_matrix" in entry.get("libraw", {}):   # results from before the American spelling
+        entry["libraw"]["color_matrix"] = entry["libraw"].pop("colour_matrix")
+    if entry.get("camera_jpeg"):
+        reference, entry["reference"] = base + ".camera.jpg", "camera"
+    elif entry.get("darktable", {}).get("ok"):
+        reference, entry["reference"] = base + ".darktable.jpg", "darktable"
+    else:
+        reference, entry["reference"] = None, None
+    for which in ("libraw", "lightmill", "darktable"):
+        if which not in entry:
+            continue
+        for k in ("aspect", "structure", "cast", "saturation", "edge", "problems", "note", "slight"):
+            entry[which].pop(k, None)
+        if entry[which]["ok"] and reference and not (which == "darktable" and entry["reference"] == "darktable"):
+            entry[which].update(compare(f"{base}.{which}.jpg", reference))
+    # darktable's render has no camera crop, so a different shape from it is wrong
+    # (non-square pixels not stretched, say).
+    for which in ("libraw", "lightmill"):
+        m = entry[which]
+        if entry["reference"] == "darktable" and m.get("note") and "shape" not in m.get("problems", []):
+            m["problems"] = m.get("problems", []) + ["shape"]
+    entry["lightmill"].pop("vs_darktable", None)
+    if entry["reference"] == "camera" and entry["lightmill"]["ok"] and entry.get("darktable", {}).get("ok"):
+        entry["lightmill"]["vs_darktable"] = compare(base + ".lightmill.jpg", base + ".darktable.jpg")
+    entry["verdict"], entry["reason"] = verdict(entry)
+
+
+def shrink(png):
+    """Keeps a render as a small JPEG (for the comparison and a look); returns its path."""
+    image = Image.open(png).convert("RGB")
+    image.thumbnail((SIZE, SIZE))
+    out = png[:-4] + ".jpg"
+    image.save(out, quality=92)
+    os.remove(png)
+    return out
+
+
+def libraw_lists(raw, cameras):
+    """Whether LibRaw's camera list names the camera ("Panasonic DC-FZ80 / FZ81 / FZ83"
+    names the FZ83)."""
+    def norm(s):
+        return re.sub(r"[^a-z0-9]", "", s.lower())
+    model = norm(raw["model"])
+    roman = {"II": "2", "III": "3", "IV": "4", "V": "5", "VI": "6", "VII": "7"}
+    for entry in cameras:
+        entry = re.sub(r"\s*\([^)]*\)", "", entry)
+        # Sony's "DSC-RX100 VII" is raw.pixls.us's "DSC-RX100M7".
+        entry = re.sub(r"(?<!Mark) (II|III|IV|V|VI|VII)$", lambda m: "M" + roman[m.group(1)], entry)
+        for name in entry.split(" / "):
+            name = norm(name)
+            if name.endswith(model) or (len(name) >= 4 and re.search(r"\d", name) and model.endswith(name)):
+                return True
+    return False
+
+
+def verdict(e):
+    """supported; lightmill (Lightmill's problem); libraw (LibRaw's); unreadable (LibRaw
+    can't open it); or unchecked (nothing to compare with). With the reason. When
+    Lightmill's render matches darktable's and both differ from the camera's JPEG the same
+    way (a picture style, a phone's processing), the JPEG is the odd one: supported. A
+    verdict set by eye, in survey.json's "overrides", wins."""
+    lm, lr, dt = e["lightmill"], e["libraw"], e.get("darktable", {})
+    if not lm["ok"] and lr.get("ok"):
+        return "lightmill", f"Lightmill can't open it, though LibRaw can ({clean_error(lm.get('error'))})"
+    if not lm["ok"]:
+        return "unreadable", ("LibRaw doesn't know the camera" if not e["in_libraw_list"] else "LibRaw can't read this mode") \
+            + f" ({clean_error(lr.get('error') or lm.get('error'))})" + ("; darktable can" if dt.get("ok") else "")
+    if not e["reference"]:
+        return "unchecked", "nothing to compare with: no JPEG of the camera's, and darktable can't read it"
+    against = "" if e["reference"] == "camera" else " (compared with darktable's render: the raw has no JPEG of its own)"
+    if not lm["problems"]:
+        return "supported", ("read by Apple's decoder: LibRaw can't" if lm.get("decoder") == "Core Image" else "") + against
+    what = ", ".join(lm["problems"])
+    if lm.get("decoder") == "Core Image":
+        return "unreadable", f"LibRaw can't read it; Apple's decoder: {what}"
+    # The camera's JPEG may be turned or cropped differently from the raw: when LibRaw's
+    # render differs from it the same way, Lightmill isn't wrong.
+    framing = {"rotated", "shape"} & set(lm["problems"]) & set(lr.get("problems", []))
+    if framing:
+        lm = dict(lm, problems=[p for p in lm["problems"] if p not in framing])
+        if not lm["problems"]:
+            return "supported", f"the camera's JPEG is {'turned' if 'rotated' in framing else 'cropped'} differently from the raw" + against
+        what = ", ".join(lm["problems"])
+    if not lr.get("color_matrix", True) and set(lm["problems"]) <= {"color cast", "washed out", "band along an edge"}:
+        return "libraw", f"{what}: LibRaw has no color matrix for the camera" + against
+    # The camera's JPEG may be the odd one (a picture style): when Lightmill's render
+    # matches darktable's, and darktable's has the same problem against the JPEG.
+    vs_dt = lm.get("vs_darktable")
+    if e["reference"] == "camera" and vs_dt is not None and not vs_dt["problems"] \
+            and set(lm["problems"]) <= (set(dt.get("problems", [])) | ({"color cast"} if dt.get("slight") else set())) \
+            & {"color cast", "washed out"}:
+        return "supported", "the camera's JPEG has a look of its own: LibRaw's and darktable's renders agree with Lightmill's"
+    if lr["ok"]:
+        unlisted = "; LibRaw doesn't list the camera" if not e["in_libraw_list"] else ""
+        if not e["in_libraw_list"] and {"color cast", "washed out"} & set(lr.get("problems", [])):
+            # A camera LibRaw doesn't know, whose colors it gets wrong itself: LibRaw's.
+            theirs = list(lm["problems"])
+        else:
+            theirs = [p for p in lm["problems"] if explains(lr, lm, p)]
+        ours = [p for p in lm["problems"] if p not in theirs]
+        if theirs and not ours:
+            return "libraw", f"{what} (LibRaw's own render too{unlisted})" + against
+        if theirs:
+            return "lightmill", f"{', '.join(ours)} (Lightmill's); {', '.join(theirs)} (LibRaw's own render too{unlisted})" + against
+    return "lightmill", what + against
+
+
+def clean_error(text):
+    """An error as lightmill-cli reported it, without Swift's wrapping."""
+    text = re.sub(r"^.*?(Fatal error: )?Error raised at top level: ", "", text or "")
+    quoted = re.search(r'Optional\("(.*)"\)', text)
+    return (quoted.group(1).replace("\\'", "'") if quoted else text).strip()
+
+
+def explains(libraw, lightmill, problem):
+    """Whether LibRaw's own render has this problem of Lightmill's about as badly, so it's
+    LibRaw's. (LibRaw's own development differs a little anyway; a slight cast of its own
+    doesn't excuse a strong one in Lightmill's.)"""
+    mine = libraw.get("problems", [])
+    if problem in ("garbled", "band along an edge", "rotated", "shape"):
+        return problem in mine or "garbled" in mine
+    if problem == "color cast":
+        cast = libraw.get("cast") or 0
+        return cast > LIMITS["slight cast"] and cast >= 0.5 * (lightmill.get("cast") or 0)
+    if problem == "washed out":
+        return "washed out" in mine and (libraw.get("saturation") or 1) <= 2 * (lightmill.get("saturation") or 0)
+    return False
+
+
+def decided(e, overrides):
+    o = overrides.get(e["sha256"])
+    return (o["verdict"], o["reason"]) if o else (e["verdict"], e["reason"])
+
+
+# Results
+
+def load():
+    if os.path.exists(RESULTS):
+        return json.load(open(RESULTS))
+    return {"about": "Every CC0 raw on raw.pixls.us, checked by tools/cameras/survey.py.", "raws": {}}
+
+
+def save(results):
+    with lock:
+        tmp = RESULTS + ".tmp"
+        json.dump(results, open(tmp, "w"), indent=1, sort_keys=True, ensure_ascii=False)
+        open(tmp, "a").write("\n")
+        os.replace(tmp, RESULTS)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--redo", action="store_true")
+    ap.add_argument("--only")
+    ap.add_argument("--jobs", type=int, default=2)
+    ap.add_argument("--limit", type=int, help="check at most this many (for trying it out)")
+    ap.add_argument("--samples", action="store_true", help="only the raws already in the samples folder")
+    ap.add_argument("--only-verdict", help="only raws whose verdict so far is this (to check them again elsewhere)")
+    ap.add_argument("--shard", help="K/N: only every Nth raw, from the Kth (to split the work between machines)")
+    ap.add_argument("--doc", action="store_true")
+    ap.add_argument("--rejudge", action="store_true", help="compare the kept renders again (after changing the limits)")
+    ap.add_argument("--work", default=os.path.expanduser("~/Library/Caches/Lightmill/camera-survey"))
+    a = ap.parse_args()
+    results = load()
+    if a.rejudge:
+        cameras = run(["libraw-cameras"])[1].splitlines()
+        for entry in results["raws"].values():
+            if entry.get("verdict") != "error":
+                entry["in_libraw_list"] = libraw_lists(entry, cameras)
+                if "camera_jpeg" not in entry:
+                    entry["camera_jpeg"] = entry.get("reference") is True
+                judge(entry, os.path.join(a.work, "renders", entry["sha256"][:16]))
+        save(results)
+        write_doc(results)
+        return
+    if a.doc:
+        write_doc(results)
+        return
+    os.makedirs(os.path.join(a.work, "renders"), exist_ok=True)
+    if not os.environ.get("LIGHTMILL_CLI"):
+        print("Building lightmill-cli", flush=True)
+        subprocess.run(["swift", "build", "-c", "release", "--product", "lightmill-cli"],
+                       cwd=os.path.join(ROOT, "LightmillCore"), check=True, capture_output=True)
+    cameras = run(["libraw-cameras"])[1].splitlines()
+    results["libraw"] = libraw_version()
+    raws = [r for r in repository() if r["cc0"]]
+    results["available"] = {"raws": len(raws), "cameras": len({(r["make"], r["model"]) for r in raws})}
+    if a.only_verdict:
+        raws = [r for r in raws if results["raws"].get(r["sha256"], {}).get("verdict") == a.only_verdict]
+        a.redo = True
+    if a.shard:
+        k, n = (int(x) for x in a.shard.split("/"))
+        raws = [r for i, r in enumerate(sorted(raws, key=lambda r: r["sha256"])) if i % n == k]
+    if a.samples:
+        raws = [r for r in raws if r["sha256"] in local_samples()]
+    if a.only:
+        raws = [r for r in raws if a.only.lower() in f"{r['make']} {r['model']} {r['mode']}".lower()]
+    def needed(r):
+        e = results["raws"].get(r["sha256"])
+        return a.redo or e is None or e.get("verdict") == "error" or (DARKTABLE and "darktable" not in e)
+    todo = [r for r in raws if needed(r)]
+    # One raw from every camera first, so each camera has an answer before any has all:
+    # its smallest in a usual mode (odd crops often come from modified firmware, without
+    # a JPEG of their own), and only cameras without an answer yet.
+    def usual(r):
+        return bool(re.search(r"\((3:2|4:3|1:1|5:4|16:9)\)\s*$", r["mode"])) and not re.search(r"(?i)\b[sm]raw|small|medium", r["mode"])
+    answered = {(e["make"], e["model"]) for e in results["raws"].values() if e.get("verdict") not in ("error", "unchecked")}
+    first = {}
+    for r in todo:
+        key = (r["make"], r["model"])
+        if key not in answered and (key not in first or (not usual(first[key]), first[key]["mb"] or 0) > (not usual(r), r["mb"] or 0)):
+            first[key] = r
+    firsts = {r["sha256"] for r in first.values()}
+    # Newest additions first (mostly the newest cameras, which matter to most people).
+    todo.sort(key=lambda r: r["added"] or "", reverse=True)
+    todo.sort(key=lambda r: r["sha256"] not in firsts)
+    if a.limit:
+        todo = todo[:a.limit]
+    print(f"{len(raws)} CC0 raws from {len({(r['make'], r['model']) for r in raws})} cameras; checking {len(todo)}", flush=True)
+    done = 0
+
+    def one(raw):
+        try:
+            return check(raw, a.work, cameras)
+        except Exception as e:  # noqa: BLE001 (a failed download shouldn't stop the rest)
+            entry = {k: raw[k] for k in ("make", "model", "mode", "file", "id", "sha256")}
+            entry["verdict"], entry["reason"] = "error", str(e)[:200]
+            return entry
+
+    with futures.ThreadPoolExecutor(a.jobs) as pool:
+        for entry in pool.map(one, todo):
+            done += 1
+            entry["checked"] = datetime.date.today().isoformat()
+            with lock:
+                results["raws"][entry["sha256"]] = entry
+            print(f"[{done}/{len(todo)}] {entry['verdict']:<10} {entry['make']} {entry['model']} — {entry['mode']}"
+                  + (f": {entry['reason']}" if entry["reason"] else ""), flush=True)
+            if done % 10 == 0:
+                save(results)
+    save(results)
+    write_doc(results)
+
+
+def libraw_version():
+    text = open(os.path.join(ROOT, "LightmillCore", "Sources", "CLibRaw", "LibRaw", "libraw", "libraw_version.h")).read()
+    return ".".join(re.search(rf"#define LIBRAW_{k}_VERSION (\d+)", text).group(1) for k in ("MAJOR", "MINOR", "PATCH"))
+
+
+PLAIN = {
+    "garbled": "comes out scrambled or blank",
+    "color cast": "a color cast",
+    "washed out": "washed-out colors",
+    "band along an edge": "a band of wrong color along an edge",
+    "rotated": "turned the wrong way",
+    "shape": "the wrong shape",
+}
+
+
+def plain(entry):
+    """What's wrong with a raw, for people: what they'd see, and whose problem it is."""
+    v = entry["verdict"]
+    if entry.get("overridden"):
+        return entry["reason"]
+    if v == "doubtful":
+        return "not sure yet: " + entry["reason"]
+    if v == "unreadable":
+        return "LibRaw can't open it" + ("" if entry.get("in_libraw_list") else " (it doesn't list the camera)")
+    problems = entry.get("lightmill", {}).get("problems") or []
+    seen = ", ".join(PLAIN.get(p, p) for p in problems)
+    if v == "libraw":
+        if not entry["libraw"].get("color_matrix", True):
+            return f"{seen} (LibRaw has no color matrix for the camera)"
+        return f"{seen} (LibRaw's own render too" + ("" if entry.get("in_libraw_list") else "; it doesn't list the camera") + ")"
+    return f"{seen} (Lightmill's)"
+
+
+def write_doc(results):
+    overrides = results.get("overrides", {})
+    raws = []
+    for e in results["raws"].values():
+        if e.get("verdict") != "error":
+            e = dict(e)
+            e["verdict"], e["reason"] = decided(e, overrides)
+            e["overridden"] = e["sha256"] in overrides
+            raws.append(e)
+    issues = results.get("issues", {})
+    cameras = {}
+    for e in raws:
+        cameras.setdefault((e["make"], e["model"]), []).append(e)
+    counts = {"Yes": 0, "Partly": 0, "No": 0, "Not compared": 0}
+    rows = {}
+    for (make, model), es in sorted(cameras.items(), key=lambda kv: (kv[0][0].lower(), kv[0][1].lower())):
+        verdicts = {e["verdict"] for e in es}
+        failed = sorted((e for e in es if e["verdict"] not in ("supported", "unchecked")), key=lambda e: e["mode"])
+        if not failed:
+            result = "Yes" if "supported" in verdicts else "Not compared"
+        else:
+            result = "Partly" if "supported" in verdicts else "No"
+        counts[result] += 1
+        notes = []
+        if len(failed) == 1 and len(es) == 1:
+            notes.append(plain(failed[0]))
+        else:
+            notes += [f"{e['mode']}: {plain(e)}" for e in failed]
+        if result == "Not compared":
+            notes.append("decodes; nothing to compare with (no JPEG of the camera's, and darktable can't read it)")
+        if any(e["verdict"] == "supported" and e.get("lightmill", {}).get("slight") for e in es):
+            notes.append("colors slightly off from the camera's JPEG")
+        if any(e.get("lightmill", {}).get("decoder") == "Core Image" for e in es if e["verdict"] == "supported"):
+            notes.append("read by Apple's decoder: LibRaw can't")
+        issue = issues.get(f"{make} {model}")
+        if issue:
+            notes.append(f"[#{issue}](https://github.com/donald-pinckney/lightmill/issues/{issue})")
+        rows.setdefault(make, []).append(f"| {model} | {len(es)} | {result} | {'; '.join(notes)} |")
+    total = len(cameras)
+    fault = {"libraw": 0, "lightmill": 0, "unreadable": 0, "doubtful": 0}
+    for es in cameras.values():
+        vs = {e["verdict"] for e in es}
+        if not vs & {"supported", "unchecked"}:
+            worst = next((v for v in ("lightmill", "libraw", "unreadable", "doubtful") if v in vs), None)
+            if worst:
+                fault[worst] += 1
+    available = results.get("available", {})
+    progress = []
+    if available and len(raws) < available.get("raws", 0):
+        progress = [f"**Still being checked:** {len(raws)} of {available['raws']} raws so far, from {total} of"
+                    f" {available['cameras']} cameras.", ""]
+    lines = [
+        "# Cameras",
+        "",
+        f"Which cameras' raws Lightmill handles, checked with every CC0 raw on",
+        f"[raw.pixls.us](https://raw.pixls.us): {len(raws)} raws from {total} cameras, several",
+        "for a camera that has several modes (compressed, lossless, smaller sizes). Lightmill",
+        f"decodes raws with [LibRaw](https://www.libraw.org) {results.get('libraw', '')}.",
+        "",
+        "Each raw is developed with Lightmill's defaults and compared with the JPEG the camera",
+        "made of it. A camera works when every raw has the JPEG's picture, without a color cast",
+        "or washed-out colors. Brightness and contrast aren't compared, because the camera's",
+        "picture style and Lightmill's defaults differ on purpose. When the camera kept no JPEG,",
+        "darktable's render stands in for it. When darktable's and LibRaw's renders agree with",
+        "Lightmill's and only the JPEG differs (a picture style, a phone's processing), the",
+        "camera works. When a camera doesn't work, LibRaw's own development says whose problem",
+        "it is: LibRaw's (it doesn't know the camera, or decodes it wrong) or Lightmill's.",
+        "",
+        "Raws LibRaw can't open were checked again on a Mac, where Lightmill falls back to",
+        "Apple's raw decoder, as the apps do. Generated by `tools/cameras/survey.py`.",
+        "",
+    ] + progress + [
+        f"- **Works:** {counts['Yes']} cameras",
+        f"- **Some modes work:** {counts['Partly']}",
+        f"- **Doesn't work:** {counts['No']} ({fault['libraw']} LibRaw's problem, {fault['lightmill']} Lightmill's,"
+        f" {fault['unreadable']} that LibRaw can't open)",
+        f"- **Decodes, but not compared** (no JPEG of the camera's, and darktable can't read it): {counts['Not compared']}",
+        "",
+    ]
+    for make, make_rows in rows.items():
+        lines += [f"## {make}", "", "| Camera | Raws | Works | Problems |", "|---|---|---|---|"] + make_rows + [""]
+    open(os.path.join(ROOT, "docs", "cameras.md"), "w").write("\n".join(lines))
+
+
+if __name__ == "__main__":
+    main()
