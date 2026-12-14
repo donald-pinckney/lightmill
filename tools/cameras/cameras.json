@@ -29,14 +29,15 @@
       "sha256": "e491e4bb960961b5fa299361bf698310a80cbe7b15d30d8dad3bb21bc5457dab",
       "status": "wrong",
       "issue": 1,
-      "note": "Blank white: LibRaw 0.22.3 doesn't know the camera."
+      "note": "Garbled, washed out (LibRaw's own render too; LibRaw doesn't list the camera)"
     },
     {
       "camera": "Fujifilm X-E5",
       "file": "Fujifilm X-E5.RAF",
       "url": "https://raw.pixls.us/getfile.php/8508/nice/Fujifilm - X-E5 - 14bit lossless compressed (3:2).RAF",
       "sha256": "ff94e2e0d90ba29cacfacceab150a666e329945bd9e281cfced9564d06fc4070",
-      "status": "works"
+      "status": "wrong",
+      "note": "Washed out: LibRaw has no color matrix for the camera"
     },
     {
       "camera": "Fujifilm X-T30 III",
@@ -66,7 +67,7 @@
       "sha256": "8ff63bbe2a55aa682112662674b302e50a650a671a3022c68f787672961a0683",
       "status": "wrong",
       "issue": 3,
-      "note": "ISO 204,800: purple shadows."
+      "note": "Color cast (LibRaw's own render too)"
     },
     {
       "camera": "OM System OM-5 Mark II",
@@ -103,7 +104,7 @@
       "sha256": "0fbbc32e4e24faa3626027987bc1591faf5aec76b47c8f857464ee97be9c224a",
       "status": "wrong",
       "issue": 2,
-      "note": "Small-size lossless raw: magenta, with a yellow band."
+      "note": "Garbled, color cast, band along an edge (LibRaw's own render too; LibRaw doesn't list the camera)"
     },
     {
       "camera": "Sony ILCE-1M2",

@@ -2,10 +2,10 @@
 """Renders every camera in cameras.json and compares with baseline.json.
 
     tools/cameras/check.py            report what changed since the baseline
-    tools/cameras/check.py --update   record the current results as the baseline,
-                                      and rewrite docs/cameras.md
+    tools/cameras/check.py --update   record the current results as the baseline
 
-Run it when LibRaw is upgraded (only to a release), or when decoding or the default
+A quick check of a few cameras; tools/cameras/survey.py checks every camera there's a
+sample for, and writes docs/cameras.md. Run it when LibRaw is upgraded (only to a release), or when decoding or the default
 develop changes. Each camera's result is its decoded size, the as-shot white, how much
 is blown, and the mean colour of a 3×3 grid over the developed photo, enough to catch a
 new crop, a colour shift or a band along an edge. The renders are kept for a look.
@@ -135,28 +135,6 @@ def differences(old, new):
     return found
 
 
-def write_doc(cameras, version):
-    lines = [
-        "# Cameras",
-        "",
-        "Cameras Lightmill has been tested with, one sample raw each (CC0, from",
-        "[raw.pixls.us](https://raw.pixls.us)). Lightmill decodes raws with",
-        f"[LibRaw](https://www.libraw.org) {version}, so most cameras LibRaw supports work;",
-        "these are the ones checked. Generated from `tools/cameras/cameras.json` by",
-        "`tools/cameras/check.py --update`.",
-        "",
-        "| Camera | Works | Known problem |",
-        "|---|---|---|",
-    ]
-    for c in cameras:
-        if c["status"] == "works":
-            lines.append(f"| {c['camera']} | Yes | |")
-        else:
-            issue = f"[#{c['issue']}](https://github.com/donald-pinckney/lightmill/issues/{c['issue']})"
-            lines.append(f"| {c['camera']} | No | {c['note']} ({issue}) |")
-    open(os.path.join(ROOT, "docs", "cameras.md"), "w").write("\n".join(lines) + "\n")
-
-
 def main():
     update = "--update" in sys.argv[1:]
     cameras = json.load(open(os.path.join(HERE, "cameras.json")))["cameras"]
@@ -188,8 +166,7 @@ def main():
     if update:
         json.dump({"libraw": version, "results": results}, open(baseline_path, "w"), indent=1)
         open(baseline_path, "a").write("\n")
-        write_doc(cameras, version)
-        print("Baseline and docs/cameras.md updated.")
+        print("Baseline updated. Run survey.py --redo for docs/cameras.md.")
 
 
 if __name__ == "__main__":

@@ -12,5 +12,7 @@ To update: only to a release, never a snapshot of LibRaw's master branch. Replac
 directories with the release's, rebuild, and run `tools/cameras/check.py`: it renders
 every camera on Lightmill's list (`tools/cameras/cameras.json`) and reports what the new
 LibRaw changed (crops, white balance, colour). Look at each change, update the cameras'
-status, then record the new baseline with `--update`. Don't edit the files here: changes
+status, then record the new baseline with `--update`. Then run
+`tools/cameras/survey.py --redo`, which checks every camera on raw.pixls.us against its
+own JPEG (it takes hours) and rewrites `docs/cameras.md`. Don't edit the files here: changes
 to CDDL-covered files must be published as source.
