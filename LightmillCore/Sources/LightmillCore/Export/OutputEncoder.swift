@@ -94,9 +94,15 @@ func simd_clamp01(_ v: SIMD3<Float>) -> SIMD3<Float> {
 /// P3 (an embedded ICC profile, `ICCProfile.displayP3`).
 public enum PNGWriter {
     public static func encode(_ image: ImageBuffer, space: OutputEncoder.Space = .sRGB, sixteenBit: Bool = false) -> Data {
-        let w = image.width, h = image.height
-        let bytesPerPixel = sixteenBit ? 6 : 4
         let pixels = sixteenBit ? OutputEncoder.rgb16BigEndian(image, space: space) : OutputEncoder.rgba8(image, space: space)
+        return encode(pixels: pixels, width: image.width, height: image.height, space: space, sixteenBit: sixteenBit)
+    }
+
+    /// Pixels already encoded: 8-bit RGBA, or 16-bit big-endian RGB, top row first.
+    public static func encode(pixels: [UInt8], width w: Int, height h: Int, space: OutputEncoder.Space = .sRGB,
+                              sixteenBit: Bool = false) -> Data {
+        let bytesPerPixel = sixteenBit ? 6 : 4
+        precondition(pixels.count == w * h * bytesPerPixel)
         var raw = [UInt8]()
         raw.reserveCapacity((w * bytesPerPixel + 1) * h)
         for y in 0..<h {

@@ -105,6 +105,38 @@ public enum LibRawDecoder {
                         highlights: highlights)
     }
 
+    /// LibRaw's own development of a raw (camera white balance, LibRaw's colour matrix,
+    /// sRGB, upright), for checking a camera. Lightmill never shows it: comparing it with
+    /// Lightmill's render tells whether a problem is LibRaw's or Lightmill's.
+    public struct Reference: Sendable {
+        public var width: Int, height: Int
+        /// 8-bit sRGB, 3 bytes a pixel, top row first.
+        public var rgb: [UInt8]
+        /// LibRaw has no colour matrix for the camera, so its colours are wrong.
+        public var noColourMatrix: Bool
+        public var isDNG: Bool
+        public var make: String, model: String
+    }
+
+    public static func developReference(file: URL, halfSize: Bool = false) throws -> Reference {
+        var out = lightmill_libraw_reference()
+        let rc = file.withUnsafeFileSystemRepresentation { lightmill_libraw_develop_reference($0, halfSize ? 1 : 0, &out) }
+        defer { lightmill_libraw_reference_free(&out) }
+        guard rc == 0, let rgb = out.rgb else { throw Failure(description: string(out.error)) }
+        let n = Int(out.width) * Int(out.height) * 3
+        return Reference(width: Int(out.width), height: Int(out.height),
+                         rgb: Array(UnsafeBufferPointer(start: rgb, count: n)),
+                         noColourMatrix: out.no_colour_matrix != 0, isDNG: out.dng_version != 0,
+                         make: string(out.make), model: string(out.model))
+    }
+
+    /// The cameras LibRaw lists as supported, as it names them ("Canon EOS R5").
+    public static var cameraList: [String] {
+        var count: Int32 = 0
+        guard let list = lightmill_libraw_camera_list(&count) else { return [] }
+        return (0..<Int(count)).compactMap { list[$0].map { String(cString: $0) } }
+    }
+
     /// darktable orientation bits for LibRaw's `flip`. LibRaw (from dcraw) maps the TIFF
     /// orientation tag to flip with "50132467"[tag & 7]; this undoes that and reuses the
     /// EXIF mapping.

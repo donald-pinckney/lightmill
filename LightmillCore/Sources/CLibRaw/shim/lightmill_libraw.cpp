@@ -174,3 +174,57 @@ extern "C" void lightmill_libraw_free(lightmill_raw_image *img) {
 }
 
 extern "C" const char *lightmill_libraw_version(void) { return LibRaw::version(); }
+
+namespace {
+
+// Reads what LibRaw decided about the camera's colours, which it keeps to itself.
+struct ColourProbe : LibRaw {
+    bool noColourMatrix() const { return libraw_internal_data.internal_output_params.raw_color != 0; }
+};
+
+} // namespace
+
+extern "C" int lightmill_libraw_develop_reference(const char *path, int half_size, lightmill_libraw_reference *out) {
+    std::memset(out, 0, sizeof *out);
+    auto raw = std::make_unique<ColourProbe>();
+    auto failed = [out](const char *what, int code) {
+        std::snprintf(out->error, sizeof out->error, "%s: %s", what, libraw_strerror(code));
+        return code ? code : -1;
+    };
+    int rc = raw->open_file(path);
+    if (rc != LIBRAW_SUCCESS) return failed("open", rc);
+    copy_string(out->make, sizeof out->make, raw->imgdata.idata.make);
+    copy_string(out->model, sizeof out->model, raw->imgdata.idata.model);
+    out->dng_version = raw->imgdata.idata.dng_version;
+    out->no_colour_matrix = raw->noColourMatrix() ? 1 : 0;
+    raw->imgdata.params.use_camera_wb = 1;
+    raw->imgdata.params.half_size = half_size ? 1 : 0;
+    if ((rc = raw->unpack()) != LIBRAW_SUCCESS) return failed("unpack", rc);
+    if ((rc = raw->dcraw_process()) != LIBRAW_SUCCESS) return failed("process", rc);
+    int err = 0;
+    libraw_processed_image_t *img = raw->dcraw_make_mem_image(&err);
+    if (!img) return failed("image", err);
+    std::unique_ptr<libraw_processed_image_t, void (*)(libraw_processed_image_t *)> guard(img, LibRaw::dcraw_clear_mem);
+    if (img->type != LIBRAW_IMAGE_BITMAP || img->bits != 8 || (img->colors != 3 && img->colors != 1)) {
+        std::snprintf(out->error, sizeof out->error, "unexpected image layout");
+        return -1;
+    }
+    const size_t n = size_t(img->width) * img->height;
+    out->rgb = static_cast<unsigned char *>(std::malloc(n * 3));
+    if (!out->rgb) return failed("memory", LIBRAW_UNSUFFICIENT_MEMORY);
+    for (size_t i = 0; i < n; i++)
+        for (int k = 0; k < 3; k++) out->rgb[3 * i + k] = img->data[img->colors * i + (img->colors == 3 ? k : 0)];
+    out->width = img->width;
+    out->height = img->height;
+    return 0;
+}
+
+extern "C" void lightmill_libraw_reference_free(lightmill_libraw_reference *ref) {
+    std::free(ref->rgb);
+    ref->rgb = nullptr;
+}
+
+extern "C" const char **lightmill_libraw_camera_list(int *count) {
+    *count = LibRaw::cameraCount();
+    return LibRaw::cameraList();
+}
