@@ -28,7 +28,7 @@
       "url": "https://raw.pixls.us/getfile.php/8961/nice/Canon - EOS R6 Mark III - RAW (3:2).CR3",
       "sha256": "e491e4bb960961b5fa299361bf698310a80cbe7b15d30d8dad3bb21bc5457dab",
       "status": "wrong",
-      "issue": 3,
+      "issue": 1,
       "note": "Blank white: LibRaw 0.22.3 doesn't know the camera."
     },
     {
@@ -65,7 +65,7 @@
       "url": "https://raw.pixls.us/getfile.php/8566/nice/Nikon - Z fc - 14bit compressed ((10)) (3:2).NEF",
       "sha256": "8ff63bbe2a55aa682112662674b302e50a650a671a3022c68f787672961a0683",
       "status": "wrong",
-      "issue": 35,
+      "issue": 3,
       "note": "ISO 204,800: purple shadows."
     },
     {
@@ -102,7 +102,7 @@
       "url": "https://raw.pixls.us/getfile.php/8547/nice/Sony - DSC-RX1RM3 - 4:3.ARW",
       "sha256": "0fbbc32e4e24faa3626027987bc1591faf5aec76b47c8f857464ee97be9c224a",
       "status": "wrong",
-      "issue": 34,
+      "issue": 2,
       "note": "Small-size lossless raw: magenta, with a yellow band."
     },
     {
