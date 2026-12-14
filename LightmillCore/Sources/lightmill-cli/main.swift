@@ -28,6 +28,8 @@ func usage() -> Never {
           --xmp <file.xmp>      the edit in a darktable sidecar
           --max <px>            fit the finished photo in this size (like darktable-cli --width/--height)
           --without <ops>       turn these modules off (comma-separated darktable names, e.g. denoiseprofile)
+          --set <id=value,…>    set controls as a slider would (ids as in EditControls, e.g.
+                                colorbalancergb.saturation=0.2,exposure.exposure=1)
           --p3                  write Display P3 instead of sRGB
           --16                  write 16 bits per channel
           --gpu                 render on the GPU
@@ -300,6 +302,14 @@ case "develop":
     // Turn modules off, to find which one causes something: --without denoiseprofile,bilat
     if let off = option("--without")?.split(separator: ",").map(String.init) {
         for i in history.items.indices where off.contains(history.items[i].operation) { history.items[i].enabled = false }
+    }
+    // Set controls, as a slider would: --set colorbalancergb.saturation=0.2,exposure.exposure=1
+    for setting in option("--set")?.split(separator: ",") ?? [] {
+        let parts = setting.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+        guard parts.count == 2, let control = EditControls.control(parts[0]), let value = Float(parts[1]) else {
+            fail("--set: \(setting) (expected id=value, with an id from EditControls)")
+        }
+        control.set(value, in: &history)
     }
     for item in history.pipe where item.operation == ExposureModule.operation && item.enabled {
         if let e = try? ExposureModule(darktable: item.params, version: item.moduleVersion), e.mode == 1 {
