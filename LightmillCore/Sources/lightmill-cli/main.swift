@@ -27,6 +27,7 @@ func usage() -> Never {
                                                         Mac, LibRaw elsewhere), with its defaults or an edit
           --xmp <file.xmp>      the edit in a darktable sidecar
           --max <px>            fit the finished photo in this size (like darktable-cli --width/--height)
+          --preview <px>        decode at this size and develop that, as the apps' previews do (faster)
           --without <ops>       turn these modules off (comma-separated darktable names, e.g. denoiseprofile)
           --set <id=value,…>    set controls as a slider would (ids as in EditControls, e.g.
                                 colorbalancergb.saturation=0.2,exposure.exposure=1)
@@ -35,6 +36,10 @@ func usage() -> Never {
           --gpu                 render on the GPU
           --clip-highlights     clip a raw's blown highlights instead of rebuilding them
           --lens-db <folder>    lensfun's database (its XML files), for Lens Correction
+      lightmill-cli libraw <raw> <out.png> [--half]       LibRaw's own development of a raw (camera white
+                                                        balance, its colour matrix, sRGB, upright), to tell
+                                                        LibRaw's problems from Lightmill's
+      lightmill-cli libraw-cameras                         the cameras LibRaw lists as supported
       lightmill-cli darktable-check <library.db>           import a darktable library into a scratch store and
                                                         check every photo against darktable's records
       lightmill-cli noise <raw>                            the noise Denoise measures in a raw, at full size
@@ -158,6 +163,21 @@ case "raw":
     start = Date()
     try PNGWriter.encode(developed.image).write(to: URL(fileURLWithPath: args[1]))
     print("  developed \(developed.image.width)×\(developed.image.height) in \(renderMs) ms, PNG written in \(Int(Date().timeIntervalSince(start) * 1000)) ms → \(args[1])")
+
+case "libraw":
+    guard args.count >= 2 else { usage() }
+    let start = Date()
+    let ref = try LibRawDecoder.developReference(file: URL(fileURLWithPath: args[0]), halfSize: args.contains("--half"))
+    print("\(ref.make) \(ref.model) — \(ref.width)×\(ref.height) in \(Int(Date().timeIntervalSince(start) * 1000)) ms, LibRaw \(LibRawDecoder.version)")
+    print("  colour matrix: \(ref.noColourMatrix ? "none (LibRaw doesn't know this camera's colours)" : ref.isDNG ? "the DNG's" : "LibRaw's")")
+    var rgba = [UInt8](repeating: 255, count: ref.width * ref.height * 4)
+    for i in 0..<(ref.width * ref.height) { for k in 0..<3 { rgba[4 * i + k] = ref.rgb[3 * i + k] } }
+    try PNGWriter.encode(pixels: rgba, width: ref.width, height: ref.height)
+        .write(to: URL(fileURLWithPath: args[1]))
+    print("wrote \(ref.width)×\(ref.height) → \(args[1])")
+
+case "libraw-cameras":
+    for camera in LibRawDecoder.cameraList { print(camera) }
 
 case "highlights":
     // How much of each raw is blown, and the light's colour around it.
@@ -286,13 +306,20 @@ case "develop":
     let url = URL(fileURLWithPath: args[0])
     var start = Date()
     #if canImport(CoreImage) && canImport(ImageIO)
-    let decoded = try RawDecoder.decode(url, reconstructHighlights: !args.contains("--clip-highlights"))
+    let preview = option("--preview").flatMap(Int.init)
+    let decoded = try RawDecoder.decode(url, maxEdge: preview, reconstructHighlights: !args.contains("--clip-highlights"))
     let (source, context) = (decoded.image, decoded.context)
+    let decoder = decoded.decoder?.rawValue ?? "unknown"
     #else
     let raw = try LibRawDecoder.decode(file: url, halfSize: false, reconstructHighlights: !args.contains("--clip-highlights"))
-    let (source, context) = (raw.image, raw.context)
+    var (source, context) = (raw.image, raw.context)
+    if let preview = option("--preview").flatMap(Int.init), preview < max(source.width, source.height) {
+        source = source.resampled(maxEdge: preview)
+        context.scale *= Float(source.width) / Float(raw.image.width)
+    }
+    let decoder = "LibRaw"
     #endif
-    print("decoded \(source.width)×\(source.height) in \(Int(Date().timeIntervalSince(start) * 1000)) ms")
+    print("decoded \(source.width)×\(source.height) with \(decoder) in \(Int(Date().timeIntervalSince(start) * 1000)) ms")
     if let c = context.camera {
         print("  camera: \(c.make) \(c.model), lens \(c.lens.isEmpty ? "unknown" : c.lens) at \(c.focalLength) mm f/\(c.aperture)")
     }

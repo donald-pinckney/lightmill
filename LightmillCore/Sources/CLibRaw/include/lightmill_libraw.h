@@ -56,6 +56,31 @@ void lightmill_libraw_free(lightmill_raw_image *img);
 /// LibRaw's version string.
 const char *lightmill_libraw_version(void);
 
+/// LibRaw's own development of a raw, for checking a camera: the camera's white balance,
+/// LibRaw's colour matrix for the camera, sRGB, LibRaw's automatic brightness, rotated
+/// upright. Lightmill never shows this; comparing it with Lightmill's render and the
+/// camera's JPEG tells whether a problem is LibRaw's or Lightmill's.
+typedef struct {
+    int width, height;
+    /// 8-bit sRGB, 3 bytes a pixel. Free with lightmill_libraw_reference_free.
+    unsigned char *rgb;
+    /// 1 when LibRaw has no colour matrix for the camera (it then leaves the camera's
+    /// own RGB unconverted, so colours are wrong).
+    int no_colour_matrix;
+    /// The file's DNG version, 0 when it isn't a DNG.
+    unsigned dng_version;
+    char make[64], model[64];
+    char error[256];
+} lightmill_libraw_reference;
+
+/// Returns 0 on success; on failure, `out->error` says why.
+int lightmill_libraw_develop_reference(const char *path, int half_size, lightmill_libraw_reference *out);
+
+void lightmill_libraw_reference_free(lightmill_libraw_reference *ref);
+
+/// The cameras LibRaw lists as supported ("Canon EOS R5", …), and how many.
+const char **lightmill_libraw_camera_list(int *count);
+
 #ifdef __cplusplus
 }
 #endif

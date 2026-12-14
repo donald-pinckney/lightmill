@@ -171,6 +171,53 @@ final class LibRawDecoderTests: XCTestCase {
         XCTAssertThrowsError(try LibRawDecoder.decode(file: URL(fileURLWithPath: "/nonexistent.RAF")))
     }
 
+    func writeTemporary(_ dng: SyntheticDNG) throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("lightmill-\(UUID().uuidString).dng")
+        try dng.data().write(to: url)
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        return url
+    }
+
+    /// LibRaw's own development, for the camera check: upright, sRGB, and the patches'
+    /// colours in the right order (red patch reddest, green patch greenest).
+    func testReferenceIsUprightSRGB() throws {
+        var dng = SyntheticDNG()
+        dng.scene = quadrantScene(dng.width, dng.height)
+        dng.orientation = 6
+        let ref = try LibRawDecoder.developReference(file: writeTemporary(dng))
+        XCTAssertEqual(ref.width, 96, "rotated upright")
+        XCTAssertEqual(ref.height, 128)
+        XCTAssertEqual(ref.rgb.count, 96 * 128 * 3)
+        XCTAssertTrue(ref.isDNG)
+        XCTAssertFalse(ref.noColourMatrix, "a DNG brings its own matrix")
+        XCTAssertEqual(ref.make, "Lightmill")
+        func pixel(_ x: Int, _ y: Int) -> SIMD3<Int> {
+            let i = (y * ref.width + x) * 3
+            return SIMD3(Int(ref.rgb[i]), Int(ref.rgb[i + 1]), Int(ref.rgb[i + 2]))
+        }
+        // Rotated 90° clockwise: the stored top-left (grey) patch is now top-right, the
+        // stored top-right (red) bottom-right, the stored bottom-left (green) top-left.
+        let grey = pixel(72, 32), red = pixel(72, 96), green = pixel(24, 32)
+        XCTAssertLessThan(abs(grey.x - grey.y) + abs(grey.y - grey.z), 12, "grey stays grey: \(grey)")
+        XCTAssertGreaterThan(red.x, red.y + 40, "\(red)")
+        XCTAssertGreaterThan(green.y, green.x + 40, "\(green)")
+        let half = try LibRawDecoder.developReference(file: writeTemporary(dng), halfSize: true)
+        XCTAssertEqual(half.width, 48)
+    }
+
+    func testReferenceFailsCleanly() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("lightmill-\(UUID().uuidString).raf")
+        try Data("definitely not a raw".utf8).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        XCTAssertThrowsError(try LibRawDecoder.developReference(file: url))
+    }
+
+    func testCameraList() {
+        let list = LibRawDecoder.cameraList
+        XCTAssertGreaterThan(list.count, 1000)
+        XCTAssertTrue(list.contains("Canon EOS R5"), "\(list.prefix(5))")
+    }
+
     func testDecodedPhotoRendersThroughThePipeline() throws {
         var dng = SyntheticDNG()
         dng.scene = quadrantScene(dng.width, dng.height)

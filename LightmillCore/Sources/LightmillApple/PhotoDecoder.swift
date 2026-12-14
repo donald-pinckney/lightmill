@@ -15,11 +15,21 @@ public struct DecodedPhoto: Sendable {
     public var context: RenderContext
     /// Full-resolution size, before any downscale.
     public var fullSize: CGSize
+    /// What decoded it (nil when it didn't come from a file, or it isn't known).
+    public var decoder: Decoder?
 
-    public init(image: ImageBuffer, context: RenderContext, fullSize: CGSize) {
+    public enum Decoder: String, Sendable {
+        case libRaw = "LibRaw"
+        /// Apple's raw decoder, for raws LibRaw can't read.
+        case coreImage = "Core Image"
+        case imageIO = "ImageIO"
+    }
+
+    public init(image: ImageBuffer, context: RenderContext, fullSize: CGSize, decoder: Decoder? = nil) {
         self.image = image
         self.context = context
         self.fullSize = fullSize
+        self.decoder = decoder
     }
 
     /// A proxy as the pipeline's input, in place of a decoded original.
@@ -78,7 +88,7 @@ public enum RawDecoder {
                 context.exposureBias = (exif[kCGImagePropertyExifExposureBiasValue] as? NSNumber)?.floatValue ?? 0
                 context.scale = Float(image.width) / Float(max(raw.fullWidth, 1))
                 return DecodedPhoto(image: image, context: context,
-                                    fullSize: CGSize(width: raw.fullWidth, height: raw.fullHeight))
+                                    fullSize: CGSize(width: raw.fullWidth, height: raw.fullHeight), decoder: .libRaw)
             }
         }
         if isRaw { return try decodeWithCoreImage(url, maxEdge: maxEdge, isRaw: true) }
@@ -118,7 +128,7 @@ public enum RawDecoder {
         }
         context.scale = Float(image.width) / Float(max(w, 1))
         context.sceneReferred = false   // developed already (by the camera or an app)
-        return DecodedPhoto(image: image, context: context, fullSize: CGSize(width: w, height: h))
+        return DecodedPhoto(image: image, context: context, fullSize: CGSize(width: w, height: h), decoder: .imageIO)
     }
 
     /// Lightmill's working format: linear Rec.2020, RGBA float, extended range.
@@ -264,7 +274,7 @@ public enum RawDecoder {
         }
         renderContext.scale = Float(CGFloat(width) / max(fullSize.width, 1))
         return DecodedPhoto(image: ImageBuffer(width: width, height: height, pixels: pixels),
-                            context: renderContext, fullSize: fullSize)
+                            context: renderContext, fullSize: fullSize, decoder: isRaw ? .coreImage : .imageIO)
     }
 }
 #endif
