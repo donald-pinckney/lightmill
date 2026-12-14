@@ -42,7 +42,7 @@ extension Library {
                 return true
             } catch {
                 if LensProfiles.shared.database == nil {
-                    lensProfiles = .failed("Couldn't download lens profiles. Check the connection and try again.")
+                    lensProfiles = .failed(String(localized: "Couldn't download lens profiles. Check the connection and try again."))
                 }
                 return LensProfiles.shared.database != nil
             }

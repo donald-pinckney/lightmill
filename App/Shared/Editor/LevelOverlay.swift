@@ -137,7 +137,7 @@ struct LevelOverlay: View {
                 haptic(.medium)
                 commit(a, b)
             } label: {
-                Text(String(format: "Apply %+.1f°", turn))
+                Text("Apply \(Formats.degrees(turn, digits: 1))")
                     .font(.footnote.weight(.semibold).monospacedDigit())
                     .foregroundStyle(Theme.onAccent)
                     .padding(.horizontal, 14).frame(height: 34)
@@ -189,7 +189,7 @@ struct LevelOverlay: View {
         .transition(.scale(scale: 0.6).combined(with: .opacity))
     }
 
-    func hint(_ text: String) -> some View {
+    func hint(_ text: LocalizedStringResource) -> some View {
         Label(text, systemImage: "ruler")
             .font(.footnote.weight(.semibold))
             .foregroundStyle(Theme.ink)

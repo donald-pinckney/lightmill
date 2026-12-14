@@ -12,8 +12,8 @@ final class InspectorState {
 
         var title: String {
             switch self {
-            case .edited: "Edited"
-            case .group(let g): g.rawValue
+            case .edited: String(localized: "Edited")
+            case .group(let g): g.title
             }
         }
 
@@ -324,7 +324,7 @@ struct MacInspector: View {
                     VStack(spacing: 2) {
                         Image(systemName: p.symbol).font(.system(size: p == .edited ? 9 : 14, weight: .medium))
                             .frame(height: 16)
-                        Text(p == .group(.geometry) ? "Geom" : p.title).font(.system(size: 8.5, weight: .semibold))
+                        Text(p == .group(.geometry) ? String(localized: "Geom", comment: "Short for Geometry, on a narrow tab") : p.title).font(.system(size: 8.5, weight: .semibold))
                     }
                     .frame(width: 38, height: 40)
                     .foregroundStyle(selected ? Theme.onAccent : (p == .edited ? Theme.accent : Theme.inkSecondary))
@@ -354,7 +354,7 @@ struct MacInspector: View {
         switch state.page {
         case .edited:
             let n = session.history.changedControls(from: session.start).count
-            return n == 0 ? "nothing changed yet" : "\(n) change\(n == 1 ? "" : "s") from the start"
+            return n == 0 ? String(localized: "nothing changed yet") : String(localized: "\(n) changes from the start")
         case .group(let g):
             return "⌘\((ToolGroup.allCases.firstIndex(of: g) ?? 0) + 1)"
         }
@@ -400,7 +400,7 @@ struct MacInspector: View {
             }
             ForEach(found) { c in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(c.group.rawValue) · \(c.moduleName)").font(.system(size: 10)).foregroundStyle(Theme.inkTertiary)
+                    Text(verbatim: "\(c.group.title) · \(c.moduleName)").font(.system(size: 10)).foregroundStyle(Theme.inkTertiary)
                     MacSlider(control: c, session: session)
                 }
             }
@@ -470,7 +470,7 @@ struct MacInspector: View {
     var colorPage: some View {
         let cal = controls(.color, ColorCalibrationModule.operation)
         return VStack(alignment: .leading, spacing: 8) {
-            MacModule(operation: ColorCalibrationModule.operation, title: "White Balance", session: session, controls: cal) {
+            MacModule(operation: ColorCalibrationModule.operation, title: String(localized: "White Balance"), session: session, controls: cal) {
                 let asShot = session.settings(ColorCalibrationModule.self).illuminant == ColorCalibrationModule.Illuminant.asShot.rawValue
                 Button {
                     var m = session.settings(ColorCalibrationModule.self)
@@ -507,7 +507,7 @@ struct MacInspector: View {
         .onAppear { visible((rest + wheels).map(\.id)) }
     }
 
-    func wheel(_ title: String, _ kp: WritableKeyPath<ColorBalanceRGBModule, ColorBalanceRGBModule.Wheel>) -> some View {
+    func wheel(_ title: LocalizedStringResource, _ kp: WritableKeyPath<ColorBalanceRGBModule, ColorBalanceRGBModule.Wheel>) -> some View {
         ColorWheel(title: title,
                    hue: binding(session, ColorBalanceRGBModule.self, kp.appending(path: \.hue)),
                    chroma: binding(session, ColorBalanceRGBModule.self, kp.appending(path: \.chroma)))

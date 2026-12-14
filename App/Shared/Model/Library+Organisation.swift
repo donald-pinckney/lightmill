@@ -7,15 +7,18 @@ struct Toast: Identifiable, Equatable {
     let id = UUID()
     var message: String
     var undoable = true
+
+    init(message: LocalizedStringResource, undoable: Bool = true) {
+        self.message = String(localized: message)
+        self.undoable = undoable
+    }
 }
 
 /// Organising actions. Each is one undo step in the store (so it can be undone on this
 /// device, and the undo syncs like any change), and most say what they did in a toast.
 extension Library {
-    func plural(_ n: Int, _ noun: String) -> String { n == 1 ? "1 \(noun)" : "\(n) \(noun)s" }
-
     /// Runs an organising action, then shows `message` with Undo.
-    func organise(_ failure: String, _ message: String?, _ body: () throws -> Void) {
+    func organise(_ failure: LocalizedStringResource, _ message: LocalizedStringResource?, _ body: () throws -> Void) {
         var failed = false
         attempt(failure) {
             do { try body() } catch { failed = true; throw error }
@@ -40,7 +43,7 @@ extension Library {
                 (try store.metadata(key, for: photoID) ?? "") != value.trimmingCharacters(in: .whitespacesAndNewlines)
             }
             guard !changed.isEmpty else { return }
-            try store.undoable("Edit Details") {
+            try store.undoable(String(localized: "Edit Details", comment: "An undo step")) {
                 for (key, value) in changed {
                     let v = value.trimmingCharacters(in: .whitespacesAndNewlines)
                     try store.setMetadata(key, v.isEmpty ? nil : v, for: photoID)
@@ -81,11 +84,11 @@ extension Library {
     // MARK: Trash
 
     func trash(_ ids: [String]) {
-        organise("Couldn't move to the Trash", "Moved \(plural(ids.count, "photo")) to the Trash") { try store.trash(ids) }
+        organise("Couldn't move to the Trash", "Moved \(ids.count) photos to the Trash") { try store.trash(ids) }
     }
 
     func restore(_ ids: [String]) {
-        organise("Couldn't put back", "Put back \(plural(ids.count, "photo"))") { try store.restore(ids) }
+        organise("Couldn't put back", "Put back \(ids.count) photos") { try store.restore(ids) }
     }
 
     /// Removes photos from Lightmill now, on every device. Not undoable; files aren't touched.
@@ -148,7 +151,7 @@ extension Library {
     /// Adds photos to an album, which becomes the target album for "Add to …".
     func addToAlbum(_ ids: [String], _ albumID: String) {
         let name = album(albumID)?.name ?? "album"
-        organise("Couldn't add to the album", "Added \(plural(ids.count, "photo")) to “\(name)”") {
+        organise("Couldn't add to the album", "Added \(ids.count) photos to “\(name)”") {
             try store.addPhotos(ids, toAlbum: albumID)
         }
         targetAlbumID = albumID
@@ -160,7 +163,7 @@ extension Library {
     }
 
     func removeFromAlbum(_ ids: [String], _ albumID: String) {
-        organise("Couldn't remove from the album", "Removed \(plural(ids.count, "photo")) from “\(album(albumID)?.name ?? "album")”") {
+        organise("Couldn't remove from the album", "Removed \(ids.count) photos from “\(album(albumID)?.name ?? "album")”") {
             try store.removePhotos(ids, fromAlbum: albumID)
         }
     }
@@ -187,7 +190,7 @@ extension Library {
     }
 
     func addKeyword(_ id: String, to ids: [String]) {
-        organise("Couldn't add the keyword", "Added “\(keyword(id)?.name ?? "keyword")” to \(plural(ids.count, "photo"))") {
+        organise("Couldn't add the keyword", "Added “\(keyword(id)?.name ?? "keyword")” to \(ids.count) photos") {
             try store.addKeyword(id, to: ids)
         }
         noteKeywordUsed(id)
@@ -198,7 +201,7 @@ extension Library {
         let path = Self.keywordPath(typed: text)
         guard !path.isEmpty else { return }
         var id: String?
-        organise("Couldn't add the keyword", "Added “\(path.last!)” to \(plural(ids.count, "photo"))") {
+        organise("Couldn't add the keyword", "Added “\(path.last!)” to \(ids.count) photos") {
             id = try store.addKeyword(path: path, to: ids)
         }
         if let id { noteKeywordUsed(id) }
@@ -210,7 +213,7 @@ extension Library {
     }
 
     func removeKeyword(_ id: String, from ids: [String]) {
-        organise("Couldn't remove the keyword", "Removed “\(keyword(id)?.name ?? "keyword")” from \(plural(ids.count, "photo"))") {
+        organise("Couldn't remove the keyword", "Removed “\(keyword(id)?.name ?? "keyword")” from \(ids.count) photos") {
             try store.removeKeyword(id, from: ids)
         }
     }
@@ -250,7 +253,7 @@ extension Library {
     // MARK: Stacks, shoots, labels
 
     func stack(_ ids: [String]) {
-        organise("Couldn't stack", "Stacked \(plural(ids.count, "photo"))") { try store.stack(ids) }
+        organise("Couldn't stack", "Stacked \(ids.count) photos") { try store.stack(ids) }
     }
 
     func unstack(_ stackID: String) {
@@ -284,8 +287,8 @@ extension Library {
         case .keyword(let id): return keywordTitle(id)
         case .colorLabel(let n): return labelTitle(n)
         case .rating(let n): return String(repeating: "★", count: n)
-        case .album(let id): return album(id)?.name ?? "Album"
-        case .reject: return "Reject"
+        case .album(let id): return album(id)?.name ?? String(localized: "Album")
+        case .reject: return String(localized: "Reject")
         }
     }
 
@@ -313,7 +316,7 @@ extension Library {
     func mark(of tool: ApplyTool) -> ApplyMark {
         switch tool {
         case .rating(let n): ApplyMark(badge: .stars, title: String(repeating: "★", count: n), tint: tint(of: tool))
-        case .reject: ApplyMark(badge: .reject, title: "Rejected", tint: tint(of: tool))
+        case .reject: ApplyMark(badge: .reject, title: String(localized: "Rejected"), tint: tint(of: tool))
         case .colorLabel(let n): ApplyMark(badge: .label(n), title: title(of: tool), tint: tint(of: tool))
         case .keyword: ApplyMark(symbol: "tag.fill", title: title(of: tool), tint: tint(of: tool))
         case .album: ApplyMark(symbol: "rectangle.stack.fill", title: title(of: tool), tint: tint(of: tool))

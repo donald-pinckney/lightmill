@@ -19,7 +19,7 @@ enum Platform {
 
     @MainActor static var deviceName: String {
         #if os(macOS)
-        Host.current().localizedName ?? "Mac"
+        Host.current().localizedName ?? String(localized: "Mac")
         #elseif os(iOS)
         UIDevice.current.name
         #else

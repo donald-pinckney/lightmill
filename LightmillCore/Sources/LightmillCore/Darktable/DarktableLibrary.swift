@@ -61,11 +61,11 @@ public final class DarktableLibrary {
 
         public var description: String {
             switch self {
-            case .notADarktableLibrary: return "This isn't a darktable library."
+            case .notADarktableLibrary: return localized("This isn't a darktable library.")
             case let .newerSchema(found, known):
-                return "This library is from a newer darktable (schema \(found); Lightmill knows up to \(known)). It's open read-only."
-            case .readOnly: return "The library is open read-only."
-            case .imageNotFound(let id): return "Image \(id) isn't in the library."
+                return localized("This library is from a newer darktable (schema \(found); Lightmill knows up to \(known)). It's open read-only.")
+            case .readOnly: return localized("The library is open read-only.")
+            case .imageNotFound(let id): return localized("Image \(id) isn't in the library.")
             }
         }
     }

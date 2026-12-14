@@ -12,11 +12,11 @@ import AppKit
 /// - in the editor, tap the name to bring the dial forward on its own;
 /// - on Mac, scroll over it to nudge (⌥ for fine).
 struct LightmillSlider: View {
-    let title: String
+    let title: LocalizedStringResource
     @Binding var value: Float
     let range: ClosedRange<Float>
     var defaultValue: Float = 0
-    var format: (Float) -> String = { String(format: "%+.2f", $0) }
+    var format: (Float) -> String = { Formats.number($0, digits: 2, signed: true) }
     /// A colour strip under the ruler (e.g. temperature).
     var track: [Color]? = nil
 
@@ -46,7 +46,7 @@ struct LightmillSlider: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityHint("Shows the dial on its own")
+                    .accessibilityHint(Text("Shows the dial on its own"))
                 } else {
                     Text(title).font(.subheadline).foregroundStyle(Theme.ink)
                 }
@@ -74,7 +74,7 @@ struct LightmillSlider: View {
                 Button { typed = String(format: "%.3g", value); editing = true } label: { valueText }
                     .buttonStyle(.plain)
                     .popover(isPresented: $editing) {
-                        TextField(title, text: $typed)
+                        TextField(String(localized: title), text: $typed)
                             .textFieldStyle(.roundedBorder)
                             .frame(width: 140)
                             .padding()
@@ -118,7 +118,7 @@ struct LightmillSlider: View {
         .onDisappear { if let m = scrollMonitor { NSEvent.removeMonitor(m) } }
         #endif
         .accessibilityElement()
-        .accessibilityLabel(title)
+        .accessibilityLabel(Text(title))
         .accessibilityValue(format(value))
         .accessibilityAdjustableAction { dir in
             set(value + (dir == .increment ? span / 50 : -span / 50))
@@ -126,7 +126,7 @@ struct LightmillSlider: View {
         .accessibilityAction(named: "Reset") { value = defaultValue }
     }
 
-    var label: String { "\(title.uppercased())  \(format(value))" }
+    var label: String { "\(String(localized: title).localizedUppercase)  \(format(value))" }
 
     var valueText: some View {
         Text(format(value))
@@ -196,7 +196,7 @@ struct ZoneEqualizer: View {
 /// A colour wheel for grading: the puck's angle is the hue, its distance from the centre
 /// the strength. Double-tap to clear.
 struct ColorWheel: View {
-    let title: String
+    let title: LocalizedStringResource
     @Binding var hue: Float      // degrees
     @Binding var chroma: Float   // 0…maxChroma
     var maxChroma: Float = 0.5

@@ -80,7 +80,7 @@ public struct WarpChain: EditModule {
     /// darktable operation, and deliberately not branded.
     public static let operation = "warps"
     public static let version: Int32 = 1
-    public static let displayName = "Geometry"
+    public static let displayName = localized("Geometry", comment: "A module (editing tool)")
 
     public struct Part: Hashable, Sendable {
         public var warp: AnyWarp
@@ -165,7 +165,7 @@ public struct WarpChain: EditModule {
 public struct RotatePerspectiveModule: WarpModule, Hashable {
     public static let operation = "ashift"
     public static let version: Int32 = 5
-    public static let displayName = "Rotate & Perspective"
+    public static let displayName = localized("Rotate & Perspective", comment: "A module (editing tool)")
 
     /// Degrees; positive turns the photo counter-clockwise.
     public var rotation: Float = 0
@@ -219,10 +219,10 @@ public struct RotatePerspectiveModule: WarpModule, Hashable {
 
     public var unsupportedFeatures: [String] {
         var notes: [String] = []
-        if mode == 1 { notes.append("the specific lens model (rendered with the generic one)") }
-        if abs(lensShiftV) > 0.25 || abs(lensShiftH) > 0.25 { notes.append("strong perspective (approximate)") }
-        if shear != 0 && (lensShiftV != 0 || lensShiftH != 0) { notes.append("shear with perspective (approximate)") }
-        if aspect != 1 { notes.append("aspect adjust") }
+        if mode == 1 { notes.append(localized("the specific lens model (rendered with the generic one)", comment: "Part of a note about a darktable edit")) }
+        if abs(lensShiftV) > 0.25 || abs(lensShiftH) > 0.25 { notes.append(localized("strong perspective (approximate)", comment: "Part of a note about a darktable edit")) }
+        if shear != 0 && (lensShiftV != 0 || lensShiftH != 0) { notes.append(localized("shear with perspective (approximate)", comment: "Part of a note about a darktable edit")) }
+        if aspect != 1 { notes.append(localized("aspect adjust", comment: "Part of a note about a darktable edit")) }
         return notes
     }
 

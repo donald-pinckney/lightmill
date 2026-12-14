@@ -21,6 +21,7 @@ and the GitHub release notes are made from this file (`tools/changelog.py`).
 - New shoots are named with the date the camera recorded, not one shifted by the Mac's time zone.
 - In the Mac library, a click below the photos clears the selection, and photos no longer keep a selection outline after you make an album from them.
 - Capture times show the time the camera recorded, not one shifted by the Mac's time zone.
+- The apps' text is in American English (color, organize), numbers are written the way your region writes them, and counts of one read "1 photo" and "1 star".
 
 ## 0.1.0-alpha.1 (2026-12-10)
 

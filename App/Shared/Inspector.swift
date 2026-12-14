@@ -34,7 +34,7 @@ struct Inspector: View {
                         }
                         .padding(.vertical, 8)
                     } label: {
-                        Label(tab.rawValue, systemImage: tab.symbol).font(.headline)
+                        Label { Text(tab.title) } icon: { Image(systemName: tab.symbol) }.font(.headline)
                     }
                     Divider()
                 }

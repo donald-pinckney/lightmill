@@ -234,7 +234,7 @@ final class PhotoGridCoordinator: NSObject, UICollectionViewDelegate, UICollecti
         let grouping = PhotoGrid.levels[layoutState.zoom].grouping
         return DateGrouping.group(photos, by: grouping, calendar: LightmillStore.captureCalendar).map { g in
             Section(id: g.start.map { "\(grouping)-\($0.timeIntervalSince1970)" } ?? "undated",
-                    title: g.start.map { Self.title($0, grouping) } ?? "No date",
+                    title: g.start.map { Self.title($0, grouping) } ?? String(localized: "No date"),
                     ids: g.photoIDs)
         }
     }
@@ -283,7 +283,7 @@ final class PhotoGridCoordinator: NSObject, UICollectionViewDelegate, UICollecti
         if grid.selecting {
             let ids = Set(section.ids)
             let all = ids.isSubset(of: grid.selection)
-            header.showButton(all ? "Deselect" : "Select") { [weak self] in
+            header.showButton(all ? String(localized: "Deselect") : String(localized: "Select")) { [weak self] in
                 guard let grid = self?.grid else { return }
                 grid.selection = all ? grid.selection.subtracting(ids) : grid.selection.union(ids)
             }
@@ -693,11 +693,11 @@ final class PhotoCell: UICollectionViewCell {
         contentView.layer.borderWidth = selected ? 3 : 0
 
         var parts = [photo.info.filename]
-        if photo.rejected { parts.append("rejected") } else if photo.rating > 0 { parts.append("\(photo.rating) stars") }
+        if photo.rejected { parts.append(String(localized: "rejected")) } else if photo.rating > 0 { parts.append(String(localized: "\(photo.rating) stars")) }
         parts += photo.colorLabels.sorted().map { library.labelTitle($0) }
-        if photo.stackSize > 1 { parts.append("stack of \(photo.stackSize)") }
-        if let applied { parts.append("has \(applied.title)") }
-        accessibilityLabel = parts.joined(separator: ", ")
+        if photo.stackSize > 1 { parts.append(String(localized: "stack of \(photo.stackSize)")) }
+        if let applied { parts.append(String(localized: "has \(applied.title)", comment: "The photo has the apply-mode tool's keyword, label, album…")) }
+        accessibilityLabel = parts.formatted(.list(type: .and, width: .narrow))
         accessibilityTraits = selected ? [.button, .selected] : [.button]
 
         // The thumbnail with the current edit: instant from the cache, rendered otherwise.

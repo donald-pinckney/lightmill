@@ -98,7 +98,7 @@ final class PreviewSurface: @unchecked Sendable {
             d.usage = [.shaderRead]
             d.storageMode = .private
             guard let texture = device.makeTexture(descriptor: d) else {
-                throw RawDecoder.Failure(errorDescription: "Couldn't make the preview texture.")
+                throw RawDecoder.Failure(errorDescription: String(localized: "Couldn't make the preview texture."))
             }
             return texture
         }

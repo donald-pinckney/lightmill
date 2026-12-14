@@ -10,7 +10,7 @@ struct ToastOverlay: ViewModifier {
             if library.importsPending > 0 {
                 HStack(spacing: 10) {
                     ProgressView()
-                    Text("Importing \(library.plural(library.importsPending, "photo"))…")
+                    Text("Importing \(library.importsPending) photos…")
                 }
                 .font(.callout)
                 .padding(.horizontal, 16).padding(.vertical, 10)

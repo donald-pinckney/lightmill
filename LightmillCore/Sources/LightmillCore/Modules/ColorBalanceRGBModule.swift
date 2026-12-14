@@ -10,7 +10,7 @@ import Foundation
 public struct ColorBalanceRGBModule: EditModule {
     public static let operation = "colorbalancergb"
     public static let version: Int32 = 5
-    public static let displayName = "Color Grading"
+    public static let displayName = localized("Color Grading", comment: "A module (editing tool)")
 
     /// One wheel: luminance shift, chroma (strength of the tint) and hue in degrees.
     public struct Wheel: Equatable, Sendable {

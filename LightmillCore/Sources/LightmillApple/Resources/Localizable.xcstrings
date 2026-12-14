@@ -1,0 +1,15 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ isn't where Lightmill last saw it." : {},
+    "Couldn't create the export file." : {},
+    "Couldn't create the image." : {},
+    "Couldn't decode this raw file." : {},
+    "Couldn't write the export." : {},
+    "Couldn't write the proxy." : {},
+    "Damaged proxy." : {},
+    "This device can't write %@ proxies." : {},
+    "This file isn't a photo Lightmill can open." : {}
+  },
+  "version" : "1.0"
+}

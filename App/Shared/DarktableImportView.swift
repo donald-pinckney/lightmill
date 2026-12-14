@@ -29,7 +29,7 @@ struct DarktableImportView: View {
                 }
                 if let result {
                     Section {
-                        Text("Imported \(result.added.count) photo\(result.added.count == 1 ? "" : "s") with their edits.")
+                        Text("Imported \(result.added.count) photos with their edits.")
                         if !result.alreadyPresent.isEmpty {
                             Text("\(result.alreadyPresent.count) were already in Lightmill and were left as they are.")
                                 .foregroundStyle(.secondary)

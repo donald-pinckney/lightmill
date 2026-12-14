@@ -5,7 +5,7 @@ import Foundation
 public struct ExposureModule: EditModule {
     public static let operation = "exposure"
     public static let version: Int32 = 7
-    public static let displayName = "Exposure"
+    public static let displayName = localized("Exposure", comment: "A module (editing tool)")
 
     /// 0 manual, 1 automatic (deflicker).
     public var mode: Int32 = 0

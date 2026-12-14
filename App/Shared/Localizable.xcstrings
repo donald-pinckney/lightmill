@@ -1,0 +1,1512 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "" : {},
+    "%@" : {},
+    "%@ (⌘%lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ (⌘%2$lld)"
+          }
+        }
+      }
+    },
+    "%@ EV" : {
+      "comment" : "An exposure value, in stops"
+    },
+    "%@ K" : {
+      "comment" : "A color temperature, in kelvin"
+    },
+    "%@ L*" : {
+      "comment" : "A lightness difference, in CIE L*"
+    },
+    "%@ Tools" : {},
+    "%@ brightness" : {},
+    "%@ hue" : {},
+    "%@ isn't a photo." : {},
+    "%@ mm" : {
+      "comment" : "A focal length"
+    },
+    "%@ off" : {},
+    "%@ on" : {},
+    "%@ options" : {},
+    "%@ or more" : {
+      "comment" : "Stars, or more stars"
+    },
+    "%@ px" : {
+      "comment" : "A length, in pixels"
+    },
+    "%@ saturation" : {},
+    "%@, %lld chosen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$lld chosen"
+          }
+        }
+      }
+    },
+    "%@. Its preview hasn't synced yet; edits you make elsewhere still sync here." : {},
+    "%@. The export is queued and will run there." : {},
+    "%@. The export will run there next time Lightmill opens." : {},
+    "%@: %@" : {
+      "comment" : "What failed, and the error",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "%@: drag sideways, or hover and press ↑ ↓. Double-click resets." : {},
+    "%@°" : {
+      "comment" : "An angle, in degrees"
+    },
+    "%lld" : {},
+    "%lld changes from the start" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld change from the start"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld changes from the start"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld darktable modules not applied" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld darktable module not applied"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld darktable modules not applied"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld files weren't photos Lightmill can add" : {
+      "comment" : "Part of an import summary",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld file wasn't a photo Lightmill can add"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld files weren't photos Lightmill can add"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld have a known problem, noted in Develop" : {
+      "comment" : "Part of an import summary: photos whose camera has a known problem in this version",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld has a known problem, noted in Develop"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld have a known problem, noted in Develop"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld kept · %lld rejected" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld kept · %2$lld rejected"
+          }
+        }
+      }
+    },
+    "%lld kept, %lld rejected, %lld skipped." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld kept, %2$lld rejected, %3$lld skipped."
+          }
+        }
+      }
+    },
+    "%lld left · %lld kept · %lld rejected" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld left · %2$lld kept · %3$lld rejected"
+          }
+        }
+      }
+    },
+    "%lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "%lld originals couldn't be found" : {
+      "comment" : "Part of an export summary",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld original couldn't be found"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld originals couldn't be found"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld photos" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld photos match" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photo matches"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photos match"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld photos to cull" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photo to cull"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photos to cull"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld photos will be removed from Lightmill on all your devices. The original files aren't touched." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photo will be removed from Lightmill on all your devices. The original files aren't touched."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photos will be removed from Lightmill on all your devices. The original files aren't touched."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld photos will be removed from Lightmill on all your devices. The original files aren't touched. This can't be undone." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photo will be removed from Lightmill on all your devices. The original files aren't touched. This can't be undone."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photos will be removed from Lightmill on all your devices. The original files aren't touched. This can't be undone."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld photos will export on the device with the original" : {
+      "comment" : "Part of an export summary",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photo will export on the device with the original"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photos will export on the device with the original"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld selected" : {},
+    "%lld stars" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld star"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld stars"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld were already in Lightmill and were left as they are." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld was already in Lightmill and was left as it is."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld were already in Lightmill and were left as they are."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld were already in your library" : {
+      "comment" : "Part of an import summary",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld was already in your library"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld were already in your library"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld weren't in the chosen folder." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld wasn't in the chosen folder."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld weren't in the chosen folder."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld × %lld · %@ MP" : {
+      "comment" : "A photo's size: width × height, and megapixels",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld × %2$lld · %3$@ MP"
+          }
+        }
+      }
+    },
+    "%lld★" : {},
+    "+ %@" : {},
+    "100 %" : {},
+    "; " : {
+      "comment" : "Between the parts of an import summary"
+    },
+    "About" : {},
+    "About Lightmill" : {},
+    "Account" : {},
+    "Account and sync" : {},
+    "Acknowledgments" : {},
+    "Add %lld Photos to Album" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Add %lld Photo to Album"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Add %lld Photos to Album"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Add photos" : {},
+    "Add these photos too" : {},
+    "Add to Album" : {},
+    "Add to Album…" : {},
+    "Add to Last Album   B" : {},
+    "Add to new photos" : {},
+    "Add to “%@”" : {},
+    "Add to “%@”   B" : {},
+    "Added %lld photos to “%@”" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Added %1$lld photo to “%2$@”"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Added %1$lld photos to “%2$@”"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Added “%@” to %lld photos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added “%1$@” to %#@arg2@"
+          },
+          "substitutions" : {
+            "arg2" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg photo"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg photos"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Album" : {},
+    "Albums" : {},
+    "All Photos" : {},
+    "All culled" : {},
+    "All done" : {},
+    "Amount" : {},
+    "An empty album" : {},
+    "Apply" : {},
+    "Apply %@" : {},
+    "Apply Mode…" : {},
+    "Apply mode: pick a keyword, label, rating or album, then click photos to toggle it" : {},
+    "Applying %@" : {},
+    "As Shot" : {},
+    "Aspect" : {},
+    "Aspect Ratio" : {},
+    "B adds to “%@”" : {},
+    "Back to all controls" : {},
+    "Back to the library (Esc)" : {},
+    "Before" : {},
+    "Before / After" : {},
+    "Before/after: \\   Next/previous: → ←" : {},
+    "Black level" : {},
+    "Brighten or darken by zone, keeping local contrast" : {},
+    "Brightness of the scene, in stops" : {},
+    "Bring in raw files from Files or Photos. Your originals stay where they are." : {},
+    "Brings out texture and detail, without halos" : {},
+    "By tonal range" : {},
+    "Camera" : {},
+    "Can't export" : {},
+    "Cancel" : {},
+    "Caption" : {},
+    "Check focus at 100 % (Z, or click the photo)" : {},
+    "Choose a collection" : {},
+    "Choose…" : {},
+    "Chroma" : {},
+    "Chromatic aberration" : {},
+    "Clear Rating" : {
+      "comment" : "An undo step"
+    },
+    "Clear Search" : {},
+    "Clear filters" : {},
+    "Clear the line" : {},
+    "Collections" : {},
+    "Color" : {},
+    "Color Label" : {},
+    "Color Labels" : {},
+    "Color label" : {},
+    "Color labels: 6 red, 7 yellow, 8 green, 9 blue" : {},
+    "Combine with: %@" : {},
+    "Commands" : {},
+    "Compare" : {},
+    "Compare Selected Photos" : {},
+    "Compare the selected photos side by side (⌥⌘C)" : {},
+    "Comparing %lld" : {},
+    "Comparing %lld · %@×" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Comparing %1$lld · %2$@×"
+          }
+        }
+      }
+    },
+    "Contrast" : {},
+    "Copied the edit of %@" : {},
+    "Copy" : {},
+    "Copy Edit" : {},
+    "Copy Edit   ⌘C" : {},
+    "Copyright" : {},
+    "Correct for This Lens" : {},
+    "Corrects the lens's distortion and shading" : {},
+    "Couldn't add photos" : {},
+    "Couldn't add the keyword" : {},
+    "Couldn't add to the album" : {},
+    "Couldn't apply %@" : {},
+    "Couldn't create it" : {},
+    "Couldn't delete" : {},
+    "Couldn't delete the keyword" : {},
+    "Couldn't download lens profiles. Check the connection and try again." : {},
+    "Couldn't empty the Trash" : {},
+    "Couldn't export %@: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Couldn't export %1$@: %2$@"
+          }
+        }
+      }
+    },
+    "Couldn't import the darktable library" : {},
+    "Couldn't label" : {},
+    "Couldn't make the preview texture." : {},
+    "Couldn't merge" : {},
+    "Couldn't move" : {},
+    "Couldn't move the keyword" : {},
+    "Couldn't move to the Trash" : {},
+    "Couldn't put back" : {},
+    "Couldn't rate" : {},
+    "Couldn't redo" : {},
+    "Couldn't reject" : {},
+    "Couldn't remove from the album" : {},
+    "Couldn't remove from the stack" : {},
+    "Couldn't remove the keyword" : {},
+    "Couldn't rename" : {},
+    "Couldn't rename the keyword" : {},
+    "Couldn't rename the label" : {},
+    "Couldn't rename the shoot" : {},
+    "Couldn't reorder" : {},
+    "Couldn't save the details" : {},
+    "Couldn't save the edit" : {},
+    "Couldn't save the smart album" : {},
+    "Couldn't save the template" : {},
+    "Couldn't set the cover" : {},
+    "Couldn't stack" : {},
+    "Couldn't undo" : {},
+    "Couldn't unstack" : {},
+    "Couldn't write sidecars" : {},
+    "Create" : {},
+    "Create “%@”" : {},
+    "Creator" : {},
+    "Credits" : {},
+    "Crisper edges and fine detail" : {},
+    "Crop" : {},
+    "Crop %@" : {},
+    "Crop on the photo: drag its corners and edges (C)" : {},
+    "Cull" : {},
+    "Cull %lld Unmarked Photos" : {},
+    "Cull Decision" : {
+      "comment" : "An undo step"
+    },
+    "Cull Selected Photos" : {},
+    "Cull Unmarked Photos" : {},
+    "Cull the selected photos, or the unmarked ones here, one at a time (⇧⌘C)" : {},
+    "Culling %@" : {},
+    "Cut" : {},
+    "Date" : {},
+    "Delete" : {},
+    "Delete Now" : {},
+    "Delete the keyword “%@”?" : {},
+    "Delete “%@”?" : {},
+    "Deleted “%@”" : {},
+    "Delete…" : {},
+    "Deselect" : {},
+    "Deselect All" : {},
+    "Detail" : {},
+    "Details" : {},
+    "Develop" : {},
+    "Distortion" : {},
+    "Done" : {},
+    "Done Culling" : {},
+    "Don’t mention this version again" : {},
+    "Download it from lightmill.app" : {},
+    "Downloading Profiles…" : {},
+    "Downloading lens profiles from lensfun…" : {},
+    "Drag along a line that should be level or upright" : {},
+    "Drag near an end to place it exactly" : {},
+    "Drag raw files or folders here, or import them. Your originals stay where they are." : {},
+    "Edge detection" : {},
+    "Edit Details" : {
+      "comment" : "An undo step"
+    },
+    "Edit Smart Album" : {},
+    "Edit Smart Album…" : {},
+    "Edited" : {},
+    "Edited Tools" : {},
+    "Edited: only what differs from the photo's start (⌘0)" : {},
+    "Edits made here apply to the original. Export runs on a device that has it." : {},
+    "Elsewhere" : {
+      "comment" : "Where an original is"
+    },
+    "Empty Trash" : {},
+    "Empty Trash…" : {},
+    "Empty the Trash?" : {},
+    "Every photo here has stars or is rejected." : {},
+    "Everything in the folder is deleted too. The photos stay in your library." : {},
+    "Export" : {},
+    "Export %@" : {},
+    "Export %@…" : {},
+    "Export Here" : {},
+    "Export Selected…" : {},
+    "Export folder" : {},
+    "Export queued" : {},
+    "Exported %lld photos to %@" : {
+      "comment" : "Part of an export summary",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Exported %1$lld photo to %2$@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Exported %1$lld photos to %2$@"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Exporting %@" : {},
+    "Exporting %lld of %lld…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Exporting %1$lld of %2$lld…"
+          }
+        }
+      }
+    },
+    "Exporting the photos you chose" : {},
+    "Exports are SDR for now" : {},
+    "Exports queued on your other devices, for photos whose originals are on this Mac, are saved here." : {},
+    "Exposure" : {},
+    "File" : {},
+    "Find a keyword" : {},
+    "Find a tool" : {},
+    "Find a tool, module or action" : {},
+    "Find a tool, module or action (⌘K)" : {},
+    "Find an action, album, shoot or keyword" : {},
+    "Find an action, album, shoot or keyword (⌘K)" : {},
+    "Find or create a keyword" : {},
+    "Finished" : {},
+    "Fit" : {},
+    "Fits the scene's range to the screen" : {},
+    "Flip" : {},
+    "Flip Horizontally" : {},
+    "Folder" : {},
+    "Freeform" : {
+      "comment" : "A crop with no fixed aspect ratio"
+    },
+    "From Files" : {},
+    "From Photos" : {},
+    "Geom" : {
+      "comment" : "Short for Geometry, on a narrow tab"
+    },
+    "Given to photos as they're imported. Photos that already have a creator or copyright keep their own." : {},
+    "Go to %@" : {},
+    "Grade" : {},
+    "Grain and color speckle, measured from the photo" : {},
+    "HDR" : {},
+    "HDR Preview" : {},
+    "Hide" : {},
+    "Hide password" : {},
+    "Highlights" : {},
+    "Highlights brightness" : {},
+    "Highlights saturation" : {},
+    "Horizontal" : {},
+    "Hue shift" : {},
+    "Import" : {},
+    "Import Photos…" : {},
+    "Import darktable Library" : {},
+    "Import darktable Library…" : {},
+    "Import from Files" : {},
+    "Import from Photos" : {},
+    "Imported %lld photos with their edits." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Imported %lld photo with its edits."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Imported %lld photos with their edits."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Importing %lld photos…" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Importing %lld photo…"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Importing %lld photos…"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "In %@" : {
+      "comment" : "Where an original is: a storage provider, like Dropbox"
+    },
+    "In Lightmill Cloud" : {},
+    "Include These" : {},
+    "Info" : {},
+    "Info…" : {},
+    "Issue #%lld" : {},
+    "It's removed from every photo, along with the keywords under it." : {},
+    "Keep" : {},
+    "Keep Only This" : {},
+    "Keep hue" : {},
+    "Keep with %lld stars" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Keep with %lld star"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Keep with %lld stars"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Keep, with a star if it has none (→)" : {},
+    "Kept" : {},
+    "Kept, %lld stars" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Kept, %lld star"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Kept, %lld stars"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Keyword" : {},
+    "Keywords" : {},
+    "Keywords for %lld Photos" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Keywords for %lld Photo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Keywords for %lld Photos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Keywords you use show here." : {},
+    "Keywords, albums, dates, cameras…" : {},
+    "Keywords…" : {},
+    "Label %@" : {},
+    "Labels" : {},
+    "Last 30 days" : {},
+    "Last 7 days" : {},
+    "Last used" : {},
+    "Leave These Out" : {},
+    "Leave these photos out" : {},
+    "Leaving out %@" : {},
+    "Lens" : {},
+    "Lens profiles (distortion, chromatic aberration, vignetting) come from the lensfun database by the lensfun contributors, under CC BY-SA 3.0. Lightmill downloads it from lensfun's site, unmodified, when a photo first needs it." : {},
+    "Lens profiles aren't downloaded yet" : {},
+    "Level" : {},
+    "Level by Drawing" : {},
+    "Library" : {},
+    "Light" : {},
+    "Light temperature" : {},
+    "Lightmill" : {},
+    "Lightmill %@ is available" : {},
+    "Lightmill reads and writes darktable's edits so they move between the two. darktable is by the darktable developers." : {},
+    "Loading 100 %…" : {},
+    "Luminance" : {},
+    "Mac" : {},
+    "Make Album Cover" : {},
+    "Make Stack Cover" : {},
+    "Mask" : {},
+    "Mask contrast" : {},
+    "Mask exposure" : {},
+    "Merge Into" : {},
+    "Merged “%@” into “%@”" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Merged “%1$@” into “%2$@”"
+          }
+        }
+      }
+    },
+    "Metadata" : {},
+    "Metadata for New Photos…" : {},
+    "Midtones" : {},
+    "Midtones brightness" : {},
+    "Mode" : {},
+    "More" : {},
+    "Move To" : {},
+    "Move Under" : {},
+    "Move to Trash" : {},
+    "Moved %lld photos to the Trash" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Moved %lld photo to the Trash"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Moved %lld photos to the Trash"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Name" : {},
+    "New Album" : {},
+    "New Album with Selection…" : {},
+    "New Album…" : {},
+    "New Folder" : {},
+    "New Folder…" : {},
+    "New Photos" : {},
+    "New Smart Album" : {},
+    "New Smart Album…" : {},
+    "New album, smart album or folder" : {},
+    "Next Photo" : {},
+    "No Stars" : {},
+    "No date" : {},
+    "No keyword matches “%@”." : {},
+    "No matches" : {},
+    "No photo selected" : {},
+    "No photos" : {},
+    "No profile for %@" : {},
+    "No rejects" : {},
+    "No tool called that. ⌘K also finds modules and actions." : {},
+    "None" : {},
+    "Not %@" : {},
+    "Nothing differs from where this photo started. Changes show up here as you make them, each still a slider." : {},
+    "Nothing here matches that search." : {},
+    "Nothing here matches that search. Try removing a filter." : {},
+    "Nothing here yet." : {},
+    "Nothing to cull here: every photo has stars or is rejected." : {},
+    "Nothing to organize yet" : {},
+    "OK" : {},
+    "On %@" : {
+      "comment" : "Where an original is: a device"
+    },
+    "On %lld of %lld — tap to add to all" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "On %1$lld of %2$lld — tap to add to all"
+          }
+        }
+      }
+    },
+    "On these photos" : {},
+    "On this device" : {},
+    "On this photo" : {},
+    "Once a day, Lightmill asks GitHub for its latest release. Nothing about you or your photos is sent. This is version %@." : {},
+    "Once you've imported photos in Library, their shoots appear here, along with the albums, keywords and color labels you add." : {},
+    "One at a time: keep, reject or rate each, with the keyboard." : {},
+    "One color at a time: its hue, saturation and brightness" : {},
+    "Only photos that also match" : {},
+    "Only these photos" : {},
+    "Open a darktable Library…" : {},
+    "Or type a keyword, album, year, camera, ★…" : {},
+    "Original" : {
+      "comment" : "A crop with the photo's own aspect ratio"
+    },
+    "Original not available" : {},
+    "Original not on this device" : {},
+    "Paste" : {},
+    "Paste Edit" : {},
+    "Paste Edit   ⌘V" : {},
+    "Paste Edit to %lld Photos" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Paste Edit to %lld Photo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Paste Edit to %lld Photos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Pasted the edit onto %lld photos" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Pasted the edit onto %lld photo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Pasted the edit onto %lld photos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Photo" : {},
+    "Photo not found" : {},
+    "Photos" : {},
+    "Photos are deleted 30 days after they're moved to the Trash." : {},
+    "Photos couldn't hand over %lld photos." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Photos couldn't hand over %lld photo."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Photos couldn't hand over %lld photos."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Photos folder" : {},
+    "Photos in the Trash are removed from Lightmill on all your devices. The original files aren't touched." : {},
+    "Photos you delete stay here for 30 days, then go for good." : {},
+    "Photos you reject while culling collect here, out of the way." : {},
+    "Pick a shoot, album or keyword in the sidebar." : {},
+    "Pinch or double-tap to zoom all together" : {},
+    "Places › Spain, travel" : {},
+    "Previous Photo" : {},
+    "Profiles from the lensfun project" : {},
+    "Proxy · 512 px — original %@" : {},
+    "Put Back" : {},
+    "Put back %lld photos" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Put back %lld photo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Put back %lld photos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Radius" : {},
+    "Rate" : {
+      "comment" : "An undo step"
+    },
+    "Rate %lld Stars" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Rate %lld Star"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Rate %lld Stars"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Rate and label" : {},
+    "Rate: 0–5   Reject: X   Un-reject: U" : {},
+    "Rating" : {},
+    "Rating and Labels" : {},
+    "Raw files are decoded with LibRaw, by LibRaw LLC, under the CDDL 1.0. Its source is included with Lightmill's." : {},
+    "Reading the photo…" : {},
+    "Recent" : {},
+    "Redid %@" : {},
+    "Redo" : {},
+    "Redo %@" : {},
+    "Reject" : {},
+    "Reject (← or X)" : {},
+    "Rejected" : {},
+    "Remove" : {},
+    "Remove %@" : {},
+    "Remove from Album" : {},
+    "Remove from Stack" : {},
+    "Remove rule" : {},
+    "Removed %lld photos from “%@”" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Removed %1$lld photo from “%2$@”"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Removed %1$lld photos from “%2$@”"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Removed “%@” from %lld photos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removed “%1$@” from %#@arg2@"
+          },
+          "substitutions" : {
+            "arg2" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg photo"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg photos"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Rename" : {},
+    "Rename…" : {},
+    "Reset" : {},
+    "Reset %@" : {},
+    "Reset All Edits" : {},
+    "Reset All Edits…" : {},
+    "Reset all edits?" : {},
+    "Rotate" : {},
+    "Rotate Left" : {},
+    "Saturation" : {},
+    "Save" : {},
+    "Save Search as Smart Album…" : {},
+    "Save as Smart Album…" : {},
+    "Saving previews for offline… %lld/%lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Saving previews for offline… %1$lld/%2$lld"
+          }
+        }
+      }
+    },
+    "Select" : {},
+    "Select All" : {},
+    "Select None" : {},
+    "Select photos and choose Add to Album, or use Apply Mode to tap them in." : {},
+    "Separate keywords with commas; use › (or |) for a keyword inside another. {year} in the copyright becomes the year the photo was taken." : {},
+    "Shadows" : {},
+    "Shadows brightness" : {},
+    "Shadows saturation" : {},
+    "Shoot" : {},
+    "Shoots" : {},
+    "Show" : {},
+    "Show %@ Tools" : {},
+    "Show Edited" : {},
+    "Show Original in Finder" : {},
+    "Show Stack" : {},
+    "Show highlights in HDR on this screen. Exports are SDR for now." : {},
+    "Show password" : {},
+    "Show the default develop (\\)" : {},
+    "Shows the dial on its own" : {},
+    "Sign In to Bring Your Library Across" : {},
+    "Sign in to sync…" : {},
+    "Size" : {},
+    "Skew" : {},
+    "Skip" : {},
+    "Skip for now (↑ or Space)" : {},
+    "Smart album" : {},
+    "Smoothing" : {},
+    "Some settings shown approximately" : {},
+    "Something went wrong" : {},
+    "Square" : {},
+    "Stack" : {},
+    "Stack of %lld" : {},
+    "Stacked %lld photos" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Stacked %lld photo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Stacked %lld photos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Stars" : {},
+    "Start Culling" : {},
+    "Start your library" : {},
+    "Straighten" : {},
+    "Swipe right to keep, left to reject" : {},
+    "Sync" : {},
+    "Sync Now" : {},
+    "Syncing…" : {},
+    "Taken" : {},
+    "Tap and, or or but not to change how a choice combines. The sentence reads left to right." : {},
+    "Tap or drag across photos to add it or take it off" : {},
+    "Tell me when a new version is out" : {},
+    "The color of the light in the scene" : {},
+    "The original isn't here: %@." : {},
+    "The original isn't on this device: %@." : {},
+    "The photo goes back to how it looked when you imported it. This can't be undone." : {},
+    "The photos stay in your library." : {},
+    "The preview needs Metal." : {},
+    "Then drag along a line on the photo that should be level" : {},
+    "This build was made from source, so it doesn’t check for new versions." : {},
+    "This photo doesn't say which lens took it" : {},
+    "Those photos already have that edit" : {},
+    "Threshold" : {},
+    "Tint shadows, midtones and highlights" : {},
+    "Title" : {},
+    "To Cull" : {},
+    "Tone" : {},
+    "Top Level" : {},
+    "Touch and hold a choice to add it with or, or but not." : {},
+    "Touch and hold to see it before your edits" : {},
+    "Trash" : {},
+    "Trash is empty" : {},
+    "Try Again" : {},
+    "Turn %@ off" : {},
+    "Turn %@ on" : {},
+    "Turn Off" : {},
+    "Turn On" : {},
+    "Type a value" : {},
+    "Un-reject" : {},
+    "Undid %@" : {},
+    "Undo" : {},
+    "Undo %@" : {},
+    "Undo Last" : {},
+    "Undo camera exposure compensation" : {},
+    "Undo last" : {},
+    "Unmarked" : {},
+    "Unstack" : {},
+    "Unstacked" : {},
+    "Update" : {},
+    "Updates" : {},
+    "Use This Folder" : {},
+    "Use for “Add to Album”" : {},
+    "Vertical" : {},
+    "Vibrance" : {},
+    "View" : {},
+    "Vignetting" : {},
+    "Wheels as sliders" : {},
+    "White Balance" : {},
+    "Write darktable Sidecar" : {},
+    "Write darktable Sidecars" : {},
+    "Write darktable Sidecars for Selected" : {},
+    "Your name" : {},
+    "Zones as sliders" : {},
+    "Zoom Out" : {},
+    "added %lld photos" : {
+      "comment" : "Part of an import summary",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "added %lld photo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "added %lld photos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "and" : {
+      "comment" : "Joins choices in the filter bar's sentence"
+    },
+    "another device" : {},
+    "but not" : {
+      "comment" : "Joins choices in the filter bar's sentence"
+    },
+    "darktable keeps its library in ~/.config/darktable/library.db (on a Mac, ~/.config/darktable or ~/Library/Application Support/darktable). Lightmill finds each photo by file name inside the folder you choose, including subfolders." : {},
+    "esc" : {},
+    "esc closes" : {},
+    "f/%@" : {
+      "comment" : "An aperture"
+    },
+    "has %@" : {
+      "comment" : "The photo has the apply-mode tool's keyword, label, album…"
+    },
+    "more highlight contrast" : {},
+    "more shadow contrast" : {},
+    "not" : {
+      "comment" : "Joins choices in the filter bar's sentence"
+    },
+    "nothing changed yet" : {},
+    "on a tool: ← → nudge · ↑↓ next tool · = type · esc done" : {},
+    "or" : {
+      "comment" : "Joins choices in the filter bar's sentence"
+    },
+    "put back %lld photos from the Trash" : {
+      "comment" : "Part of an import summary",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "put back %lld photo from the Trash"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "put back %lld photos from the Trash"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "rejected" : {},
+    "saving previews %lld/%lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "saving previews %1$lld/%2$lld"
+          }
+        }
+      }
+    },
+    "stack of %lld" : {},
+    "this photo" : {},
+    "© {year} Your Name" : {},
+    "• %@" : {},
+    "…and all of" : {},
+    "…and any of" : {},
+    "↑↓ choose" : {},
+    "⇧⌘C" : {},
+    "⌘K" : {},
+    "⏎ go" : {}
+  },
+  "version" : "1.0"
+}

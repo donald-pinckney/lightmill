@@ -167,8 +167,8 @@ final class MetalPreviewView: UIView, PreviewDrawing, UIGestureRecognizerDelegat
             addGestureRecognizer(g)
         }
         isAccessibilityElement = true
-        accessibilityLabel = "Photo"
-        accessibilityHint = "Touch and hold to see it before your edits"
+        accessibilityLabel = String(localized: "Photo")
+        accessibilityHint = String(localized: "Touch and hold to see it before your edits")
     }
 
     required init?(coder: NSCoder) { fatalError("MetalPreviewView is created in code") }

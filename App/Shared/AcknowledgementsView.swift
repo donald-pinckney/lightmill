@@ -7,21 +7,20 @@ struct AcknowledgementsView: View {
 
     struct Credit: Identifiable {
         var name: String
-        var detail: String
+        var detail: LocalizedStringResource
         var url: String
         var id: String { name }
     }
 
     static let credits: [Credit] = [
-        Credit(name: "lensfun", detail: "Lens profiles (distortion, chromatic aberration, vignetting) come from the lensfun "
-               + "database by the lensfun contributors, under CC BY-SA 3.0. Lightmill downloads it from lensfun's site, unmodified, "
-               + "when a photo first needs it.",
+        Credit(name: "lensfun", detail: """
+            Lens profiles (distortion, chromatic aberration, vignetting) come from the lensfun database by the lensfun \
+            contributors, under CC BY-SA 3.0. Lightmill downloads it from lensfun's site, unmodified, when a photo first needs it.
+            """,
                url: "https://lensfun.github.io"),
-        Credit(name: "LibRaw", detail: "Raw files are decoded with LibRaw, by LibRaw LLC, under the CDDL 1.0. Its source is "
-               + "included with Lightmill's.",
+        Credit(name: "LibRaw", detail: "Raw files are decoded with LibRaw, by LibRaw LLC, under the CDDL 1.0. Its source is included with Lightmill's.",
                url: "https://www.libraw.org"),
-        Credit(name: "darktable", detail: "Lightmill reads and writes darktable's edits so they move between the two. "
-               + "darktable is by the darktable developers.",
+        Credit(name: "darktable", detail: "Lightmill reads and writes darktable's edits so they move between the two. darktable is by the darktable developers.",
                url: "https://www.darktable.org"),
     ]
 
@@ -35,7 +34,7 @@ struct AcknowledgementsView: View {
                 }
                 .padding(.vertical, 4)
             }
-            .navigationTitle("Acknowledgements")
+            .navigationTitle("Acknowledgments")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

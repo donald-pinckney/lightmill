@@ -7,7 +7,7 @@ import Foundation
 public struct LensModule: WarpModule, Hashable {
     public static let operation = "lens"
     public static let version: Int32 = 10
-    public static let displayName = "Lens Correction"
+    public static let displayName = localized("Lens Correction", comment: "A module (editing tool)")
 
     /// 0 embedded metadata, 1 lensfun, 2 only manual vignette.
     public var method: Int32 = 1
@@ -137,17 +137,17 @@ public struct LensModule: WarpModule, Hashable {
     public var unsupportedFeatures: [String] {
         var notes: [String] = []
         switch method {
-        case 0: notes.append("lens correction from the file's own metadata isn't read yet")
-        case 2: notes.append("the manual vignette")
+        case 0: notes.append(localized("lens correction from the file's own metadata isn't read yet", comment: "Part of a note about a darktable edit"))
+        case 2: notes.append(localized("the manual vignette", comment: "Part of a note about a darktable edit"))
         default:
             if LensProfiles.shared.database == nil {
-                notes.append("lens profiles haven't been downloaded yet")
+                notes.append(localized("lens profiles haven't been downloaded yet", comment: "Part of a note about a darktable edit"))
             } else if correction() == nil {
-                notes.append("no lens profile for \(lens.isEmpty ? "this lens" : lens)")
+                notes.append(localized("no lens profile for \(lens.isEmpty ? "this lens" : lens)", comment: "Part of a note about a darktable edit"))
             }
         }
-        if inverse == 1 { notes.append("distort mode") }
-        if targetGeometry != 1 { notes.append("conversion to another lens geometry") }
+        if inverse == 1 { notes.append(localized("distort mode", comment: "Part of a note about a darktable edit")) }
+        if targetGeometry != 1 { notes.append(localized("conversion to another lens geometry", comment: "Part of a note about a darktable edit")) }
         return notes
     }
 

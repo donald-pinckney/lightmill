@@ -11,7 +11,7 @@ import Foundation
 public struct ToneEqualizerModule: EditModule {
     public static let operation = "toneequal"
     public static let version: Int32 = 2
-    public static let displayName = "Tone Equalizer"
+    public static let displayName = localized("Tone Equalizer", comment: "A module (editing tool)")
 
     /// Gains in EV for the zones at -8, -7, … 0 EV.
     public var gains: [Float] = Array(repeating: 0, count: 9)

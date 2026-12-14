@@ -200,7 +200,7 @@ struct CullView: View {
             }
         }
         .accessibilityElement()
-        .accessibilityLabel(library.photos.first { $0.id == id }?.info.filename ?? "Photo")
+        .accessibilityLabel(library.photos.first { $0.id == id }?.info.filename ?? String(localized: "Photo"))
         .accessibilityHint("Swipe right to keep, left to reject")
         .accessibilityIdentifier(isTop ? "cullCard" : "cullCardNext")
         .accessibilityAction(named: "Keep") { decide(.keep) }
@@ -293,7 +293,7 @@ struct CullView: View {
         .padding(.bottom, 24).padding(.top, 8)
     }
 
-    func round(_ symbol: String, _ color: Color, _ label: String, small: Bool = false, _ action: @escaping () -> Void) -> some View {
+    func round(_ symbol: String, _ color: Color, _ label: LocalizedStringResource, small: Bool = false, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: small ? 20 : 28, weight: .bold))

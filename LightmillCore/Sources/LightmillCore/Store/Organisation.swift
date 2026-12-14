@@ -63,16 +63,16 @@ extension LightmillStore {
     }
 
     public func setShoot(_ shootID: String, for photoIDs: [String]) throws {
-        try undoable("Move to Shoot") {
+        try undoable(localized("Move to Shoot", comment: "An undo step")) {
             for p in photoIDs { try setField(p, "shoot", .text(shootID)) }
         }
     }
 
     public func renameShoot(_ id: String, to name: String) throws {
-        guard let row = try live("shoots", where: "id = ?", [.text(id)]).first else { throw StoreError.notFound("shoot") }
+        guard let row = try live("shoots", where: "id = ?", [.text(id)]).first else { throw StoreError.notFound(localized("shoot")) }
         let clean = Self.cleanedName(name)
-        guard !clean.isEmpty else { throw StoreError.wrongKind("a shoot needs a name") }
-        try undoable("Rename Shoot") {
+        guard !clean.isEmpty else { throw StoreError.wrongKind(localized("a shoot needs a name")) }
+        try undoable(localized("Rename Shoot", comment: "An undo step")) {
             try write("shoots", key: ["id": .text(id)], values: [
                 "name": .text(clean), "source": SyncValue(row["source"]), "created_time": SyncValue(row["created_time"]),
             ])
@@ -82,7 +82,7 @@ extension LightmillStore {
     /// Moves every photo of one shoot into another and deletes the first.
     public func mergeShoot(_ id: String, into target: String) throws {
         guard id != target, let row = try live("shoots", where: "id = ?", [.text(id)]).first else { return }
-        try undoable("Merge Shoots") {
+        try undoable(localized("Merge Shoots", comment: "An undo step")) {
             let photos = try live("photo_fields", where: "field = 'shoot' AND value = ?", [.text(id)]).compactMap { $0["photo_id"]?.string }
             for p in photos { try setField(p, "shoot", .text(target)) }
             try write("shoots", key: ["id": .text(id)], values: [
@@ -144,8 +144,8 @@ extension LightmillStore {
     /// stacks join the first of those stacks. Returns the stack's id.
     @discardableResult
     public func stack(_ photoIDs: [String], cover: String? = nil) throws -> String {
-        guard photoIDs.count > 1 else { throw StoreError.wrongKind("a stack needs at least two photos") }
-        return try undoable("Stack") {
+        guard photoIDs.count > 1 else { throw StoreError.wrongKind(localized("a stack needs at least two photos")) }
+        return try undoable(localized("Stack", comment: "An undo step")) {
             let existing = try photoIDs.compactMap { try stackID(of: $0) }
             let id = existing.first ?? UUID().uuidString.lowercased()
             var members = Set(photoIDs)
@@ -161,7 +161,7 @@ extension LightmillStore {
     }
 
     public func unstack(_ stackID: String) throws {
-        try undoable("Unstack") {
+        try undoable(localized("Unstack", comment: "An undo step")) {
             for p in try stackMembers(stackID) { try setField(p, "stack", .null) }
             try write("stacks", key: ["id": .text(stackID)], values: ["cover_photo_id": .null], deleted: true)
         }
@@ -169,7 +169,7 @@ extension LightmillStore {
 
     /// Takes photos out of their stacks. A stack left with one photo is dissolved.
     public func removeFromStack(_ photoIDs: [String]) throws {
-        try undoable("Remove from Stack") {
+        try undoable(localized("Remove from Stack", comment: "An undo step")) {
             var touched: Set<String> = []
             for p in photoIDs {
                 guard let s = try stackID(of: p) else { continue }
@@ -188,8 +188,8 @@ extension LightmillStore {
     }
 
     public func setStackCover(_ photoID: String) throws {
-        guard let s = try stackID(of: photoID) else { throw StoreError.notFound("stack") }
-        try undoable("Set Cover") {
+        guard let s = try stackID(of: photoID) else { throw StoreError.notFound(localized("stack")) }
+        try undoable(localized("Set Cover", comment: "An undo step")) {
             try write("stacks", key: ["id": .text(s)], values: ["cover_photo_id": .text(photoID)])
         }
     }
@@ -213,13 +213,13 @@ extension LightmillStore {
     /// removed for good by `emptyTrash` after 30 days. The files are never touched.
     public func trash(_ photoIDs: [String]) throws {
         let now = currentDate.timeIntervalSince1970
-        try undoable("Move to Trash") {
+        try undoable(localized("Move to Trash", comment: "An undo step")) {
             for p in photoIDs { try setField(p, "removed_time", .double(now)) }
         }
     }
 
     public func restore(_ photoIDs: [String]) throws {
-        try undoable("Put Back") {
+        try undoable(localized("Put Back", comment: "An undo step")) {
             for p in photoIDs { try setField(p, "removed_time", .null) }
         }
     }
@@ -277,7 +277,7 @@ extension LightmillStore {
 
     /// Adds or removes one colour label, leaving the photos' other labels alone.
     public func setColorLabel(_ label: Int, _ on: Bool, for photoIDs: [String]) throws {
-        try undoable("Label") {
+        try undoable(localized("Label", comment: "An undo step")) {
             for p in photoIDs {
                 var labels = try summary(p)?.colorLabels ?? []
                 if on { labels.insert(label) } else { labels.remove(label) }
@@ -305,7 +305,7 @@ extension LightmillStore {
 
     public func setColorLabelName(_ label: Int, _ name: String?) throws {
         let clean = name.map(Self.cleanedName)
-        try undoable("Rename Label") { try setSetting("label_name.\(label)", clean?.isEmpty == true ? nil : clean) }
+        try undoable(localized("Rename Label", comment: "An undo step")) { try setSetting("label_name.\(label)", clean?.isEmpty == true ? nil : clean) }
     }
 }
 

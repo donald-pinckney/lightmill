@@ -186,36 +186,36 @@ struct MacDevelopView: View {
 
     var palette: CommandPalette {
         var actions: [CommandAction] = [
-            CommandAction(id: "before", title: "Before / After", aliases: ["before", "after", "original", "compare"], detail: "\\"),
-            CommandAction(id: "crop", title: "Crop", aliases: ["crop tool"], detail: "C"),
-            CommandAction(id: "rotate", title: "Rotate Left", aliases: ["rotate", "turn"]),
-            CommandAction(id: "flip", title: "Flip Horizontally", aliases: ["flip", "mirror"]),
-            CommandAction(id: "level", title: "Level by Drawing", aliases: ["level", "straighten", "horizon"]),
-            CommandAction(id: "undo", title: "Undo", detail: "⌘Z"),
-            CommandAction(id: "redo", title: "Redo", detail: "⇧⌘Z"),
-            CommandAction(id: "next", title: "Next Photo", aliases: ["next", "forward"], detail: "→"),
-            CommandAction(id: "previous", title: "Previous Photo", aliases: ["previous", "prev", "back"], detail: "←"),
-            CommandAction(id: "reject", title: "Reject", detail: "X"),
-            CommandAction(id: "unreject", title: "Un-reject", aliases: ["unreject"], detail: "U"),
-            CommandAction(id: "resetAll", title: "Reset All Edits", aliases: ["revert"]),
-            CommandAction(id: "copyEdit", title: "Copy Edit", aliases: ["copy", "copy settings"], detail: "⌘C"),
-            CommandAction(id: "pasteEdit", title: "Paste Edit", aliases: ["paste", "paste settings"], detail: "⌘V"),
-            CommandAction(id: "sidecar", title: "Write darktable Sidecar", aliases: ["xmp", "sidecar", "darktable"]),
+            CommandAction(id: "before", title: String(localized: "Before / After"), aliases: ["before", "after", "original", "compare"], detail: "\\"),
+            CommandAction(id: "crop", title: String(localized: "Crop"), aliases: ["crop tool"], detail: "C"),
+            CommandAction(id: "rotate", title: String(localized: "Rotate Left"), aliases: ["rotate", "turn"]),
+            CommandAction(id: "flip", title: String(localized: "Flip Horizontally"), aliases: ["flip", "mirror"]),
+            CommandAction(id: "level", title: String(localized: "Level by Drawing"), aliases: ["level", "straighten", "horizon"]),
+            CommandAction(id: "undo", title: String(localized: "Undo"), detail: "⌘Z"),
+            CommandAction(id: "redo", title: String(localized: "Redo"), detail: "⇧⌘Z"),
+            CommandAction(id: "next", title: String(localized: "Next Photo"), aliases: ["next", "forward"], detail: "→"),
+            CommandAction(id: "previous", title: String(localized: "Previous Photo"), aliases: ["previous", "prev", "back"], detail: "←"),
+            CommandAction(id: "reject", title: String(localized: "Reject"), detail: "X"),
+            CommandAction(id: "unreject", title: String(localized: "Un-reject"), aliases: ["unreject"], detail: "U"),
+            CommandAction(id: "resetAll", title: String(localized: "Reset All Edits"), aliases: ["revert"]),
+            CommandAction(id: "copyEdit", title: String(localized: "Copy Edit"), aliases: ["copy", "copy settings"], detail: "⌘C"),
+            CommandAction(id: "pasteEdit", title: String(localized: "Paste Edit"), aliases: ["paste", "paste settings"], detail: "⌘V"),
+            CommandAction(id: "sidecar", title: String(localized: "Write darktable Sidecar"), aliases: ["xmp", "sidecar", "darktable"]),
         ]
         for n in 0...5 {
-            actions.append(CommandAction(id: "rate.\(n)", title: n == 0 ? "No Stars" : "Rate \(n) Star\(n == 1 ? "" : "s")",
+            actions.append(CommandAction(id: "rate.\(n)", title: n == 0 ? String(localized: "No Stars") : String(localized: "Rate \(n) Stars"),
                                          aliases: ["\(n) stars", "rate \(n)"], detail: "\(n)"))
         }
         for aspect in CropAspect.allCases {
-            actions.append(CommandAction(id: "aspect.\(aspect.title)", title: "Crop \(aspect.title)",
+            actions.append(CommandAction(id: "aspect.\(aspect)", title: String(localized: "Crop \(aspect.title)"),
                                          aliases: ["aspect \(aspect.title)", aspect.title.lowercased()]))
         }
-        if Platform.supportsHDR { actions.append(CommandAction(id: "hdr", title: "HDR Preview", aliases: ["hdr"])) }
+        if Platform.supportsHDR { actions.append(CommandAction(id: "hdr", title: String(localized: "HDR Preview"), aliases: ["hdr"])) }
         for f in Exporter.Format.allCases {
-            actions.append(CommandAction(id: "export." + f.rawValue, title: "Export \(f.rawValue)…", aliases: ["export", "save"]))
+            actions.append(CommandAction(id: "export." + f.rawValue, title: String(localized: "Export \(f.rawValue)…"), aliases: ["export", "save"]))
         }
         for p in InspectorState.Page.all {
-            actions.append(CommandAction(id: "page." + p.key, title: p == .edited ? "Show Edited" : "Show \(p.title) Tools",
+            actions.append(CommandAction(id: "page." + p.key, title: p == .edited ? String(localized: "Show Edited") : String(localized: "Show \(p.title) Tools"),
                                          aliases: p == .edited ? ["edited", "changes", "what changed"] : ["go " + p.title.lowercased()]))
         }
         return CommandPalette(controls: EditControls.all.filter { session.isSceneReferred || !$0.rawOnly }, actions: actions)
@@ -260,7 +260,7 @@ struct MacDevelopView: View {
                 export(f)
             } else if id.hasPrefix("rate."), let n = Int(id.dropFirst(5)) {
                 library.setRating(n, for: [session.photoID])
-            } else if id.hasPrefix("aspect."), let aspect = CropAspect.allCases.first(where: { "aspect." + $0.title == id }) {
+            } else if id.hasPrefix("aspect."), let aspect = CropAspect.allCases.first(where: { "aspect.\($0)" == id }) {
                 session.setCropAspect(aspect)
                 session.cropEditing = true
             } else if id.hasPrefix("page.") {
@@ -286,12 +286,12 @@ struct MacDevelopView: View {
             // The original from this Mac, or downloaded from Lightmill's storage (paid plan).
             guard let original = await library.fetchOriginal(for: session.photoID) else {
                 guard library.cloud.isAvailable else {
-                    session.error = "The original isn't here: \(library.originalDescription(for: session.photoID))."
+                    session.error = String(localized: "The original isn't here: \(library.originalDescription(for: session.photoID)).")
                     return
                 }
                 let settings = (try? JSONEncoder().encode(Exporter.JobSettings(format: format.rawValue, space: "displayP3"))) ?? Data()
                 _ = try? library.store.requestExport(of: session.photoID, settings: settings)
-                session.error = "\(library.originalDescription(for: session.photoID)). The export is queued and will run there."
+                session.error = String(localized: "\(library.originalDescription(for: session.photoID)). The export is queued and will run there.")
                 return
             }
             do {

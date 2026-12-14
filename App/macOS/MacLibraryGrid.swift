@@ -42,7 +42,7 @@ struct MacLibraryGrid<MenuContent: View>: View {
         style.timeZone = LightmillStore.captureCalendar.timeZone
         return DateGrouping.group(photos, by: .day, calendar: LightmillStore.captureCalendar).map { g in
             DaySection(id: g.start.map { "\($0.timeIntervalSince1970)" } ?? "undated",
-                       title: g.start.map { $0.formatted(style) } ?? "No date",
+                       title: g.start.map { $0.formatted(style) } ?? String(localized: "No date"),
                        photos: g.photoIDs.compactMap { byID[$0] })
         }
     }

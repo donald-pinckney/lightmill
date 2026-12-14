@@ -67,7 +67,7 @@ struct Presentations: ViewModifier {
                         }
                         library.importsPending -= 1
                     }
-                    if failed > 0 { library.lastError = "Photos couldn't hand over \(library.plural(failed, "photo"))." }
+                    if failed > 0 { library.lastError = String(localized: "Photos couldn't hand over \(failed) photos.") }
                     photosSelection = []
                 }
             }
@@ -149,7 +149,7 @@ struct PadRoot: View {
 struct SplitRoot: View {
     @Environment(Library.self) private var library
     @Environment(Presenter.self) private var presenter
-    let title: String
+    let title: LocalizedStringResource
     @State private var scope: LibraryScope?
     @State private var path = NavigationPath()
     let showsAppMenu: Bool
@@ -157,7 +157,7 @@ struct SplitRoot: View {
     /// showing empty sections.
     let showsEmptyState: Bool
 
-    init(title: String, initial: LibraryScope?, showsAppMenu: Bool, showsEmptyState: Bool = false) {
+    init(title: LocalizedStringResource, initial: LibraryScope?, showsAppMenu: Bool, showsEmptyState: Bool = false) {
         self.title = title
         _scope = State(initialValue: initial)
         self.showsAppMenu = showsAppMenu
@@ -167,15 +167,15 @@ struct SplitRoot: View {
     var body: some View {
         NavigationSplitView {
             OrganiserSidebar(scope: $scope)
-                .navigationTitle(title)
+                .navigationTitle(Text(title))
                 .modifier(AppMenu(enabled: showsAppMenu))
                 .overlay {
                     // Not while the Trash holds photos: they're still somewhere to go to.
                     if showsEmptyState && library.photos.isEmpty && library.albums.isEmpty && library.trashCount == 0 {
                         // No import button: that's the Library tab's job, and two places to
                         // import from would feel like two apps.
-                        EmptyState(symbol: "rectangle.stack", title: "Nothing to organise yet",
-                                   message: "Once you've imported photos in Library, their shoots appear here, along with the albums, keywords and colour labels you add.")
+                        EmptyState(symbol: "rectangle.stack", title: "Nothing to organize yet",
+                                   message: "Once you've imported photos in Library, their shoots appear here, along with the albums, keywords and color labels you add.")
                             .background(Theme.canvas)
                     }
                 }
@@ -420,7 +420,7 @@ struct ScopeView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     let unmarked = results.filter { $0.rating == 0 && !$0.rejected }.count
-                    Button { startCull() } label: { Label("Cull \(library.plural(unmarked, "Unmarked Photo"))", systemImage: "rectangle.stack.badge.play") }
+                    Button { startCull() } label: { Label("Cull \(unmarked) Unmarked Photos", systemImage: "rectangle.stack.badge.play") }
                         .disabled(unmarked == 0)
                     Button { sheet = .applyTool } label: { Label("Apply Mode…", systemImage: "hand.tap") }
                     if !search.isEmpty {
@@ -467,7 +467,7 @@ struct ScopeView: View {
             Button { sheet = .keywords(ids) } label: { Image(systemName: "tag") }.accessibilityLabel("Keywords")
             Menu {
                 ForEach((0...5).reversed(), id: \.self) { s in
-                    Button(s == 0 ? "No Stars" : String(repeating: "★", count: s)) { library.setRating(s, for: ids) }
+                    Button(s == 0 ? String(localized: "No Stars") : String(repeating: "★", count: s)) { library.setRating(s, for: ids) }
                 }
                 Button("Reject") { library.setRejected(true, for: ids) }
                 Divider()
@@ -538,9 +538,9 @@ extension ScopeView {
     /// A photo's context menu (for it, or for the selection it's part of), as UIKit's
     /// menu for the grid.
     func contextMenu(for photo: PhotoSummary, ids: [String]) -> UIMenu {
-        func action(_ title: String, _ symbol: String? = nil, destructive: Bool = false,
+        func action(_ title: LocalizedStringResource, _ symbol: String? = nil, destructive: Bool = false,
                     _ run: @escaping () -> Void) -> UIAction {
-            UIAction(title: title, image: symbol.flatMap { UIImage(systemName: $0) },
+            UIAction(title: String(localized: title), image: symbol.flatMap { UIImage(systemName: $0) },
                      attributes: destructive ? .destructive : []) { _ in run() }
         }
         if scope == .trash {
@@ -549,10 +549,10 @@ extension ScopeView {
                 action("Delete Now", "trash.slash", destructive: true) { library.deleteNow(ids) },
             ])
         }
-        let rating = UIMenu(title: "Rating", image: UIImage(systemName: "star"), children: (0...5).reversed().map { s in
-            action(s == 0 ? "No Stars" : String(repeating: "★", count: s)) { library.setRating(s, for: ids) }
+        let rating = UIMenu(title: String(localized: "Rating"), image: UIImage(systemName: "star"), children: (0...5).reversed().map { s in
+            action(s == 0 ? "No Stars" : .verbatim(String(repeating: "★", count: s))) { library.setRating(s, for: ids) }
         })
-        let label = UIMenu(title: "Colour Label", image: UIImage(systemName: "circle.hexagongrid"), children: (0..<5).map { n in
+        let label = UIMenu(title: String(localized: "Color Label"), image: UIImage(systemName: "circle.hexagongrid"), children: (0..<5).map { n in
             UIAction(title: library.labelTitle(n), image: Thumbnail.labelSwatchImage(n),
                      state: photo.colorLabels.contains(n) ? .on : .off) { _ in library.toggleColorLabel(n, for: ids) }
         })

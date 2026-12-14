@@ -164,9 +164,9 @@ extension LightmillStore {
     @discardableResult
     public func createKeyword(_ name: String, parentID: String? = nil) throws -> String {
         let clean = Self.cleanedName(name)
-        guard !clean.isEmpty else { throw StoreError.wrongKind("a keyword needs a name") }
+        guard !clean.isEmpty else { throw StoreError.wrongKind(localized("a keyword needs a name")) }
         if let k = try existingKeyword(named: clean, parentID: parentID) { return k.id }
-        if let parentID, try keyword(parentID) == nil { throw StoreError.notFound("keyword") }
+        if let parentID, try keyword(parentID) == nil { throw StoreError.notFound(localized("keyword")) }
         // The derived id may already belong to a keyword that was renamed since; then
         // add a suffix. (Devices doing this offline at the same moment may end up with
         // two keywords; merging fixes that.)
@@ -184,15 +184,15 @@ extension LightmillStore {
     /// Finds or creates each level of a path; returns the last level's id.
     @discardableResult
     public func ensureKeyword(path: [String]) throws -> String {
-        guard !path.isEmpty else { throw StoreError.wrongKind("a keyword needs a name") }
+        guard !path.isEmpty else { throw StoreError.wrongKind(localized("a keyword needs a name")) }
         var parent: String?
         for name in path { parent = try createKeyword(name, parentID: parent) }
         return parent!
     }
 
     public func addKeyword(_ id: String, to photoIDs: [String]) throws {
-        guard try keyword(id) != nil else { throw StoreError.notFound("keyword") }
-        try undoable("Add Keyword") {
+        guard try keyword(id) != nil else { throw StoreError.notFound(localized("keyword")) }
+        try undoable(localized("Add Keyword", comment: "An undo step")) {
             for p in photoIDs where try !hasKeyword(id, p) {
                 try write("photo_keywords", key: ["photo_id": .text(p), "keyword_id": .text(id)])
             }
@@ -202,7 +202,7 @@ extension LightmillStore {
     /// Adds a keyword given as a path, creating it if needed. Returns its id.
     @discardableResult
     public func addKeyword(path: [String], to photoIDs: [String]) throws -> String {
-        try undoable("Add Keyword") {
+        try undoable(localized("Add Keyword", comment: "An undo step")) {
             let id = try ensureKeyword(path: path)
             try addKeyword(id, to: photoIDs)
             return id
@@ -210,7 +210,7 @@ extension LightmillStore {
     }
 
     public func removeKeyword(_ id: String, from photoIDs: [String]) throws {
-        try undoable("Remove Keyword") {
+        try undoable(localized("Remove Keyword", comment: "An undo step")) {
             for p in photoIDs where try hasKeyword(id, p) {
                 try write("photo_keywords", key: ["photo_id": .text(p), "keyword_id": .text(id)], deleted: true)
             }
@@ -222,35 +222,35 @@ extension LightmillStore {
     }
 
     public func renameKeyword(_ id: String, to name: String) throws {
-        guard let k = try keyword(id) else { throw StoreError.notFound("keyword") }
+        guard let k = try keyword(id) else { throw StoreError.notFound(localized("keyword")) }
         let clean = Self.cleanedName(name)
-        guard !clean.isEmpty else { throw StoreError.wrongKind("a keyword needs a name") }
+        guard !clean.isEmpty else { throw StoreError.wrongKind(localized("a keyword needs a name")) }
         if let other = try existingKeyword(named: clean, parentID: k.parentID), other.id != id {
             throw StoreError.duplicateName(clean)
         }
-        try undoable("Rename Keyword") {
+        try undoable(localized("Rename Keyword", comment: "An undo step")) {
             try write("keywords", key: ["id": .text(id)], values: ["name": .text(clean), "parent_id": k.parentID.map(SyncValue.text) ?? .null])
         }
     }
 
     /// Moves a keyword (and everything under it) under another, or to the top level.
     public func moveKeyword(_ id: String, under parentID: String?) throws {
-        guard let k = try keyword(id) else { throw StoreError.notFound("keyword") }
+        guard let k = try keyword(id) else { throw StoreError.notFound(localized("keyword")) }
         if let parentID {
-            guard try keyword(parentID) != nil else { throw StoreError.notFound("keyword") }
+            guard try keyword(parentID) != nil else { throw StoreError.notFound(localized("keyword")) }
             if try keywordAndDescendants(id).contains(parentID) { throw StoreError.wouldCreateCycle }
         }
         if let other = try existingKeyword(named: k.name, parentID: parentID), other.id != id {
             throw StoreError.duplicateName(k.name)
         }
-        try undoable("Move Keyword") {
+        try undoable(localized("Move Keyword", comment: "An undo step")) {
             try write("keywords", key: ["id": .text(id)], values: ["name": .text(k.name), "parent_id": parentID.map(SyncValue.text) ?? .null])
         }
     }
 
     /// Deletes a keyword and everything under it, and removes them from their photos.
     public func deleteKeyword(_ id: String) throws {
-        try undoable("Delete Keyword") {
+        try undoable(localized("Delete Keyword", comment: "An undo step")) {
             for k in try keywordAndDescendants(id) {
                 for r in try live("photo_keywords", where: "keyword_id = ?", [.text(k)]) {
                     try write("photo_keywords", key: ["photo_id": r["photo_id"].map { SyncValue($0) } ?? .null, "keyword_id": .text(k)],
@@ -268,9 +268,9 @@ extension LightmillStore {
     /// (children with the same name merge too), and it's deleted.
     public func mergeKeyword(_ id: String, into target: String) throws {
         guard id != target else { return }
-        guard let source = try keyword(id), try keyword(target) != nil else { throw StoreError.notFound("keyword") }
+        guard let source = try keyword(id), try keyword(target) != nil else { throw StoreError.notFound(localized("keyword")) }
         if try keywordAndDescendants(id).contains(target) { throw StoreError.wouldCreateCycle }
-        try undoable("Merge Keywords") {
+        try undoable(localized("Merge Keywords", comment: "An undo step")) {
             let photos = try live("photo_keywords", where: "keyword_id = ?", [.text(id)]).compactMap { $0["photo_id"]?.string }
             try addKeyword(target, to: photos)
             for child in try childKeywords(of: id) {

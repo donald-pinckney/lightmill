@@ -78,7 +78,7 @@ public enum Pipeline {
                     steps.insert(PipelineStep(instance: item.instance, module: conversion.module, opacity: nil), at: t)
                 } else if ShadowsHighlightsConversion.settings(item) != nil {
                     notes.append(RenderNote(instance: item.instance, kind: .moduleMissing,
-                                            detail: "shadows & highlights needs tone mapping before it to convert; skipped"))
+                                            detail: localized("shadows & highlights needs tone mapping before it to convert; skipped")))
                 }
                 continue
             }
@@ -99,10 +99,10 @@ public enum Pipeline {
                 guard let decoded = try ModuleRegistry.decode(item) else {
                     if ModuleRegistry.displayTransforms.contains(item.operation) {
                         notes.append(RenderNote(instance: item.instance, kind: .substituted,
-                                                detail: "\(item.operation) isn't in Lightmill yet; using Tone Mapping (sigmoid) instead"))
+                                                detail: localized("\(item.operation) isn't in Lightmill yet; using Tone Mapping (sigmoid) instead")))
                     } else {
                         notes.append(RenderNote(instance: item.instance, kind: .moduleMissing,
-                                                detail: "\(item.operation) isn't in Lightmill yet; skipped"))
+                                                detail: localized("\(item.operation) isn't in Lightmill yet; skipped")))
                     }
                     continue
                 }
@@ -118,12 +118,12 @@ public enum Pipeline {
 
             if ModuleRegistry.displayTransforms.contains(item.operation) { hasDisplayTransform = true }
             for feature in module.unsupportedFeatures {
-                notes.append(RenderNote(instance: item.instance, kind: .partial, detail: "\(feature) not supported yet"))
+                notes.append(RenderNote(instance: item.instance, kind: .partial, detail: localized("\(feature) not supported yet")))
             }
             let blend = BlendSettings(darktable: item.blendParams)?.uniformOpacity()
             if let unsupported = blend?.unsupported {
                 notes.append(RenderNote(instance: item.instance, kind: .partial,
-                                        detail: "\(unsupported) not supported yet; applied to the whole image"))
+                                        detail: localized("\(unsupported) not supported yet; applied to the whole image")))
             }
             steps.append(PipelineStep(instance: item.instance, module: module, opacity: blend?.opacity))
         }
@@ -138,7 +138,7 @@ public enum Pipeline {
             steps.append(PipelineStep(instance: id, module: SigmoidModule.smooth, opacity: nil))
             if !pipe.contains(where: { ModuleRegistry.displayTransforms.contains($0.operation) }) {
                 notes.append(RenderNote(instance: id, kind: .substituted,
-                                        detail: "no tone mapping in this edit; added the default so the image is viewable"))
+                                        detail: localized("no tone mapping in this edit; added the default so the image is viewable")))
             }
         }
         steps = balancingAsShotForBlueMapping(steps, pipe: pipe)

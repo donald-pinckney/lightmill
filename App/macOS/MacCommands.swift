@@ -92,7 +92,7 @@ struct LightmillCommands: Commands {
                 .keyboardShortcut("0", modifiers: .command)
                 .disabled(actions?.showInspectorPage == nil)
             ForEach(Array(ToolGroup.allCases.enumerated()), id: \.element) { i, g in
-                Button("\(g.rawValue) Tools") { actions?.showInspectorPage?(.group(g)) }
+                Button("\(g.title) Tools") { actions?.showInspectorPage?(.group(g)) }
                     .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
                     .disabled(actions?.showInspectorPage == nil)
             }
@@ -132,7 +132,7 @@ struct LightmillCommands: Commands {
                 .keyboardShortcut(.delete, modifiers: [.command, .shift])
             Divider()
             Text("Rate: 0–5   Reject: X   Un-reject: U")
-            Text("Colour labels: 6 red, 7 yellow, 8 green, 9 blue")
+            Text("Color labels: 6 red, 7 yellow, 8 green, 9 blue")
             Text("Before/after: \\   Next/previous: → ←")
         }
     }
@@ -188,7 +188,7 @@ struct MacExportSettings: View {
                 HStack {
                     Text(folder.path).lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
                     Button("Choose…") {
-                        if let url = MacPanels.chooseFolder(prompt: "Use This Folder") {
+                        if let url = MacPanels.chooseFolder(prompt: String(localized: "Use This Folder")) {
                             try? ExportJobRunner.setDestination(url)
                             folder = url
                         }

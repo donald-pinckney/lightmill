@@ -129,7 +129,7 @@ struct CompareView: View {
             Spacer()
             VStack(spacing: 2) {
                 Text(request.title).font(.headline).lineLimit(1)
-                Text(zoom > 1.01 ? String(format: "Comparing %d · %.1f×", ids.count, zoom) : "Comparing \(ids.count)")
+                Text(zoom > 1.01 ? "Comparing \(ids.count) · \(Formats.number(Float(zoom), digits: 1))×" : "Comparing \(ids.count)")
                     .font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
             Spacer()
@@ -180,7 +180,7 @@ struct CompareView: View {
         }
         .transition(.opacity.combined(with: .scale(scale: 0.92)))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(photo?.info.filename ?? "Photo")
+        .accessibilityLabel(photo?.info.filename ?? String(localized: "Photo"))
     }
 
     /// The photo's stars, and reject / keep, along its bottom edge.
@@ -201,7 +201,7 @@ struct CompareView: View {
         .padding(8)
     }
 
-    func round(_ symbol: String, tint: Color, on: Bool, label: String, action: @escaping () -> Void) -> some View {
+    func round(_ symbol: String, tint: Color, on: Bool, label: LocalizedStringResource, action: @escaping () -> Void) -> some View {
         Button {
             action()
             #if os(iOS)

@@ -101,8 +101,8 @@ extension LightmillStore {
 
     func checkParent(_ parentID: String?) throws {
         guard let parentID else { return }
-        guard let parent = try album(parentID) else { throw StoreError.notFound("folder") }
-        guard parent.kind == .folder else { throw StoreError.wrongKind("only folders can hold albums") }
+        guard let parent = try album(parentID) else { throw StoreError.notFound(localized("folder")) }
+        guard parent.kind == .folder else { throw StoreError.wrongKind(localized("only folders can hold albums")) }
     }
 
     /// Creates an album, smart album or folder at the end of `parentID` (a folder, or the
@@ -112,10 +112,11 @@ extension LightmillStore {
                             query: PhotoQuery? = nil, id: String = UUID().uuidString.lowercased()) throws -> String {
         try checkParent(parentID)
         let clean = Self.cleanedName(name)
-        guard !clean.isEmpty else { throw StoreError.wrongKind("an album needs a name") }
-        if kind == .smart && query == nil { throw StoreError.wrongKind("a smart album needs a query") }
+        guard !clean.isEmpty else { throw StoreError.wrongKind(localized("an album needs a name")) }
+        if kind == .smart && query == nil { throw StoreError.wrongKind(localized("a smart album needs a query")) }
         let last = try albums(in: parentID).last?.position
-        return try undoable("New \(kind == .folder ? "Folder" : kind == .smart ? "Smart Album" : "Album")") {
+        return try undoable(kind == .folder ? localized("New Folder", comment: "An undo step")
+                                : kind == .smart ? localized("New Smart Album", comment: "An undo step") : localized("New Album", comment: "An undo step")) {
             try writeAlbum(Album(id: id, kind: kind, name: clean, parentID: parentID, coverPhotoID: nil,
                                  query: kind == .smart ? query : nil, position: FractionalIndex.after(last), createdTime: currentDate))
             return id
@@ -123,30 +124,30 @@ extension LightmillStore {
     }
 
     public func renameAlbum(_ id: String, to name: String) throws {
-        guard var a = try album(id) else { throw StoreError.notFound("album") }
+        guard var a = try album(id) else { throw StoreError.notFound(localized("album")) }
         let clean = Self.cleanedName(name)
-        guard !clean.isEmpty else { throw StoreError.wrongKind("an album needs a name") }
+        guard !clean.isEmpty else { throw StoreError.wrongKind(localized("an album needs a name")) }
         a.name = clean
-        try undoable("Rename") { try writeAlbum(a) }
+        try undoable(localized("Rename", comment: "An undo step")) { try writeAlbum(a) }
     }
 
     public func setQuery(_ query: PhotoQuery, forSmartAlbum id: String) throws {
-        guard var a = try album(id) else { throw StoreError.notFound("album") }
-        guard a.kind == .smart else { throw StoreError.wrongKind("only smart albums have a query") }
+        guard var a = try album(id) else { throw StoreError.notFound(localized("album")) }
+        guard a.kind == .smart else { throw StoreError.wrongKind(localized("only smart albums have a query")) }
         a.query = query
-        try undoable("Edit Smart Album") { try writeAlbum(a) }
+        try undoable(localized("Edit Smart Album", comment: "An undo step")) { try writeAlbum(a) }
     }
 
     public func setCover(_ photoID: String?, forAlbum id: String) throws {
-        guard var a = try album(id) else { throw StoreError.notFound("album") }
+        guard var a = try album(id) else { throw StoreError.notFound(localized("album")) }
         a.coverPhotoID = photoID
-        try undoable("Set Cover") { try writeAlbum(a) }
+        try undoable(localized("Set Cover", comment: "An undo step")) { try writeAlbum(a) }
     }
 
     /// Moves an album or folder into a folder (or the top level), before `beforeID` (one
     /// of that folder's items) or at the end.
     public func moveAlbum(_ id: String, into parentID: String?, before beforeID: String? = nil) throws {
-        guard var a = try album(id) else { throw StoreError.notFound("album") }
+        guard var a = try album(id) else { throw StoreError.notFound(localized("album")) }
         try checkParent(parentID)
         if let parentID, try folderDescendants(id).contains(parentID) { throw StoreError.wouldCreateCycle }
         let siblings = try albums(in: parentID).filter { $0.id != id }
@@ -156,13 +157,13 @@ extension LightmillStore {
             a.position = FractionalIndex.after(siblings.last?.position)
         }
         a.parentID = parentID
-        try undoable("Move") { try writeAlbum(a) }
+        try undoable(localized("Move", comment: "An undo step")) { try writeAlbum(a) }
     }
 
     /// Deletes an album or smart album, or a folder with everything in it. Photos are never
     /// deleted.
     public func deleteAlbum(_ id: String) throws {
-        try undoable("Delete") {
+        try undoable(localized("Delete", comment: "An undo step")) {
             let all = Dictionary(try albums().map { ($0.id, $0) }, uniquingKeysWith: { $1 })
             for aid in try folderDescendants(id) {
                 for (photo, position) in try albumPositions(aid) {
@@ -177,14 +178,14 @@ extension LightmillStore {
     /// Adds photos to the end of an album, in the given order. Photos already in it stay
     /// where they are.
     public func addPhotos(_ photoIDs: [String], toAlbum id: String) throws {
-        guard let a = try album(id) else { throw StoreError.notFound("album") }
-        guard a.kind == .album else { throw StoreError.wrongKind("photos can only be added to albums") }
+        guard let a = try album(id) else { throw StoreError.notFound(localized("album")) }
+        guard a.kind == .album else { throw StoreError.wrongKind(localized("photos can only be added to albums")) }
         let existing = try albumPositions(id)
         let present = Set(existing.map(\.photo))
         var seen: Set<String> = []
         let new = photoIDs.filter { !present.contains($0) && seen.insert($0).inserted }
         let keys = FractionalIndex.keys(new.count, between: existing.last?.position, nil)
-        try undoable("Add to Album") {
+        try undoable(localized("Add to Album", comment: "An undo step")) {
             for (photo, key) in zip(new, keys) {
                 try write("album_photos", key: ["album_id": .text(id), "photo_id": .text(photo)], values: ["position": .text(key)])
             }
@@ -193,7 +194,7 @@ extension LightmillStore {
 
     public func removePhotos(_ photoIDs: [String], fromAlbum id: String) throws {
         let positions = Dictionary(try albumPositions(id).map { ($0.photo, $0.position) }, uniquingKeysWith: { $1 })
-        try undoable("Remove from Album") {
+        try undoable(localized("Remove from Album", comment: "An undo step")) {
             for photo in Set(photoIDs) {
                 guard let position = positions[photo] else { continue }
                 try write("album_photos", key: ["album_id": .text(id), "photo_id": .text(photo)],
@@ -218,7 +219,7 @@ extension LightmillStore {
         }
         let keys = upper == nil ? FractionalIndex.keys(ordered.count, between: lower, nil)
                                 : FractionalIndex.keys(ordered.count, between: lower, upper)
-        try undoable("Reorder") {
+        try undoable(localized("Reorder", comment: "An undo step")) {
             for (photo, key) in zip(ordered, keys) {
                 try write("album_photos", key: ["album_id": .text(id), "photo_id": .text(photo)], values: ["position": .text(key)])
             }

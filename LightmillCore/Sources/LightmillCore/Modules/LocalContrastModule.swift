@@ -24,7 +24,7 @@ import Foundation
 public struct LocalContrastModule: EditModule {
     public static let operation = "bilat"
     public static let version: Int32 = 3
-    public static let displayName = "Local Contrast"
+    public static let displayName = localized("Local Contrast", comment: "A module (editing tool)")
 
     /// 0 bilateral grid, 1 local Laplacian (darktable's default).
     public var mode: Int32 = 1
@@ -56,9 +56,9 @@ public struct LocalContrastModule: EditModule {
 
     public var unsupportedFeatures: [String] {
         var out: [String] = []
-        if mode != 1 { out.append("bilateral grid mode (rendered as local Laplacian)") }
-        if abs(highlights - 0.5) > 0.005 || abs(shadows - 0.5) > 0.005 { out.append("highlights and shadows other than 50%") }
-        if abs(midtoneRange - 0.5) > 0.005 { out.append("midtone range other than 0.5") }
+        if mode != 1 { out.append(localized("bilateral grid mode (rendered as local Laplacian)", comment: "Part of a note about a darktable edit")) }
+        if abs(highlights - 0.5) > 0.005 || abs(shadows - 0.5) > 0.005 { out.append(localized("highlights and shadows other than 50%", comment: "Part of a note about a darktable edit")) }
+        if abs(midtoneRange - 0.5) > 0.005 { out.append(localized("midtone range other than 0.5", comment: "Part of a note about a darktable edit")) }
         return out
     }
 

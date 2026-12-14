@@ -74,10 +74,10 @@ struct Thumbnail: View {
 
     var accessibilityText: String {
         var parts = [photo.info.filename]
-        if photo.rejected { parts.append("rejected") } else if photo.rating > 0 { parts.append("\(photo.rating) stars") }
+        if photo.rejected { parts.append(String(localized: "rejected")) } else if photo.rating > 0 { parts.append(String(localized: "\(photo.rating) stars")) }
         parts += photo.colorLabels.sorted().map { library.labelTitle($0) }
-        if let applied { parts.append("has \(applied.title)") }
-        return parts.joined(separator: ", ")
+        if let applied { parts.append(String(localized: "has \(applied.title)", comment: "The photo has the apply-mode tool's keyword, label, album…")) }
+        return parts.formatted(.list(type: .and, width: .narrow))
     }
 }
 

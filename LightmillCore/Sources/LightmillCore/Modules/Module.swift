@@ -135,10 +135,10 @@ public enum ModuleDecodeError: Error, Equatable, CustomStringConvertible {
         switch self {
         case let .unsupportedVersion(op, found, supported):
             return found > supported
-                ? "\(op) v\(found) is from a newer darktable than Lightmill knows (it reads up to v\(supported))"
-                : "\(op) v\(found) is older than Lightmill reads (v\(supported)); open the image in darktable once to upgrade it"
+                ? localized("\(op) v\(found) is from a newer darktable than Lightmill knows (it reads up to v\(supported))")
+                : localized("\(op) v\(found) is older than Lightmill reads (v\(supported)); open the image in darktable once to upgrade it")
         case let .malformed(op, detail):
-            return "\(op) settings are damaged: \(detail)"
+            return localized("\(op) settings are damaged: \(detail)")
         }
     }
 }
@@ -197,7 +197,7 @@ public enum ModuleRegistry {
                 : -1
             guard preset != 3 && preset != 4 else { return nil }
             return RenderNote(instance: item.instance, kind: .partial,
-                              detail: "white balance in the legacy white balance module isn't applied; Lightmill starts from camera reference")
+                              detail: localized("white balance in the legacy white balance module isn't applied; Lightmill starts from camera reference"))
         case "highlights":
             // Lightmill's decoder rebuilds clipped channels the way darktable's default,
             // "inpaint opposed" (mode 5), is described (`HighlightReconstruction`), at
@@ -210,11 +210,11 @@ public enum ModuleRegistry {
             switch mode {
             case 5 where abs(threshold - 1) < 0.01: return nil
             case 5: return RenderNote(instance: item.instance, kind: .partial,
-                                      detail: "highlight reconstruction uses the default clipping threshold, not \(String(format: "%.2f", threshold))")
+                                      detail: localized("highlight reconstruction uses the default clipping threshold, not \(String(format: "%.2f", threshold))"))
             case 0: return RenderNote(instance: item.instance, kind: .partial,
-                                      detail: "highlights were clipped in darktable; Lightmill rebuilds them")
+                                      detail: localized("highlights were clipped in darktable; Lightmill rebuilds them"))
             default: return RenderNote(instance: item.instance, kind: .substituted,
-                                       detail: "highlights are rebuilt Lightmill's way (like darktable's inpaint opposed), not with this method")
+                                       detail: localized("highlights are rebuilt Lightmill's way (like darktable's inpaint opposed), not with this method"))
             }
         default:
             return nil

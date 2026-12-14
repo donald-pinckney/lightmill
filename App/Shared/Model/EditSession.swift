@@ -128,23 +128,24 @@ final class EditSession {
     var lensStatus: String {
         let m = settings(LensModule.self)
         switch library.lensProfiles {
-        case .downloading: return "Downloading lens profiles from lensfun…"
+        case .downloading: return String(localized: "Downloading lens profiles from lensfun…")
         case .failed(let message) where LensProfiles.shared.database == nil: return message
         default: break
         }
         if history.pipe.contains(where: { $0.operation == LensModule.operation }) {
             if m.correction() == nil {
-                return LensProfiles.shared.database == nil ? "Lens profiles aren't downloaded yet" : "No profile for \(m.lens)"
+                return LensProfiles.shared.database == nil ? String(localized: "Lens profiles aren't downloaded yet") : String(localized: "No profile for \(m.lens)")
             }
-            let focal = m.focalLength > 0 ? String(format: " · %.0f mm", m.focalLength) : ""
-            let fstop = m.aperture > 0 ? String(format: " f/%.1f", m.aperture) : ""
-            return m.lens + focal + fstop
+            var parts = [m.lens]
+            if m.focalLength > 0 { parts.append(String(localized: "\(Formats.number(m.focalLength, digits: 0)) mm", comment: "A focal length")) }
+            if m.aperture > 0 { parts[parts.count - 1] += " " + String(localized: "f/\(Formats.number(m.aperture, digits: 1))", comment: "An aperture") }
+            return parts.joined(separator: " · ")
         }
-        guard let info = cameraInfo else { return "Reading the photo…" }
+        guard let info = cameraInfo else { return String(localized: "Reading the photo…") }
         if let db = LensProfiles.shared.database, LensModule(camera: info, database: db) == nil {
-            return info.lens.isEmpty ? "This photo doesn't say which lens took it" : "No profile for \(info.lens)"
+            return info.lens.isEmpty ? String(localized: "This photo doesn't say which lens took it") : String(localized: "No profile for \(info.lens)")
         }
-        return info.lens.isEmpty ? "Corrects the lens's distortion and shading" : info.lens
+        return info.lens.isEmpty ? String(localized: "Corrects the lens's distortion and shading") : info.lens
     }
 
     /// Turns Lens Correction on for this photo's lens, downloading the profiles first if

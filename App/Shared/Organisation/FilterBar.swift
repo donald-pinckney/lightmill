@@ -48,7 +48,7 @@ struct FilterBar: View {
                             .padding(.horizontal, 12)
                     }
                     if let count {
-                        Text(library.plural(count, "photo")).font(.caption).foregroundStyle(Theme.inkTertiary)
+                        Text("\(count) photos").font(.caption).foregroundStyle(Theme.inkTertiary)
                             .lineLimit(1).fixedSize()
                     }
                     Button { withAnimation(.snappy) { expression = FilterExpression() } } label: {
@@ -94,7 +94,7 @@ struct FilterBar: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(n > 0 ? "\(c.title), \(n) chosen" : c.title)
+        .accessibilityLabel(n > 0 ? String(localized: "\(c.title), \(n) chosen") : c.title)
         .popover(isPresented: Binding(get: { open == c }, set: { if !$0 { open = nil } }), arrowEdge: .top) {
             FilterOptions(category: c, expression: $expression, cameras: cameras, lenses: lenses)
                 #if os(iOS)
@@ -152,7 +152,7 @@ private struct ExpressionGroup: View {
         .menuStyle(.button)
         .buttonStyle(.plain)
         .fixedSize()
-        .accessibilityLabel((i == 0 && t.op == .except ? "Not " : "") + library.describe(t.filter).title)
+        .accessibilityLabel(i == 0 && t.op == .except ? String(localized: "Not \(library.describe(t.filter).title)") : library.describe(t.filter).title)
     }
 
     /// The word before a term, a menu of the three ways to combine it.
@@ -184,9 +184,9 @@ extension FilterExpression.Op {
     /// The word in the sentence; a first choice that's left out reads "not".
     func word(first: Bool) -> String {
         switch self {
-        case .and: "and"
-        case .or: "or"
-        case .except: first ? "not" : "but not"
+        case .and: String(localized: "and", comment: "Joins choices in the filter bar's sentence")
+        case .or: String(localized: "or", comment: "Joins choices in the filter bar's sentence")
+        case .except: first ? String(localized: "not", comment: "Joins choices in the filter bar's sentence") : String(localized: "but not", comment: "Joins choices in the filter bar's sentence")
         }
     }
 
@@ -198,16 +198,16 @@ extension FilterExpression.Op {
             Text("Show")
             Text("Only these photos")
         } else {
-            Text(word(first: first).capitalized)
+            Text(word(first: first).localizedCapitalized)
             Text(explanation)
         }
     }
 
     var explanation: String {
         switch self {
-        case .and: "Only photos that also match"
-        case .or: "Add these photos too"
-        case .except: "Leave these photos out"
+        case .and: String(localized: "Only photos that also match")
+        case .or: String(localized: "Add these photos too")
+        case .except: String(localized: "Leave these photos out")
         }
     }
 }
@@ -240,15 +240,15 @@ enum FilterCategory: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .stars: "Stars"
-        case .labels: "Labels"
-        case .keywords: "Keywords"
-        case .albums: "Albums"
-        case .shoots: "Shoots"
-        case .date: "Date"
-        case .camera: "Camera"
-        case .lens: "Lens"
-        case .more: "More"
+        case .stars: String(localized: "Stars")
+        case .labels: String(localized: "Labels")
+        case .keywords: String(localized: "Keywords")
+        case .albums: String(localized: "Albums")
+        case .shoots: String(localized: "Shoots")
+        case .date: String(localized: "Date")
+        case .camera: String(localized: "Camera")
+        case .lens: String(localized: "Lens")
+        case .more: String(localized: "More")
         }
     }
 
@@ -316,12 +316,12 @@ struct FilterOptions: View {
             FlowLayout {
                 ForEach(1...5, id: \.self) { n in
                     let f = PhotoFilter.rating(min: n, max: 5)
-                    chip(f, title: String(repeating: "★", count: n) + (n < 5 ? " or more" : ""), showsIcon: false) {
+                    chip(f, title: n < 5 ? String(localized: "\(String(repeating: "★", count: n)) or more", comment: "Stars, or more stars") : String(repeating: "★", count: n), showsIcon: false) {
                         expression.replace(where: Self.isStarMinimum, with: f)
                     }
                 }
-                chip(.unmarked, title: "Unmarked")
-                chip(.rejected(true), title: "Rejected")
+                chip(.unmarked, title: String(localized: "Unmarked"))
+                chip(.rejected(true), title: String(localized: "Rejected"))
             }
         case .labels:
             FlowLayout { ForEach(0..<5, id: \.self) { n in chip(.colorLabel(n)) } }
@@ -341,8 +341,8 @@ struct FilterOptions: View {
         case .date:
             let year = LightmillStore.captureCalendar.component(.year, from: Date())
             FlowLayout {
-                chip(.capturedInLast(days: 7), title: "Last 7 days")
-                chip(.capturedInLast(days: 30), title: "Last 30 days")
+                chip(.capturedInLast(days: 7), title: String(localized: "Last 7 days"))
+                chip(.capturedInLast(days: 30), title: String(localized: "Last 30 days"))
                 ForEach(0..<4, id: \.self) { back in
                     chip(LightmillStore.capturedIn(year: year - back))
                 }
@@ -457,7 +457,7 @@ struct FilterOptions: View {
             }
         }
         .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityLabel((excluded ? "Leaving out " : "") + (title ?? d.title))
+        .accessibilityLabel(excluded ? String(localized: "Leaving out \(title ?? d.title)") : title ?? d.title)
     }
 }
 

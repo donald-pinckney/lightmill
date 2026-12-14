@@ -141,7 +141,7 @@ public struct NoiseProfile: Sendable, Equatable, Codable {
 public struct DenoiseModule: EditModule {
     public static let operation = "denoiseprofile"
     public static let version: Int32 = 12
-    public static let displayName = "Denoise"
+    public static let displayName = localized("Denoise", comment: "A module (editing tool)")
 
     /// Luminance noise reduction, 0…1.
     public var luminance: Float = 0.5
@@ -239,13 +239,13 @@ public struct DenoiseModule: EditModule {
     public var unsupportedFeatures: [String] {
         var out: [String] = []
         let f = darktable
-        if f.mode == 0 || f.mode == 3 { out.append("non-local means denoising (rendered with Lightmill's wavelets)") }
-        else if f.mode == 2 { out.append("denoise's variance mode") }
-        else if f.waveletColorMode == 0 { out.append("RGB wavelet denoising (rendered in Lightmill's brightness and colour channels)") }
+        if f.mode == 0 || f.mode == 3 { out.append(localized("non-local means denoising (rendered with Lightmill's wavelets)", comment: "Part of a note about a darktable edit")) }
+        else if f.mode == 2 { out.append(localized("denoise's variance mode", comment: "Part of a note about a darktable edit")) }
+        else if f.waveletColorMode == 0 { out.append(localized("RGB wavelet denoising (rendered in Lightmill's brightness and color channels)", comment: "Part of a note about a darktable edit")) }
         let curves = f.waveletColorMode == 0 ? [Self.channelAll] : [Self.channelY0, Self.channelU0V0]
         if f.mode == 1 || f.mode == 4,
            curves.contains(where: { ch in f.y[ch].contains { abs($0 - f.y[ch][0]) > 1e-3 } }) {
-            out.append("denoise's per-frequency curves (averaged)")
+            out.append(localized("denoise's per-frequency curves (averaged)", comment: "Part of a note about a darktable edit"))
         }
         return out
     }

@@ -71,10 +71,11 @@ public enum ShadowsHighlightsConversion {
             let target = min(max(lightness(l, shadows: p.shadows, highlights: p.highlights, whitePoint: p.white), 0.5), 99.9)
             return min(max(log2f(scene(forL: target) / x), -2), 2)
         }
-        var detail = String(format: "shadows & highlights converted to Tone Equalizer (shadows %+.0f, highlights %+.0f", p.shadows, p.highlights)
-        if p.white != 0 { detail += String(format: ", white point %+.1f", p.white) }
-        detail += "); its colour adjustments aren't carried over"
-        if abs(p.compress - 50) > 0.5 { detail += String(format: ", nor compress %.0f", p.compress) }
+        let (shadows, highlights) = (String(format: "%+.0f", p.shadows), String(format: "%+.0f", p.highlights))
+        var detail = localized("shadows & highlights converted to Tone Equalizer (shadows \(shadows), highlights \(highlights)")
+        if p.white != 0 { detail += localized(", white point \(String(format: "%+.1f", p.white))") }
+        detail += localized("); its color adjustments aren't carried over")
+        if abs(p.compress - 50) > 0.5 { detail += localized(", nor compress \(String(format: "%.0f", p.compress))") }
         return Result(module: module, detail: detail)
     }
 

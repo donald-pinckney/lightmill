@@ -71,7 +71,7 @@ public struct CommandPalette {
             guard let history else { break }
             let s = Self.score(q, c.searchNames)
             guard s > 0 else { continue }
-            out.append(CommandSuggestion(title: c.title, detail: "\(c.group.rawValue) · \(c.moduleName)",
+            out.append(CommandSuggestion(title: c.title, detail: "\(c.group.title) · \(c.moduleName)",
                                          value: c.format(c.value(in: history)), command: .focus(control: c.id), score: s))
         }
         for m in modules {
@@ -81,9 +81,11 @@ public struct CommandPalette {
             guard s > 0 else { continue }
             let on = history.isEnabled(ModuleInstanceID(operation: m.operation, multiPriority: 0))
             // Just under the module's own controls.
-            out.append(CommandSuggestion(title: "Turn \(m.name) \(on ? "Off" : "On")", detail: "\(m.group.rawValue) · module",
+            out.append(CommandSuggestion(title: on ? localized("Turn \(m.name) Off") : localized("Turn \(m.name) On"),
+                                         detail: localized("\(m.group.title) · module", comment: "A tool group, and that this is a module"),
                                          value: "", command: .switchModule(operation: m.operation, on: !on), score: s - 2))
-            out.append(CommandSuggestion(title: "Reset \(m.name)", detail: "\(m.group.rawValue) · module",
+            out.append(CommandSuggestion(title: localized("Reset \(m.name)"),
+                                         detail: localized("\(m.group.title) · module", comment: "A tool group, and that this is a module"),
                                          value: "", command: .resetModule(operation: m.operation), score: s - 3))
         }
         for a in actions {

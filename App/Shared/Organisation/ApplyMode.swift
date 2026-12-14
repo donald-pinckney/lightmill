@@ -75,7 +75,7 @@ struct ApplyToolPicker: View {
                     }
                     Button { choose(.reject) } label: { Label("Reject", systemImage: "xmark.circle") }
                 }
-                Section("Colour label") {
+                Section("Color label") {
                     ForEach(0..<5, id: \.self) { n in
                         Button { choose(.colorLabel(n)) } label: {
                             Label { Text(library.labelTitle(n)) } icon: { Circle().fill(Thumbnail.labelColors[n]).frame(width: 12, height: 12) }
@@ -266,7 +266,7 @@ struct AlbumPicker: View {
                 Section("Albums") { ForEach(albums) { row($0) } }
             }
             .searchable(text: $search, prompt: "Albums")
-            .navigationTitle("Add \(library.plural(photoIDs.count, "Photo")) to Album")
+            .navigationTitle("Add \(photoIDs.count) Photos to Album")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

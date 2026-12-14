@@ -48,6 +48,14 @@
   `../lightmill-cloud/brand/brand.py`, from the same drawing as the website's mark and
   wordmark. Change the drawing there and regenerate; don't edit the layers by hand.
   `BrandMark` (`Theme.swift`) draws the same rotor in the app.
+- **Text people see is localized** (string catalogs; American English is the only
+  language yet). Write it in the code in American English: SwiftUI's `Text("…")`,
+  `String(localized: "…")`, a `LocalizedStringResource` parameter for a view's own text,
+  `localized("…")` in LightmillCore, `String(localized: "…", bundle: .module)` in
+  LightmillApple. Counts are written plainly (`"\(n) photos"`), never with a hand-made
+  plural. Numbers go through `Formats` (the apps) or `ValueDisplay` (the engine). After
+  changing text, run `tools/i18n/sync.py` on a Mac and commit the catalogs; CI checks
+  them (`--check`).
 - **Every pull request that changes what people see adds a line to `CHANGELOG.md`** under
   Unreleased: one plain sentence about what's different, not how it was done. GitHub
   release notes and the website's changelog are made from it. If nobody will notice the
