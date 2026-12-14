@@ -7,6 +7,17 @@ import SwiftUI
 enum ToolTab: String, CaseIterable, Identifiable {
     case light = "Light", tone = "Tone", color = "Color", grade = "Grade", detail = "Detail", crop = "Crop"
     var id: String { rawValue }
+    /// What the tab is called (its raw value is only an identifier).
+    var title: LocalizedStringResource {
+        switch self {
+        case .light: "Light"
+        case .tone: "Tone"
+        case .color: "Color"
+        case .grade: "Grade"
+        case .detail: "Detail"
+        case .crop: "Crop"
+        }
+    }
     var symbol: String {
         switch self {
         case .light: "sun.max"
@@ -54,7 +65,7 @@ func binding<M: EditModule, V>(_ session: EditSession, _ type: M.Type, _ keyPath
 struct ModuleSection<M: EditModule, Content: View>: View {
     let type: M.Type
     let session: EditSession
-    var subtitle: String? = nil
+    var subtitle: LocalizedStringResource? = nil
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -70,7 +81,7 @@ struct ModuleSection<M: EditModule, Content: View>: View {
 struct ModuleHeader<M: EditModule>: View {
     let type: M.Type
     let session: EditSession
-    var subtitle: String? = nil
+    var subtitle: LocalizedStringResource? = nil
 
     var body: some View {
         let on = session.isEnabled(M.operation)
@@ -92,7 +103,7 @@ struct ModuleHeader<M: EditModule>: View {
                     .contentShape(Rectangle())
             }
             .menuStyle(.button).buttonStyle(.plain)
-            .accessibilityLabel("\(M.displayName) options")
+            .accessibilityLabel(Text("\(M.displayName) options"))
             Button {
                 session.setEnabled(!on, operation: M.operation)
                 #if os(iOS)
@@ -105,7 +116,7 @@ struct ModuleHeader<M: EditModule>: View {
                     .background(on ? Theme.accent : Theme.raised, in: Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(on ? "\(M.displayName) on" : "\(M.displayName) off")
+            .accessibilityLabel(on ? Text("\(M.displayName) on") : Text("\(M.displayName) off"))
             .accessibilityAddTraits(on ? .isSelected : [])
         }
     }
@@ -118,19 +129,19 @@ struct LightPanel: View {
     var body: some View {
         ModuleSection(type: ExposureModule.self, session: session, subtitle: "Brightness of the scene, in stops") {
             LightmillSlider(title: "Exposure", value: binding(session, ExposureModule.self, \.exposure), range: -4...4,
-                         defaultValue: session.startValue(ExposureModule.self, \.exposure), format: { String(format: "%+.2f EV", $0) })
+                         defaultValue: session.startValue(ExposureModule.self, \.exposure), format: { Formats.ev($0) })
             LightmillSlider(title: "Black level", value: binding(session, ExposureModule.self, \.black), range: -0.05...0.05,
-                         format: { String(format: "%+.3f", $0) })
+                         format: { Formats.number($0, digits: 3, signed: true) })
             Toggle("Undo camera exposure compensation", isOn: binding(session, ExposureModule.self, \.compensateExposureBias))
                 .font(.subheadline).tint(Theme.accent)
         }
         ModuleSection(type: SigmoidModule.self, session: session, subtitle: "Fits the scene's range to the screen") {
             LightmillSlider(title: "Contrast", value: binding(session, SigmoidModule.self, \.contrast), range: 0.5...3,
-                         defaultValue: session.startValue(SigmoidModule.self, \.contrast), format: { String(format: "%.2f", $0) })
+                         defaultValue: session.startValue(SigmoidModule.self, \.contrast), format: { Formats.number($0, digits: 2) })
             LightmillSlider(title: "Skew", value: binding(session, SigmoidModule.self, \.skew), range: -1...1,
-                         defaultValue: session.startValue(SigmoidModule.self, \.skew), format: { $0 < -0.05 ? "more highlight contrast" : $0 > 0.05 ? "more shadow contrast" : "balanced" })
+                         defaultValue: session.startValue(SigmoidModule.self, \.skew), format: { $0 < -0.05 ? String(localized: "more highlight contrast") : $0 > 0.05 ? String(localized: "more shadow contrast") : "balanced" })
             LightmillSlider(title: "Keep hue", value: binding(session, SigmoidModule.self, \.huePreservation), range: 0...100,
-                         defaultValue: session.startValue(SigmoidModule.self, \.huePreservation), format: { String(format: "%.0f%%", $0) })
+                         defaultValue: session.startValue(SigmoidModule.self, \.huePreservation), format: { Formats.percent($0 / 100) })
         }
     }
 }
@@ -151,19 +162,19 @@ struct TonePanel: View {
             }.foregroundStyle(Theme.inkSecondary)
             DisclosureGroup("Mask") {
                 LightmillSlider(title: "Smoothing", value: binding(session, ToneEqualizerModule.self, \.blending), range: 1...30,
-                             defaultValue: 5, format: { String(format: "%.0f%%", $0) })
+                             defaultValue: 5, format: { Formats.percent($0 / 100) })
                 LightmillSlider(title: "Edge detection", value: binding(session, ToneEqualizerModule.self, \.feathering),
-                             range: 0.1...10, defaultValue: 1, format: { String(format: "%.1f", $0) })
+                             range: 0.1...10, defaultValue: 1, format: { Formats.number($0, digits: 1) })
                 LightmillSlider(title: "Mask exposure", value: binding(session, ToneEqualizerModule.self, \.exposureBoost),
-                             range: -4...4, format: { String(format: "%+.1f EV", $0) })
+                             range: -4...4, format: { Formats.ev($0, digits: 1) })
                 LightmillSlider(title: "Mask contrast", value: binding(session, ToneEqualizerModule.self, \.contrastBoost),
-                             range: -2...2, format: { String(format: "%+.1f EV", $0) })
+                             range: -2...2, format: { Formats.ev($0, digits: 1) })
             }
             .font(.subheadline).tint(Theme.inkSecondary)
         }
         ModuleSection(type: LocalContrastModule.self, session: session, subtitle: "Brings out texture and detail, without halos") {
             LightmillSlider(title: "Detail", value: binding(session, LocalContrastModule.self, \.detail), range: -0.5...2,
-                         defaultValue: 0.25, format: { String(format: "%+.0f%%", $0 * 100) })
+                         defaultValue: 0.25, format: { Formats.percent($0, signed: true) })
         }
     }
 }
@@ -195,7 +206,7 @@ struct ColorPanel: View {
     }
 
     var body: some View {
-        ModuleSection(type: ColorCalibrationModule.self, session: session, subtitle: "The colour of the light in the scene") {
+        ModuleSection(type: ColorCalibrationModule.self, session: session, subtitle: "The color of the light in the scene") {
             HStack {
                 Button {
                     var m = session.settings(ColorCalibrationModule.self)
@@ -209,7 +220,7 @@ struct ColorPanel: View {
                 Spacer()
             }
             LightmillSlider(title: "Light temperature", value: kelvin, range: 2000...12000, defaultValue: 5003,
-                         format: { String(format: "%.0f K", $0) },
+                         format: { Formats.kelvin($0) },
                          track: [.orange, .white, .cyan])
         }
         ColorMixerSection(session: session)
@@ -224,7 +235,7 @@ struct ColorMixerSection: View {
 
     var body: some View {
         let m = session.settings(ColorEqualizerModule.self)
-        ModuleSection(type: ColorEqualizerModule.self, session: session, subtitle: "One colour at a time: its hue, saturation and brightness") {
+        ModuleSection(type: ColorEqualizerModule.self, session: session, subtitle: "One color at a time: its hue, saturation and brightness") {
             HStack(spacing: 0) {
                 ForEach(0..<8, id: \.self) { i in
                     Button {
@@ -253,7 +264,7 @@ struct ColorMixerSection: View {
             .padding(.bottom, 4)
             let name = ColorEqualizerModule.nodeNames[node]
             LightmillSlider(title: "\(name) hue", value: binding(session, ColorEqualizerModule.self, \.hue[node]), range: -60...60,
-                         format: { String(format: "%+.0f°", $0) })
+                         format: { Formats.degrees($0) })
             LightmillSlider(title: "\(name) saturation", value: binding(session, ColorEqualizerModule.self, \.saturation[node]),
                          range: 0...2, defaultValue: 1, format: Self.percent)
             LightmillSlider(title: "\(name) brightness", value: binding(session, ColorEqualizerModule.self, \.brightness[node]),
@@ -261,7 +272,7 @@ struct ColorMixerSection: View {
         }
     }
 
-    static func percent(_ v: Float) -> String { String(format: "%+.0f%%", (v - 1) * 100) }
+    static func percent(_ v: Float) -> String { Formats.percent(v - 1, signed: true) }
 
     /// The node's colour, as a fairly strong swatch (Oklab L 0.7, C 0.13 at its hue).
     static func swatch(_ i: Int, hueShift: Float) -> Color {
@@ -281,7 +292,7 @@ struct ColorMixerSection: View {
 struct GradePanel: View {
     let session: EditSession
 
-    func wheel(_ title: String, _ kp: WritableKeyPath<ColorBalanceRGBModule, ColorBalanceRGBModule.Wheel>) -> some View {
+    func wheel(_ title: LocalizedStringResource, _ kp: WritableKeyPath<ColorBalanceRGBModule, ColorBalanceRGBModule.Wheel>) -> some View {
         ColorWheel(title: title,
                    hue: binding(session, ColorBalanceRGBModule.self, kp.appending(path: \.hue)),
                    chroma: binding(session, ColorBalanceRGBModule.self, kp.appending(path: \.chroma)))
@@ -299,7 +310,7 @@ struct GradePanel: View {
             LightmillSlider(title: "Saturation", value: binding(session, ColorBalanceRGBModule.self, \.saturation.global), range: -1...1, format: pct)
             LightmillSlider(title: "Contrast", value: binding(session, ColorBalanceRGBModule.self, \.contrast), range: -1...1, format: pct)
             LightmillSlider(title: "Hue shift", value: binding(session, ColorBalanceRGBModule.self, \.hueAngle), range: -180...180,
-                         format: { String(format: "%+.0f°", $0) })
+                         format: { Formats.degrees($0) })
             DisclosureGroup("By tonal range") {
                 LightmillSlider(title: "Shadows brightness", value: binding(session, ColorBalanceRGBModule.self, \.shadows.luminance), range: -1...1, format: pct)
                 LightmillSlider(title: "Midtones brightness", value: binding(session, ColorBalanceRGBModule.self, \.midtones.luminance), range: -1...1, format: pct)
@@ -311,7 +322,7 @@ struct GradePanel: View {
         }
     }
 
-    func pct(_ v: Float) -> String { String(format: "%+.0f%%", v * 100) }
+    func pct(_ v: Float) -> String { Formats.percent(v, signed: true) }
 }
 
 // MARK: - Detail
@@ -322,20 +333,20 @@ struct DetailPanel: View {
     var body: some View {
         if session.isSceneReferred {
             // First, as in the pipeline: noise is taken out before anything sharpens it.
-            ModuleSection(type: DenoiseModule.self, session: session, subtitle: "Grain and colour speckle, measured from the photo") {
+            ModuleSection(type: DenoiseModule.self, session: session, subtitle: "Grain and color speckle, measured from the photo") {
                 LightmillSlider(title: "Luminance", value: binding(session, DenoiseModule.self, \.luminance), range: 0...1,
-                             defaultValue: 0.5, format: { String(format: "%.0f%%", $0 * 100) })
+                             defaultValue: 0.5, format: { Formats.percent($0) })
                 LightmillSlider(title: "Color", value: binding(session, DenoiseModule.self, \.color), range: 0...1,
-                             defaultValue: 0.5, format: { String(format: "%.0f%%", $0 * 100) })
+                             defaultValue: 0.5, format: { Formats.percent($0) })
             }
         }
         ModuleSection(type: SharpenModule.self, session: session, subtitle: "Crisper edges and fine detail") {
             LightmillSlider(title: "Amount", value: binding(session, SharpenModule.self, \.amount), range: 0...2,
-                         defaultValue: 0.5, format: { String(format: "%.0f%%", $0 * 100) })
+                         defaultValue: 0.5, format: { Formats.percent($0) })
             LightmillSlider(title: "Radius", value: binding(session, SharpenModule.self, \.radius), range: 0.3...6,
-                         defaultValue: 2, format: { String(format: "%.1f px", $0) })
+                         defaultValue: 2, format: { Formats.pixels($0) })
             LightmillSlider(title: "Threshold", value: binding(session, SharpenModule.self, \.threshold), range: 0...5,
-                         defaultValue: 0.5, format: { String(format: "%.1f L*", $0) })
+                         defaultValue: 0.5, format: { String(localized: "\(Formats.number($0, digits: 1)) L*", comment: "A lightness difference, in CIE L*") })
         }
         if session.isSceneReferred { LensPanel(session: session) }
     }
@@ -352,7 +363,7 @@ struct LensPanel: View {
         VStack(alignment: .leading, spacing: 10) {
             let has = session.history.pipe.contains { $0.operation == LensModule.operation }
             if has {
-                ModuleSection(type: LensModule.self, session: session, subtitle: session.lensStatus) {
+                ModuleSection(type: LensModule.self, session: session, subtitle: .verbatim(session.lensStatus)) {
                     flag("Distortion", 4)
                     flag("Chromatic aberration", 1)
                     flag("Vignetting", 2)
@@ -386,8 +397,8 @@ struct LensPanel: View {
         }
     }
 
-    func flag(_ title: String, _ bit: Int32) -> some View {
-        Toggle(title, isOn: Binding(
+    func flag(_ title: LocalizedStringResource, _ bit: Int32) -> some View {
+        Toggle(String(localized: title), isOn: Binding(
             get: { session.settings(LensModule.self).corrections & bit != 0 },
             set: { on in var m = session.settings(LensModule.self); m.corrections = on ? m.corrections | bit : m.corrections & ~bit; session.update(m) }))
             .font(.subheadline).tint(Theme.accent)
@@ -406,6 +417,13 @@ struct CropPanel: View {
     enum StraightenMode: String, CaseIterable, Identifiable {
         case angle = "Straighten", vertical = "Vertical", horizontal = "Horizontal"
         var id: Self { self }
+        var title: LocalizedStringResource {
+            switch self {
+            case .angle: "Straighten"
+            case .vertical: "Vertical"
+            case .horizontal: "Horizontal"
+            }
+        }
         var symbol: String {
             switch self {
             case .angle: "level"
@@ -453,7 +471,7 @@ struct CropPanel: View {
                         ForEach(CropAspect.allCases) { Text($0.title).tag($0) }
                     }
                 } label: {
-                    RoundToolLabel(symbol: "aspectratio", title: session.cropAspect == .free ? "Aspect" : session.cropAspect.title,
+                    RoundToolLabel(symbol: "aspectratio", title: session.cropAspect == .free ? "Aspect" : .verbatim(session.cropAspect.title),
                                    active: session.cropAspect != .free)
                 }
                 .menuStyle(.button).buttonStyle(.plain)
@@ -478,14 +496,14 @@ struct CropPanel: View {
                                 }
                             }
                             .frame(width: 46, height: 46)
-                            Text(changed ? format(m, value(m)) : m.rawValue)
+                            Text(changed ? .verbatim(format(m, value(m))) : m.title)
                                 .font(.caption2.weight(.medium).monospacedDigit())
                                 .foregroundStyle(mode == m ? Theme.ink : Theme.inkSecondary)
                         }
                         .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(m.rawValue)
+                    .accessibilityLabel(Text(m.title))
                     .accessibilityValue(format(m, value(m)))
                 }
             }
@@ -496,14 +514,14 @@ struct CropPanel: View {
     }
 
     func format(_ m: StraightenMode, _ v: Float) -> String {
-        m == .angle ? String(format: "%+.1f°", v) : String(format: "%+.0f%%", v)
+        m == .angle ? Formats.degrees(v, digits: 1) : Formats.percent(v / 100, signed: true)
     }
 }
 
 /// A round icon button with a caption under it.
 struct RoundTool: View {
     let symbol: String
-    let title: String
+    let title: LocalizedStringResource
     var disabled = false
     let action: () -> Void
     var body: some View {
@@ -516,7 +534,7 @@ struct RoundTool: View {
 
 struct RoundToolLabel: View {
     let symbol: String
-    let title: String
+    let title: LocalizedStringResource
     var active = false
     var body: some View {
         VStack(spacing: 5) {

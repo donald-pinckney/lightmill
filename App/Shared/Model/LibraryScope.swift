@@ -35,15 +35,15 @@ enum LibraryScope: Hashable, Codable {
     @MainActor
     func title(_ library: Library) -> String {
         switch self {
-        case .allPhotos: "All Photos"
-        case .toCull: "To Cull"
-        case .rejected: "Rejected"
-        case .trash: "Trash"
-        case .shoot(let id): library.shoots.first { $0.id == id }?.name ?? "Shoot"
-        case .album(let id): library.album(id)?.name ?? "Album"
-        case .keyword(let id): library.keyword(id)?.name ?? "Keyword"
+        case .allPhotos: String(localized: "All Photos")
+        case .toCull: String(localized: "To Cull")
+        case .rejected: String(localized: "Rejected")
+        case .trash: String(localized: "Trash")
+        case .shoot(let id): library.shoots.first { $0.id == id }?.name ?? String(localized: "Shoot")
+        case .album(let id): library.album(id)?.name ?? String(localized: "Album")
+        case .keyword(let id): library.keyword(id)?.name ?? String(localized: "Keyword")
         case .label(let n): library.labelTitle(n)
-        case .stack: "Stack"
+        case .stack: String(localized: "Stack")
         }
     }
 

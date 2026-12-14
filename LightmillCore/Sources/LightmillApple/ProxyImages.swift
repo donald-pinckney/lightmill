@@ -26,17 +26,17 @@ public struct ImageIOProxyImages: ProxyImageCodec {
         let cg = try PhotoWriter.cgImage(image, space: .displayP3)
         let out = NSMutableData()
         guard let dest = CGImageDestinationCreateWithData(out, type.identifier as CFString, 1, nil) else {
-            throw RawDecoder.Failure(errorDescription: "This device can't write \(encoding.name) proxies.")
+            throw RawDecoder.Failure(errorDescription: String(localized: "This device can't write \(encoding.name) proxies.", bundle: .module))
         }
         CGImageDestinationAddImage(dest, cg, [kCGImageDestinationLossyCompressionQuality: Self.quality(encoding)] as CFDictionary)
-        guard CGImageDestinationFinalize(dest) else { throw RawDecoder.Failure(errorDescription: "Couldn't write the proxy.") }
+        guard CGImageDestinationFinalize(dest) else { throw RawDecoder.Failure(errorDescription: String(localized: "Couldn't write the proxy.", bundle: .module)) }
         return out as Data
     }
 
     public func decode(_ data: Data, as encoding: ProxyEncoding) throws -> ImageBuffer {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let cg = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
-            throw RawDecoder.Failure(errorDescription: "Damaged proxy.")
+            throw RawDecoder.Failure(errorDescription: String(localized: "Damaged proxy.", bundle: .module))
         }
         if let converter = RawDecoder.LinearConverter(cg) { return try converter.decode(maxEdge: nil) }
         return try RawDecoder.drawLinear(cg)

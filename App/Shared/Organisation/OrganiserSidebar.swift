@@ -86,7 +86,7 @@ struct OrganiserSidebar<Footer: View>: View {
                 }
             }
             if hasPhotos {
-                Section("Colour Labels", isExpanded: $showLabels) {
+                Section("Color Labels", isExpanded: $showLabels) {
                     ForEach(0..<5, id: \.self) { n in
                         row(.label(n), count: library.photos.filter { $0.colorLabels.contains(n) }.count) {
                             Circle().fill(Thumbnail.labelColors[n]).frame(width: 10, height: 10)
@@ -259,19 +259,19 @@ struct OrganiserSidebar<Footer: View>: View {
 
     var deleteTitle: String {
         switch deleting {
-        case .trash: "Empty the Trash?"
-        case .album(let id): "Delete “\(library.album(id)?.name ?? "")”?"
-        case .keyword(let id): "Delete the keyword “\(library.keyword(id)?.name ?? "")”?"
+        case .trash: String(localized: "Empty the Trash?")
+        case .album(let id): String(localized: "Delete “\(library.album(id)?.name ?? "")”?")
+        case .keyword(let id): String(localized: "Delete the keyword “\(library.keyword(id)?.name ?? "")”?")
         default: ""
         }
     }
 
     var deleteMessage: String {
         switch deleting {
-        case .trash: "\(library.plural(library.trashCount, "photo")) will be removed from Lightmill on all your devices. The original files aren't touched. This can't be undone."
-        case .album(let id) where library.album(id)?.kind == .folder: "Everything in the folder is deleted too. The photos stay in your library."
-        case .album: "The photos stay in your library."
-        case .keyword: "It's removed from every photo, along with the keywords under it."
+        case .trash: String(localized: "\(library.trashCount) photos will be removed from Lightmill on all your devices. The original files aren't touched. This can't be undone.")
+        case .album(let id) where library.album(id)?.kind == .folder: String(localized: "Everything in the folder is deleted too. The photos stay in your library.")
+        case .album: String(localized: "The photos stay in your library.")
+        case .keyword: String(localized: "It's removed from every photo, along with the keywords under it.")
         default: ""
         }
     }
@@ -383,7 +383,7 @@ struct SmartAlbumEditor: View {
                     Section("…and any of") { rules($any[i]) }
                 }
                 Section {
-                    Text("\(library.plural(library.count(query), "photo")) match").foregroundStyle(.secondary)
+                    Text("\(library.count(query)) photos match").foregroundStyle(.secondary)
                 }
             }
             .navigationTitle(draft.albumID == nil ? "New Smart Album" : "Edit Smart Album")

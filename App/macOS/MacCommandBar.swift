@@ -7,9 +7,9 @@ import SwiftUI
 /// tools, modules and actions, and going to a tool makes it the active control for the
 /// keyboard to nudge; in the library it finds actions and places (albums, shoots…).
 struct MacCommandBar: View {
-    let placeholder: String
+    let placeholder: LocalizedStringResource
     /// The keys line at the bottom.
-    let hint: String
+    let hint: LocalizedStringResource
     let suggest: (String) -> [CommandSuggestion]
     let run: (EditCommand) -> Void
     @Environment(InspectorState.self) private var state
@@ -25,7 +25,7 @@ struct MacCommandBar: View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.accent)
-                TextField(placeholder, text: $state.commandText)
+                TextField(String(localized: placeholder), text: $state.commandText)
                     .textFieldStyle(.plain)
                     .font(.system(size: 19))
                     .focused($focused)

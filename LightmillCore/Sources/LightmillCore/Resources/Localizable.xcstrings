@@ -1,0 +1,442 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    " and " : {},
+    "%@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "%@ brightness" : {},
+    "%@ hue" : {},
+    "%@ isn't in Lightmill yet; skipped" : {},
+    "%@ isn't in Lightmill yet; using Tone Mapping (sigmoid) instead" : {},
+    "%@ not found" : {},
+    "%@ not supported yet" : {},
+    "%@ not supported yet; applied to the whole image" : {},
+    "%@ or more" : {},
+    "%@ saturation" : {},
+    "%@ settings are damaged: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ settings are damaged: %2$@"
+          }
+        }
+      }
+    },
+    "%@ strength" : {},
+    "%@ v%d is from a newer darktable than Lightmill knows (it reads up to v%d)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ v%2$d is from a newer darktable than Lightmill knows (it reads up to v%3$d)"
+          }
+        }
+      }
+    },
+    "%@ v%d is older than Lightmill reads (v%d); open the image in darktable once to upgrade it" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ v%2$d is older than Lightmill reads (v%3$d); open the image in darktable once to upgrade it"
+          }
+        }
+      }
+    },
+    "%@ · module" : {},
+    "%lld raws from %lld cameras weren't added: Lightmill can't develop them yet" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld raw from %2$lld cameras wasn't added: Lightmill can't develop it yet"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld raws from %2$lld cameras weren't added: Lightmill can't develop them yet"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld raws from the %@ and %@ weren't added: Lightmill can't develop them yet" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld raw from the %2$@ and %3$@ wasn't added: Lightmill can't develop it yet"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld raws from the %2$@ and %3$@ weren't added: Lightmill can't develop them yet"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld raws from the %@ weren't added: Lightmill can't develop them yet" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld raw from the %2$@ wasn't added: Lightmill can't develop it yet"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld raws from the %2$@ weren't added: Lightmill can't develop them yet"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld raws weren't added: Lightmill can't develop them yet" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld raw wasn't added: Lightmill can't develop it yet"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld raws weren't added: Lightmill can't develop them yet"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "); its color adjustments aren't carried over" : {},
+    ", nor compress %@" : {},
+    ", white point %@" : {},
+    "; AgX's %@ not carried over" : {},
+    "; its %@ not carried over" : {},
+    "Add Keyword" : {},
+    "Add to Album" : {},
+    "Added in the last %lld days" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Added in the last %lld day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Added in the last %lld days"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "AgX (version %d) shown with Lightmill's default tone mapping" : {},
+    "AgX converted to Tone Mapping (sigmoid contrast %@, skew %@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "AgX converted to Tone Mapping (sigmoid contrast %1$@, skew %2$@)"
+          }
+        }
+      }
+    },
+    "Any date" : {},
+    "Before %@" : {},
+    "Black level" : {},
+    "Blue" : {},
+    "Chroma" : {},
+    "Color" : {},
+    "Color Grading" : {},
+    "Color Mixer" : {},
+    "Color noise" : {},
+    "Contrast" : {},
+    "Crop" : {},
+    "Cyan" : {},
+    "Delete" : {},
+    "Delete Keyword" : {},
+    "Deleted album" : {},
+    "Deleted keyword" : {},
+    "Deleted shoot" : {},
+    "Denoise" : {},
+    "Detail" : {},
+    "Edge detection" : {},
+    "Edit Smart Album" : {},
+    "Edited" : {},
+    "Exposure" : {},
+    "From %@" : {},
+    "Geometry" : {},
+    "Grade" : {},
+    "Grade contrast" : {},
+    "Green" : {},
+    "Has keywords" : {},
+    "Highlights" : {},
+    "Highlights brightness" : {},
+    "Highlights saturation" : {},
+    "Hue shift" : {},
+    "Image %lld isn't in the library." : {},
+    "In an album" : {},
+    "In the Trash" : {},
+    "Keep hue" : {},
+    "Label" : {},
+    "Lavender" : {},
+    "Lens Correction" : {},
+    "Light" : {},
+    "Light temperature" : {},
+    "Local Contrast" : {},
+    "Luminance noise" : {},
+    "Magenta" : {},
+    "Mask contrast" : {},
+    "Mask exposure" : {},
+    "Mask smoothing" : {},
+    "Merge Keywords" : {},
+    "Merge Shoots" : {},
+    "Midtones" : {},
+    "Midtones brightness" : {},
+    "Move" : {},
+    "Move Keyword" : {},
+    "Move to Shoot" : {},
+    "Move to Trash" : {},
+    "New Album" : {},
+    "New Folder" : {},
+    "New Smart Album" : {},
+    "No keywords" : {},
+    "No stars" : {},
+    "Not edited" : {},
+    "Not in any album" : {},
+    "Not in the Trash" : {},
+    "Not rejected" : {},
+    "Not: %@" : {},
+    "Orange" : {},
+    "Orientation" : {},
+    "Original in Lightmill Cloud" : {},
+    "Original not in Lightmill Cloud" : {},
+    "Original not on this device" : {},
+    "Original on this device" : {},
+    "Purple" : {},
+    "Put Back" : {},
+    "RGB wavelet denoising (rendered in Lightmill's brightness and color channels)" : {},
+    "Red" : {},
+    "Rejected" : {},
+    "Remove Keyword" : {},
+    "Remove from Album" : {},
+    "Remove from Stack" : {},
+    "Rename" : {},
+    "Rename Keyword" : {},
+    "Rename Label" : {},
+    "Rename Shoot" : {},
+    "Reorder" : {},
+    "Reset %@" : {},
+    "Rotate & Perspective" : {},
+    "Saturation" : {},
+    "Set Cover" : {},
+    "Shadows" : {},
+    "Shadows brightness" : {},
+    "Shadows saturation" : {},
+    "Sharpen amount" : {},
+    "Sharpen radius" : {},
+    "Sharpen threshold" : {},
+    "Sharpening" : {},
+    "Skew" : {},
+    "Stack" : {},
+    "Taken in the last %lld days" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Taken in the last %lld day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Taken in the last %lld days"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "The library is open read-only." : {},
+    "This isn't a darktable library." : {},
+    "This library is from a newer darktable (schema %lld; Lightmill knows up to %lld). It's open read-only." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This library is from a newer darktable (schema %1$lld; Lightmill knows up to %2$lld). It's open read-only."
+          }
+        }
+      }
+    },
+    "Tone" : {},
+    "Tone Equalizer" : {},
+    "Tone Mapping" : {},
+    "Turn %@ Off" : {},
+    "Turn %@ On" : {},
+    "Unmarked" : {},
+    "Unstack" : {},
+    "Vibrance" : {},
+    "White Balance & Color" : {},
+    "Yellow" : {},
+    "Zone %@" : {},
+    "a keyword needs a name" : {},
+    "a shoot needs a name" : {},
+    "a smart album needs a query" : {},
+    "a stack needs at least two photos" : {},
+    "album" : {},
+    "an album needs a name" : {},
+    "and" : {},
+    "aspect adjust" : {},
+    "balanced" : {},
+    "bilateral grid mode (rendered as local Laplacian)" : {},
+    "black relative exposure" : {},
+    "brightness" : {},
+    "but not" : {},
+    "can't move something inside itself" : {},
+    "contrast beyond %f–%f" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "contrast beyond %1$f–%2$f"
+          }
+        }
+      }
+    },
+    "conversion to another lens geometry" : {},
+    "curve gamma" : {},
+    "denoise's per-frequency curves (averaged)" : {},
+    "denoise's variance mode" : {},
+    "distort mode" : {},
+    "dynamic range scaling" : {},
+    "folder" : {},
+    "highlight reconstruction uses the default clipping threshold, not %@" : {},
+    "highlights and shadows other than 50%" : {},
+    "highlights are rebuilt Lightmill's way (like darktable's inpaint opposed), not with this method" : {},
+    "highlights were clipped in darktable; Lightmill rebuilds them" : {},
+    "hue shifts" : {},
+    "keyword" : {},
+    "lens correction from the file's own metadata isn't read yet" : {},
+    "lens profiles haven't been downloaded yet" : {},
+    "lift" : {},
+    "midtone range other than 0.5" : {},
+    "more highlight contrast" : {},
+    "more shadow contrast" : {},
+    "no lens profile for %@" : {},
+    "no tone mapping in this edit; added the default so the image is viewable" : {},
+    "non-local means denoising (rendered with Lightmill's wavelets)" : {},
+    "not" : {},
+    "not %@" : {},
+    "only folders can hold albums" : {},
+    "only smart albums have a query" : {},
+    "or" : {},
+    "photos can only be added to albums" : {},
+    "pivot" : {},
+    "pivot target" : {},
+    "rgb primaries converted to a color mix (purity red %@, green %@, blue %@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "rgb primaries converted to a color mix (purity red %1$@, green %2$@, blue %3$@)"
+          }
+        }
+      }
+    },
+    "saturation" : {},
+    "shadows & highlights converted to Tone Equalizer (shadows %@, highlights %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "shadows & highlights converted to Tone Equalizer (shadows %1$@, highlights %2$@"
+          }
+        }
+      }
+    },
+    "shadows & highlights needs tone mapping before it to convert; skipped" : {},
+    "shear with perspective (approximate)" : {},
+    "shoot" : {},
+    "shoulder power beyond %f–%f" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "shoulder power beyond %1$f–%2$f"
+          }
+        }
+      }
+    },
+    "shoulder start" : {},
+    "slope" : {},
+    "stack" : {},
+    "strong perspective (approximate)" : {},
+    "target black" : {},
+    "target white" : {},
+    "the color equalizer's contrast" : {},
+    "the color equalizer's spatial smoothing (applied per pixel)" : {},
+    "the manual vignette" : {},
+    "the specific lens model (rendered with the generic one)" : {},
+    "there's already one called %@ there" : {},
+    "tint" : {},
+    "toe power beyond %f–%f" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "toe power beyond %1$f–%2$f"
+          }
+        }
+      }
+    },
+    "toe start" : {},
+    "white balance in the legacy white balance module isn't applied; Lightmill starts from camera reference" : {},
+    "white relative exposure" : {}
+  },
+  "version" : "1.0"
+}

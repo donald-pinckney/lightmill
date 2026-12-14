@@ -85,7 +85,7 @@ struct RulerDial: View {
             .onTapGesture(count: 2) { value = defaultValue }
             #endif
             .accessibilityElement()
-            .accessibilityValue(String(format: "%.2f", value))
+            .accessibilityValue(Formats.number(value, digits: 2))
             .accessibilityAdjustableAction { dir in set(value + (dir == .increment ? step : -step)) }
     }
 
@@ -294,12 +294,12 @@ final class SidewaysDrag: UIGestureRecognizer {
 
 /// A slider brought to the front: its name and value large, and a dial.
 struct FocusedControl: Identifiable {
-    let title: String
+    let title: LocalizedStringResource
     let value: Binding<Float>
     let range: ClosedRange<Float>
     let defaultValue: Float
     let format: (Float) -> String
-    var id: String { title }
+    var id: String { title.key }
 }
 
 private struct AdjustingKey: EnvironmentKey {
@@ -356,7 +356,7 @@ private struct FocusPanelContent: View {
                 .accessibilityLabel("Back to all controls")
                 Spacer()
                 VStack(spacing: 2) {
-                    Text(control.title.uppercased()).font(Theme.eyebrow).foregroundStyle(Theme.inkSecondary)
+                    Text(String(localized: control.title).localizedUppercase).font(Theme.eyebrow).foregroundStyle(Theme.inkSecondary)
                     Text(control.format(value))
                         .font(.system(.title2, design: .rounded, weight: .semibold).monospacedDigit())
                         .foregroundStyle(value != control.defaultValue ? Theme.accent : Theme.ink)

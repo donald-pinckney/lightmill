@@ -12,7 +12,7 @@ struct PhotoInfoView: View {
     @State private var fields: [String: String] = [:]
     @State private var loaded = false
 
-    static let editable: [(key: String, title: String)] = [
+    static let editable: [(key: String, title: LocalizedStringResource)] = [
         ("title", "Title"), ("description", "Caption"), ("creator", "Creator"), ("rights", "Copyright"),
     ]
 
@@ -25,15 +25,17 @@ struct PhotoInfoView: View {
                 row("Camera", info?.camera)
                 row("Lens", info?.lens)
                 if let w = info?.width, let h = info?.height, w > 0 {
-                    row("Size", "\(w) × \(h) · \(String(format: "%.0f", Double(w * h) / 1e6)) MP")
+                    row("Size", String(localized: "\(w) × \(h) · \(Formats.number(Float(w * h) / 1e6, digits: 0)) MP", comment: "A photo's size: width × height, and megapixels"))
                 }
             }
             Section("Details") {
                 ForEach(Self.editable, id: \.key) { f in
-                    LabeledContent(f.title) {
-                        TextField(f.title, text: Binding(get: { fields[f.key] ?? "" }, set: { fields[f.key] = $0 }),
+                    LabeledContent {
+                        TextField(String(localized: f.title), text: Binding(get: { fields[f.key] ?? "" }, set: { fields[f.key] = $0 }),
                                   prompt: Text("None"), axis: f.key == "description" ? .vertical : .horizontal)
                             .multilineTextAlignment(.trailing)
+                    } label: {
+                        Text(f.title)
                     }
                 }
             }
@@ -62,8 +64,8 @@ struct PhotoInfoView: View {
         }
     }
 
-    func row(_ title: String, _ value: String?) -> some View {
-        LabeledContent(title) { Text(value ?? "—").foregroundStyle(.secondary).textSelection(.enabled) }
+    func row(_ title: LocalizedStringResource, _ value: String?) -> some View {
+        LabeledContent { Text(value ?? "—").foregroundStyle(.secondary).textSelection(.enabled) } label: { Text(title) }
     }
 
     func save() {

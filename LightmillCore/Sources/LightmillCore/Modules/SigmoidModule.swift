@@ -15,7 +15,7 @@ public struct SigmoidModule: EditModule {
     public static let operation = "sigmoid"
     public static let version: Int32 = 4
     public static let sidecarVersion: Int32 = 3
-    public static let displayName = "Tone Mapping"
+    public static let displayName = localized("Tone Mapping", comment: "A module (editing tool)")
 
     public enum ColorProcessing: Int32, Sendable { case perChannel = 0, rgbRatio = 1 }
 

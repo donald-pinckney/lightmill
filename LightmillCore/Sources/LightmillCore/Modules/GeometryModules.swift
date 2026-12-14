@@ -7,7 +7,7 @@ import Foundation
 public struct FlipModule: EditModule {
     public static let operation = "flip"
     public static let version: Int32 = 2
-    public static let displayName = "Orientation"
+    public static let displayName = localized("Orientation", comment: "A module (editing tool)")
 
     public static let auto: Int32 = -1
     public static let flipY: Int32 = 1, flipX: Int32 = 2, swapXY: Int32 = 4
@@ -87,7 +87,7 @@ public struct FlipModule: EditModule {
 public struct CropModule: EditModule {
     public static let operation = "crop"
     public static let version: Int32 = 3
-    public static let displayName = "Crop"
+    public static let displayName = localized("Crop", comment: "A module (editing tool)")
 
     public var left: Float = 0
     public var top: Float = 0

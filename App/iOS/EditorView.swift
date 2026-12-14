@@ -94,7 +94,7 @@ struct EditorView: View {
                 session.setCrop(CGRect(x: 0.12, y: 0.1, width: 0.7, height: 0.75))
             } else if name.hasPrefix("Exposure") {
                 focused = FocusedControl(title: "Exposure", value: binding(session, ExposureModule.self, \.exposure), range: -4...4,
-                                         defaultValue: 0, format: { String(format: "%+.2f EV", $0) })
+                                         defaultValue: 0, format: { Formats.ev($0) })
                 if name == "ExposureChange" {
                     // As the dial does: through the focused control's binding.
                     try? await Task.sleep(for: .seconds(1))
@@ -102,7 +102,7 @@ struct EditorView: View {
                 }
             } else if let control = DebugLaunch.focusControl {
                 // Any control, by its title or id ("Saturation", "colorbalancergb.saturation").
-                focused = FocusedControl(title: control.title,
+                focused = FocusedControl(title: .verbatim(control.title),
                                          value: Binding(get: { session.value(control) }, set: { session.set(control, $0) }),
                                          range: control.range, defaultValue: session.startValue(control), format: control.format)
             }
@@ -126,10 +126,12 @@ struct EditorView: View {
         } message: {
             Text("The photo goes back to how it looked when you imported it. This can't be undone.")
         }
-        .alert(library.cloud.isAvailable ? "Export queued" : "Can't export", isPresented: Binding(get: { queuedMessage != nil }, set: { if !$0 { queuedMessage = nil } })) {
+        .alert(exportAlertTitle, isPresented: Binding(get: { queuedMessage != nil }, set: { if !$0 { queuedMessage = nil } })) {
             Button("OK") { queuedMessage = nil }
         } message: { Text(queuedMessage ?? "") }
     }
+
+    var exportAlertTitle: LocalizedStringKey { library.cloud.isAvailable ? "Export queued" : "Can't export" }
 
     func step(_ delta: Int) {
         guard let i = neighbours.firstIndex(of: session.photoID) else { return }
@@ -204,14 +206,14 @@ struct EditorView: View {
                 ForEach((0...5).reversed(), id: \.self) { s in
                     Button { library.setRating(s, for: ids) } label: {
                         if photo?.rating == s && photo?.rejected != true { Label(s == 0 ? "No Stars" : String(repeating: "★", count: s), systemImage: "checkmark") }
-                        else { Text(s == 0 ? "No Stars" : String(repeating: "★", count: s)) }
+                        else { Text(s == 0 ? "No Stars" : .verbatim(String(repeating: "★", count: s))) }
                     }
                 }
                 Button(role: .destructive) { library.setRejected(!(photo?.rejected ?? false), for: ids) } label: {
                     Label(photo?.rejected == true ? "Un-reject" : "Reject", systemImage: "xmark.circle")
                 }
             }
-            Section("Colour Label") {
+            Section("Color Label") {
                 ForEach(0..<5, id: \.self) { n in
                     Button { library.toggleColorLabel(n, for: ids) } label: {
                         Label { Text(library.labelTitle(n)) } icon: { Thumbnail.labelSwatch(n) }
@@ -280,13 +282,13 @@ struct EditorView: View {
             // The original from this device, or downloaded from Lightmill's storage (paid plan).
             guard let original = await library.fetchOriginal(for: session.photoID) else {
                 guard library.cloud.isAvailable else {
-                    queuedMessage = "The original isn't on this device: \(library.originalDescription(for: session.photoID))."
+                    queuedMessage = String(localized: "The original isn't on this device: \(library.originalDescription(for: session.photoID)).")
                     return
                 }
                 // Not reachable from here: queue the export for a device that has it.
                 let settings = (try? JSONEncoder().encode(Exporter.JobSettings(format: format.rawValue, space: "displayP3"))) ?? Data()
                 _ = try? library.store.requestExport(of: session.photoID, settings: settings)
-                queuedMessage = "\(library.originalDescription(for: session.photoID)). The export will run there next time Lightmill opens."
+                queuedMessage = String(localized: "\(library.originalDescription(for: session.photoID)). The export will run there next time Lightmill opens.")
                 return
             }
             do {

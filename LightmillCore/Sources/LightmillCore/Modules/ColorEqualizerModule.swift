@@ -30,9 +30,13 @@ import Foundation
 public struct ColorEqualizerModule: EditModule {
     public static let operation = "colorequal"
     public static let version: Int32 = 4
-    public static let displayName = "Color Mixer"
+    public static let displayName = localized("Color Mixer", comment: "A module (editing tool)")
 
-    public static let nodeNames = ["Red", "Orange", "Yellow", "Green", "Cyan", "Blue", "Lavender", "Magenta"]
+    public static let nodeNames = [
+        localized("Red", comment: "A color"), localized("Orange", comment: "A color"), localized("Yellow", comment: "A color"),
+        localized("Green", comment: "A color"), localized("Cyan", comment: "A color"), localized("Blue", comment: "A color"),
+        localized("Lavender", comment: "A color"), localized("Magenta", comment: "A color"),
+    ]
     /// Oklab hue of each node with no node shift, as measured from darktable 5.6.
     public static let nodeHues: [Float] = [25.2, 70.5, 116.4, 159.4, 201.0, 245.4, 293.2, 340.3]
 
@@ -85,8 +89,8 @@ public struct ColorEqualizerModule: EditModule {
     public var unsupportedFeatures: [String] {
         guard !isNeutral else { return [] }
         var out: [String] = []
-        if useFilter { out.append("the color equalizer's spatial smoothing (applied per pixel)") }
-        if contrast != 0 { out.append("the color equalizer's contrast") }
+        if useFilter { out.append(localized("the color equalizer's spatial smoothing (applied per pixel)", comment: "Part of a note about a darktable edit")) }
+        if contrast != 0 { out.append(localized("the color equalizer's contrast", comment: "Part of a note about a darktable edit")) }
         return out
     }
 

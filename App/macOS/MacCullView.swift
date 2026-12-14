@@ -236,7 +236,7 @@ struct MacCullView: View {
                 Divider().frame(height: 18)
                 ForEach(1...5, id: \.self) { n in
                     Button("\(n)★") { decide(.rate(n)) }
-                        .help("Keep with \(n) star\(n == 1 ? "" : "s") (\(n))")
+                        .help(String(localized: "Keep with \(n) stars") + " (\(n))")
                 }
             }
             .buttonStyle(.bordered)
@@ -255,10 +255,10 @@ struct MacCullView: View {
     }
 
     var status: String {
-        var s = model.isFinished ? "Finished" : "\(model.position + 1) of \(model.total)"
-        s += " · \(model.kept) kept · \(model.rejected) rejected"
-        if let offline { s += " · saving previews \(offline.done)/\(offline.total)" }
-        return s
+        var parts = [model.isFinished ? String(localized: "Finished") : String(localized: "\(model.position + 1) of \(model.total)"),
+                     String(localized: "\(model.kept) kept · \(model.rejected) rejected")]
+        if let offline { parts.append(String(localized: "saving previews \(offline.done)/\(offline.total)")) }
+        return parts.joined(separator: " · ")
     }
 
     // MARK: Actions

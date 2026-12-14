@@ -43,12 +43,12 @@ public enum PrimariesConversion {
         module.red = [m.r0.x, m.r0.y, m.r0.z, 0]
         module.green = [m.r1.x, m.r1.y, m.r1.z, 0]
         module.blue = [m.r2.x, m.r2.y, m.r2.z, 0]
-        var detail = String(format: "rgb primaries converted to a colour mix (purity red %.2f, green %.2f, blue %.2f)",
-                            purities[0], purities[1], purities[2])
+        let (r, g, b) = (String(format: "%.2f", purities[0]), String(format: "%.2f", purities[1]), String(format: "%.2f", purities[2]))
+        var detail = localized("rgb primaries converted to a color mix (purity red \(r), green \(g), blue \(b))")
         var left: [String] = []
-        if [s[2], s[4], s[6]].contains(where: { $0 != 0 }) { left.append("hue shifts") }
-        if s[1] != 0 { left.append("tint") }
-        if !left.isEmpty { detail += "; its " + left.joined(separator: " and ") + " not carried over" }
+        if [s[2], s[4], s[6]].contains(where: { $0 != 0 }) { left.append(localized("hue shifts")) }
+        if s[1] != 0 { left.append(localized("tint")) }
+        if !left.isEmpty { detail += localized("; its \(left.joined(separator: localized(" and "))) not carried over") }
         return Result(module: module, detail: detail)
     }
 

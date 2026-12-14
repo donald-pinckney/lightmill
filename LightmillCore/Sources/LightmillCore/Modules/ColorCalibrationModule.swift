@@ -11,7 +11,7 @@ public struct ColorCalibrationModule: EditModule {
     public static let operation = "channelmixerrgb"
     public static let version: Int32 = 4
     public static let sidecarVersion: Int32 = 3
-    public static let displayName = "White Balance & Color"
+    public static let displayName = localized("White Balance & Color", comment: "A module (editing tool)")
 
     public enum Illuminant: Int32, Sendable, CaseIterable {
         case pipeline = 0, a = 1, daylight = 2, e = 3, fluorescent = 4, led = 5, blackBody = 6, custom = 7

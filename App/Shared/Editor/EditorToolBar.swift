@@ -27,7 +27,7 @@ struct EditorToolBar: View {
                                 Circle().fill(Theme.accent).frame(width: 5, height: 5).offset(x: -4, y: 2)
                             }
                         }
-                        Text(t.rawValue).font(.caption2.weight(on ? .semibold : .medium))
+                        Text(t.title).font(.caption2.weight(on ? .semibold : .medium))
                     }
                     .foregroundStyle(on ? Theme.accent : Theme.inkSecondary)
                     .frame(maxWidth: .infinity)
@@ -35,7 +35,7 @@ struct EditorToolBar: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(t.rawValue)
+                .accessibilityLabel(Text(t.title))
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }

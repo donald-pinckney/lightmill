@@ -69,15 +69,19 @@ public enum CameraSupport {
     public static func notImported(_ refused: [String: Int]) -> String? {
         let total = refused.values.reduce(0, +)
         guard total > 0 else { return nil }
-        let raws = total == 1 ? "1 raw" : "\(total) raws"
-        let verb = total == 1 ? "wasn't" : "weren't"
-        let them = total == 1 ? "it" : "them"
         let cameras = refused.keys.sorted()
         switch cameras.count {
-        case 1 where cameras[0].isEmpty: return "\(raws) \(verb) added: Lightmill can't develop \(them) yet"
-        case 1: return "\(raws) from the \(cameras[0]) \(verb) added: Lightmill can't develop \(them) yet"
-        case 2 where !cameras.contains(""): return "\(raws) from the \(cameras[0]) and \(cameras[1]) \(verb) added: Lightmill can't develop \(them) yet"
-        default: return "\(raws) from \(cameras.count) cameras \(verb) added: Lightmill can't develop \(them) yet"
+        case 1 where cameras[0].isEmpty:
+            return localized("\(total) raws weren't added: Lightmill can't develop them yet", comment: "Part of an import summary")
+        case 1:
+            return localized("\(total) raws from the \(cameras[0]) weren't added: Lightmill can't develop them yet",
+                             comment: "Part of an import summary; the camera's name, e.g. GoPro HERO7 Black")
+        case 2 where !cameras.contains(""):
+            return localized("\(total) raws from the \(cameras[0]) and \(cameras[1]) weren't added: Lightmill can't develop them yet",
+                             comment: "Part of an import summary; two cameras' names")
+        default:
+            return localized("\(total) raws from \(cameras.count) cameras weren't added: Lightmill can't develop them yet",
+                             comment: "Part of an import summary")
         }
     }
 

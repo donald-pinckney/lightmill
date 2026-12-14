@@ -9,11 +9,12 @@ enum CropAspect: Hashable, CaseIterable, Identifiable {
 
     var id: Self { self }
 
+    /// What the choice is called, in the person's language.
     var title: String {
         switch self {
-        case .free: "Freeform"
-        case .original: "Original"
-        case .square: "Square"
+        case .free: String(localized: "Freeform", comment: "A crop with no fixed aspect ratio")
+        case .original: String(localized: "Original", comment: "A crop with the photo's own aspect ratio")
+        case .square: String(localized: "Square")
         case .r4x5: "4:5"
         case .r5x4: "5:4"
         case .r3x2: "3:2"

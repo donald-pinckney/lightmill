@@ -67,7 +67,7 @@ public enum RawDecoder {
         // Say so plainly when the file isn't there (moved, renamed, a disconnected drive),
         // rather than that it couldn't be decoded.
         guard FileManager.default.fileExists(atPath: url.path) else {
-            throw Failure(errorDescription: "\(url.lastPathComponent) isn't where Lightmill last saw it.")
+            throw Failure(errorDescription: String(localized: "\(url.lastPathComponent) isn't where Lightmill last saw it.", bundle: .module))
         }
         let props = CGImageSourceCreateWithURL(url as CFURL, nil)
             .flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [CFString: Any] } ?? [:]
@@ -108,7 +108,7 @@ public enum RawDecoder {
               // where HEIC decodes deadlocked with each other. Pixels decode on this
               // thread when vImage reads them.
               let cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil)
-        else { throw Failure(errorDescription: "This file isn't a photo Lightmill can open.") }
+        else { throw Failure(errorDescription: String(localized: "This file isn't a photo Lightmill can open.", bundle: .module)) }
         let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] ?? [:]
         let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any] ?? [:]
         let exifOrientation = (props[kCGImagePropertyOrientation] as? NSNumber)?.intValue ?? 1
@@ -207,7 +207,7 @@ public enum RawDecoder {
             ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
             return true
         }
-        guard drawn else { throw Failure(errorDescription: "This file isn't a photo Lightmill can open.") }
+        guard drawn else { throw Failure(errorDescription: String(localized: "This file isn't a photo Lightmill can open.", bundle: .module)) }
         return ImageBuffer(width: w, height: h, pixels: pixels)
     }
 
@@ -257,12 +257,12 @@ public enum RawDecoder {
             if let maxEdge {
                 raw.scaleFactor = Float(min(1, CGFloat(maxEdge) / max(fullSize.width, fullSize.height)))
             }
-            guard let out = raw.outputImage else { throw Failure(errorDescription: "Couldn't decode this raw file.") }
+            guard let out = raw.outputImage else { throw Failure(errorDescription: String(localized: "Couldn't decode this raw file.", bundle: .module)) }
             image = out
         } else if !isRaw {
             return try decodeWithImageIO(url, maxEdge: maxEdge)
         } else {
-            throw Failure(errorDescription: "Couldn't decode this raw file.")
+            throw Failure(errorDescription: String(localized: "Couldn't decode this raw file.", bundle: .module))
         }
 
         // Apple's decoder "reads" some raws it can't (Sigma's X3F, some PowerShots) as an

@@ -14,7 +14,7 @@ import Foundation
 public struct SharpenModule: EditModule {
     public static let operation = "sharpen"
     public static let version: Int32 = 1
-    public static let displayName = "Sharpening"
+    public static let displayName = localized("Sharpening", comment: "A module (editing tool)")
 
     public var radius: Float = 2
     public var amount: Float = 0.5

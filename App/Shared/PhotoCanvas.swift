@@ -56,8 +56,8 @@ struct NotesBanner: View {
 
     var summary: String {
         let missing = notes.filter { $0.kind == .moduleMissing || $0.kind == .unreadable }.count
-        if missing > 0 { return "\(missing) darktable module\(missing == 1 ? "" : "s") not applied" }
-        return "Some settings shown approximately"
+        if missing > 0 { return String(localized: "\(missing) darktable modules not applied") }
+        return String(localized: "Some settings shown approximately")
     }
 }
 

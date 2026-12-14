@@ -419,8 +419,8 @@ struct LightMillRotor {
 struct EmptyState<Actions: View>: View {
     /// An SF Symbol; nil shows Lightmill's mark.
     var symbol: String? = nil
-    let title: String
-    let message: String
+    let title: LocalizedStringResource
+    let message: LocalizedStringResource
     @ViewBuilder var actions: () -> Actions
 
     var body: some View {
@@ -466,7 +466,7 @@ struct EmptyState<Actions: View>: View {
 }
 
 extension EmptyState where Actions == EmptyView {
-    init(symbol: String? = nil, title: String, message: String) {
+    init(symbol: String? = nil, title: LocalizedStringResource, message: LocalizedStringResource) {
         self.init(symbol: symbol, title: title, message: message, actions: { EmptyView() })
     }
 }

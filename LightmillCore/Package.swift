@@ -15,6 +15,9 @@ let optimisedCXX: [CXXSetting] = [.unsafeFlags(["-O2"], .when(configuration: .de
 
 let package = Package(
     name: "LightmillCore",
+    // Text people see is localized from each target's string catalog
+    // (Resources/Localizable.xcstrings); American English is the only language yet.
+    defaultLocalization: "en",
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [
         .library(name: "LightmillCore", targets: ["LightmillCore"]),
@@ -32,7 +35,8 @@ let package = Package(
         // Vulkan is only used on Linux (development, tests, and a possible Android or
         // Linux version later). Apple platforms use Metal.
         .systemLibrary(name: "CVulkan", path: "Sources/CVulkan"),
-        .target(name: "LightmillCore", dependencies: ["CSQLite", "CZlib", "CBZip2"], swiftSettings: optimised),
+        .target(name: "LightmillCore", dependencies: ["CSQLite", "CZlib", "CBZip2"],
+                resources: [.process("Resources")], swiftSettings: optimised),
         // GPU rendering: a thin backend protocol with Metal and Vulkan implementations,
         // running kernels compiled from one Slang source (Shaders/Kernels.slang).
         .target(name: "LightmillGPU",
@@ -54,7 +58,8 @@ let package = Package(
         .target(name: "LightmillRaw", dependencies: ["LightmillCore", "CLibRaw"], swiftSettings: optimised),
         // Reading and writing image files with Apple's frameworks (Core Image, ImageIO):
         // the first and last steps of every render. Empty on Linux; its tests run on a Mac.
-        .target(name: "LightmillApple", dependencies: ["LightmillCore", "LightmillRaw"], swiftSettings: optimised),
+        .target(name: "LightmillApple", dependencies: ["LightmillCore", "LightmillRaw"],
+                resources: [.process("Resources")], swiftSettings: optimised),
         .executableTarget(name: "lightmill-cli", dependencies: ["LightmillCore", "LightmillGPU", "LightmillRaw", "LightmillApple"]),
         .testTarget(name: "LightmillCoreTests", dependencies: ["LightmillCore", "CBZip2"]),
         .testTarget(name: "LightmillGPUTests", dependencies: ["LightmillGPU"]),

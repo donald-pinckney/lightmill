@@ -123,7 +123,7 @@ struct MacRootView: View {
         } detail: {
             detail.environment(inspector)
         }
-        .navigationTitle(mode == .cull ? "Culling \(current.title(library))" : current.title(library))
+        .navigationTitle(mode == .cull ? String(localized: "Culling \(current.title(library))") : current.title(library))
         .navigationSubtitle(subtitle)
         .searchable(text: $search.text, tokens: $search.tokens, placement: .toolbar,
                     prompt: Text("Keywords, albums, dates, cameras…")) { token in
@@ -174,7 +174,7 @@ struct MacRootView: View {
         .confirmationDialog("Empty the Trash?", isPresented: $confirmEmptyTrash, titleVisibility: .visible) {
             Button("Empty Trash", role: .destructive) { library.emptyTrash() }
         } message: {
-            Text("\(library.plural(library.trashCount, "photo")) will be removed from Lightmill on all your devices. The original files aren't touched.")
+            Text("\(library.trashCount) photos will be removed from Lightmill on all your devices. The original files aren't touched.")
         }
         .overlay(alignment: .top) {
             // Develop shows its own palette, with its tools.
@@ -249,7 +249,7 @@ struct MacRootView: View {
                     HStack(spacing: 12) {
                         Image(systemName: "rectangle.stack.badge.play").foregroundStyle(Theme.accent)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text("\(library.plural(results.count, "photo")) to cull").font(.headline)
+                            Text("\(results.count) photos to cull").font(.headline)
                             Text("One at a time: keep, reject or rate each, with the keyboard.")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
@@ -331,9 +331,9 @@ struct MacRootView: View {
 
     var subtitle: String {
         if mode == .cull, let cull {
-            return "\(cull.remaining) left · \(cull.kept) kept · \(cull.rejected) rejected"
+            return String(localized: "\(cull.remaining) left · \(cull.kept) kept · \(cull.rejected) rejected")
         }
-        return library.plural(results.count, "photo")
+        return String(localized: "\(results.count) photos")
     }
 
     func endCull() {
@@ -462,7 +462,7 @@ struct MacRootView: View {
             // While culling, Undo takes back the last decision (and goes back to its photo).
             undo: { if mode == .cull, let cull { cull.undo() } else { library.undo() } },
             redo: { library.redo() },
-            undoName: mode == .cull ? (cull?.canUndo == true ? "Cull Decision" : nil) : library.undoName,
+            undoName: mode == .cull ? (cull?.canUndo == true ? String(localized: "Cull Decision", comment: "An undo step") : nil) : library.undoName,
             redoName: mode == .cull ? nil : library.redoName,
             newAlbum: { kind in
                 newName = ""
@@ -498,58 +498,58 @@ struct MacRootView: View {
     var libraryCommands: [CommandAction] {
         let a = actions
         var out: [CommandAction] = [
-            CommandAction(id: "develop", title: "Develop", aliases: ["edit", "open"], detail: "D"),
-            CommandAction(id: "cull", title: a.cullsSelection ? "Cull Selected Photos" : "Cull Unmarked Photos", aliases: ["cull"], detail: "⇧⌘C"),
-            CommandAction(id: "import", title: "Import Photos…", aliases: ["import", "add photos"], detail: "⇧⌘I"),
-            CommandAction(id: "importDarktable", title: "Import darktable Library…", aliases: ["darktable"]),
-            CommandAction(id: "newAlbum", title: selection.isEmpty ? "New Album…" : "New Album with Selection…", aliases: ["album", "new album"], detail: "⌘N"),
-            CommandAction(id: "newSmart", title: "New Smart Album…", aliases: ["smart album"], detail: "⌥⌘N"),
-            CommandAction(id: "newFolder", title: "New Folder…", aliases: ["folder"], detail: "⇧⌘N"),
-            CommandAction(id: "selectAll", title: "Select All", detail: "⌘A"),
-            CommandAction(id: "syncNow", title: "Sync Now", aliases: ["sync"], detail: "⌥⌘S"),
-            CommandAction(id: "applyMode", title: "Apply Mode…", aliases: ["apply"], detail: "⇧⌘A"),
-            CommandAction(id: "emptyTrash", title: "Empty Trash…"),
+            CommandAction(id: "develop", title: String(localized: "Develop"), aliases: ["edit", "open"], detail: "D"),
+            CommandAction(id: "cull", title: a.cullsSelection ? String(localized: "Cull Selected Photos") : String(localized: "Cull Unmarked Photos"), aliases: ["cull"], detail: "⇧⌘C"),
+            CommandAction(id: "import", title: String(localized: "Import Photos…"), aliases: ["import", "add photos"], detail: "⇧⌘I"),
+            CommandAction(id: "importDarktable", title: String(localized: "Import darktable Library…"), aliases: ["darktable"]),
+            CommandAction(id: "newAlbum", title: selection.isEmpty ? String(localized: "New Album…") : String(localized: "New Album with Selection…"), aliases: ["album", "new album"], detail: "⌘N"),
+            CommandAction(id: "newSmart", title: String(localized: "New Smart Album…"), aliases: ["smart album"], detail: "⌥⌘N"),
+            CommandAction(id: "newFolder", title: String(localized: "New Folder…"), aliases: ["folder"], detail: "⇧⌘N"),
+            CommandAction(id: "selectAll", title: String(localized: "Select All"), detail: "⌘A"),
+            CommandAction(id: "syncNow", title: String(localized: "Sync Now"), aliases: ["sync"], detail: "⌥⌘S"),
+            CommandAction(id: "applyMode", title: String(localized: "Apply Mode…"), aliases: ["apply"], detail: "⇧⌘A"),
+            CommandAction(id: "emptyTrash", title: String(localized: "Empty Trash…")),
         ]
-        if a.saveSearch != nil { out.append(CommandAction(id: "saveSearch", title: "Save Search as Smart Album…")) }
-        if !selection.isEmpty { out.append(CommandAction(id: "selectNone", title: "Select None", detail: "⌥⌘A")) }
-        if a.compare != nil { out.append(CommandAction(id: "compare", title: "Compare Selected Photos", aliases: ["compare"], detail: "⌥⌘C")) }
+        if a.saveSearch != nil { out.append(CommandAction(id: "saveSearch", title: String(localized: "Save Search as Smart Album…"))) }
+        if !selection.isEmpty { out.append(CommandAction(id: "selectNone", title: String(localized: "Select None"), detail: "⌥⌘A")) }
+        if a.compare != nil { out.append(CommandAction(id: "compare", title: String(localized: "Compare Selected Photos"), aliases: ["compare"], detail: "⌥⌘C")) }
         if a.hasSelection {
             out += [
-                CommandAction(id: "export", title: "Export Selected…", aliases: ["export"], detail: "⇧⌘E"),
-                CommandAction(id: "addToAlbum", title: "Add to Album…", detail: "⇧⌘B"),
-                CommandAction(id: "keywords", title: "Keywords…", aliases: ["tag"], detail: "⇧⌘K"),
-                CommandAction(id: "stack", title: "Stack", detail: "⌘G"),
-                CommandAction(id: "trash", title: "Move to Trash", aliases: ["delete"], detail: "⌘⌫"),
-                CommandAction(id: "reject", title: "Reject", detail: "X"),
-                CommandAction(id: "unreject", title: "Un-reject", aliases: ["unreject"], detail: "U"),
-                CommandAction(id: "sidecars", title: "Write darktable Sidecars", aliases: ["xmp", "sidecar"]),
+                CommandAction(id: "export", title: String(localized: "Export Selected…"), aliases: ["export"], detail: "⇧⌘E"),
+                CommandAction(id: "addToAlbum", title: String(localized: "Add to Album…"), detail: "⇧⌘B"),
+                CommandAction(id: "keywords", title: String(localized: "Keywords…"), aliases: ["tag"], detail: "⇧⌘K"),
+                CommandAction(id: "stack", title: String(localized: "Stack"), detail: "⌘G"),
+                CommandAction(id: "trash", title: String(localized: "Move to Trash"), aliases: ["delete"], detail: "⌘⌫"),
+                CommandAction(id: "reject", title: String(localized: "Reject"), detail: "X"),
+                CommandAction(id: "unreject", title: String(localized: "Un-reject"), aliases: ["unreject"], detail: "U"),
+                CommandAction(id: "sidecars", title: String(localized: "Write darktable Sidecars"), aliases: ["xmp", "sidecar"]),
             ]
             for n in 0...5 {
-                out.append(CommandAction(id: "rate.\(n)", title: n == 0 ? "No Stars" : "Rate \(n) Star\(n == 1 ? "" : "s")",
+                out.append(CommandAction(id: "rate.\(n)", title: n == 0 ? String(localized: "No Stars") : String(localized: "Rate \(n) Stars"),
                                          aliases: ["\(n) stars", "rate \(n)"], detail: "\(n)"))
             }
             for l in 0..<5 {
-                out.append(CommandAction(id: "label.\(l)", title: "Label \(library.labelTitle(l))", aliases: [library.labelTitle(l).lowercased()],
+                out.append(CommandAction(id: "label.\(l)", title: String(localized: "Label \(library.labelTitle(l))"), aliases: [library.labelTitle(l).lowercased()],
                                          detail: "\(l + 6)"))
             }
             for album in library.albums where album.kind == .album {
-                out.append(CommandAction(id: "addTo.\(album.id)", title: "Add to “\(library.albumPath(album.id))”", aliases: ["add to " + album.name.lowercased()]))
+                out.append(CommandAction(id: "addTo.\(album.id)", title: String(localized: "Add to “\(library.albumPath(album.id))”"), aliases: ["add to " + album.name.lowercased()]))
             }
-            if a.info != nil { out.append(CommandAction(id: "info", title: "Info…", detail: "⌘I")) }
-            if a.unstack != nil { out.append(CommandAction(id: "unstack", title: "Unstack", detail: "⇧⌘G")) }
-            if a.copyEdit != nil { out.append(CommandAction(id: "copyEdit", title: "Copy Edit", aliases: ["copy"], detail: "⌘C")) }
-            if a.pasteEdit != nil { out.append(CommandAction(id: "pasteEdit", title: "Paste Edit", aliases: ["paste"], detail: "⌘V")) }
+            if a.info != nil { out.append(CommandAction(id: "info", title: String(localized: "Info…"), detail: "⌘I")) }
+            if a.unstack != nil { out.append(CommandAction(id: "unstack", title: String(localized: "Unstack"), detail: "⇧⌘G")) }
+            if a.copyEdit != nil { out.append(CommandAction(id: "copyEdit", title: String(localized: "Copy Edit"), aliases: ["copy"], detail: "⌘C")) }
+            if a.pasteEdit != nil { out.append(CommandAction(id: "pasteEdit", title: String(localized: "Paste Edit"), aliases: ["paste"], detail: "⌘V")) }
         }
         // Places: every sidebar item, by name.
         for (i, p) in palettePlaces.enumerated() {
             let kind: String = switch p {
-            case .shoot: "Shoot"
-            case .album(let id): library.album(id)?.kind == .smart ? "Smart album" : library.album(id)?.kind == .folder ? "Folder" : "Album"
-            case .keyword: "Keyword"
-            case .label: "Colour label"
-            default: "View"
+            case .shoot: String(localized: "Shoot")
+            case .album(let id): library.album(id)?.kind == .smart ? String(localized: "Smart album") : library.album(id)?.kind == .folder ? String(localized: "Folder") : String(localized: "Album")
+            case .keyword: String(localized: "Keyword")
+            case .label: String(localized: "Color label")
+            default: String(localized: "View")
             }
-            out.append(CommandAction(id: "go.\(i)", title: "Go to \(p.title(library))", aliases: [p.title(library)], detail: kind))
+            out.append(CommandAction(id: "go.\(i)", title: String(localized: "Go to \(p.title(library))"), aliases: [p.title(library)], detail: kind))
         }
         return out
     }
@@ -661,17 +661,21 @@ struct MacRootView: View {
 
     func exportSelected() {
         let ids = targets
-        guard !ids.isEmpty, let folder = MacPanels.chooseFolder(prompt: "Export Here") else { return }
+        guard !ids.isEmpty, let folder = MacPanels.chooseFolder(prompt: String(localized: "Export Here")) else { return }
         Task {
             exporting = (0, ids.count)
             var written = 0, queued = 0, missing = 0
             defer {
                 exporting = nil
                 var parts: [String] = []
-                if written > 0 { parts.append("Exported \(library.plural(written, "photo")) to \(folder.lastPathComponent)") }
-                if queued > 0 { parts.append("\(library.plural(queued, "photo")) will export on the device with the original") }
-                if missing > 0 { parts.append("\(library.plural(missing, "original")) couldn't be found") }
-                if !parts.isEmpty { library.toast = Toast(message: parts.joined(separator: "; "), undoable: false) }
+                // Parts of one sentence, joined with semicolons.
+                if written > 0 { parts.append(String(localized: "Exported \(written) photos to \(folder.lastPathComponent)", comment: "Part of an export summary")) }
+                if queued > 0 { parts.append(String(localized: "\(queued) photos will export on the device with the original", comment: "Part of an export summary")) }
+                if missing > 0 { parts.append(String(localized: "\(missing) originals couldn't be found", comment: "Part of an export summary")) }
+                if !parts.isEmpty {
+                    let message = parts.joined(separator: String(localized: "; ", comment: "Between the parts of an import summary"))
+                    library.toast = Toast(message: .verbatim(message), undoable: false)
+                }
             }
             for (i, id) in ids.enumerated() {
                 exporting = (i, ids.count)
@@ -693,7 +697,7 @@ struct MacRootView: View {
                     }
                     written += 1
                 } catch {
-                    library.lastError = "Couldn't export \(photo.info.filename): \(error.localizedDescription)"
+                    library.lastError = String(localized: "Couldn't export \(photo.info.filename): \(error.localizedDescription)")
                 }
             }
         }
@@ -719,11 +723,11 @@ struct MacPhotoMenu: View {
             Divider()
             Menu("Rating") {
                 ForEach(0...5, id: \.self) { s in
-                    Button(s == 0 ? "No stars" : String(repeating: "★", count: s)) { library.setRating(s, for: ids) }
+                    Button(s == 0 ? String(localized: "No Stars") : String(repeating: "★", count: s)) { library.setRating(s, for: ids) }
                 }
             }
             Button(photo.rejected ? "Un-reject" : "Reject") { library.setRejected(!photo.rejected, for: ids) }
-            Menu("Colour Label") {
+            Menu("Color Label") {
                 ForEach(0..<5, id: \.self) { l in
                     Button { library.toggleColorLabel(l, for: ids) } label: { Label { Text(library.labelTitle(l)) } icon: { Thumbnail.labelSwatch(l) } }
                 }

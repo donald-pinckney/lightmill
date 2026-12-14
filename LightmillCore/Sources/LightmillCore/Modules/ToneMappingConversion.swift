@@ -28,7 +28,7 @@ public enum ToneMappingConversion {
     public static func sigmoid(fromAgX item: HistoryItem) -> Result {
         var module = SigmoidModule.smooth
         guard item.operation == "agx", item.moduleVersion == 7, item.params.count >= 144 else {
-            return Result(module: module, detail: "AgX (version \(item.moduleVersion)) shown with Lightmill's default tone mapping")
+            return Result(module: module, detail: localized("AgX (version \(item.moduleVersion)) shown with Lightmill's default tone mapping"))
         }
         func f(_ i: Int) -> Float {
             Float(bitPattern: UInt32(littleEndian: item.params.subdata(in: 4 * i..<4 * i + 4).withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }))
@@ -40,17 +40,19 @@ public enum ToneMappingConversion {
         // Settings the measurements were made at (darktable's defaults); others aren't
         // carried over, and neither are values outside the measured range.
         let measuredAt: [(Int, Float, String)] = [
-            (0, 0, "lift"), (1, 1, "slope"), (2, 1, "brightness"), (3, 1, "saturation"),
-            (5, -10, "black relative exposure"), (6, 6.5, "white relative exposure"), (7, 0.1, "dynamic range scaling"),
-            (8, 0.606, "pivot"), (9, 0.18, "pivot target"), (11, 0, "toe start"), (12, 0, "shoulder start"),
-            (15, 2.2, "curve gamma"), (17, 0, "target black"), (18, 1, "target white"),
+            (0, 0, localized("lift")), (1, 1, localized("slope")), (2, 1, localized("brightness")), (3, 1, localized("saturation")),
+            (5, -10, localized("black relative exposure")), (6, 6.5, localized("white relative exposure")),
+            (7, 0.1, localized("dynamic range scaling")), (8, 0.606, localized("pivot")), (9, 0.18, localized("pivot target")),
+            (11, 0, localized("toe start")), (12, 0, localized("shoulder start")), (15, 2.2, localized("curve gamma")),
+            (17, 0, localized("target black")), (18, 1, localized("target white")),
         ]
         var differing = measuredAt.filter { abs(f($0.0) - $0.1) > 0.005 }.map(\.2)
-        if !(contrastAxis.first!...contrastAxis.last!).contains(contrast) { differing.append("contrast beyond \(contrastAxis.first!)–\(contrastAxis.last!)") }
-        if !(toeAxis.first!...toeAxis.last!).contains(toe) { differing.append("toe power beyond \(toeAxis.first!)–\(toeAxis.last!)") }
-        if !(shoulderAxis.first!...shoulderAxis.last!).contains(shoulder) { differing.append("shoulder power beyond \(shoulderAxis.first!)–\(shoulderAxis.last!)") }
-        var detail = String(format: "AgX converted to Tone Mapping (sigmoid contrast %.2f, skew %+.2f)", module.contrast, module.skew)
-        if !differing.isEmpty { detail += "; AgX's " + differing.joined(separator: ", ") + " not carried over" }
+        if !(contrastAxis.first!...contrastAxis.last!).contains(contrast) { differing.append(localized("contrast beyond \(contrastAxis.first!)–\(contrastAxis.last!)")) }
+        if !(toeAxis.first!...toeAxis.last!).contains(toe) { differing.append(localized("toe power beyond \(toeAxis.first!)–\(toeAxis.last!)")) }
+        if !(shoulderAxis.first!...shoulderAxis.last!).contains(shoulder) { differing.append(localized("shoulder power beyond \(shoulderAxis.first!)–\(shoulderAxis.last!)")) }
+        let (contrastText, skewText) = (String(format: "%.2f", module.contrast), String(format: "%+.2f", module.skew))
+        var detail = localized("AgX converted to Tone Mapping (sigmoid contrast \(contrastText), skew \(skewText))")
+        if !differing.isEmpty { detail += localized("; AgX's \(differing.joined(separator: ", ")) not carried over") }
         return Result(module: module, detail: detail)
     }
 

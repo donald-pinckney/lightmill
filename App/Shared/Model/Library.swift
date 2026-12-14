@@ -149,8 +149,8 @@ final class Library {
     }
 
     /// Runs a change to the store, reports failures, refreshes the views and schedules a sync.
-    func attempt(_ what: String, _ body: () throws -> Void) {
-        do { try body() } catch { lastError = "\(what): \(error)" }
+    func attempt(_ what: LocalizedStringResource, _ body: () throws -> Void) {
+        do { try body() } catch { lastError = String(localized: "\(String(localized: what)): \(String(describing: error))", comment: "What failed, and the error") }
         refresh()
         cloud.scheduleSoon()
     }
@@ -219,17 +219,19 @@ final class Library {
         let s = importSummary
         importSummary = ImportSummary()
         var parts: [String] = []
-        if s.added > 0 { parts.append("Added \(plural(s.added, "photo"))") }
+        // Fragments of one sentence, joined with semicolons.
+        if s.added > 0 { parts.append(String(localized: "added \(s.added) photos", comment: "Part of an import summary")) }
         if s.knownProblems > 0 {
-            parts.append(s.knownProblems == 1 ? "1 has a known problem, noted in Develop" : "\(s.knownProblems) have a known problem, noted in Develop")
+            parts.append(String(localized: "\(s.knownProblems) have a known problem, noted in Develop",
+                                comment: "Part of an import summary: photos whose camera has a known problem in this version"))
         }
-        if s.putBack > 0 { parts.append("put back \(plural(s.putBack, "photo")) from the Trash") }
-        if s.already > 0 { parts.append(s.already == 1 ? "1 was already in your library" : "\(s.already) were already in your library") }
+        if s.putBack > 0 { parts.append(String(localized: "put back \(s.putBack) photos from the Trash", comment: "Part of an import summary")) }
+        if s.already > 0 { parts.append(String(localized: "\(s.already) were already in your library", comment: "Part of an import summary")) }
         if let refused = CameraSupport.notImported(s.refused) { parts.append(refused) }
-        if s.failed > 0 { parts.append(s.failed == 1 ? "1 file wasn't a photo Lightmill can add" : "\(s.failed) files weren't photos Lightmill can add") }
+        if s.failed > 0 { parts.append(String(localized: "\(s.failed) files weren't photos Lightmill can add", comment: "Part of an import summary")) }
         guard !parts.isEmpty else { return }
-        let message = parts.joined(separator: "; ")
-        toast = Toast(message: message.prefix(1).uppercased() + message.dropFirst(), undoable: s.putBack > 0 && s.added == 0)
+        let message = parts.joined(separator: String(localized: "; ", comment: "Between the parts of an import summary"))
+        toast = Toast(message: .verbatim(message.prefix(1).localizedUppercase + message.dropFirst()), undoable: s.putBack > 0 && s.added == 0)
     }
 
     /// Adds files picked by the user (Files, Finder, drag and drop). The new photos become
@@ -557,19 +559,20 @@ final class Library {
 
     /// Where the original is, for display ("On Studio Mac", "In Dropbox").
     func originalDescription(for id: String) -> String {
-        guard let originals = try? store.originals(for: id), !originals.isEmpty else { return "Original not available" }
+        guard let originals = try? store.originals(for: id), !originals.isEmpty else { return String(localized: "Original not available") }
         for o in originals {
             switch o {
-            case .device(let device, _) where device == deviceID: return "On this device"
-            case .cloud: return "In Lightmill Cloud"
-            case .provider(let name, _): return "In \(name.capitalized)"
+            case .device(let device, _) where device == deviceID: return String(localized: "On this device")
+            case .cloud: return String(localized: "In Lightmill Cloud")
+            case .provider(let name, _): return String(localized: "In \(name.capitalized)", comment: "Where an original is: a storage provider, like Dropbox")
             default: continue
             }
         }
         if case .device(let device, _) = originals[0] {
-            return "On \((try? store.deviceName(device)) ?? "another device")"
+            let name = (try? store.deviceName(device)) ?? String(localized: "another device")
+            return String(localized: "On \(name)", comment: "Where an original is: a device")
         }
-        return "Elsewhere"
+        return String(localized: "Elsewhere", comment: "Where an original is")
     }
 
     // MARK: Ratings and labels
@@ -577,7 +580,7 @@ final class Library {
     /// Rates photos, un-rejecting them (rating a photo means keeping it). One undo step.
     func setRating(_ stars: Int, for ids: [String]) {
         attempt("Couldn't rate") {
-            try store.undoable(stars == 0 ? "Clear Rating" : "Rate") {
+            try store.undoable(stars == 0 ? String(localized: "Clear Rating", comment: "An undo step") : String(localized: "Rate", comment: "An undo step")) {
                 try store.setRating(stars, for: ids)
                 try store.setRejected(false, for: ids)
             }
@@ -618,7 +621,7 @@ final class Library {
     /// Copy Edit: a photo's edit, to paste onto others (`EditHistory.pasting`).
     func copyEdit(from id: String) {
         copiedEdit = (edit(for: id), id)
-        let name = photo(id)?.info.filename ?? "this photo"
+        let name = photo(id)?.info.filename ?? String(localized: "this photo")
         toast = Toast(message: "Copied the edit of \(name)", undoable: false)
     }
 
@@ -633,7 +636,7 @@ final class Library {
             if after != before { save(after, for: id); changed += 1 }
         }
         cloud.scheduleSoon()
-        toast = Toast(message: changed == 0 ? "Those photos already have that edit" : "Pasted the edit onto \(plural(changed, "photo"))",
+        toast = Toast(message: changed == 0 ? "Those photos already have that edit" : "Pasted the edit onto \(changed) photos",
                       undoable: false)
     }
 }
@@ -642,7 +645,7 @@ final class Library {
 enum PhotoMetadata {
     struct NotAPhoto: LocalizedError {
         let filename: String
-        var errorDescription: String? { "\(filename) isn't a photo." }
+        var errorDescription: String? { String(localized: "\(filename) isn't a photo.") }
     }
 
     /// The photo's identity and metadata. Throws for a file that isn't a photo (a sidecar,

@@ -63,7 +63,7 @@ struct EditorFilmstrip: View {
         }
     }
 
-    func flag(symbol: String, on: Bool, tint: Color, label: String, stars: Int? = nil,
+    func flag(symbol: String, on: Bool, tint: Color, label: LocalizedStringResource, stars: Int? = nil,
               action: @escaping () -> Void) -> some View {
         Button {
             action()
@@ -131,7 +131,7 @@ private struct StripCell: View {
             .frame(height: EditorFilmstrip.height)
             .animation(.snappy(duration: 0.2), value: current)
             .accessibilityElement()
-            .accessibilityLabel(photo?.info.filename ?? "Photo")
+            .accessibilityLabel(photo?.info.filename ?? String(localized: "Photo"))
             .accessibilityAddTraits(current ? .isSelected : .isButton)
             .task(id: ThumbnailKey(edit: library.edit(for: id), revision: library.editsRevision)) {
                 image = await library.thumbnail(for: id)

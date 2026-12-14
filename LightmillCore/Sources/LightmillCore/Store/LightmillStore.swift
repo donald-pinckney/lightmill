@@ -752,9 +752,9 @@ public enum StoreError: Error, Equatable, CustomStringConvertible {
         case .unknownTable(let t): return "unknown table \(t)"
         case .badKey(let t): return "wrong key columns for \(t)"
         case let .unknownColumns(t, cols): return "unknown columns for \(t): \(cols.joined(separator: ", "))"
-        case .notFound(let what): return "\(what) not found"
-        case .duplicateName(let name): return "there's already one called \(name) there"
-        case .wouldCreateCycle: return "can't move something inside itself"
+        case .notFound(let what): return localized("\(what) not found")
+        case .duplicateName(let name): return localized("there's already one called \(name) there")
+        case .wouldCreateCycle: return localized("can't move something inside itself")
         case .wrongKind(let what): return what
         }
     }
