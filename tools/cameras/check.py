@@ -152,7 +152,7 @@ def write_doc(cameras, version):
         if c["status"] == "works":
             lines.append(f"| {c['camera']} | Yes | |")
         else:
-            issue = f"[#{c['issue']}](https://github.com/donald-pinckney/scenic/issues/{c['issue']})"
+            issue = f"[#{c['issue']}](https://github.com/donald-pinckney/lightmill/issues/{c['issue']})"
             lines.append(f"| {c['camera']} | No | {c['note']} ({issue}) |")
     open(os.path.join(ROOT, "docs", "cameras.md"), "w").write("\n".join(lines) + "\n")
 
