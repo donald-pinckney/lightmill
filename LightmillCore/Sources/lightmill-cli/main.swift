@@ -311,9 +311,13 @@ case "develop":
     let (source, context) = (decoded.image, decoded.context)
     let decoder = decoded.decoder?.rawValue ?? "unknown"
     #else
-    let raw = try LibRawDecoder.decode(file: url, halfSize: false, reconstructHighlights: !args.contains("--clip-highlights"))
+    // A preview decodes at half size, as the apps' proxies do (a 100 MP raw at full size is
+    // gigabytes).
+    let preview = option("--preview").flatMap(Int.init)
+    let raw = try LibRawDecoder.decode(file: url, halfSize: preview != nil,
+                                       reconstructHighlights: !args.contains("--clip-highlights"))
     var (source, context) = (raw.image, raw.context)
-    if let preview = option("--preview").flatMap(Int.init), preview < max(source.width, source.height) {
+    if let preview, preview < max(source.width, source.height) {
         source = source.resampled(maxEdge: preview)
         context.scale *= Float(source.width) / Float(raw.image.width)
     }
