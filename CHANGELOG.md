@@ -8,6 +8,7 @@ and the GitHub release notes are made from this file (`tools/changelog.py`).
 
 ## Unreleased
 
+- Raws Lightmill can't develop yet aren't imported, and the import says which camera they're from. Photos from cameras with a known problem say so in Develop.
 - The Mac app tells you when a newer version is out, with a link to download it. It can be turned off in Settings.
 - Renamed to Lightmill.
 - New app icon.

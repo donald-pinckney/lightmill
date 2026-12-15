@@ -94,6 +94,15 @@ final class EditSession {
     private var full: (image: CompactImage, context: RenderContext)?
     private var fullTask: Task<Void, Never>?
     private var originalURL: URL?
+    /// A problem this camera's raws (or this mode of them) are known to have in this
+    /// version (`CameraSupport`), for a quiet line under the photo.
+    private(set) var knownProblem: KnownProblem?
+
+    struct KnownProblem: Equatable {
+        var note: String
+        var issue: Int?
+        var issueURL: URL? { issue.flatMap { URL(string: "https://github.com/donald-pinckney/lightmill/issues/\($0)") } }
+    }
 
     init(photo: PhotoSummary, library: Library) {
         photoID = photo.id
@@ -184,6 +193,11 @@ final class EditSession {
             let decoded: DecodedPhoto
             if let url = library.originalURL(for: photoID) {
                 originalURL = url
+                if PhotoInfo.isRaw(filename: filename) {
+                    knownProblem = await Task.detached {
+                        (try? Platform.withAccess(to: url) { RawSupport.knownProblem($0) }).map { KnownProblem(note: $0.note, issue: $0.issue) }
+                    }.value
+                }
                 // Show the proxy at once while the original decodes (a raw takes a
                 // second or two); editing works on it in the meantime.
                 let proxies = library.proxies, id = photoID

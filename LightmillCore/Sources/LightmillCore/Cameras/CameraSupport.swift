@@ -23,7 +23,7 @@ public struct RawIdentity: Equatable, Hashable, Sendable {
     public var layout: String { filters != 0 ? "mosaic" : colors == 1 ? "mono" : "full-color" }
 
     /// The camera's name to show ("Sony ILCE-7M4").
-    public var camera: String { PhotoInfo.camera(maker: make, model: model) ?? "an unknown camera" }
+    public var camera: String? { PhotoInfo.camera(maker: make, model: model) }
 }
 
 /// Which raws Lightmill can develop, from the camera survey (`tools/cameras/survey.py`,
@@ -62,6 +62,23 @@ public enum CameraSupport {
     /// Whether a raw LibRaw identified can be developed.
     public static func verdict(for id: RawIdentity, in table: [Entry] = table) -> Verdict {
         table.first { $0.matches(id) }?.verdict ?? .works
+    }
+
+    /// What the import toast says of the raws left out, by camera ("" when the camera isn't
+    /// known): "3 raws from the GoPro HERO7 Black weren't added: Lightmill can't develop them yet".
+    public static func notImported(_ refused: [String: Int]) -> String? {
+        let total = refused.values.reduce(0, +)
+        guard total > 0 else { return nil }
+        let raws = total == 1 ? "1 raw" : "\(total) raws"
+        let verb = total == 1 ? "wasn't" : "weren't"
+        let them = total == 1 ? "it" : "them"
+        let cameras = refused.keys.sorted()
+        switch cameras.count {
+        case 1 where cameras[0].isEmpty: return "\(raws) \(verb) added: Lightmill can't develop \(them) yet"
+        case 1: return "\(raws) from the \(cameras[0]) \(verb) added: Lightmill can't develop \(them) yet"
+        case 2 where !cameras.contains(""): return "\(raws) from the \(cameras[0]) and \(cameras[1]) \(verb) added: Lightmill can't develop \(them) yet"
+        default: return "\(raws) from \(cameras.count) cameras \(verb) added: Lightmill can't develop \(them) yet"
+        }
     }
 
     /// Names compared without case, spaces or punctuation (but "+", so the P25+ isn't the P25).
