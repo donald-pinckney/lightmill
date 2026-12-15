@@ -29,6 +29,21 @@ if [ $dry = 0 ]; then
   }
 fi
 
+# Everything verified first: the checks, the engine's tests and both app builds on this Mac,
+# then (for a real release) the engine's tests on Linux and macOS in GitHub's Full tests
+# workflow, for the commit being released. Pull requests get only the quick checks.
+tools/check.sh
+if [ $dry = 0 ]; then
+  sha="$(git rev-parse HEAD)"
+  ${GH:-gh} workflow run tests.yml --ref main
+  sleep 10
+  run="$(${GH:-gh} run list --workflow tests.yml --branch main --event workflow_dispatch --limit 5 \
+         --json databaseId,headSha -q "[.[] | select(.headSha == \"$sha\")][0].databaseId")"
+  [ -n "$run" ] || { echo "Couldn't find the Full tests run for $sha." >&2; exit 1; }
+  echo "Full tests: run $run"
+  ${GH:-gh} run watch "$run" --exit-status --interval 20 >/dev/null || { echo "Full tests failed: run $run." >&2; exit 1; }
+fi
+
 out="$(mktemp -d)"
 build="$out/build"
 xcodegen generate >/dev/null

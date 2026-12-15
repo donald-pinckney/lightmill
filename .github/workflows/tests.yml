@@ -1,27 +1,13 @@
-name: Tests
+name: Full tests
 
+# The engine's tests on Linux and macOS: on demand (Actions → Full tests → Run workflow, or
+# gh workflow run tests.yml --ref <branch>), and by tools/release-alpha.sh before a release.
+# Not on every pull request (the maintainer, 2026-12-15): those get the quick Checks, and
+# tools/check.sh runs everything on a Mac.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 jobs:
-  local-only:
-    name: Local-only check
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - run: tools/check-local-only.sh
-
-  strings:
-    name: String catalogs
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      # American English, plural forms, nothing stale. (Syncing them with the code needs
-      # Xcode: tools/i18n/sync.py on a Mac.)
-      - run: python3 tools/i18n/sync.py --check
-
   linux:
     name: Engine on Linux
     runs-on: ubuntu-latest
