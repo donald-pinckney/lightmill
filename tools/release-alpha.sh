@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Builds the Mac app and publishes it as a GitHub pre-release.
+# Builds the Mac app and publishes it as a GitHub release, marked latest. Not as a
+# prerelease: GitHub leaves prereleases out of the repo page's Releases box and its
+# releases/latest link. The version ("0.1.0-alpha.2") and title say it's an alpha, and the
+# app's update check goes by the version, so people on full releases aren't offered alphas.
 #
 #   tools/release-alpha.sh 0.1.0-alpha.1 [--dry-run]
 #
@@ -50,7 +53,7 @@ echo "Built $zip ($(du -h "$zip" | cut -f1))"
 if [ $dry = 1 ]; then exit 0; fi
 git tag "v$version"
 git push origin "v$version"
-${GH:-gh} release create "v$version" "$zip" --prerelease --title "Lightmill $version" --notes "$(cat <<EOF
+${GH:-gh} release create "v$version" "$zip" --latest --title "Lightmill $version" --notes "$(cat <<EOF
 $notes
 
 **Install.** For macOS 14 or later, Apple silicon and Intel. This build isn't notarized:
