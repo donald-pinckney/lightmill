@@ -35,6 +35,9 @@ enum Theme {
 
     static let keep = Color(hex: 0x7DC383)
     static let reject = Color(hex: 0xE7675D)
+    /// Something needs a look (an import that left raws out): a yellow, apart from the ember
+    /// accent, so a warning doesn't read as the primary action.
+    static let warning = Color(hex: 0xE9C445)
 
     // MARK: Shape
 
