@@ -6,9 +6,7 @@
   },
   "permissions": {
     "deny": [
-      "Bash(gh *)",
-      "Bash(*gh-bot pr merge*)",
-      "Bash(*gh-bot api*merge*)"
+      "Bash(gh *)"
     ]
   },
   "hooks": {
