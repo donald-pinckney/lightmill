@@ -91,6 +91,16 @@ extension LightmillStore {
         }
     }
 
+    /// The photos of a shoot that aren't in the Trash, for moving a whole shoot there.
+    public func shootPhotos(_ id: String) throws -> [String] {
+        try db.query("""
+            SELECT p.id AS id FROM photo_fields f JOIN photos p ON p.id = f.photo_id AND p.deleted = 0
+            WHERE f.field = 'shoot' AND f.deleted = 0 AND f.value = ? AND NOT EXISTS (SELECT 1 FROM photo_fields t
+                WHERE t.photo_id = p.id AND t.field = 'removed_time' AND t.deleted = 0 AND t.value IS NOT NULL)
+            ORDER BY p.id
+            """, [.text(id)]).compactMap { $0["id"]?.string }
+    }
+
     /// Shoots with their photo counts and capture range (photos in the trash don't count),
     /// newest first.
     public func shoots() throws -> [Shoot] {

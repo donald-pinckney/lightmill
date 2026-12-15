@@ -49,7 +49,10 @@ struct LightmillActions {
     var info: (() -> Void)?
     var stack: () -> Void
     var unstack: (() -> Void)?
+    /// Move to Trash, or in the Trash, Delete Now (after asking).
     var trash: () -> Void
+    /// The Trash is showing: ⌘⌫ deletes for good there (#32).
+    var inTrash: Bool
     var emptyTrash: () -> Void
     var cull: () -> Void
     /// "Cull Selected Photos" with two or more selected, else "Cull Unmarked Photos".
@@ -96,6 +99,8 @@ struct MacRootView: View {
     @State private var creating: Album.Kind?
     @State private var newName = ""
     @State private var confirmEmptyTrash = false
+    /// Photos in the Trash to delete now, waiting for the person to confirm.
+    @State private var confirmDelete: [String]?
     @State private var importing = false
     @State private var runner: ExportJobRunner?
     /// Develop's inspector, kept across photos: the page, the active control, the last command.
@@ -147,7 +152,7 @@ struct MacRootView: View {
         .task(id: Reload(revision: library.revision, scope: current, search: search, tool: applyTool)) { reload() }
         .toolbar { toolbar }
         .focusedSceneValue(\.lightmillActions, actions)
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.rawImage, .image, .folder], allowsMultipleSelection: true) {
+        .fileImporter(isPresented: $importing, allowedContentTypes: Platform.importTypes + [.folder], allowsMultipleSelection: true) {
             if case .success(let urls) = $0 { library.importFolders(urls) }
         }
         .sheet(item: $sheet) { s in
@@ -170,6 +175,12 @@ struct MacRootView: View {
                 }
                 newName = ""
             }
+        }
+        .confirmationDialog("Delete these photos now?", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }),
+                            titleVisibility: .visible) {
+            Button("Delete Now", role: .destructive) { if let ids = confirmDelete { library.deleteNow(ids) }; confirmDelete = nil }
+        } message: {
+            Text("\(confirmDelete?.count ?? 0) photos will be removed from Lightmill on all your devices. The original files aren't touched.")
         }
         .confirmationDialog("Empty the Trash?", isPresented: $confirmEmptyTrash, titleVisibility: .visible) {
             Button("Empty Trash", role: .destructive) { library.emptyTrash() }
@@ -476,7 +487,8 @@ struct MacRootView: View {
             info: ids.count == 1 ? { sheet = .info(ids[0]) } : nil,
             stack: { library.stack(ids) },
             unstack: stackID.map { s in { library.unstack(s) } },
-            trash: { library.trash(ids) },
+            trash: { if current == .trash { confirmDelete = ids } else { library.trash(ids) } },
+            inTrash: current == .trash,
             emptyTrash: { confirmEmptyTrash = true },
             cull: { startCull() },
             cullsSelection: selection.count >= 2,
@@ -519,7 +531,9 @@ struct MacRootView: View {
                 CommandAction(id: "addToAlbum", title: String(localized: "Add to Album…"), detail: "⇧⌘B"),
                 CommandAction(id: "keywords", title: String(localized: "Keywords…"), aliases: ["tag"], detail: "⇧⌘K"),
                 CommandAction(id: "stack", title: String(localized: "Stack"), detail: "⌘G"),
-                CommandAction(id: "trash", title: String(localized: "Move to Trash"), aliases: ["delete"], detail: "⌘⌫"),
+                current == .trash
+                    ? CommandAction(id: "trash", title: String(localized: "Delete Now…"), aliases: ["delete"], detail: "⌘⌫")
+                    : CommandAction(id: "trash", title: String(localized: "Move to Trash"), aliases: ["delete"], detail: "⌘⌫"),
                 CommandAction(id: "reject", title: String(localized: "Reject"), detail: "X"),
                 CommandAction(id: "unreject", title: String(localized: "Un-reject"), aliases: ["unreject"], detail: "U"),
                 CommandAction(id: "sidecars", title: String(localized: "Write darktable Sidecars"), aliases: ["xmp", "sidecar"]),
@@ -783,7 +797,9 @@ extension Library {
             guard (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { return [url] }
             let e = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.contentTypeKey],
                                                    options: [.skipsHiddenFiles, .skipsPackageDescendants])
+            // By type, or for raws macOS has no type for (GoPro's .GPR), by extension (#34).
             return (e?.allObjects as? [URL] ?? []).filter { f in
+                if PhotoInfo.isRaw(filename: f.lastPathComponent) { return true }
                 guard let type = try? f.resourceValues(forKeys: [.contentTypeKey]).contentType else { return false }
                 return type.conforms(to: .rawImage) || type.conforms(to: .image)
             }.sorted { $0.path < $1.path }

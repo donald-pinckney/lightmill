@@ -1,5 +1,8 @@
 import LightmillCore
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 /// Pinch to zoom, drag to pan, double-tap to toggle fit / 100 %.
 struct ZoomableImage: View {
@@ -124,16 +127,25 @@ struct PhotoCanvas: View {
                         .help("Edits made here apply to the original. Export runs on a device that has it.")
                 }
                 if let problem = session.knownProblem, !session.cropEditing {
-                    HStack(spacing: 8) {
+                    // The whole line opens the issue that tracks the problem.
+                    let line = HStack(spacing: 6) {
                         Label(problem.note, systemImage: "exclamationmark.circle")
-                        if let url = problem.issueURL, let issue = problem.issue {
-                            Link("Issue #\(issue)", destination: url)
-                        }
+                        if problem.issueURL != nil { Image(systemName: "arrow.up.right").imageScale(.small) }
                     }
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 10).padding(.vertical, 6)
                     .background(.ultraThinMaterial, in: Capsule())
+                    if let url = problem.issueURL, let issue = problem.issue {
+                        Link(destination: url) { line }
+                            .buttonStyle(.plain)
+                            .help("Issue #\(issue) on GitHub")
+                            #if os(macOS)
+                            .onHover { inside in if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() } }
+                            #endif
+                    } else {
+                        line
+                    }
                 }
                 if session.cropEditing {
                     EmptyView()

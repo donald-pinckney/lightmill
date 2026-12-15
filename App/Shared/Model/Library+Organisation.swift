@@ -272,6 +272,13 @@ extension Library {
         photos(matching: PhotoQuery(all: [.stack(stackID)]))
     }
 
+    /// Deletes a shoot: its photos move to the Trash (undoable), and the shoot is no longer
+    /// listed until one is put back.
+    func trashShoot(_ id: String) {
+        guard let ids = try? store.shootPhotos(id), !ids.isEmpty else { return }
+        trash(ids)
+    }
+
     func renameShoot(_ id: String, to name: String) {
         organise("Couldn't rename the shoot", nil) { try store.renameShoot(id, to: name) }
     }

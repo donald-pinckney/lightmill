@@ -8,6 +8,10 @@ and the GitHub release notes are made from this file (`tools/changelog.py`).
 
 ## Unreleased
 
+- Shoots can be deleted: their photos move to the Trash. A shoot whose photos are all in the Trash is no longer listed.
+- In the Mac app's Trash, ⌘⌫ deletes the selected photos for good, after asking, instead of saying it moved them to the Trash.
+- Importing a folder includes raws the system has no file type for, such as GoPro's .GPR.
+- The Mac Settings' Credits tab no longer adds a stray "Done" tab.
 - Raws Lightmill can't develop yet aren't imported, and the import says which camera they're from. Photos from cameras with a known problem say so in Develop.
 - The Mac app tells you when a newer version is out, with a link to download it. It can be turned off in Settings.
 - Renamed to Lightmill.

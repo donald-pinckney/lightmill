@@ -416,6 +416,15 @@ final class OrganisationTests: XCTestCase {
         try s.setShoot(other, for: [lone.id])
         try s.mergeShoot(other, into: shoot)
         XCTAssertEqual(try s.shoots().map(\.photoCount), [4])
+
+        // Deleting a shoot moves its photos to the Trash; it then has none to show, and
+        // they come back with Put Back (#33).
+        XCTAssertEqual(try s.shootPhotos(shoot), [raw, jpg, lone, late].map(\.id).sorted())
+        try s.trash(try s.shootPhotos(shoot))
+        XCTAssertEqual(try s.shootPhotos(shoot), [])
+        XCTAssertEqual(try s.shoots().first { $0.id == shoot }?.photoCount, 0)
+        try s.restore([raw.id])
+        XCTAssertEqual(try s.shootPhotos(shoot), [raw.id])
     }
 
     func testStacks() throws {
