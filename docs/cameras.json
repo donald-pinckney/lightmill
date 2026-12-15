@@ -7714,7 +7714,7 @@
    "model": "D4S",
    "names": [],
    "status": "partly",
-   "why": "Its 12-bit compressed raws come out pink.",
+   "why": "Its small raws (sRAW) come out pink.",
    "issue": 12,
    "raws": 7
   },

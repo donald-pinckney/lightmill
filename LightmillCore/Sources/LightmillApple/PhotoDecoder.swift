@@ -265,6 +265,9 @@ public enum RawDecoder {
             throw Failure(errorDescription: "Couldn't decode this raw file.")
         }
 
+        // Apple's decoder "reads" some raws it can't (Sigma's X3F, some PowerShots) as an
+        // image with no pixels (#19).
+        guard RawSupport.hasPixels(image) else { throw Failure(errorDescription: "This file isn't a photo Lightmill can open.") }
         let extent = image.extent.integral
         let width = Int(extent.width), height = Int(extent.height)
         var pixels = [Float](repeating: 0, count: width * height * 4)

@@ -206,19 +206,30 @@ final class Library {
     }
 
     /// What a batch of imports did, said once when the batch is done rather than per photo.
-    @ObservationIgnored private var importSummary = (added: 0, putBack: 0, already: 0, failed: 0)
+    struct ImportSummary {
+        var added = 0, putBack = 0, already = 0, failed = 0
+        /// New photos whose camera (or mode) has a known problem in this version.
+        var knownProblems = 0
+        /// Raws left out because Lightmill can't develop them yet, by camera.
+        var refused: [String: Int] = [:]
+    }
+    @ObservationIgnored private var importSummary = ImportSummary()
 
     private func showImportSummary() {
-        let (added, putBack, already, failed) = importSummary
-        importSummary = (0, 0, 0, 0)
+        let s = importSummary
+        importSummary = ImportSummary()
         var parts: [String] = []
-        if added > 0 { parts.append("Added \(plural(added, "photo"))") }
-        if putBack > 0 { parts.append("put back \(plural(putBack, "photo")) from the Trash") }
-        if already > 0 { parts.append(already == 1 ? "1 was already in your library" : "\(already) were already in your library") }
-        if failed > 0 { parts.append(failed == 1 ? "1 file wasn't a photo Lightmill can add" : "\(failed) files weren't photos Lightmill can add") }
+        if s.added > 0 { parts.append("Added \(plural(s.added, "photo"))") }
+        if s.knownProblems > 0 {
+            parts.append(s.knownProblems == 1 ? "1 has a known problem, noted in Develop" : "\(s.knownProblems) have a known problem, noted in Develop")
+        }
+        if s.putBack > 0 { parts.append("put back \(plural(s.putBack, "photo")) from the Trash") }
+        if s.already > 0 { parts.append(s.already == 1 ? "1 was already in your library" : "\(s.already) were already in your library") }
+        if let refused = CameraSupport.notImported(s.refused) { parts.append(refused) }
+        if s.failed > 0 { parts.append(s.failed == 1 ? "1 file wasn't a photo Lightmill can add" : "\(s.failed) files weren't photos Lightmill can add") }
         guard !parts.isEmpty else { return }
         let message = parts.joined(separator: "; ")
-        toast = Toast(message: message.prefix(1).uppercased() + message.dropFirst(), undoable: putBack > 0 && added == 0)
+        toast = Toast(message: message.prefix(1).uppercased() + message.dropFirst(), undoable: s.putBack > 0 && s.added == 0)
     }
 
     /// Adds files picked by the user (Files, Finder, drag and drop). The new photos become
@@ -241,11 +252,13 @@ final class Library {
         importsPending -= urls.count
     }
 
-    /// A file read for importing: its photo, and the bookmark that reaches it again.
+    /// A file read for importing: its photo, the bookmark that reaches it again, and for a
+    /// raw, whether Lightmill can develop it (`RawSupport`).
     struct ReadFile: Sendable {
         let url: URL
         let info: PhotoInfo
         let bookmark: Data
+        var support: RawSupport.Check?
     }
 
     /// Reads each file's identity, metadata and bookmark: the slow part of importing,
@@ -254,7 +267,9 @@ final class Library {
         urls.map { url in
             Result {
                 try Platform.withAccess(to: url) { url in
-                    ReadFile(url: url, info: try PhotoMetadata.read(url), bookmark: try Platform.bookmark(for: url))
+                    let info = try PhotoMetadata.read(url)
+                    return ReadFile(url: url, info: info, bookmark: try Platform.bookmark(for: url),
+                                    support: info.isRaw ? RawSupport.check(url) : nil)
                 }
             }
         }
@@ -271,6 +286,7 @@ final class Library {
     /// savepoint, so one that fails leaves the rest in), and says what happened.
     private func record(_ files: [Result<ReadFile, Error>], from urls: [URL], owned: Bool = false) -> [URL] {
         var added: [String] = [], putBack: [String] = [], already = 0, failed = 0
+        var knownProblems = 0, refused: [String: Int] = [:]
         var duplicates: [URL] = []
         attempt("Couldn't add photos") {
             try store.withoutUndo {
@@ -281,6 +297,13 @@ final class Library {
                         let file = try file.get()
                         let info = file.info, url = file.url
                         let status = try store.importStatus(info.id)
+                        // A raw Lightmill can't develop yet stays out of the library, so
+                        // everything in it can be developed; one already here stays.
+                        if status == .new, file.support?.verdict == .cantDevelop {
+                            refused[file.support?.camera ?? info.camera ?? "", default: 0] += 1
+                            continue
+                        }
+                        if status == .new, case .knownProblem = file.support?.verdict { knownProblems += 1 }
                         func count() {
                             switch status {
                             case .new: added.append(info.id)
@@ -323,7 +346,9 @@ final class Library {
         importSummary.putBack += putBack.count
         importSummary.already += already
         importSummary.failed += failed
-        Log.library.info("imported \(added.count) new, \(putBack.count) put back, \(already) already here, \(failed) failed")
+        importSummary.knownProblems += knownProblems
+        importSummary.refused.merge(refused, uniquingKeysWith: +)
+        Log.library.info("imported \(added.count) new (\(knownProblems) with a known problem), \(putBack.count) put back, \(already) already here, \(failed) failed, \(refused.values.reduce(0, +)) can't be developed")
         // More of this batch on the way (from Photos, one at a time): say it when it's done.
         if importsPending == 0 { showImportSummary() }
         return duplicates

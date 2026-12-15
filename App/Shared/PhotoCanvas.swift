@@ -123,6 +123,18 @@ struct PhotoCanvas: View {
                         .background(.ultraThinMaterial, in: Capsule())
                         .help("Edits made here apply to the original. Export runs on a device that has it.")
                 }
+                if let problem = session.knownProblem, !session.cropEditing {
+                    HStack(spacing: 8) {
+                        Label(problem.note, systemImage: "exclamationmark.circle")
+                        if let url = problem.issueURL, let issue = problem.issue {
+                            Link("Issue #\(issue)", destination: url)
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(.ultraThinMaterial, in: Capsule())
+                }
                 if session.cropEditing {
                     EmptyView()
                 } else if showingOriginal {

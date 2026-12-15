@@ -212,6 +212,22 @@ final class LibRawDecoderTests: XCTestCase {
         XCTAssertThrowsError(try LibRawDecoder.developReference(file: url))
     }
 
+    /// What import asks of every raw: the camera and how it decodes, without decoding it.
+    func testIdentifyReadsTheHeadersOnly() throws {
+        let id = try LibRawDecoder.identify(file: writeTemporary(SyntheticDNG()))
+        XCTAssertEqual(id.make, "Lightmill")
+        XCTAssertEqual(id.model, "Test Camera")
+        XCTAssertEqual(id.camera, "Lightmill Test Camera")
+        XCTAssertFalse(id.decoder.isEmpty)
+        XCTAssertEqual(id.layout, "mosaic")
+        XCTAssertEqual(id.colors, 3)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("lightmill-\(UUID().uuidString).nef")
+        try Data("definitely not a raw".utf8).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        XCTAssertThrowsError(try LibRawDecoder.identify(file: url))
+        XCTAssertThrowsError(try LibRawDecoder.identify(file: URL(fileURLWithPath: "/nonexistent.CR3")))
+    }
+
     func testCameraList() {
         let list = LibRawDecoder.cameraList
         XCTAssertGreaterThan(list.count, 1000)
