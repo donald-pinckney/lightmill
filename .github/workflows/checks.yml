@@ -1,20 +1,31 @@
-name: Changelog
+name: Checks
 
+# The quick checks every pull request gets, in one job and with no Swift build, so they
+# finish in seconds (the maintainer, 2026-12-15: CI was slowing pull requests down). The
+# engine's tests and the app builds run in tools/check.sh: on demand, and always before a
+# release (tools/release-alpha.sh). The Full tests workflow runs the engine's tests on
+# Linux and macOS when asked.
 on:
   push:
     branches: [main]
-  # Its own workflow so that editing a pull request's description reruns only this.
+  # "edited": changing a pull request's description reruns the changelog check.
   pull_request:
     types: [opened, synchronize, reopened, edited]
 
 jobs:
-  changelog:
-    name: Changelog
+  checks:
+    name: Checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+      - name: Local-only
+        run: tools/check-local-only.sh
+      - name: String catalogs
+        # American English, plural forms, nothing stale. (Syncing them with the code needs
+        # Xcode: tools/i18n/sync.py on a Mac.)
+        run: python3 tools/i18n/sync.py --check
       - name: CHANGELOG.md parses
         run: |
           python3 tools/test_changelog.py

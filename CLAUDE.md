@@ -10,6 +10,14 @@
   deleting them.
 - **Engine first, verified.** Logic goes in `LightmillCore` (or `LightmillGPU`) with tests, so it
   can be built and tested on Linux. The apps in `App/` stay thin.
+- **Verification runs when it's needed, not on every pull request** (the maintainer,
+  2026-12-15). CI on pull requests is only the quick checks (\`checks.yml\`: local-only,
+  string catalogs, changelog; seconds, keep it under ~20). The full verification is
+  \`tools/check.sh\`: the quick checks, the engine's tests (Apple tests included, with
+  Metal's validation layer) and both apps built. Run it, or the tests that cover a change,
+  before asking for review of anything that touches the engine or the apps, and say in the
+  pull request what ran. \`tools/release-alpha.sh\` runs it before every release, and the
+  engine's tests on Linux and macOS too (the Full tests workflow, also on demand).
 - **Apple-only code is tested too.** Anything that needs Core Image, ImageIO or other
   Apple frameworks goes in `LightmillApple` (or another package target), not `App/`, with
   tests that run on a Mac. Test the property the user sees, end to end (file in, file

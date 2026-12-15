@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Everything that verifies a change, on a Mac: run it when a change needs it (the engine,
+# the pipeline, the apps), and tools/release-alpha.sh runs it before every release. Pull
+# requests get only the quick checks in CI (.github/workflows/checks.yml); the engine's
+# tests on Linux are the Full tests workflow.
+#
+#   tools/check.sh            the quick checks, the engine's tests (Apple tests included),
+#                             and both apps built
+#   tools/check.sh --quick    only the quick checks (what CI runs), in a second or two
+set -euo pipefail
+cd "$(dirname "$0")/.."
+quick=0; [ "${1:-}" = "--quick" ] && quick=1
+start=$SECONDS
+step() { printf '\n== %s\n' "$1"; }
+
+step "Quick checks"
+tools/check-local-only.sh
+python3 tools/i18n/sync.py --check
+python3 tools/test_changelog.py 2>&1 | tail -1
+python3 tools/changelog.py check
+[ $quick = 1 ] && { echo; echo "Quick checks passed ($((SECONDS - start)) s)."; exit 0; }
+
+step "Engine tests (with Metal's validation layer)"
+log="${TMPDIR:-/tmp}/lightmill-check-tests.log"
+rc=0; (cd LightmillCore && MTL_DEBUG_LAYER=1 swift test >"$log" 2>&1) || rc=$?
+if [ $rc != 0 ] || grep -qE "error:|with [1-9][0-9]* failures|Fatal error" "$log"; then
+  grep -E "error:|Fatal error" "$log" | sort -u | head -20 >&2
+  echo "Engine tests failed (full log: $log)." >&2; exit 1
+fi
+echo "Engine tests passed (log: $log)."
+
+step "Apps build (Mac, iOS Simulator)"
+dd="${TMPDIR:-/tmp}/lightmill-check-build"
+xcodegen generate >/dev/null
+xcodebuild -project Lightmill.xcodeproj -scheme LightmillMac -configuration Debug -destination 'platform=macOS' \
+  -derivedDataPath "$dd/mac" CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|BUILD (SUCCEEDED|FAILED)"
+xcodebuild -project Lightmill.xcodeproj -scheme Lightmill -configuration Debug -destination 'generic/platform=iOS Simulator' \
+  -derivedDataPath "$dd/ios" CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|BUILD (SUCCEEDED|FAILED)"
+# The built apps aren't kept, so no stray copies are left for Launch Services to find.
+rm -rf "$dd"
+
+echo; echo "All checks passed ($((SECONDS - start)) s)."
