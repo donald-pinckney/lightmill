@@ -1,0 +1,21 @@
+name: Triage
+
+# Every new issue waits for triage, however it was filed (a form, the command line, the
+# API): it gets "needs triage" until the maintainer has given it a priority (CLAUDE.md,
+# "Triage"). Seconds, no checkout.
+on:
+  issues:
+    types: [opened, reopened]
+
+permissions:
+  issues: write
+
+jobs:
+  label:
+    name: Needs triage
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number }}
+        run: gh issue edit "$NUMBER" --repo "$GITHUB_REPOSITORY" --add-label "needs triage"
