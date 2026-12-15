@@ -32,6 +32,7 @@ xcodegen generate >/dev/null
 xcodebuild -project Lightmill.xcodeproj -scheme LightmillMac -configuration Release \
   -destination 'generic/platform=macOS' -derivedDataPath "$build" \
   MARKETING_VERSION="${version%%-*}" CURRENT_PROJECT_VERSION="$(git rev-list --count HEAD)" \
+  LIGHTMILL_RELEASE="$version" \
   CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD" || true
 app="$build/Build/Products/Release/Lightmill.app"
 [ -d "$app" ] || { echo "The build failed." >&2; exit 1; }

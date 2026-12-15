@@ -16,6 +16,7 @@ settings:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
+    LIGHTMILL_RELEASE: ""
 targets:
   Lightmill:
     type: application
@@ -118,6 +119,9 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.photography
+        # The full version the release script tagged (0.1.0-alpha.2), for the update notice;
+        # empty in builds from source, which don't check.
+        LightmillRelease: $(LIGHTMILL_RELEASE)
         NSHumanReadableCopyright: ""
         # lightmill://auth-callback: email links and social sign-in return to the app.
         CFBundleURLTypes:

@@ -6,6 +6,9 @@ import UIKit
 @main
 struct LightmillApp: App {
     @State private var library = Library()
+    #if os(macOS)
+    @State private var updates = AppUpdates()
+    #endif
 
     init() {
         #if os(iOS)
@@ -17,10 +20,12 @@ struct LightmillApp: App {
         #if os(macOS)
         WindowGroup {
             withLibrary(MacRootView().frame(minWidth: 900, minHeight: 600))
+                .environment(updates)
+                .task { if !LocalData.uiTesting { await updates.start() } }
         }
         .defaultSize(width: 1400, height: 900)
         .commands { LightmillCommands() }
-        Settings { MacSettings().environment(library).preferredColorScheme(.dark).tint(Theme.accent) }
+        Settings { MacSettings().environment(library).environment(updates).preferredColorScheme(.dark).tint(Theme.accent) }
         #else
         WindowGroup {
             withLibrary(LibraryView())
