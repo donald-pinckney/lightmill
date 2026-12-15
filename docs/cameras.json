@@ -7,7 +7,7 @@
   "slight": 21,
   "partly": 25,
   "no": 65,
-  "untested": 612
+  "untested": 580
  },
  "supported": 808,
  "cameras": [
@@ -41,6 +41,69 @@
   {
    "make": "Apple",
    "model": "iPad Pro",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Apple",
+   "model": "iPhone 6 plus",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Apple",
+   "model": "iPhone 6s",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Apple",
+   "model": "iPhone 6s Plus",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Apple",
+   "model": "iPhone 7",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Apple",
+   "model": "iPhone 7 Plus",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Apple",
+   "model": "iPhone 8",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Apple",
+   "model": "iPhone 8 plus",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -140,69 +203,6 @@
   {
    "make": "Apple",
    "model": "iPhone 15 Pro Max",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Apple",
-   "model": "iPhone 6 plus",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Apple",
-   "model": "iPhone 6s",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Apple",
-   "model": "iPhone 6s Plus",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Apple",
-   "model": "iPhone 7",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Apple",
-   "model": "iPhone 7 Plus",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Apple",
-   "model": "iPhone 8",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Apple",
-   "model": "iPhone 8 plus",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -485,7 +485,7 @@
   },
   {
    "make": "BlackMagic",
-   "model": "URSA Mini 4.6k",
+   "model": "URSA Mini 4k",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -494,7 +494,7 @@
   },
   {
    "make": "BlackMagic",
-   "model": "URSA Mini 4k",
+   "model": "URSA Mini 4.6k",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -557,103 +557,7 @@
   },
   {
    "make": "Canon",
-   "model": "EOS 1000D",
-   "names": [
-    "Rebel XS",
-    "Kiss F",
-    "Digital Rebel XS"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "EOS 100D",
-   "names": [
-    "Rebel SL1",
-    "Kiss X7"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "EOS 10D",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 3
-  },
-  {
-   "make": "Canon",
-   "model": "EOS 1100D",
-   "names": [
-    "Rebel T3",
-    "Kiss X50"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "EOS 1200D",
-   "names": [
-    "Rebel T5",
-    "Kiss X70"
-   ],
-   "status": "no",
-   "why": "Its raws come out paler than they should.",
-   "issue": 17,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "EOS 1300D",
-   "names": [
-    "Rebel T6",
-    "Kiss X80"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "EOS 2000D",
-   "names": [
-    "Rebel T7",
-    "Kiss X90",
-    "EOS 1500D",
-    "2000D"
-   ],
-   "status": "slight",
-   "why": "Colors come out slightly different from the camera's own.",
-   "issue": 20,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "EOS 200D",
-   "names": [
-    "Rebel SL2",
-    "Kiss X9"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "EOS 200D Mark II",
+   "model": "EOS-1D",
    "names": [],
    "status": "works",
    "why": "",
@@ -662,16 +566,7 @@
   },
   {
    "make": "Canon",
-   "model": "EOS 20D",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "EOS 20Da",
+   "model": "EOS-1D C",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -680,33 +575,16 @@
   },
   {
    "make": "Canon",
-   "model": "EOS 250D",
-   "names": [
-    "Rebel SL3",
-    "Kiss X10",
-    "200D Mark II",
-    "200D II"
-   ],
-   "status": "works",
-   "why": "",
+   "model": "EOS-1D Mark II",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
    "issue": null,
-   "raws": 8
+   "raws": 0
   },
   {
    "make": "Canon",
-   "model": "EOS 300D",
-   "names": [
-    "Digital Rebel",
-    "Kiss Digital"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Canon",
-   "model": "EOS 30D",
+   "model": "EOS-1D Mark III",
    "names": [],
    "status": "works",
    "why": "",
@@ -715,98 +593,75 @@
   },
   {
    "make": "Canon",
-   "model": "EOS 350D",
-   "names": [
-    "Rebel XT",
-    "Kiss Digital N",
-    "Digital Rebel XT"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "EOS 4000D",
-   "names": [
-    "Rebel T100",
-    "3000D",
-    "EOS 3000D",
-    "4000D"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "EOS 400D",
-   "names": [
-    "Rebel XTi",
-    "Kiss Digital X",
-    "Digital Rebel XTi"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "EOS 40D",
+   "model": "EOS-1D Mark II N",
    "names": [],
    "status": "works",
    "why": "",
    "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Canon",
-   "model": "EOS 450D",
-   "names": [
-    "Rebel XSi",
-    "Kiss X2",
-    "Digital Rebel XSi"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
    "raws": 1
   },
   {
    "make": "Canon",
-   "model": "EOS 500D",
-   "names": [
-    "Rebel T1i",
-    "Kiss X3"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "EOS 50D",
+   "model": "EOS-1D Mark IV",
    "names": [],
-   "status": "slight",
-   "why": "Colors come out slightly different from the camera's own.",
-   "issue": 20,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 3
   },
   {
    "make": "Canon",
-   "model": "EOS 550D",
-   "names": [
-    "Rebel T2i",
-    "Kiss X4"
-   ],
+   "model": "EOS-1Ds",
+   "names": [],
    "status": "works",
    "why": "",
    "issue": null,
    "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "EOS-1Ds Mark II",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Canon",
+   "model": "EOS-1Ds Mark III",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Canon",
+   "model": "EOS-1D X",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "EOS-1D X Mark II",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 3
+  },
+  {
+   "make": "Canon",
+   "model": "EOS-1D X Mark III",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
   },
   {
    "make": "Canon",
@@ -864,15 +719,93 @@
   },
   {
    "make": "Canon",
-   "model": "EOS 600D",
-   "names": [
-    "Rebel T3i",
-    "Kiss X5"
-   ],
+   "model": "EOS 6D",
+   "names": [],
+   "status": "partly",
+   "why": "Some of its raws come out wrong in LibRaw, which Lightmill reads raws with. That waits for a LibRaw update.",
+   "issue": null,
+   "raws": 4
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 6D Mark II",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 3
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 7D",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 4
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 7D Mark II",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 4
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 10D",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 3
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 20D",
+   "names": [],
    "status": "works",
    "why": "",
    "issue": null,
    "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 20Da",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 30D",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 40D",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 50D",
+   "names": [],
+   "status": "slight",
+   "why": "Colors come out slightly different from the camera's own.",
+   "issue": 20,
+   "raws": 3
   },
   {
    "make": "Canon",
@@ -894,6 +827,178 @@
   },
   {
    "make": "Canon",
+   "model": "EOS 70D",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 3
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 77D",
+   "names": [
+    "9000D"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 80D",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 3
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 90D",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 100D",
+   "names": [
+    "Rebel SL1",
+    "Kiss X7"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 200D",
+   "names": [
+    "Rebel SL2",
+    "Kiss X9"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 200D Mark II",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 250D",
+   "names": [
+    "Rebel SL3",
+    "Kiss X10",
+    "200D Mark II",
+    "200D II"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 8
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 300D",
+   "names": [
+    "Digital Rebel",
+    "Kiss Digital"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 350D",
+   "names": [
+    "Rebel XT",
+    "Kiss Digital N",
+    "Digital Rebel XT"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 400D",
+   "names": [
+    "Rebel XTi",
+    "Kiss Digital X",
+    "Digital Rebel XTi"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 450D",
+   "names": [
+    "Rebel XSi",
+    "Kiss X2",
+    "Digital Rebel XSi"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 500D",
+   "names": [
+    "Rebel T1i",
+    "Kiss X3"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 550D",
+   "names": [
+    "Rebel T2i",
+    "Kiss X4"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 600D",
+   "names": [
+    "Rebel T3i",
+    "Kiss X5"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
    "model": "EOS 650D",
    "names": [
     "Rebel T4i",
@@ -906,24 +1011,6 @@
   },
   {
    "make": "Canon",
-   "model": "EOS 6D",
-   "names": [],
-   "status": "partly",
-   "why": "Some of its raws come out wrong in LibRaw, which Lightmill reads raws with. That waits for a LibRaw update.",
-   "issue": null,
-   "raws": 4
-  },
-  {
-   "make": "Canon",
-   "model": "EOS 6D Mark II",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 3
-  },
-  {
-   "make": "Canon",
    "model": "EOS 700D",
    "names": [
     "Rebel T5i",
@@ -933,15 +1020,6 @@
    "why": "",
    "issue": null,
    "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "EOS 70D",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 3
   },
   {
    "make": "Canon",
@@ -969,35 +1047,6 @@
   },
   {
    "make": "Canon",
-   "model": "EOS 77D",
-   "names": [
-    "9000D"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "EOS 7D",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 4
-  },
-  {
-   "make": "Canon",
-   "model": "EOS 7D Mark II",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 4
-  },
-  {
-   "make": "Canon",
    "model": "EOS 800D",
    "names": [
     "Rebel T7i",
@@ -1007,15 +1056,6 @@
    "why": "",
    "issue": null,
    "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "EOS 80D",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 3
   },
   {
    "make": "Canon",
@@ -1031,21 +1071,80 @@
   },
   {
    "make": "Canon",
-   "model": "EOS 90D",
-   "names": [],
+   "model": "EOS 1000D",
+   "names": [
+    "Rebel XS",
+    "Kiss F",
+    "Digital Rebel XS"
+   ],
    "status": "works",
    "why": "",
    "issue": null,
-   "raws": 2
+   "raws": 1
   },
   {
    "make": "Canon",
-   "model": "EOS D2000",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "model": "EOS 1100D",
+   "names": [
+    "Rebel T3",
+    "Kiss X50"
+   ],
+   "status": "works",
+   "why": "",
    "issue": null,
-   "raws": 0
+   "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 1200D",
+   "names": [
+    "Rebel T5",
+    "Kiss X70"
+   ],
+   "status": "no",
+   "why": "Its raws come out paler than they should.",
+   "issue": 17,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 1300D",
+   "names": [
+    "Rebel T6",
+    "Kiss X80"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 2000D",
+   "names": [
+    "Rebel T7",
+    "Kiss X90",
+    "EOS 1500D",
+    "2000D"
+   ],
+   "status": "slight",
+   "why": "Colors come out slightly different from the camera's own.",
+   "issue": 20,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "EOS 4000D",
+   "names": [
+    "Rebel T100",
+    "3000D",
+    "EOS 3000D",
+    "4000D"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
   },
   {
    "make": "Canon",
@@ -1064,6 +1163,15 @@
    "why": "",
    "issue": null,
    "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "EOS D2000",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
   },
   {
    "make": "Canon",
@@ -1156,11 +1264,11 @@
   },
   {
    "make": "Canon",
-   "model": "EOS Kiss X80",
+   "model": "EOS Kiss X9",
    "names": [
-    "EOS 1300D",
-    "Rebel T6",
-    "Kiss X80"
+    "EOS 200D",
+    "Rebel SL2",
+    "Kiss X9"
    ],
    "status": "works",
    "why": "",
@@ -1169,11 +1277,11 @@
   },
   {
    "make": "Canon",
-   "model": "EOS Kiss X9",
+   "model": "EOS Kiss X80",
    "names": [
-    "EOS 200D",
-    "Rebel SL2",
-    "Kiss X9"
+    "EOS 1300D",
+    "Rebel T6",
+    "Kiss X80"
    ],
    "status": "works",
    "why": "",
@@ -1191,39 +1299,12 @@
   },
   {
    "make": "Canon",
-   "model": "EOS M10",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "EOS M100",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
    "model": "EOS M2",
    "names": [],
    "status": "works",
    "why": "",
    "issue": null,
    "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "EOS M200",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
   },
   {
    "make": "Canon",
@@ -1237,6 +1318,33 @@
   {
    "make": "Canon",
    "model": "EOS M5",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "EOS M6",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "EOS M6 Mark II",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 8
+  },
+  {
+   "make": "Canon",
+   "model": "EOS M10",
    "names": [],
    "status": "works",
    "why": "",
@@ -1267,7 +1375,7 @@
   },
   {
    "make": "Canon",
-   "model": "EOS M6",
+   "model": "EOS M100",
    "names": [],
    "status": "works",
    "why": "",
@@ -1276,12 +1384,12 @@
   },
   {
    "make": "Canon",
-   "model": "EOS M6 Mark II",
+   "model": "EOS M200",
    "names": [],
    "status": "works",
    "why": "",
    "issue": null,
-   "raws": 8
+   "raws": 2
   },
   {
    "make": "Canon",
@@ -1300,24 +1408,6 @@
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
    "issue": null,
    "raws": 0
-  },
-  {
-   "make": "Canon",
-   "model": "EOS R10",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 4
-  },
-  {
-   "make": "Canon",
-   "model": "EOS R100",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
   },
   {
    "make": "Canon",
@@ -1354,24 +1444,6 @@
    "why": "",
    "issue": null,
    "raws": 4
-  },
-  {
-   "make": "Canon",
-   "model": "EOS R50",
-   "names": [],
-   "status": "slight",
-   "why": "Colors come out slightly different from the camera's own.",
-   "issue": 20,
-   "raws": 4
-  },
-  {
-   "make": "Canon",
-   "model": "EOS R50 V",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
   },
   {
    "make": "Canon",
@@ -1420,6 +1492,42 @@
   },
   {
    "make": "Canon",
+   "model": "EOS R10",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 4
+  },
+  {
+   "make": "Canon",
+   "model": "EOS R50",
+   "names": [],
+   "status": "slight",
+   "why": "Colors come out slightly different from the camera's own.",
+   "issue": 20,
+   "raws": 4
+  },
+  {
+   "make": "Canon",
+   "model": "EOS R50 V",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "EOS R100",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Canon",
    "model": "EOS Ra",
    "names": [],
    "status": "untested",
@@ -1461,19 +1569,6 @@
     "200D II",
     "Rebel SL3",
     "Kiss X10"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "EOS Rebel T100",
-   "names": [
-    "EOS 3000D",
-    "4000D",
-    "Rebel T100"
    ],
    "status": "works",
    "why": "",
@@ -1639,120 +1734,25 @@
   },
   {
    "make": "Canon",
+   "model": "EOS Rebel T100",
+   "names": [
+    "EOS 3000D",
+    "4000D",
+    "Rebel T100"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
    "model": "EOS RP",
    "names": [],
    "status": "works",
    "why": "",
    "issue": null,
    "raws": 4
-  },
-  {
-   "make": "Canon",
-   "model": "EOS-1D",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "EOS-1D C",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Canon",
-   "model": "EOS-1D Mark II",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Canon",
-   "model": "EOS-1D Mark II N",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "EOS-1D Mark III",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "EOS-1D Mark IV",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 3
-  },
-  {
-   "make": "Canon",
-   "model": "EOS-1D X",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "EOS-1D X Mark II",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 3
-  },
-  {
-   "make": "Canon",
-   "model": "EOS-1D X Mark III",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Canon",
-   "model": "EOS-1Ds",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "EOS-1Ds Mark II",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Canon",
-   "model": "EOS-1Ds Mark III",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
   },
   {
    "make": "Canon",
@@ -1783,42 +1783,6 @@
   },
   {
    "make": "Canon",
-   "model": "PowerShot A3100 IS",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "PowerShot A3300 IS",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "PowerShot A410",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "PowerShot A480",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Canon",
    "model": "PowerShot A5",
    "names": [],
    "status": "untested",
@@ -1843,6 +1807,24 @@
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
    "issue": null,
    "raws": 0
+  },
+  {
+   "make": "Canon",
+   "model": "PowerShot A410",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "PowerShot A480",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
   },
   {
    "make": "Canon",
@@ -1915,6 +1897,24 @@
    "why": "",
    "issue": null,
    "raws": 2
+  },
+  {
+   "make": "Canon",
+   "model": "PowerShot A3100 IS",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "PowerShot A3300 IS",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
   },
   {
    "make": "Canon",
@@ -1991,51 +1991,6 @@
   {
    "make": "Canon",
    "model": "PowerShot G1 X Mark III",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "PowerShot G10",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Canon",
-   "model": "PowerShot G11",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "PowerShot G12",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "PowerShot G15",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "PowerShot G16",
    "names": [],
    "status": "works",
    "why": "",
@@ -2161,6 +2116,51 @@
   },
   {
    "make": "Canon",
+   "model": "PowerShot G10",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Canon",
+   "model": "PowerShot G11",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "PowerShot G12",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "PowerShot G15",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "PowerShot G16",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
    "model": "PowerShot Pro1",
    "names": [],
    "status": "untested",
@@ -2188,43 +2188,16 @@
   },
   {
    "make": "Canon",
-   "model": "PowerShot S100",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 3
-  },
-  {
-   "make": "Canon",
-   "model": "PowerShot S100V",
-   "names": [],
-   "status": "no",
-   "why": "Its raws come out with a strong color cast: the camera's sensor has four colors, not three.",
-   "issue": 10,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "PowerShot S110",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "PowerShot S120",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
    "model": "PowerShot S2 IS",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Canon",
+   "model": "PowerShot S3IS",
    "names": [],
    "status": "works",
    "why": "",
@@ -2239,15 +2212,6 @@
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
    "issue": null,
    "raws": 0
-  },
-  {
-   "make": "Canon",
-   "model": "PowerShot S3IS",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
   },
   {
    "make": "Canon",
@@ -2314,6 +2278,42 @@
   },
   {
    "make": "Canon",
+   "model": "PowerShot S100",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 3
+  },
+  {
+   "make": "Canon",
+   "model": "PowerShot S100V",
+   "names": [],
+   "status": "no",
+   "why": "Its raws come out with a strong color cast: the camera's sensor has four colors, not three.",
+   "issue": 10,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "PowerShot S110",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "PowerShot S120",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
    "model": "PowerShot SX1 IS",
    "names": [],
    "status": "untested",
@@ -2329,6 +2329,60 @@
    "why": "",
    "issue": null,
    "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "PowerShot SX20 IS",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Canon",
+   "model": "PowerShot SX30 IS",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Canon",
+   "model": "PowerShot SX40 HS",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Canon",
+   "model": "PowerShot SX50 HS",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Canon",
+   "model": "PowerShot SX60 HS",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Canon",
+   "model": "PowerShot SX70 HS",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 8
   },
   {
    "make": "Canon",
@@ -2360,15 +2414,6 @@
   {
    "make": "Canon",
    "model": "PowerShot SX160 IS",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Canon",
-   "model": "PowerShot SX20 IS",
    "names": [],
    "status": "works",
    "why": "",
@@ -2413,57 +2458,12 @@
   },
   {
    "make": "Canon",
-   "model": "PowerShot SX30 IS",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "PowerShot SX40 HS",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Canon",
-   "model": "PowerShot SX50 HS",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Canon",
    "model": "PowerShot SX530 HS",
    "names": [],
    "status": "works",
    "why": "",
    "issue": null,
    "raws": 1
-  },
-  {
-   "make": "Canon",
-   "model": "PowerShot SX60 HS",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Canon",
-   "model": "PowerShot SX70 HS",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 8
   },
   {
    "make": "Canon",
@@ -2557,15 +2557,6 @@
   },
   {
    "make": "Casio",
-   "model": "EX-FH100",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Casio",
    "model": "EX-FH20",
    "names": [],
    "status": "untested",
@@ -2576,6 +2567,15 @@
   {
    "make": "Casio",
    "model": "EX-FH25",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Casio",
+   "model": "EX-FH100",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -2611,15 +2611,6 @@
   },
   {
    "make": "Casio",
-   "model": "EX-S100",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Casio",
    "model": "EX-S20 / M20",
    "names": [],
    "status": "untested",
@@ -2629,16 +2620,7 @@
   },
   {
    "make": "Casio",
-   "model": "EX-Z1050",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Casio",
-   "model": "EX-Z1080",
+   "model": "EX-S100",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -2656,7 +2638,7 @@
   },
   {
    "make": "Casio",
-   "model": "EX-Z50",
+   "model": "EX-Z8",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -2665,7 +2647,7 @@
   },
   {
    "make": "Casio",
-   "model": "EX-Z500",
+   "model": "EX-Z50",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -2701,7 +2683,7 @@
   },
   {
    "make": "Casio",
-   "model": "EX-Z750",
+   "model": "EX-Z500",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -2710,7 +2692,7 @@
   },
   {
    "make": "Casio",
-   "model": "EX-Z8",
+   "model": "EX-Z750",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -2728,7 +2710,70 @@
   },
   {
    "make": "Casio",
+   "model": "EX-Z1050",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Casio",
+   "model": "EX-Z1080",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Casio",
    "model": "EX-ZR100",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Casio",
+   "model": "EX-ZR700",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Casio",
+   "model": "EX-ZR710",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Casio",
+   "model": "EX-ZR750",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Casio",
+   "model": "EX-ZR800",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Casio",
+   "model": "EX-ZR850",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -2846,51 +2891,6 @@
   {
    "make": "Casio",
    "model": "EX-ZR4100 / 5100",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Casio",
-   "model": "EX-ZR700",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Casio",
-   "model": "EX-ZR710",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Casio",
-   "model": "EX-ZR750",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Casio",
-   "model": "EX-ZR800",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Casio",
-   "model": "EX-ZR850",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -3474,6 +3474,39 @@
   },
   {
    "make": "Fujifilm",
+   "model": "FinePix S2Pro",
+   "names": [
+    "S2Pro"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Fujifilm",
+   "model": "FinePix S3Pro",
+   "names": [
+    "S3Pro"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Fujifilm",
+   "model": "FinePix S5Pro",
+   "names": [
+    "S5Pro"
+   ],
+   "status": "no",
+   "why": "Its raws come out hazy and too bright.",
+   "issue": 15,
+   "raws": 1
+  },
+  {
+   "make": "Fujifilm",
    "model": "FinePix S100FS",
    "names": [
     "S100FS"
@@ -3489,28 +3522,6 @@
    "names": [
     "S200EXR",
     "S205EXR"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Fujifilm",
-   "model": "FinePix S2Pro",
-   "names": [
-    "S2Pro"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Fujifilm",
-   "model": "FinePix S3Pro",
-   "names": [
-    "S3Pro"
    ],
    "status": "works",
    "why": "",
@@ -3550,17 +3561,6 @@
    "status": "works",
    "why": "",
    "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Fujifilm",
-   "model": "FinePix S5Pro",
-   "names": [
-    "S5Pro"
-   ],
-   "status": "no",
-   "why": "Its raws come out hazy and too bright.",
-   "issue": 15,
    "raws": 1
   },
   {
@@ -3655,35 +3655,6 @@
   },
   {
    "make": "Fujifilm",
-   "model": "GFX 100",
-   "names": [
-    "X100"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 4
-  },
-  {
-   "make": "Fujifilm",
-   "model": "GFX 100 II",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Fujifilm",
-   "model": "GFX 100S II",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Fujifilm",
    "model": "GFX 50R",
    "names": [],
    "status": "works",
@@ -3702,12 +3673,23 @@
   },
   {
    "make": "Fujifilm",
-   "model": "GFX 50S II",
+   "model": "GFX50S II",
    "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "status": "works",
+   "why": "",
    "issue": null,
-   "raws": 0
+   "raws": 3
+  },
+  {
+   "make": "Fujifilm",
+   "model": "GFX 100",
+   "names": [
+    "X100"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 4
   },
   {
    "make": "Fujifilm",
@@ -3746,15 +3728,6 @@
    "why": "",
    "issue": null,
    "raws": 6
-  },
-  {
-   "make": "Fujifilm",
-   "model": "GFX50S II",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 3
   },
   {
    "make": "Fujifilm",
@@ -3803,7 +3776,25 @@
   },
   {
    "make": "Fujifilm",
-   "model": "X-A1",
+   "model": "X10",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Fujifilm",
+   "model": "X20",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": 17,
+   "raws": 1
+  },
+  {
+   "make": "Fujifilm",
+   "model": "X30",
    "names": [],
    "status": "works",
    "why": "",
@@ -3812,7 +3803,63 @@
   },
   {
    "make": "Fujifilm",
-   "model": "X-A10",
+   "model": "X70",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Fujifilm",
+   "model": "X100F",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Fujifilm",
+   "model": "X100S",
+   "names": [
+    "GFX 100S"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Fujifilm",
+   "model": "X100T",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Fujifilm",
+   "model": "X100V",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Fujifilm",
+   "model": "X100VI",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 3
+  },
+  {
+   "make": "Fujifilm",
+   "model": "X-A1",
    "names": [],
    "status": "works",
    "why": "",
@@ -3827,15 +3874,6 @@
    "why": "",
    "issue": null,
    "raws": 1
-  },
-  {
-   "make": "Fujifilm",
-   "model": "X-A20",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
   },
   {
    "make": "Fujifilm",
@@ -3863,6 +3901,24 @@
    "why": "",
    "issue": null,
    "raws": 1
+  },
+  {
+   "make": "Fujifilm",
+   "model": "X-A10",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Fujifilm",
+   "model": "X-A20",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
   },
   {
    "make": "Fujifilm",
@@ -3917,6 +3973,24 @@
    "why": "Its raws come out wrong in LibRaw, which Lightmill reads raws with. That waits for a LibRaw update.",
    "issue": null,
    "raws": 3
+  },
+  {
+   "make": "Fujifilm",
+   "model": "XF1",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Fujifilm",
+   "model": "XF10",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
   },
   {
    "make": "Fujifilm",
@@ -3992,6 +4066,24 @@
   },
   {
    "make": "Fujifilm",
+   "model": "XQ1",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Fujifilm",
+   "model": "XQ2",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Fujifilm",
    "model": "X-S1",
    "names": [],
    "status": "works",
@@ -4037,24 +4129,6 @@
   },
   {
    "make": "Fujifilm",
-   "model": "X-T10",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Fujifilm",
-   "model": "X-T100",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Fujifilm",
    "model": "X-T2",
    "names": [],
    "status": "works",
@@ -4064,7 +4138,7 @@
   },
   {
    "make": "Fujifilm",
-   "model": "X-T20",
+   "model": "X-T3",
    "names": [],
    "status": "works",
    "why": "",
@@ -4073,7 +4147,25 @@
   },
   {
    "make": "Fujifilm",
-   "model": "X-T200",
+   "model": "X-T4",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 3
+  },
+  {
+   "make": "Fujifilm",
+   "model": "X-T5",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 4
+  },
+  {
+   "make": "Fujifilm",
+   "model": "X-T10",
    "names": [],
    "status": "works",
    "why": "",
@@ -4082,7 +4174,7 @@
   },
   {
    "make": "Fujifilm",
-   "model": "X-T3",
+   "model": "X-T20",
    "names": [],
    "status": "works",
    "why": "",
@@ -4109,39 +4201,12 @@
   },
   {
    "make": "Fujifilm",
-   "model": "X-T30 II",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Fujifilm",
    "model": "X-T30 III",
    "names": [],
    "status": "works",
    "why": "",
    "issue": null,
    "raws": 3
-  },
-  {
-   "make": "Fujifilm",
-   "model": "X-T4",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 3
-  },
-  {
-   "make": "Fujifilm",
-   "model": "X-T5",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 4
   },
   {
    "make": "Fujifilm",
@@ -4154,36 +4219,7 @@
   },
   {
    "make": "Fujifilm",
-   "model": "X10",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Fujifilm",
-   "model": "X100F",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Fujifilm",
-   "model": "X100S",
-   "names": [
-    "GFX 100S"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Fujifilm",
-   "model": "X100T",
+   "model": "X-T100",
    "names": [],
    "status": "works",
    "why": "",
@@ -4192,79 +4228,7 @@
   },
   {
    "make": "Fujifilm",
-   "model": "X100V",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Fujifilm",
-   "model": "X100VI",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 3
-  },
-  {
-   "make": "Fujifilm",
-   "model": "X20",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": 17,
-   "raws": 1
-  },
-  {
-   "make": "Fujifilm",
-   "model": "X30",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Fujifilm",
-   "model": "X70",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Fujifilm",
-   "model": "XF1",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Fujifilm",
-   "model": "XF10",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Fujifilm",
-   "model": "XQ1",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Fujifilm",
-   "model": "XQ2",
+   "model": "X-T200",
    "names": [],
    "status": "works",
    "why": "",
@@ -4345,7 +4309,7 @@
   },
   {
    "make": "Google",
-   "model": "Pixel 4 XL",
+   "model": "Pixel 4a",
    "names": [],
    "status": "works",
    "why": "",
@@ -4354,7 +4318,7 @@
   },
   {
    "make": "Google",
-   "model": "Pixel 4a",
+   "model": "Pixel 4 XL",
    "names": [],
    "status": "works",
    "why": "",
@@ -4381,21 +4345,21 @@
   },
   {
    "make": "Google",
-   "model": "Pixel 7 Pro",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Google",
    "model": "Pixel 7a",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
    "issue": null,
    "raws": 0
+  },
+  {
+   "make": "Google",
+   "model": "Pixel 7 Pro",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
   },
   {
    "make": "Google",
@@ -4453,24 +4417,6 @@
   },
   {
    "make": "GoPro",
-   "model": "HERO10 Black",
-   "names": [],
-   "status": "no",
-   "why": "Its raws can't be opened yet. LibRaw, which Lightmill reads raws with, doesn't support the camera yet.",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "GoPro",
-   "model": "HERO11 Black",
-   "names": [],
-   "status": "no",
-   "why": "Its raws can't be opened yet. LibRaw, which Lightmill reads raws with, doesn't support the camera yet.",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "GoPro",
    "model": "HERO5 Black",
    "names": [],
    "status": "no",
@@ -4508,6 +4454,24 @@
   {
    "make": "GoPro",
    "model": "HERO9 Black",
+   "names": [],
+   "status": "no",
+   "why": "Its raws can't be opened yet. LibRaw, which Lightmill reads raws with, doesn't support the camera yet.",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "GoPro",
+   "model": "HERO10 Black",
+   "names": [],
+   "status": "no",
+   "why": "Its raws can't be opened yet. LibRaw, which Lightmill reads raws with, doesn't support the camera yet.",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "GoPro",
+   "model": "HERO11 Black",
    "names": [],
    "status": "no",
    "why": "Its raws can't be opened yet. LibRaw, which Lightmill reads raws with, doesn't support the camera yet.",
@@ -4570,33 +4534,6 @@
   },
   {
    "make": "Hasselblad",
-   "model": "CFV 100C",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Hasselblad",
-   "model": "cfv 50C II",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Hasselblad",
-   "model": "CFV II 50C",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Hasselblad",
    "model": "CFV-50",
    "names": [],
    "status": "slight",
@@ -4612,6 +4549,33 @@
    "why": "Colors come out slightly different from the camera's own.",
    "issue": 20,
    "raws": 3
+  },
+  {
+   "make": "Hasselblad",
+   "model": "cfv 50C II",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Hasselblad",
+   "model": "CFV 100C",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Hasselblad",
+   "model": "CFV II 50C",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
   },
   {
    "make": "Hasselblad",
@@ -4973,7 +4937,9 @@
   {
    "make": "Huawei",
    "model": "ANE-LX1",
-   "names": [],
+   "names": [
+    "P20 Lite"
+   ],
    "status": "works",
    "why": "",
    "issue": null,
@@ -4991,7 +4957,9 @@
   {
    "make": "Huawei",
    "model": "BLA-L29",
-   "names": [],
+   "names": [
+    "Mate10"
+   ],
    "status": "works",
    "why": "",
    "issue": null,
@@ -5018,7 +4986,9 @@
   {
    "make": "Huawei",
    "model": "EML-L09",
-   "names": [],
+   "names": [
+    "P20"
+   ],
    "status": "works",
    "why": "",
    "issue": null,
@@ -5054,11 +5024,58 @@
   {
    "make": "Huawei",
    "model": "FRD-L09",
-   "names": [],
+   "names": [
+    "Honor8"
+   ],
    "status": "works",
    "why": "",
    "issue": null,
    "raws": 1
+  },
+  {
+   "make": "Huawei",
+   "model": "Honor6a",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Huawei",
+   "model": "Honor7a pro",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Huawei",
+   "model": "Honor9",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Huawei",
+   "model": "Honor10",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Huawei",
+   "model": "Honor20",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
   },
   {
    "make": "Huawei",
@@ -5095,90 +5112,12 @@
   },
   {
    "make": "Huawei",
-   "model": "Honor10",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Huawei",
-   "model": "Honor20",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Huawei",
-   "model": "Honor6a",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Huawei",
-   "model": "Honor7a pro",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Huawei",
-   "model": "Honor8",
-   "names": [
-    "FRD-L09"
-   ],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Huawei",
-   "model": "Honor9",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Huawei",
    "model": "HRY-LX1",
    "names": [],
    "status": "works",
    "why": "",
    "issue": null,
    "raws": 1
-  },
-  {
-   "make": "Huawei",
-   "model": "Mate10",
-   "names": [
-    "BLA-L29"
-   ],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Huawei",
-   "model": "Mate20 Lite",
-   "names": [
-    "SNE-LX1"
-   ],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
   },
   {
    "make": "Huawei",
@@ -5193,19 +5132,10 @@
   },
   {
    "make": "Huawei",
-   "model": "Mate8",
-   "names": [
-    "NXT-L29"
-   ],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Huawei",
    "model": "NXT-L29",
-   "names": [],
+   "names": [
+    "Mate8"
+   ],
    "status": "works",
    "why": "",
    "issue": null,
@@ -5213,53 +5143,9 @@
   },
   {
    "make": "Huawei",
-   "model": "P10",
+   "model": "P9",
    "names": [
-    "VTR-L09"
-   ],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Huawei",
-   "model": "P10 Lite",
-   "names": [
-    "WAS-LX1A"
-   ],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Huawei",
-   "model": "P10+",
-   "names": [
-    "VKY-L09"
-   ],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Huawei",
-   "model": "P20",
-   "names": [
-    "EML-L09"
-   ],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Huawei",
-   "model": "P20 Lite",
-   "names": [
-    "ANE-LX1"
+    "EVA-L09/AL00"
    ],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -5279,41 +5165,10 @@
   },
   {
    "make": "Huawei",
-   "model": "P30 Pro",
-   "names": [
-    "VOG-L29"
-   ],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Huawei",
-   "model": "P8 Lite",
-   "names": [
-    "PRA-LX1"
-   ],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Huawei",
-   "model": "P9",
-   "names": [
-    "EVA-L09/AL00"
-   ],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Huawei",
    "model": "PRA-LX1",
-   "names": [],
+   "names": [
+    "P8 Lite"
+   ],
    "status": "works",
    "why": "",
    "issue": null,
@@ -5322,7 +5177,9 @@
   {
    "make": "Huawei",
    "model": "SNE-LX1",
-   "names": [],
+   "names": [
+    "Mate20 Lite"
+   ],
    "status": "works",
    "why": "",
    "issue": null,
@@ -5340,7 +5197,9 @@
   {
    "make": "Huawei",
    "model": "VOG-L29",
-   "names": [],
+   "names": [
+    "P30 Pro"
+   ],
    "status": "works",
    "why": "",
    "issue": null,
@@ -5349,7 +5208,9 @@
   {
    "make": "Huawei",
    "model": "VTR-L09",
-   "names": [],
+   "names": [
+    "P10"
+   ],
    "status": "works",
    "why": "",
    "issue": null,
@@ -5358,7 +5219,9 @@
   {
    "make": "Huawei",
    "model": "WAS-LX1A",
-   "names": [],
+   "names": [
+    "P10 Lite"
+   ],
    "status": "works",
    "why": "",
    "issue": null,
@@ -5393,15 +5256,6 @@
   },
   {
    "make": "Imacon",
-   "model": "Ixpress 384, 384C",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Imacon",
    "model": "Ixpress 528C",
    "names": [],
    "status": "untested",
@@ -5412,6 +5266,15 @@
   {
    "make": "Imacon",
    "model": "Ixpress 96, 96C",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Imacon",
+   "model": "Ixpress 384, 384C",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -5519,15 +5382,6 @@
   },
   {
    "make": "Kodak",
-   "model": "DC120",
-   "names": [],
-   "status": "untested",
-   "why": "Its raws open, but there was nothing to compare them with.",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Kodak",
    "model": "DC20",
    "names": [],
    "status": "untested",
@@ -5564,37 +5418,10 @@
   },
   {
    "make": "Kodak",
-   "model": "DCS Pro 14n",
+   "model": "DC120",
    "names": [],
-   "status": "slight",
-   "why": "Colors come out slightly different from the camera's own.",
-   "issue": 20,
-   "raws": 1
-  },
-  {
-   "make": "Kodak",
-   "model": "DCS Pro 14nx",
-   "names": [],
-   "status": "no",
-   "why": "Its raws come out wrong in LibRaw, which Lightmill reads raws with. That waits for a LibRaw update.",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Kodak",
-   "model": "DCS Pro SLR/c",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Kodak",
-   "model": "DCS Pro SLR/n",
-   "names": [],
-   "status": "works",
-   "why": "",
+   "status": "untested",
+   "why": "Its raws open, but there was nothing to compare them with.",
    "issue": null,
    "raws": 1
   },
@@ -5735,6 +5562,42 @@
   },
   {
    "make": "Kodak",
+   "model": "DCS Pro 14n",
+   "names": [],
+   "status": "slight",
+   "why": "Colors come out slightly different from the camera's own.",
+   "issue": 20,
+   "raws": 1
+  },
+  {
+   "make": "Kodak",
+   "model": "DCS Pro 14nx",
+   "names": [],
+   "status": "no",
+   "why": "Its raws come out wrong in LibRaw, which Lightmill reads raws with. That waits for a LibRaw update.",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Kodak",
+   "model": "DCS Pro SLR/c",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Kodak",
+   "model": "DCS Pro SLR/n",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Kodak",
    "model": "EasyShare Z981",
    "names": [
     "Z981"
@@ -5757,21 +5620,21 @@
   },
   {
    "make": "Kodak",
-   "model": "EOS DCS 3",
-   "names": [],
-   "status": "no",
-   "why": "Its raws come out with a red cast.",
-   "issue": 22,
-   "raws": 1
-  },
-  {
-   "make": "Kodak",
    "model": "EOSDCS1",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
    "issue": null,
    "raws": 0
+  },
+  {
+   "make": "Kodak",
+   "model": "EOS DCS 3",
+   "names": [],
+   "status": "no",
+   "why": "Its raws come out with a red cast.",
+   "issue": 22,
+   "raws": 1
   },
   {
    "make": "Kodak",
@@ -5874,7 +5737,7 @@
   },
   {
    "make": "Kodak",
-   "model": "Z1015",
+   "model": "Z980",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -5883,7 +5746,7 @@
   },
   {
    "make": "Kodak",
-   "model": "Z980",
+   "model": "Z1015",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -5937,6 +5800,24 @@
   },
   {
    "make": "Leaf",
+   "model": "AFi-II 6",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Leaf",
+   "model": "AFi-II 7",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Leaf",
    "model": "AFi-II 10",
    "names": [],
    "status": "untested",
@@ -5961,24 +5842,6 @@
    "why": "Its raws open, but there was nothing to compare them with.",
    "issue": null,
    "raws": 1
-  },
-  {
-   "make": "Leaf",
-   "model": "AFi-II 6",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Leaf",
-   "model": "AFi-II 7",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
   },
   {
    "make": "Leaf",
@@ -6045,33 +5908,6 @@
   },
   {
    "make": "Leaf",
-   "model": "Aptus-II 10",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Leaf",
-   "model": "Aptus-II 12",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Leaf",
-   "model": "Aptus-II 12R",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Leaf",
    "model": "Aptus-II 5",
    "names": [],
    "status": "untested",
@@ -6100,6 +5936,33 @@
   {
    "make": "Leaf",
    "model": "Aptus-II 8",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Leaf",
+   "model": "Aptus-II 10",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Leaf",
+   "model": "Aptus-II 12",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Leaf",
+   "model": "Aptus-II 12R",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -6189,6 +6052,15 @@
   },
   {
    "make": "Leaf",
+   "model": "Valeo 6",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Leaf",
    "model": "Valeo 11",
    "names": [],
    "status": "untested",
@@ -6234,15 +6106,6 @@
   },
   {
    "make": "Leaf",
-   "model": "Valeo 6",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Leaf",
    "model": "Volare",
    "names": [],
    "status": "untested",
@@ -6263,12 +6126,12 @@
   },
   {
    "make": "Leica",
-   "model": "C (Typ 112)",
+   "model": "CL",
    "names": [],
    "status": "works",
    "why": "",
    "issue": null,
-   "raws": 2
+   "raws": 1
   },
   {
    "make": "Leica",
@@ -6283,12 +6146,30 @@
   },
   {
    "make": "Leica",
-   "model": "CL",
+   "model": "C (Typ 112)",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Leica",
+   "model": "Digilux 3",
    "names": [],
    "status": "works",
    "why": "",
    "issue": null,
    "raws": 1
+  },
+  {
+   "make": "Leica",
+   "model": "Digital-Modul-R",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
   },
   {
    "make": "Leica",
@@ -6303,12 +6184,12 @@
   },
   {
    "make": "Leica",
-   "model": "D-LUX (Typ 109)",
+   "model": "D-LUX3",
    "names": [],
-   "status": "works",
-   "why": "",
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
    "issue": null,
-   "raws": 4
+   "raws": 0
   },
   {
    "make": "Leica",
@@ -6348,15 +6229,6 @@
   },
   {
    "make": "Leica",
-   "model": "D-LUX3",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Leica",
    "model": "D-Lux8",
    "names": [],
    "status": "untested",
@@ -6366,21 +6238,12 @@
   },
   {
    "make": "Leica",
-   "model": "Digilux 3",
+   "model": "D-LUX (Typ 109)",
    "names": [],
    "status": "works",
    "why": "",
    "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Leica",
-   "model": "Digital-Modul-R",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
+   "raws": 4
   },
   {
    "make": "Leica",
@@ -6406,59 +6269,30 @@
   },
   {
    "make": "Leica",
-   "model": "M (Typ 240)",
+   "model": "M8",
    "names": [],
    "status": "works",
    "why": "",
    "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Leica",
-   "model": "M Monochrom",
-   "names": [],
-   "status": "no",
-   "why": "Its raws can't be opened yet: they have a single color channel, and Lightmill expects three.",
-   "issue": 18,
    "raws": 1
   },
   {
    "make": "Leica",
-   "model": "M Monochrom (Typ 246)",
+   "model": "M9",
    "names": [],
-   "status": "no",
-   "why": "Its raws can't be opened yet: they have a single color channel, and Lightmill expects three.",
-   "issue": 18,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 1
   },
   {
    "make": "Leica",
-   "model": "M-D",
-   "names": [
-    "Typ 262"
-   ],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Leica",
-   "model": "M-E",
+   "model": "M9 Digital Camera",
    "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "status": "works",
+   "why": "",
    "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Leica",
-   "model": "M-P",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
+   "raws": 1
   },
   {
    "make": "Leica",
@@ -6471,7 +6305,7 @@
   },
   {
    "make": "Leica",
-   "model": "M10 Monochrom",
+   "model": "M10-D",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -6480,7 +6314,7 @@
   },
   {
    "make": "Leica",
-   "model": "M10-D",
+   "model": "M10 Monochrom",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -6525,15 +6359,6 @@
   },
   {
    "make": "Leica",
-   "model": "M8",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Leica",
    "model": "M8.2",
    "names": [],
    "status": "untested",
@@ -6543,20 +6368,40 @@
   },
   {
    "make": "Leica",
-   "model": "M9",
-   "names": [],
-   "status": "works",
-   "why": "",
+   "model": "M-D",
+   "names": [
+    "Typ 262"
+   ],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
    "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Leica",
+   "model": "M-E",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Leica",
+   "model": "M Monochrom",
+   "names": [],
+   "status": "no",
+   "why": "Its raws can't be opened yet: they have a single color channel, and Lightmill expects three.",
+   "issue": 18,
    "raws": 1
   },
   {
    "make": "Leica",
-   "model": "M9 Digital Camera",
+   "model": "M Monochrom (Typ 246)",
    "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
+   "status": "no",
+   "why": "Its raws can't be opened yet: they have a single color channel, and Lightmill expects three.",
+   "issue": 18,
    "raws": 1
   },
   {
@@ -6583,10 +6428,8 @@
   },
   {
    "make": "Leica",
-   "model": "Q",
-   "names": [
-    "Typ 116"
-   ],
+   "model": "M-P",
+   "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
    "issue": null,
@@ -6594,17 +6437,19 @@
   },
   {
    "make": "Leica",
-   "model": "Q (Typ 116)",
+   "model": "M (Typ 240)",
    "names": [],
    "status": "works",
    "why": "",
    "issue": null,
-   "raws": 1
+   "raws": 2
   },
   {
    "make": "Leica",
-   "model": "Q-P",
-   "names": [],
+   "model": "Q",
+   "names": [
+    "Typ 116"
+   ],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
    "issue": null,
@@ -6645,6 +6490,24 @@
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
    "issue": null,
    "raws": 0
+  },
+  {
+   "make": "Leica",
+   "model": "Q-P",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Leica",
+   "model": "Q (Typ 116)",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
   },
   {
    "make": "Leica",
@@ -6706,15 +6569,6 @@
   },
   {
    "make": "Leica",
-   "model": "SL (Typ 601)",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Leica",
    "model": "SL2",
    "names": [],
    "status": "works",
@@ -6739,6 +6593,15 @@
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
    "issue": null,
    "raws": 0
+  },
+  {
+   "make": "Leica",
+   "model": "SL (Typ 601)",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
   },
   {
    "make": "Leica",
@@ -6782,12 +6645,21 @@
   },
   {
    "make": "Leica",
-   "model": "V-LUX (Typ 114)",
+   "model": "V-LUX1",
    "names": [],
-   "status": "works",
-   "why": "",
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
    "issue": null,
-   "raws": 4
+   "raws": 0
+  },
+  {
+   "make": "Leica",
+   "model": "V-LUX3",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
   },
   {
    "make": "Leica",
@@ -6809,58 +6681,16 @@
   },
   {
    "make": "Leica",
-   "model": "V-LUX1",
+   "model": "V-LUX (Typ 114)",
    "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "status": "works",
+   "why": "",
    "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Leica",
-   "model": "V-LUX3",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
+   "raws": 4
   },
   {
    "make": "Leica",
    "model": "X",
-   "names": [
-    "Typ 113"
-   ],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Leica",
-   "model": "X VARIO",
-   "names": [
-    "Typ 107"
-   ],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Leica",
-   "model": "X-E",
-   "names": [
-    "Typ 102"
-   ],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Leica",
-   "model": "X-U",
    "names": [
     "Typ 113"
    ],
@@ -6892,6 +6722,39 @@
    "raws": 1
   },
   {
+   "make": "Leica",
+   "model": "X-E",
+   "names": [
+    "Typ 102"
+   ],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Leica",
+   "model": "X-U",
+   "names": [
+    "Typ 113"
+   ],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Leica",
+   "model": "X VARIO",
+   "names": [
+    "Typ 107"
+   ],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
    "make": "Lenovo",
    "model": "a820",
    "names": [],
@@ -6912,7 +6775,9 @@
   {
    "make": "LG",
    "model": "F800K",
-   "names": [],
+   "names": [
+    "V20"
+   ],
    "status": "works",
    "why": "",
    "issue": null,
@@ -6931,17 +6796,6 @@
    "make": "LG",
    "model": "G4",
    "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "LG",
-   "model": "G5",
-   "names": [
-    "H850"
-   ],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
    "issue": null,
@@ -6986,7 +6840,9 @@
   {
    "make": "LG",
    "model": "H910",
-   "names": [],
+   "names": [
+    "V20"
+   ],
    "status": "works",
    "why": "",
    "issue": null,
@@ -7009,28 +6865,6 @@
    "why": "",
    "issue": null,
    "raws": 1
-  },
-  {
-   "make": "LG",
-   "model": "V20",
-   "names": [
-    "F800K"
-   ],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "LG",
-   "model": "V20",
-   "names": [
-    "H910"
-   ],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
   },
   {
    "make": "LG",
@@ -7115,15 +6949,6 @@
   },
   {
    "make": "Minolta",
-   "model": "Alpha Sweet Digital",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Minolta",
    "model": "Alpha-7 Digital",
    "names": [],
    "status": "works",
@@ -7139,6 +6964,15 @@
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
    "issue": null,
    "raws": 0
+  },
+  {
+   "make": "Minolta",
+   "model": "Alpha Sweet Digital",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
   },
   {
    "make": "Minolta",
@@ -7445,6 +7279,69 @@
   },
   {
    "make": "Nikon",
+   "model": "Coolpix 700",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Nikon",
+   "model": "Coolpix 800",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Nikon",
+   "model": "Coolpix 880",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Nikon",
+   "model": "Coolpix 900",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Nikon",
+   "model": "Coolpix 950",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Nikon",
+   "model": "Coolpix 990",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Nikon",
+   "model": "Coolpix 995",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Nikon",
    "model": "Coolpix 2100",
    "names": [],
    "status": "untested",
@@ -7526,24 +7423,6 @@
   },
   {
    "make": "Nikon",
-   "model": "Coolpix 700",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Nikon",
-   "model": "Coolpix 800",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Nikon",
    "model": "Coolpix 8400",
    "names": [],
    "status": "untested",
@@ -7562,52 +7441,7 @@
   },
   {
    "make": "Nikon",
-   "model": "Coolpix 880",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Nikon",
    "model": "Coolpix 8800",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Nikon",
-   "model": "Coolpix 900",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Nikon",
-   "model": "Coolpix 950",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Nikon",
-   "model": "Coolpix 990",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Nikon",
-   "model": "Coolpix 995",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -7652,24 +7486,6 @@
   },
   {
    "make": "Nikon",
-   "model": "COOLPIX P1000",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Nikon",
-   "model": "Coolpix P1100",
-   "names": [],
-   "status": "no",
-   "why": "Its raws come out wrong in LibRaw, which Lightmill reads raws with. That waits for a LibRaw update.",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Nikon",
    "model": "Coolpix P330",
    "names": [],
    "status": "works",
@@ -7685,6 +7501,33 @@
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
    "issue": null,
    "raws": 0
+  },
+  {
+   "make": "Nikon",
+   "model": "COOLPIX P950",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Nikon",
+   "model": "COOLPIX P1000",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Nikon",
+   "model": "Coolpix P1100",
+   "names": [],
+   "status": "no",
+   "why": "Its raws come out wrong in LibRaw, which Lightmill reads raws with. That waits for a LibRaw update.",
+   "issue": null,
+   "raws": 1
   },
   {
    "make": "Nikon",
@@ -7725,15 +7568,6 @@
   {
    "make": "Nikon",
    "model": "Coolpix P7800",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Nikon",
-   "model": "COOLPIX P950",
    "names": [],
    "status": "works",
    "why": "",
@@ -7787,15 +7621,6 @@
   },
   {
    "make": "Nikon",
-   "model": "D100",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Nikon",
    "model": "D1H",
    "names": [],
    "status": "works",
@@ -7806,15 +7631,6 @@
   {
    "make": "Nikon",
    "model": "D1X",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Nikon",
-   "model": "D200",
    "names": [],
    "status": "works",
    "why": "",
@@ -7868,6 +7684,150 @@
   },
   {
    "make": "Nikon",
+   "model": "D3S",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 6
+  },
+  {
+   "make": "Nikon",
+   "model": "D3X",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Nikon",
+   "model": "D4",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 6
+  },
+  {
+   "make": "Nikon",
+   "model": "D4S",
+   "names": [],
+   "status": "partly",
+   "why": "Its 12-bit compressed raws come out pink.",
+   "issue": 12,
+   "raws": 7
+  },
+  {
+   "make": "Nikon",
+   "model": "D5",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Nikon",
+   "model": "D6",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 8
+  },
+  {
+   "make": "Nikon",
+   "model": "D40",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Nikon",
+   "model": "D40X",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Nikon",
+   "model": "D50",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Nikon",
+   "model": "D60",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Nikon",
+   "model": "D70",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Nikon",
+   "model": "D70s",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Nikon",
+   "model": "D80",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Nikon",
+   "model": "D90",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Nikon",
+   "model": "D100",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Nikon",
+   "model": "D200",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Nikon",
    "model": "D300",
    "names": [],
    "status": "works",
@@ -7877,21 +7837,120 @@
   },
   {
    "make": "Nikon",
-   "model": "D3000",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Nikon",
    "model": "D300S",
    "names": [],
    "status": "works",
    "why": "",
    "issue": null,
    "raws": 6
+  },
+  {
+   "make": "Nikon",
+   "model": "D500",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 8
+  },
+  {
+   "make": "Nikon",
+   "model": "D600",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 4
+  },
+  {
+   "make": "Nikon",
+   "model": "D610",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 4
+  },
+  {
+   "make": "Nikon",
+   "model": "D700",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 6
+  },
+  {
+   "make": "Nikon",
+   "model": "D750",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 4
+  },
+  {
+   "make": "Nikon",
+   "model": "D780",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 4
+  },
+  {
+   "make": "Nikon",
+   "model": "D800",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 6
+  },
+  {
+   "make": "Nikon",
+   "model": "D800E",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Nikon",
+   "model": "D810",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 7
+  },
+  {
+   "make": "Nikon",
+   "model": "D810A",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Nikon",
+   "model": "D850",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 8
+  },
+  {
+   "make": "Nikon",
+   "model": "D3000",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
   },
   {
    "make": "Nikon",
@@ -7937,87 +7996,6 @@
    "why": "",
    "issue": null,
    "raws": 1
-  },
-  {
-   "make": "Nikon",
-   "model": "D3S",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 6
-  },
-  {
-   "make": "Nikon",
-   "model": "D3X",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Nikon",
-   "model": "D4",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 6
-  },
-  {
-   "make": "Nikon",
-   "model": "D40",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Nikon",
-   "model": "D40X",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Nikon",
-   "model": "D4S",
-   "names": [],
-   "status": "partly",
-   "why": "Its 12-bit compressed raws come out pink.",
-   "issue": 12,
-   "raws": 7
-  },
-  {
-   "make": "Nikon",
-   "model": "D5",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Nikon",
-   "model": "D50",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Nikon",
-   "model": "D500",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 8
   },
   {
    "make": "Nikon",
@@ -8075,75 +8053,12 @@
   },
   {
    "make": "Nikon",
-   "model": "D6",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 8
-  },
-  {
-   "make": "Nikon",
-   "model": "D60",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Nikon",
-   "model": "D600",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 4
-  },
-  {
-   "make": "Nikon",
-   "model": "D610",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 4
-  },
-  {
-   "make": "Nikon",
-   "model": "D70",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Nikon",
-   "model": "D700",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 6
-  },
-  {
-   "make": "Nikon",
    "model": "D7000",
    "names": [],
    "status": "works",
    "why": "",
    "issue": null,
    "raws": 5
-  },
-  {
-   "make": "Nikon",
-   "model": "D70s",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
   },
   {
    "make": "Nikon",
@@ -8165,93 +8080,12 @@
   },
   {
    "make": "Nikon",
-   "model": "D750",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 4
-  },
-  {
-   "make": "Nikon",
    "model": "D7500",
    "names": [],
    "status": "works",
    "why": "",
    "issue": null,
    "raws": 4
-  },
-  {
-   "make": "Nikon",
-   "model": "D780",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 4
-  },
-  {
-   "make": "Nikon",
-   "model": "D80",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Nikon",
-   "model": "D800",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 6
-  },
-  {
-   "make": "Nikon",
-   "model": "D800E",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Nikon",
-   "model": "D810",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 7
-  },
-  {
-   "make": "Nikon",
-   "model": "D810A",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Nikon",
-   "model": "D850",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 8
-  },
-  {
-   "make": "Nikon",
-   "model": "D90",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
   },
   {
    "make": "Nikon",
@@ -8291,15 +8125,6 @@
   },
   {
    "make": "Nikon",
-   "model": "Z 30",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 4
-  },
-  {
-   "make": "Nikon",
    "model": "Z 5",
    "names": [],
    "status": "works",
@@ -8309,12 +8134,14 @@
   },
   {
    "make": "Nikon",
-   "model": "Z 50",
-   "names": [],
-   "status": "works",
-   "why": "",
+   "model": "Z5 II",
+   "names": [
+    "Z5_2"
+   ],
+   "status": "no",
+   "why": "Its raws come out wrong in LibRaw, which Lightmill reads raws with. That waits for a LibRaw update.",
    "issue": null,
-   "raws": 2
+   "raws": 11
   },
   {
    "make": "Nikon",
@@ -8328,31 +8155,24 @@
   {
    "make": "Nikon",
    "model": "Z 6 II",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Nikon",
-   "model": "Z 6 III",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Nikon",
-   "model": "Z 6_2",
    "names": [
-    "Z 6 II"
+    "Z 6_2"
    ],
    "status": "works",
    "why": "",
    "issue": null,
    "raws": 6
+  },
+  {
+   "make": "Nikon",
+   "model": "Z6 III",
+   "names": [
+    "Z6_3"
+   ],
+   "status": "partly",
+   "why": "Some of its raws can't be opened yet. LibRaw, which Lightmill reads raws with, doesn't support the camera yet.",
+   "issue": null,
+   "raws": 12
   },
   {
    "make": "Nikon",
@@ -8366,17 +8186,8 @@
   {
    "make": "Nikon",
    "model": "Z 7 II",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Nikon",
-   "model": "Z 7_2",
    "names": [
-    "Z 7 II"
+    "Z 7_2"
    ],
    "status": "works",
    "why": "",
@@ -8403,6 +8214,35 @@
   },
   {
    "make": "Nikon",
+   "model": "Z 30",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 4
+  },
+  {
+   "make": "Nikon",
+   "model": "Z 50",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Nikon",
+   "model": "Z50 II",
+   "names": [
+    "Z50_2"
+   ],
+   "status": "no",
+   "why": "Its raws come out wrong in LibRaw, which Lightmill reads raws with. That waits for a LibRaw update.",
+   "issue": null,
+   "raws": 9
+  },
+  {
+   "make": "Nikon",
    "model": "Z f",
    "names": [],
    "status": "partly",
@@ -8420,59 +8260,8 @@
    "raws": 6
   },
   {
-   "make": "Nikon",
-   "model": "Z50_2",
-   "names": [
-    "Z50 II"
-   ],
-   "status": "no",
-   "why": "Its raws come out wrong in LibRaw, which Lightmill reads raws with. That waits for a LibRaw update.",
-   "issue": null,
-   "raws": 9
-  },
-  {
-   "make": "Nikon",
-   "model": "Z5_2",
-   "names": [
-    "Z5 II"
-   ],
-   "status": "no",
-   "why": "Its raws come out wrong in LibRaw, which Lightmill reads raws with. That waits for a LibRaw update.",
-   "issue": null,
-   "raws": 11
-  },
-  {
-   "make": "Nikon",
-   "model": "Z6_3",
-   "names": [
-    "Z6 III"
-   ],
-   "status": "partly",
-   "why": "Some of its raws can't be opened yet. LibRaw, which Lightmill reads raws with, doesn't support the camera yet.",
-   "issue": null,
-   "raws": 12
-  },
-  {
-   "make": "Nokia",
-   "model": "1200x1600",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
    "make": "Nokia",
    "model": "7 Plus",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Nokia",
-   "model": "8.3 5G",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -8490,7 +8279,7 @@
   },
   {
    "make": "Nokia",
-   "model": "Lumia 1020",
+   "model": "8.3 5G",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -8499,7 +8288,7 @@
   },
   {
    "make": "Nokia",
-   "model": "Lumia 1520",
+   "model": "1200x1600",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -8518,6 +8307,24 @@
   {
    "make": "Nokia",
    "model": "Lumia 950 XL",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Nokia",
+   "model": "Lumia 1020",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Nokia",
+   "model": "Lumia 1520",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -8553,24 +8360,6 @@
   },
   {
    "make": "Olympus",
-   "model": "C-3030Z",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Olympus",
-   "model": "C-5050Z",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Olympus",
    "model": "C-70Z / C-7000Z",
    "names": [],
    "status": "untested",
@@ -8598,7 +8387,16 @@
   },
   {
    "make": "Olympus",
-   "model": "C-8080WZ",
+   "model": "C-3030Z",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Olympus",
+   "model": "C-5050Z",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -8625,7 +8423,34 @@
   },
   {
    "make": "Olympus",
+   "model": "C-8080WZ",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Olympus",
    "model": "E-1",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Olympus",
+   "model": "E-3",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Olympus",
+   "model": "E-5",
    "names": [],
    "status": "works",
    "why": "",
@@ -8649,15 +8474,6 @@
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
    "issue": null,
    "raws": 0
-  },
-  {
-   "make": "Olympus",
-   "model": "E-3",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
   },
   {
    "make": "Olympus",
@@ -8724,15 +8540,6 @@
   },
   {
    "make": "Olympus",
-   "model": "E-5",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Olympus",
    "model": "E-500",
    "names": [],
    "status": "works",
@@ -8784,51 +8591,6 @@
    "why": "",
    "issue": null,
    "raws": 1
-  },
-  {
-   "make": "Olympus",
-   "model": "E-M10",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Olympus",
-   "model": "E-M10 Mark II",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Olympus",
-   "model": "E-M10 Mark III",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Olympus",
-   "model": "E-M10 Mark IIIs",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Olympus",
-   "model": "E-M10 Mark IV",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
   },
   {
    "make": "Olympus",
@@ -8886,6 +8648,51 @@
   },
   {
    "make": "Olympus",
+   "model": "E-M10",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Olympus",
+   "model": "E-M10 Mark II",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Olympus",
+   "model": "E-M10 Mark III",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Olympus",
+   "model": "E-M10 Mark IIIs",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Olympus",
+   "model": "E-M10 Mark IV",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Olympus",
    "model": "E-P1",
    "names": [],
    "status": "works",
@@ -8932,15 +8739,6 @@
   {
    "make": "Olympus",
    "model": "E-PL1",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Olympus",
-   "model": "E-PL10",
    "names": [],
    "status": "works",
    "why": "",
@@ -9013,6 +8811,15 @@
   {
    "make": "Olympus",
    "model": "E-PL9",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Olympus",
+   "model": "E-PL10",
    "names": [],
    "status": "works",
    "why": "",
@@ -9102,15 +8909,6 @@
   },
   {
    "make": "Olympus",
-   "model": "SP-560UZ",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Olympus",
    "model": "SP510UZ",
    "names": [],
    "status": "works",
@@ -9126,6 +8924,15 @@
    "why": "",
    "issue": null,
    "raws": 1
+  },
+  {
+   "make": "Olympus",
+   "model": "SP-560UZ",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
   },
   {
    "make": "Olympus",
@@ -9147,21 +8954,21 @@
   },
   {
    "make": "Olympus",
-   "model": "Stylus 1s",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Olympus",
    "model": "Stylus1",
    "names": [],
    "status": "works",
    "why": "",
    "issue": null,
    "raws": 1
+  },
+  {
+   "make": "Olympus",
+   "model": "Stylus 1s",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
   },
   {
    "make": "Olympus",
@@ -9228,7 +9035,7 @@
   },
   {
    "make": "Olympus",
-   "model": "XZ-10",
+   "model": "XZ-2",
    "names": [],
    "status": "works",
    "why": "",
@@ -9237,7 +9044,7 @@
   },
   {
    "make": "Olympus",
-   "model": "XZ-2",
+   "model": "XZ-10",
    "names": [],
    "status": "works",
    "why": "",
@@ -9327,7 +9134,7 @@
   },
   {
    "make": "OmniVision",
-   "model": "13860",
+   "model": "4688",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -9336,7 +9143,7 @@
   },
   {
    "make": "OmniVision",
-   "model": "4688",
+   "model": "13860",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -9365,17 +9172,6 @@
    "make": "OmniVision",
    "model": "OV8850",
    "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "OnePlus",
-   "model": "6",
-   "names": [
-    "A6003"
-   ],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
    "issue": null,
@@ -9468,18 +9264,6 @@
   },
   {
    "make": "Panasonic",
-   "model": "DC-FZ10002",
-   "names": [
-    "DC-FZ1000 II",
-    "FZ1000M2"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 4
-  },
-  {
-   "make": "Panasonic",
    "model": "DC-FZ45",
    "names": [
     "DMC-FZ40",
@@ -9537,30 +9321,10 @@
   },
   {
    "make": "Panasonic",
-   "model": "DC-G100",
+   "model": "DC-FZ10002",
    "names": [
-    "G110"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 4
-  },
-  {
-   "make": "Panasonic",
-   "model": "DC-G100D",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Panasonic",
-   "model": "DC-G110",
-   "names": [
-    "DC-G100",
-    "G110"
+    "DC-FZ1000 II",
+    "FZ1000M2"
    ],
    "status": "works",
    "why": "",
@@ -9578,12 +9342,14 @@
   },
   {
    "make": "Panasonic",
-   "model": "DC-G9 Mark II",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "model": "DC-G9M2",
+   "names": [
+    "DC-G9 Mark II"
+   ],
+   "status": "works",
+   "why": "",
    "issue": null,
-   "raws": 0
+   "raws": 5
   },
   {
    "make": "Panasonic",
@@ -9636,12 +9402,35 @@
   },
   {
    "make": "Panasonic",
-   "model": "DC-G9M2",
+   "model": "DC-G100",
+   "names": [
+    "G110"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 4
+  },
+  {
+   "make": "Panasonic",
+   "model": "DC-G100D",
    "names": [],
    "status": "works",
    "why": "",
    "issue": null,
-   "raws": 5
+   "raws": 1
+  },
+  {
+   "make": "Panasonic",
+   "model": "DC-G110",
+   "names": [
+    "DC-G100",
+    "G110"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 4
   },
   {
    "make": "Panasonic",
@@ -9665,17 +9454,10 @@
   },
   {
    "make": "Panasonic",
-   "model": "DC-GH5 Mark II",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Panasonic",
    "model": "DC-GH5M2",
-   "names": [],
+   "names": [
+    "DC-GH5 Mark II"
+   ],
    "status": "works",
    "why": "",
    "issue": null,
@@ -9719,6 +9501,17 @@
   },
   {
    "make": "Panasonic",
+   "model": "DC-GX9",
+   "names": [
+    "GX7mkIII"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 4
+  },
+  {
+   "make": "Panasonic",
    "model": "DC-GX800",
    "names": [
     "GX850, DC-GF9"
@@ -9741,17 +9534,6 @@
    "make": "Panasonic",
    "model": "DC-GX880",
    "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 4
-  },
-  {
-   "make": "Panasonic",
-   "model": "DC-GX9",
-   "names": [
-    "GX7mkIII"
-   ],
    "status": "works",
    "why": "",
    "issue": null,
@@ -9831,15 +9613,6 @@
   },
   {
    "make": "Panasonic",
-   "model": "DC-S5 MkII",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Panasonic",
    "model": "DC-S5M2",
    "names": [],
    "status": "works",
@@ -9858,54 +9631,21 @@
   },
   {
    "make": "Panasonic",
+   "model": "DC-S5 MkII",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Panasonic",
    "model": "DC-S9",
    "names": [],
    "status": "works",
    "why": "",
    "issue": null,
    "raws": 3
-  },
-  {
-   "make": "Panasonic",
-   "model": "DC-TZ200",
-   "names": [
-    "DC-ZS200",
-    "ZS220, DC-TZ200",
-    "TZ202",
-    "TZ220, DC-TX2"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 3
-  },
-  {
-   "make": "Panasonic",
-   "model": "DC-TZ200D",
-   "names": [
-    "DC-ZS200D",
-    "ZS220D, DC-TZ200D",
-    "TZ202D",
-    "TZ220D"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 4
-  },
-  {
-   "make": "Panasonic",
-   "model": "DC-TZ202",
-   "names": [
-    "DC-ZS200",
-    "ZS220, DC-TZ200",
-    "TZ202",
-    "TZ220, DC-TX2"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 4
   },
   {
    "make": "Panasonic",
@@ -9972,6 +9712,48 @@
   },
   {
    "make": "Panasonic",
+   "model": "DC-TZ200",
+   "names": [
+    "DC-ZS200",
+    "ZS220, DC-TZ200",
+    "TZ202",
+    "TZ220, DC-TX2"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 3
+  },
+  {
+   "make": "Panasonic",
+   "model": "DC-TZ200D",
+   "names": [
+    "DC-ZS200D",
+    "ZS220D, DC-TZ200D",
+    "TZ202D",
+    "TZ220D"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 4
+  },
+  {
+   "make": "Panasonic",
+   "model": "DC-TZ202",
+   "names": [
+    "DC-ZS200",
+    "ZS220, DC-TZ200",
+    "TZ202",
+    "TZ220, DC-TX2"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 4
+  },
+  {
+   "make": "Panasonic",
    "model": "DC-ZS200D",
    "names": [
     "ZS220D, DC-TZ200D",
@@ -10005,30 +9787,12 @@
   },
   {
    "make": "Panasonic",
-   "model": "DMC-FZ100",
-   "names": [],
-   "status": "slight",
-   "why": "Colors come out slightly different from the camera's own.",
-   "issue": 20,
-   "raws": 4
-  },
-  {
-   "make": "Panasonic",
-   "model": "DMC-FZ1000",
+   "model": "DMC-FZ8",
    "names": [],
    "status": "works",
    "why": "",
    "issue": null,
-   "raws": 4
-  },
-  {
-   "make": "Panasonic",
-   "model": "DMC-FZ150",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 4
+   "raws": 1
   },
   {
    "make": "Panasonic",
@@ -10038,40 +9802,6 @@
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
    "issue": null,
    "raws": 0
-  },
-  {
-   "make": "Panasonic",
-   "model": "DMC-FZ200",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Panasonic",
-   "model": "DMC-FZ2000",
-   "names": [
-    "FZ2500",
-    "FZH1"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 4
-  },
-  {
-   "make": "Panasonic",
-   "model": "DMC-FZ2500",
-   "names": [
-    "DMC-FZ2000",
-    "FZ2500",
-    "FZH1"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 4
   },
   {
    "make": "Panasonic",
@@ -10090,29 +9820,6 @@
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
    "issue": null,
    "raws": 0
-  },
-  {
-   "make": "Panasonic",
-   "model": "DMC-FZ300",
-   "names": [
-    "FZ330"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 4
-  },
-  {
-   "make": "Panasonic",
-   "model": "DMC-FZ330",
-   "names": [
-    "DMC-FZ300",
-    "FZ330"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 4
   },
   {
    "make": "Panasonic",
@@ -10172,12 +9879,87 @@
   },
   {
    "make": "Panasonic",
-   "model": "DMC-FZ8",
+   "model": "DMC-FZ100",
+   "names": [],
+   "status": "slight",
+   "why": "Colors come out slightly different from the camera's own.",
+   "issue": 20,
+   "raws": 4
+  },
+  {
+   "make": "Panasonic",
+   "model": "DMC-FZ150",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 4
+  },
+  {
+   "make": "Panasonic",
+   "model": "DMC-FZ200",
    "names": [],
    "status": "works",
    "why": "",
    "issue": null,
    "raws": 1
+  },
+  {
+   "make": "Panasonic",
+   "model": "DMC-FZ300",
+   "names": [
+    "FZ330"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 4
+  },
+  {
+   "make": "Panasonic",
+   "model": "DMC-FZ330",
+   "names": [
+    "DMC-FZ300",
+    "FZ330"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 4
+  },
+  {
+   "make": "Panasonic",
+   "model": "DMC-FZ1000",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 4
+  },
+  {
+   "make": "Panasonic",
+   "model": "DMC-FZ2000",
+   "names": [
+    "FZ2500",
+    "FZH1"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 4
+  },
+  {
+   "make": "Panasonic",
+   "model": "DMC-FZ2500",
+   "names": [
+    "DMC-FZ2000",
+    "FZ2500",
+    "FZH1"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 4
   },
   {
    "make": "Panasonic",
@@ -10187,15 +9969,6 @@
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
    "issue": null,
    "raws": 0
-  },
-  {
-   "make": "Panasonic",
-   "model": "DMC-G10",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 4
   },
   {
    "make": "Panasonic",
@@ -10246,7 +10019,16 @@
   },
   {
    "make": "Panasonic",
-   "model": "DMC-G70",
+   "model": "DMC-G8 / G80 / G81 / G85",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Panasonic",
+   "model": "DMC-G10",
    "names": [],
    "status": "works",
    "why": "",
@@ -10255,12 +10037,12 @@
   },
   {
    "make": "Panasonic",
-   "model": "DMC-G8 / G80 / G81 / G85",
+   "model": "DMC-G70",
    "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "status": "works",
+   "why": "",
    "issue": null,
-   "raws": 0
+   "raws": 4
   },
   {
    "make": "Panasonic",
@@ -10518,41 +10300,6 @@
   },
   {
    "make": "Panasonic",
-   "model": "DMC-LX10",
-   "names": [
-    "DMC-LX9",
-    "LX10",
-    "LX15"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 4
-  },
-  {
-   "make": "Panasonic",
-   "model": "DMC-LX100",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 4
-  },
-  {
-   "make": "Panasonic",
-   "model": "DMC-LX15",
-   "names": [
-    "DMC-LX9",
-    "LX10",
-    "LX15"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 4
-  },
-  {
-   "make": "Panasonic",
    "model": "DMC-LX2",
    "names": [],
    "status": "untested",
@@ -10589,6 +10336,41 @@
   },
   {
    "make": "Panasonic",
+   "model": "DMC-LX10",
+   "names": [
+    "DMC-LX9",
+    "LX10",
+    "LX15"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 4
+  },
+  {
+   "make": "Panasonic",
+   "model": "DMC-LX15",
+   "names": [
+    "DMC-LX9",
+    "LX10",
+    "LX15"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 4
+  },
+  {
+   "make": "Panasonic",
+   "model": "DMC-LX100",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 4
+  },
+  {
+   "make": "Panasonic",
    "model": "DMC-TX1",
    "names": [
     "DMC-ZS100",
@@ -10596,43 +10378,6 @@
     "TZ101",
     "TZ110, DMC-TX1"
    ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 4
-  },
-  {
-   "make": "Panasonic",
-   "model": "DMC-TZ100",
-   "names": [
-    "DMC-ZS100",
-    "ZS110, DMC-TZ100",
-    "TZ101",
-    "TZ110, DMC-TX1"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 4
-  },
-  {
-   "make": "Panasonic",
-   "model": "DMC-TZ101",
-   "names": [
-    "DMC-ZS100",
-    "ZS110, DMC-TZ100",
-    "TZ101",
-    "TZ110, DMC-TX1"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Panasonic",
-   "model": "DMC-TZ110",
-   "names": [],
    "status": "works",
    "why": "",
    "issue": null,
@@ -10704,12 +10449,36 @@
   },
   {
    "make": "Panasonic",
-   "model": "DMC-ZS100",
+   "model": "DMC-TZ100",
    "names": [
+    "DMC-ZS100",
     "ZS110, DMC-TZ100",
     "TZ101",
     "TZ110, DMC-TX1"
    ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 4
+  },
+  {
+   "make": "Panasonic",
+   "model": "DMC-TZ101",
+   "names": [
+    "DMC-ZS100",
+    "ZS110, DMC-TZ100",
+    "TZ101",
+    "TZ110, DMC-TX1"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Panasonic",
+   "model": "DMC-TZ110",
+   "names": [],
    "status": "works",
    "why": "",
    "issue": null,
@@ -10732,6 +10501,19 @@
    "why": "",
    "issue": null,
    "raws": 1
+  },
+  {
+   "make": "Panasonic",
+   "model": "DMC-ZS100",
+   "names": [
+    "ZS110, DMC-TZ100",
+    "TZ101",
+    "TZ110, DMC-TX1"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 4
   },
   {
    "make": "Paralenz",
@@ -10780,6 +10562,24 @@
   },
   {
    "make": "Pentax",
+   "model": "645D",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Pentax",
+   "model": "645Z",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Pentax",
    "model": "*ist D",
    "names": [],
    "status": "works",
@@ -10825,24 +10625,6 @@
   },
   {
    "make": "Pentax",
-   "model": "645D",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Pentax",
-   "model": "645Z",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Pentax",
    "model": "K-01",
    "names": [],
    "status": "works",
@@ -10880,20 +10662,13 @@
   {
    "make": "Pentax",
    "model": "K-3 II",
-   "names": [],
+   "names": [
+    "K-3 Mark II"
+   ],
    "status": "works",
    "why": "",
    "issue": null,
    "raws": 3
-  },
-  {
-   "make": "Pentax",
-   "model": "K-3 Mark II",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
   },
   {
    "make": "Pentax",
@@ -10915,15 +10690,6 @@
   },
   {
    "make": "Pentax",
-   "model": "K-30",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Pentax",
    "model": "K-5",
    "names": [],
    "status": "works",
@@ -10942,39 +10708,12 @@
   },
   {
    "make": "Pentax",
-   "model": "K-5 II",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Pentax",
    "model": "K-5 II s",
    "names": [],
    "status": "works",
    "why": "",
    "issue": null,
    "raws": 2
-  },
-  {
-   "make": "Pentax",
-   "model": "K-50",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Pentax",
-   "model": "K-500",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
   },
   {
    "make": "Pentax",
@@ -10987,12 +10726,129 @@
   },
   {
    "make": "Pentax",
+   "model": "K10D",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Pentax",
+   "model": "K20D",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Pentax",
+   "model": "K-30",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Pentax",
+   "model": "K-50",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Pentax",
    "model": "K-70",
    "names": [],
    "status": "works",
    "why": "",
    "issue": null,
    "raws": 3
+  },
+  {
+   "make": "Pentax",
+   "model": "K100D",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Pentax",
+   "model": "K100D Super",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Pentax",
+   "model": "K110D",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Pentax",
+   "model": "K200D",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Pentax",
+   "model": "K-500",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Pentax",
+   "model": "K2000",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Pentax",
+   "model": "K2000/K-m",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Pentax",
+   "model": "KF",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Pentax",
+   "model": "KP",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
   },
   {
    "make": "Pentax",
@@ -11024,96 +10880,6 @@
   {
    "make": "Pentax",
    "model": "K-x",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Pentax",
-   "model": "K100D",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Pentax",
-   "model": "K100D Super",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Pentax",
-   "model": "K10D",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Pentax",
-   "model": "K110D",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Pentax",
-   "model": "K2000",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Pentax",
-   "model": "K2000/K-m",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Pentax",
-   "model": "K200D",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Pentax",
-   "model": "K20D",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Pentax",
-   "model": "KF",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Pentax",
-   "model": "KP",
    "names": [],
    "status": "works",
    "why": "",
@@ -11176,21 +10942,21 @@
   },
   {
    "make": "Pentax",
-   "model": "Q10",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Pentax",
    "model": "Q7",
    "names": [],
    "status": "works",
    "why": "",
    "issue": null,
    "raws": 1
+  },
+  {
+   "make": "Pentax",
+   "model": "Q10",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
   },
   {
    "make": "Pentax",
@@ -11284,7 +11050,7 @@
   },
   {
    "make": "Phase One",
-   "model": "iXU-RS1000 NIR",
+   "model": "iXU180",
    "names": [],
    "status": "untested",
    "why": "Its raws open, but there was nothing to compare them with.",
@@ -11293,7 +11059,7 @@
   },
   {
    "make": "Phase One",
-   "model": "iXU180",
+   "model": "iXU-RS1000 NIR",
    "names": [],
    "status": "untested",
    "why": "Its raws open, but there was nothing to compare them with.",
@@ -11455,15 +11221,6 @@
   },
   {
    "make": "PhaseOne",
-   "model": "IQ3 100MP Trichromatic",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "PhaseOne",
    "model": "IQ3 50MP",
    "names": [],
    "status": "untested",
@@ -11483,6 +11240,15 @@
   {
    "make": "PhaseOne",
    "model": "IQ3 80MP",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "PhaseOne",
+   "model": "IQ3 100MP Trichromatic",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -11680,30 +11446,12 @@
   },
   {
    "make": "Ricoh",
-   "model": "GR II",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Ricoh",
    "model": "GR III",
    "names": [],
    "status": "works",
    "why": "",
    "issue": null,
    "raws": 1
-  },
-  {
-   "make": "Ricoh",
-   "model": "GR III",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
   },
   {
    "make": "Ricoh",
@@ -11809,7 +11557,9 @@
   {
    "make": "Samsung",
    "model": "EK-GN120",
-   "names": [],
+   "names": [
+    "Galaxy NX"
+   ],
    "status": "works",
    "why": "",
    "issue": null,
@@ -11873,9 +11623,18 @@
   },
   {
    "make": "Samsung",
-   "model": "Galaxy NX",
+   "model": "Galaxy S3",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Samsung",
+   "model": "Galaxy S6",
    "names": [
-    "EK-GN120"
+    "SM-G920F"
    ],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -11884,9 +11643,27 @@
   },
   {
    "make": "Samsung",
-   "model": "Galaxy S10",
+   "model": "Galaxy S7",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Samsung",
+   "model": "Galaxy S7 Edge",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Samsung",
+   "model": "Galaxy S9+",
    "names": [
-    "SM-G973F"
+    "SM-G965U / 965F"
    ],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -11944,15 +11721,6 @@
   },
   {
    "make": "Samsung",
-   "model": "Galaxy S23 Ultra",
-   "names": [],
-   "status": "no",
-   "why": "Its raws come out much too dark.",
-   "issue": 16,
-   "raws": 2
-  },
-  {
-   "make": "Samsung",
    "model": "Galaxy S23+",
    "names": [],
    "status": "works",
@@ -11962,74 +11730,12 @@
   },
   {
    "make": "Samsung",
-   "model": "Galaxy S3",
+   "model": "Galaxy S23 Ultra",
    "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Samsung",
-   "model": "Galaxy S6",
-   "names": [
-    "SM-G920F"
-   ],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Samsung",
-   "model": "Galaxy S7",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Samsung",
-   "model": "Galaxy S7 Edge",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Samsung",
-   "model": "Galaxy S8",
-   "names": [
-    "SM-G950U"
-   ],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Samsung",
-   "model": "Galaxy S9",
-   "names": [
-    "SM-G960F"
-   ],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Samsung",
-   "model": "Galaxy S9+",
-   "names": [
-    "SM-G965U / 965F"
-   ],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
+   "status": "no",
+   "why": "Its raws come out much too dark.",
+   "issue": 16,
+   "raws": 2
   },
   {
    "make": "Samsung",
@@ -12069,144 +11775,7 @@
   },
   {
    "make": "Samsung",
-   "model": "NX mini",
-   "names": [
-    "NXF1"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Samsung",
    "model": "NX1",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Samsung",
-   "model": "NX10",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Samsung",
-   "model": "NX100",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Samsung",
-   "model": "NX1000",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Samsung",
-   "model": "NX11",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Samsung",
-   "model": "NX1100",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 3
-  },
-  {
-   "make": "Samsung",
-   "model": "NX20",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Samsung",
-   "model": "NX200",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Samsung",
-   "model": "NX2000",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Samsung",
-   "model": "NX210",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Samsung",
-   "model": "NX30",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Samsung",
-   "model": "NX300",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Samsung",
-   "model": "NX3000",
-   "names": [],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Samsung",
-   "model": "NX300M",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Samsung",
-   "model": "NX3300",
    "names": [],
    "status": "works",
    "why": "",
@@ -12224,12 +11793,149 @@
   },
   {
    "make": "Samsung",
+   "model": "NX10",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Samsung",
+   "model": "NX11",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Samsung",
+   "model": "NX20",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Samsung",
+   "model": "NX30",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Samsung",
+   "model": "NX100",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Samsung",
+   "model": "NX200",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Samsung",
+   "model": "NX210",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Samsung",
+   "model": "NX300",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Samsung",
+   "model": "NX300M",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Samsung",
    "model": "NX500",
    "names": [],
    "status": "works",
    "why": "",
    "issue": null,
    "raws": 4
+  },
+  {
+   "make": "Samsung",
+   "model": "NX1000",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Samsung",
+   "model": "NX1100",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 3
+  },
+  {
+   "make": "Samsung",
+   "model": "NX2000",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Samsung",
+   "model": "NX3000",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Samsung",
+   "model": "NX3300",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Samsung",
+   "model": "NX mini",
+   "names": [
+    "NXF1"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
   },
   {
    "make": "Samsung",
@@ -12297,7 +12003,9 @@
   {
    "make": "Samsung",
    "model": "SM-G950U",
-   "names": [],
+   "names": [
+    "Galaxy S8"
+   ],
    "status": "no",
    "why": "Its raws come out wrong. That needs a fix in Lightmill.",
    "issue": null,
@@ -12315,7 +12023,9 @@
   {
    "make": "Samsung",
    "model": "SM-G960F",
-   "names": [],
+   "names": [
+    "Galaxy S9"
+   ],
    "status": "works",
    "why": "",
    "issue": null,
@@ -12333,7 +12043,9 @@
   {
    "make": "Samsung",
    "model": "SM-G973F",
-   "names": [],
+   "names": [
+    "Galaxy S10"
+   ],
    "status": "works",
    "why": "",
    "issue": null,
@@ -12359,6 +12071,15 @@
   },
   {
    "make": "Samsung",
+   "model": "WB550 / WB560 / HZ15W",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Samsung",
    "model": "WB2000",
    "names": [
     "TL350"
@@ -12371,15 +12092,6 @@
   {
    "make": "Samsung",
    "model": "WB5000 / HZ25W",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
-  },
-  {
-   "make": "Samsung",
-   "model": "WB550 / WB560 / HZ15W",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -12523,24 +12235,6 @@
   },
   {
    "make": "Sigma",
-   "model": "sd Quattro",
-   "names": [],
-   "status": "partly",
-   "why": "Some of its raws can't be opened yet. That waits for a LibRaw update.",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Sigma",
-   "model": "sd Quattro H",
-   "names": [],
-   "status": "no",
-   "why": "Its raws can't be opened yet. That waits for a LibRaw update.",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Sigma",
    "model": "SD1 Merrill",
    "names": [],
    "status": "no",
@@ -12563,6 +12257,24 @@
    "names": [],
    "status": "no",
    "why": "Its raws can't be opened yet. LibRaw, which Lightmill reads raws with, doesn't support the camera yet.",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Sigma",
+   "model": "sd Quattro",
+   "names": [],
+   "status": "partly",
+   "why": "Some of its raws can't be opened yet. That waits for a LibRaw update.",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Sigma",
+   "model": "sd Quattro H",
+   "names": [],
+   "status": "no",
+   "why": "Its raws can't be opened yet. That waits for a LibRaw update.",
    "issue": null,
    "raws": 1
   },
@@ -12799,6 +12511,35 @@
   },
   {
    "make": "Sony",
+   "model": "DSC-RX1R",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Sony",
+   "model": "DSC-RX1RM2",
+   "names": [
+    "DSC-RX1R II"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Sony",
+   "model": "DSC-RX1RM3",
+   "names": [],
+   "status": "partly",
+   "why": "Its smaller and medium lossless raw sizes come out magenta.",
+   "issue": 2,
+   "raws": 5
+  },
+  {
+   "make": "Sony",
    "model": "DSC-RX10",
    "names": [],
    "status": "works",
@@ -12817,8 +12558,10 @@
   },
   {
    "make": "Sony",
-   "model": "DSC-RX100",
-   "names": [],
+   "model": "DSC-RX10M3",
+   "names": [
+    "DSC-RX10 III"
+   ],
    "status": "works",
    "why": "",
    "issue": null,
@@ -12826,12 +12569,23 @@
   },
   {
    "make": "Sony",
-   "model": "DSC-RX100 VA",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "model": "DSC-RX10M4",
+   "names": [
+    "DSC-RX10 IV"
+   ],
+   "status": "works",
+   "why": "",
    "issue": null,
-   "raws": 0
+   "raws": 1
+  },
+  {
+   "make": "Sony",
+   "model": "DSC-RX100",
+   "names": [],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
   },
   {
    "make": "Sony",
@@ -12919,54 +12673,12 @@
   },
   {
    "make": "Sony",
-   "model": "DSC-RX10M3",
-   "names": [
-    "DSC-RX10 III"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Sony",
-   "model": "DSC-RX10M4",
-   "names": [
-    "DSC-RX10 IV"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Sony",
-   "model": "DSC-RX1R",
+   "model": "DSC-RX100 VA",
    "names": [],
-   "status": "works",
-   "why": "",
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
    "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Sony",
-   "model": "DSC-RX1RM2",
-   "names": [
-    "DSC-RX1R II"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Sony",
-   "model": "DSC-RX1RM3",
-   "names": [],
-   "status": "partly",
-   "why": "Its smaller and medium lossless raw sizes come out magenta.",
-   "issue": 2,
-   "raws": 5
+   "raws": 0
   },
   {
    "make": "Sony",
@@ -13185,152 +12897,6 @@
    "why": "Its smaller and medium lossless raw sizes come out magenta.",
    "issue": 2,
    "raws": 9
-  },
-  {
-   "make": "Sony",
-   "model": "ILCE-3000",
-   "names": [
-    "a3000",
-    "3500"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Sony",
-   "model": "ILCE-3500",
-   "names": [
-    "a3500",
-    "ILCE-3000",
-    "3500"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Sony",
-   "model": "ILCE-5000",
-   "names": [
-    "a5000"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Sony",
-   "model": "ILCE-5100",
-   "names": [
-    "a5100"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Sony",
-   "model": "ILCE-6000",
-   "names": [
-    "a6000"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Sony",
-   "model": "ILCE-6001",
-   "names": [
-    "a6001"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Sony",
-   "model": "ILCE-6100",
-   "names": [
-    "a6100"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Sony",
-   "model": "ILCE-6300",
-   "names": [
-    "a6300"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Sony",
-   "model": "ILCE-6400",
-   "names": [
-    "a6400"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Sony",
-   "model": "ILCE-6400A",
-   "names": [
-    "a6400"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Sony",
-   "model": "ILCE-6500",
-   "names": [
-    "a6500"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
-  },
-  {
-   "make": "Sony",
-   "model": "ILCE-6600",
-   "names": [
-    "a6600"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 1
-  },
-  {
-   "make": "Sony",
-   "model": "ILCE-6700",
-   "names": [
-    "a6700"
-   ],
-   "status": "works",
-   "why": "",
-   "issue": null,
-   "raws": 2
   },
   {
    "make": "Sony",
@@ -13556,6 +13122,152 @@
    "why": "Its smaller and medium lossless raw sizes come out magenta.",
    "issue": 2,
    "raws": 9
+  },
+  {
+   "make": "Sony",
+   "model": "ILCE-3000",
+   "names": [
+    "a3000",
+    "3500"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Sony",
+   "model": "ILCE-3500",
+   "names": [
+    "a3500",
+    "ILCE-3000",
+    "3500"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Sony",
+   "model": "ILCE-5000",
+   "names": [
+    "a5000"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Sony",
+   "model": "ILCE-5100",
+   "names": [
+    "a5100"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Sony",
+   "model": "ILCE-6000",
+   "names": [
+    "a6000"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Sony",
+   "model": "ILCE-6001",
+   "names": [
+    "a6001"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Sony",
+   "model": "ILCE-6100",
+   "names": [
+    "a6100"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Sony",
+   "model": "ILCE-6300",
+   "names": [
+    "a6300"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Sony",
+   "model": "ILCE-6400",
+   "names": [
+    "a6400"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Sony",
+   "model": "ILCE-6400A",
+   "names": [
+    "a6400"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Sony",
+   "model": "ILCE-6500",
+   "names": [
+    "a6500"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
+  },
+  {
+   "make": "Sony",
+   "model": "ILCE-6600",
+   "names": [
+    "a6600"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 1
+  },
+  {
+   "make": "Sony",
+   "model": "ILCE-6700",
+   "names": [
+    "a6700"
+   ],
+   "status": "works",
+   "why": "",
+   "issue": null,
+   "raws": 2
   },
   {
    "make": "Sony",
@@ -14065,6 +13777,15 @@
   },
   {
    "make": "Xiaomi",
+   "model": "MI3",
+   "names": [],
+   "status": "untested",
+   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+   "issue": null,
+   "raws": 0
+  },
+  {
+   "make": "Xiaomi",
    "model": "MI 8",
    "names": [],
    "status": "works",
@@ -14092,7 +13813,7 @@
   },
   {
    "make": "Xiaomi",
-   "model": "MI3",
+   "model": "POCO M3",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -14101,7 +13822,7 @@
   },
   {
    "make": "Xiaomi",
-   "model": "POCO M3",
+   "model": "RedMi Note3 Pro",
    "names": [],
    "status": "untested",
    "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
@@ -14125,15 +13846,6 @@
    "why": "",
    "issue": null,
    "raws": 1
-  },
-  {
-   "make": "Xiaomi",
-   "model": "RedMi Note3 Pro",
-   "names": [],
-   "status": "untested",
-   "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
-   "issue": null,
-   "raws": 0
   },
   {
    "make": "Xiaomi",
