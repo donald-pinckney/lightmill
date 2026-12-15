@@ -116,7 +116,8 @@ final class LensCorrectionTests: XCTestCase {
         XCTAssertEqual(c(20, 4, 1000).vignetting!, [-0.4, 0.1, 0])
         XCTAssertEqual(c(20, 5.6568542, 1000).vignetting![0], -0.3, accuracy: 1e-6, "half a stop between f/4 and f/8")
         let near = c(20, 4, 2).vignetting![0]   // 1/2 is halfway between 1/1 and 1/1000
-        XCTAssertEqual(near, -0.3 + (-0.4 + 0.3) * (1 - 0.5) / (1 - 0.001), accuracy: 1e-6)
+        let halfway: Double = -0.3 + (-0.4 + 0.3) * (1 - 0.5) / (1 - 0.001)
+        XCTAssertEqual(near, halfway, accuracy: 1e-6)
         XCTAssertEqual(c(60, 8, 1000).vignetting!, [-0.1, 0, 0], "only f/4 at 60 mm")
     }
 
