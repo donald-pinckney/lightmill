@@ -80,7 +80,18 @@
 - CI checks both lines (or a changelog entry) on pull requests that touch `App/` or
   `LightmillCore/Sources/`.
 - **Every bug goes on GitHub as soon as it's noticed**, by you or the maintainer, even if
-  it's off topic or you mean to fix it straight away: `gh-bot issue create --label bug`.
-  Say what was done, what happened, what should have happened, where (app, device, build)
-  and the date. Not only in chat, a TODO or the status page. A pull request that fixes
-  one says `Fixes #N` in its description, so merging it closes the issue.
+  it's off topic or you mean to fix it straight away: `gh-bot issue create --label bug
+  --label "area: …"`. Say what was done, what happened, what should have happened, where
+  (app, device, build) and the date. Not only in chat, a TODO or the status page. A pull
+  request that fixes one says `Fixes #N` in its description, so merging it closes the
+  issue.
+- **Triage: Claude recommends, the maintainer decides** (the maintainer, 2026-12-15).
+  Every new issue gets `needs triage` (the Triage workflow adds it). Claude may set the
+  facts on its own: one `area: …` label, `needs repro` (can't be fixed until it's
+  reproduced), `upstream` (waits for LibRaw's or another project's release). Priority
+  (`priority: high`, `medium`, `low`) and the next release's milestone are the
+  maintainer's. In a triage session Claude lists what's waiting
+  (`../lightmill-cloud/tools/triage.py`), with a recommendation and a one-line reason for
+  each, and applies what the maintainer decides: the priority, the milestone if it's for
+  the next release, and `needs triage` removed. Work goes by milestone, then priority. A
+  release that ships moves what's left in its milestone to the next one.

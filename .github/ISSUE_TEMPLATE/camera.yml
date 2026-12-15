@@ -1,0 +1,49 @@
+name: A camera's raws look wrong or don't open
+description: Colors, brightness or the picture are off for a camera, or its raws won't import.
+labels: ["bug", "area: cameras"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks. Check [the camera list](https://lightmill.app/cameras) first: if your camera is there with a note, the problem is known.
+  - type: input
+    id: camera
+    attributes:
+      label: Camera
+      description: Make and model, as the camera names itself.
+      placeholder: Sony A7 IV (ILCE-7M4)
+    validations:
+      required: true
+  - type: input
+    id: mode
+    attributes:
+      label: Raw settings
+      description: The raw size and compression, if the camera has a choice.
+      placeholder: Lossless compressed, size S
+  - type: textarea
+    id: what
+    attributes:
+      label: What's wrong
+      description: What you see, and how it should look (the camera's JPEG, or another app).
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: A sample raw
+      description: A link to one raw that shows it (a file-sharing link, or one on raw.pixls.us). Without one, it can't be fixed.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Lightmill version
+      description: Settings → Updates on a Mac.
+      placeholder: 0.1.0-alpha.2
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Mac, iPhone or iPad, and its system version
+      placeholder: MacBook Air M2, macOS 15.5

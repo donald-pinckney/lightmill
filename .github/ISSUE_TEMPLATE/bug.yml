@@ -1,0 +1,47 @@
+name: Something doesn't work
+description: Anything else that goes wrong in Lightmill.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you did
+      description: The steps, so it can be done again.
+      placeholder: |
+        1. Imported a folder of raws
+        2. Opened one in Develop
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Lightmill version
+      description: Settings → Updates on a Mac.
+      placeholder: 0.1.0-alpha.2
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Mac, iPhone or iPad, and its system version
+      placeholder: MacBook Air M2, macOS 15.5
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: A screenshot, or a sample photo that shows it (a link).
