@@ -1,4 +1,6 @@
 import Foundation
+import LightmillCore
+import UniformTypeIdentifiers
 #if canImport(UIKit)
 import UIKit
 #elseif canImport(AppKit)
@@ -7,6 +9,11 @@ import AppKit
 
 /// The few things that differ between iOS and macOS outside the views.
 enum Platform {
+    /// What the import pickers offer: photos by type, and raws the system has no type for
+    /// (GoPro's .GPR) by their extension (#34).
+    static let importTypes: [UTType] = [.rawImage, .image]
+        + PhotoInfo.rawExtensions.sorted().compactMap { UTType(filenameExtension: $0) }.filter { !$0.conforms(to: .rawImage) }
+
     static var name: String {
         #if os(macOS)
         "macOS"

@@ -125,7 +125,7 @@ struct LightmillCommands: Commands {
                 .keyboardShortcut("g", modifiers: [.command, .shift])
                 .disabled(actions?.unstack == nil)
             Divider()
-            Button("Move to Trash") { actions?.trash() }
+            Button(actions?.inTrash == true ? LocalizedStringKey("Delete Now…") : LocalizedStringKey("Move to Trash")) { actions?.trash() }
                 .keyboardShortcut(.delete, modifiers: .command)
                 .disabled(actions?.hasSelection != true || !inLibrary)
             Button("Empty Trash…") { actions?.emptyTrash() }
@@ -150,7 +150,7 @@ struct MacSettings: View {
             ImportTemplateView().tabItem { Label("Import", systemImage: "square.and.arrow.down") }
             MacExportSettings().tabItem { Label("Export", systemImage: "square.and.arrow.up") }
             MacUpdateSettings().tabItem { Label("Updates", systemImage: "arrow.down.circle") }
-            AcknowledgementsView().tabItem { Label("Credits", systemImage: "heart") }
+            AcknowledgementsView(showsDone: false).tabItem { Label("Credits", systemImage: "heart") }
         }
         .frame(width: 520, height: 640)
     }
@@ -168,7 +168,7 @@ struct MacUpdateSettings: View {
                 .disabled(updates.current == nil)
             Group {
                 if let current = updates.current {
-                    Text("Once a day, Lightmill asks GitHub for its latest release. Nothing about you or your photos is sent. This is version \(current.description).")
+                    Text("This is version \(current.description).")
                 } else {
                     Text("This build was made from source, so it doesn’t check for new versions.")
                 }

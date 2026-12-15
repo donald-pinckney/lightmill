@@ -465,7 +465,6 @@
     "About Lightmill" : {},
     "Account" : {},
     "Account and sync" : {},
-    "Acknowledgments" : {},
     "Add %lld Photos to Album" : {
       "localizations" : {
         "en" : {
@@ -690,7 +689,10 @@
     "Date" : {},
     "Delete" : {},
     "Delete Now" : {},
+    "Delete Now…" : {},
     "Delete the keyword “%@”?" : {},
+    "Delete the shoot “%@”?" : {},
+    "Delete these photos now?" : {},
     "Delete “%@”?" : {},
     "Deleted “%@”" : {},
     "Delete…" : {},
@@ -864,8 +866,30 @@
     "Include These" : {},
     "Info" : {},
     "Info…" : {},
-    "Issue #%lld" : {},
+    "Issue #%lld on GitHub" : {},
     "It's removed from every photo, along with the keywords under it." : {},
+    "Its %lld photos move to the Trash. The original files aren't touched." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Its %lld photo move to the Trash. The original files aren't touched."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Its %lld photos move to the Trash. The original files aren't touched."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Keep" : {},
     "Keep Only This" : {},
     "Keep hue" : {},
@@ -1056,7 +1080,6 @@
     "On these photos" : {},
     "On this device" : {},
     "On this photo" : {},
-    "Once a day, Lightmill asks GitHub for its latest release. Nothing about you or your photos is sent. This is version %@." : {},
     "Once you've imported photos in Library, their shoots appear here, along with the albums, keywords and color labels you add." : {},
     "One at a time: keep, reject or rate each, with the keyboard." : {},
     "One color at a time: its hue, saturation and brightness" : {},
@@ -1370,6 +1393,7 @@
     "The preview needs Metal." : {},
     "Then drag along a line on the photo that should be level" : {},
     "This build was made from source, so it doesn’t check for new versions." : {},
+    "This is version %@." : {},
     "This photo doesn't say which lens took it" : {},
     "Those photos already have that edit" : {},
     "Threshold" : {},

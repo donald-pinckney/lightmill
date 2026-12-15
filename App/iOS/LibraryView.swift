@@ -45,7 +45,7 @@ struct Presentations: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .fileImporter(isPresented: $presenter.importingFiles, allowedContentTypes: [.rawImage, .image],
+            .fileImporter(isPresented: $presenter.importingFiles, allowedContentTypes: Platform.importTypes,
                           allowsMultipleSelection: true) {
                 if case .success(let urls) = $0 { library.importFiles(urls) }
             }

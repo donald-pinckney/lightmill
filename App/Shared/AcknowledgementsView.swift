@@ -4,6 +4,8 @@ import SwiftUI
 /// Credits for the work Lightmill builds on, and the terms it's used under.
 struct AcknowledgementsView: View {
     @Environment(\.dismiss) private var dismiss
+    /// A Done button, for a sheet; not in the Mac's Settings, where it would become a tab (#31).
+    var showsDone = true
 
     struct Credit: Identifiable {
         var name: String
@@ -34,11 +36,13 @@ struct AcknowledgementsView: View {
                 }
                 .padding(.vertical, 4)
             }
-            .navigationTitle("Acknowledgments")
+            .navigationTitle("Credits")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar {
+                if showsDone { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            }
         }
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 360)

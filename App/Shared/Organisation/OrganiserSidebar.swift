@@ -49,11 +49,17 @@ struct OrganiserSidebar<Footer: View>: View {
                     row(.rejected, count: library.photos.filter(\.rejected).count)
                 }
             }
-            if !library.shoots.isEmpty {
+            // A shoot whose photos are all in the Trash (or gone) isn't listed; Put Back
+            // brings it back (#33).
+            let shoots = library.shoots.filter { $0.photoCount > 0 }
+            if !shoots.isEmpty {
                 Section("Shoots", isExpanded: $showShoots) {
-                    ForEach(library.shoots) { s in
+                    ForEach(shoots) { s in
                         row(.shoot(s.id), count: s.photoCount)
-                            .contextMenu { Button("Rename…") { startRename(.shoot(s.id), s.name) } }
+                            .contextMenu {
+                                Button("Rename…") { startRename(.shoot(s.id), s.name) }
+                                Button("Delete…", role: .destructive) { deleting = .shoot(s.id) }
+                            }
                     }
                 }
             }
@@ -126,7 +132,7 @@ struct OrganiserSidebar<Footer: View>: View {
         .sheet(item: $smartDraft) { draft in SmartAlbumEditor(draft: draft) { id in scope = .album(id) } }
         .confirmationDialog(deleteTitle, isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             titleVisibility: .visible) {
-            Button(deleting == .trash ? "Empty Trash" : "Delete", role: .destructive) { confirmDelete() }
+            Button(deleteButton, role: .destructive) { confirmDelete() }
         } message: {
             Text(deleteMessage)
         }
@@ -257,11 +263,20 @@ struct OrganiserSidebar<Footer: View>: View {
         renaming = nil
     }
 
+    var deleteButton: LocalizedStringKey {
+        switch deleting {
+        case .trash: "Empty Trash"
+        case .shoot: "Move to Trash"
+        default: "Delete"
+        }
+    }
+
     var deleteTitle: String {
         switch deleting {
         case .trash: String(localized: "Empty the Trash?")
         case .album(let id): String(localized: "Delete “\(library.album(id)?.name ?? "")”?")
         case .keyword(let id): String(localized: "Delete the keyword “\(library.keyword(id)?.name ?? "")”?")
+        case .shoot(let id): String(localized: "Delete the shoot “\(library.shoots.first { $0.id == id }?.name ?? "")”?")
         default: ""
         }
     }
@@ -272,6 +287,7 @@ struct OrganiserSidebar<Footer: View>: View {
         case .album(let id) where library.album(id)?.kind == .folder: String(localized: "Everything in the folder is deleted too. The photos stay in your library.")
         case .album: String(localized: "The photos stay in your library.")
         case .keyword: String(localized: "It's removed from every photo, along with the keywords under it.")
+        case .shoot(let id): String(localized: "Its \(library.shoots.first { $0.id == id }?.photoCount ?? 0) photos move to the Trash. The original files aren't touched.")
         default: ""
         }
     }
@@ -281,6 +297,7 @@ struct OrganiserSidebar<Footer: View>: View {
         case .trash: library.emptyTrash()
         case .album(let id): if scope == .album(id) { scope = .allPhotos }; library.deleteAlbum(id)
         case .keyword(let id): if scope == .keyword(id) { scope = .allPhotos }; library.deleteKeyword(id)
+        case .shoot(let id): if scope == .shoot(id) { scope = .allPhotos }; library.trashShoot(id)
         default: break
         }
         deleting = nil
