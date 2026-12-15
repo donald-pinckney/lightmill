@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The message after an organising action ("Added 12 photos to “Iceland”"), with Undo.
-/// Goes away after a few seconds.
+/// Goes away after a few seconds; a warning (an import that left raws out) stays longer,
+/// with a button to close it.
 struct ToastOverlay: ViewModifier {
     @Environment(Library.self) private var library
 
@@ -25,6 +26,13 @@ struct ToastOverlay: ViewModifier {
                     if toast.undoable && library.undoName != nil {
                         Button("Undo") { library.toast = nil; library.undo() }.bold()
                     }
+                    if toast.warning {
+                        Button { withAnimation { library.toast = nil } } label: { Image(systemName: "xmark") }
+                            .buttonStyle(.borderless)
+                            .foregroundStyle(.secondary)
+                            .help("Close")
+                            .accessibilityLabel("Close")
+                    }
                 }
                 .font(.callout)
                 .padding(.horizontal, 16).padding(.vertical, 10)
@@ -33,7 +41,7 @@ struct ToastOverlay: ViewModifier {
                 .padding(.bottom, 70)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
                 .task(id: toast.id) {
-                    try? await Task.sleep(for: .seconds(4))
+                    try? await Task.sleep(for: .seconds(toast.duration))
                     if library.toast?.id == toast.id { withAnimation { library.toast = nil } }
                 }
                 .accessibilityAddTraits(.isStaticText)
