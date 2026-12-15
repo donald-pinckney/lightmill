@@ -811,6 +811,7 @@ def camera_summary(results):
             if norm(lmake)[:4] == norm(make)[:4] and (libraw_lists({"model": cam["model"]}, [lmodel])
                                                       or known & {same(n) for n in lmodel.split(" / ") + lalias}):
                 matched.add(i)
+                cam["listed"] = True
                 aliases += [n.strip() for n in lmodel.split(" / ") + lalias]
         vs = cam["raws"]
         failed = [v for v in vs if v in ("lightmill", "libraw", "unreadable")]

@@ -1341,6 +1341,11 @@
    "reason": "darktable's render, the only reference, is washed out; LibRaw's agrees with Lightmill's",
    "verdict": "supported"
   },
+  "38cdb173fe1ea083f4d475285d3080db49d7f3c7cdcb49bf1968fceeed66c85c": {
+   "camera": "Canon EOS 750D — RAW (3:2)",
+   "reason": "the camera's JPEG has a look of its own (a deeper blue); LibRaw's and darktable's renders agree with Lightmill's",
+   "verdict": "supported"
+  },
   "44977fdaa3063eacbb2ac416dfb531bb4e3b96f3745d073dc49fb1ebcd78bedc": {
    "camera": "Hasselblad X2D 100C — 16bit (4:3)",
    "reason": "the camera's JPEG has a look of its own (a green preview)",
@@ -1361,6 +1366,11 @@
    "reason": "much too dark (darktable's render too; LibRaw's own isn't)",
    "verdict": "lightmill"
   },
+  "53ba694a8210b09b6e3d43cc0f5725f868afe5453674363350e8f76a45c6f7bf": {
+   "camera": "Hasselblad H6D-100c — 16bit (4:3)",
+   "reason": "the camera's JPEG is a dark green preview and darktable's render is washed out; LibRaw's agrees with Lightmill's",
+   "verdict": "supported"
+  },
   "53e7f83a94c965495ba32d3ea6021ef08ed02244ce64d111d1329bbd01fd5581": {
    "camera": "Samsung Galaxy S22 Ulra — 4:3",
    "reason": "much too dark (darktable's render too; LibRaw's own isn't)",
@@ -1375,6 +1385,11 @@
    "camera": "Samsung Galaxy S21 Ultra — 4:3",
    "reason": "much too dark (darktable's render too; LibRaw's own isn't)",
    "verdict": "lightmill"
+  },
+  "7b0327cf015270ec98627ed1dee02ff39a47d1a6d6ff1ecfe164586e7dc7a749": {
+   "camera": "Samsung SM-G950U — 16bit (16:9)",
+   "reason": "the phone's JPEG has a look of its own (more saturated); LibRaw's and darktable's renders agree with Lightmill's",
+   "verdict": "supported"
   },
   "86d0e914ac3c892a8d853ee1223c4bdfcb9d29d4aa28956240541c77c3b902f6": {
    "camera": "Panasonic DC-GH5M2 — 1:1",
