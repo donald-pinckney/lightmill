@@ -63,12 +63,10 @@ final class CameraSupportTests: XCTestCase {
         XCTAssertEqual(CameraSupport.verdict(for: id("Canon", "EOS R50", "crxLoadRaw()")), .works)
     }
 
-    func testTheToastNamesTheCameras() {
+    func testTheToastNamesTheCameras() throws {
         XCTAssertNil(CameraSupport.notImported([:]))
         XCTAssertEqual(CameraSupport.notImported(["GoPro HERO7 Black": 3]),
                        "3 raws from the GoPro HERO7 Black weren't added: Lightmill can't develop them yet")
-        XCTAssertEqual(CameraSupport.notImported(["Sigma DP2 Merrill": 1]),
-                       "1 raw from the Sigma DP2 Merrill wasn't added: Lightmill can't develop it yet")
         XCTAssertEqual(CameraSupport.notImported(["Sigma SD15": 1, "GoPro HERO7 Black": 2]),
                        "3 raws from the GoPro HERO7 Black and Sigma SD15 weren't added: Lightmill can't develop them yet")
         XCTAssertEqual(CameraSupport.notImported(["A": 1, "B": 1, "C": 1]),
@@ -76,5 +74,10 @@ final class CameraSupportTests: XCTestCase {
         XCTAssertEqual(CameraSupport.notImported(["": 2]), "2 raws weren't added: Lightmill can't develop them yet")
         XCTAssertEqual(CameraSupport.notImported(["": 1, "GoPro HERO7 Black": 1]),
                        "2 raws from 2 cameras weren't added: Lightmill can't develop them yet")
+        // One raw: the catalog's singular.
+        try requireCompiledCatalog()
+        XCTAssertEqual(CameraSupport.notImported(["Sigma DP2 Merrill": 1]),
+                       "1 raw from the Sigma DP2 Merrill wasn't added: Lightmill can't develop it yet")
+        XCTAssertEqual(CameraSupport.notImported(["": 1]), "1 raw wasn't added: Lightmill can't develop it yet")
     }
 }
