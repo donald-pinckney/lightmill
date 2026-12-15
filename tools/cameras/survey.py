@@ -384,9 +384,13 @@ def judge(entry, base):
 
 def shrink(png):
     """Keeps a render as a small JPEG (for the comparison and a look); returns its path,
-    or None when the render is empty (0×0)."""
-    image = Image.open(png)
-    if 0 in image.size:
+    or None when the render is empty (0×0) or isn't an image at all."""
+    try:
+        image = Image.open(png)
+        image.load()
+    except (OSError, SyntaxError):
+        image = None
+    if image is None or 0 in image.size:
         os.remove(png)
         return None
     image = image.convert("RGB")
@@ -632,6 +636,8 @@ def merge(results, other):
         old = results["raws"].get(sha)
         if old and old.get("checked", "") >= new.get("checked", ""):
             continue
+        if old and new.get("verdict") == "error" and old.get("verdict") != "error":
+            continue  # a check that crashed doesn't replace one that finished
         if old and new.get("darktable", {}).get("error") == "darktable-cli isn't installed" and old.get("darktable"):
             new = dict(new, darktable=old["darktable"])
         results["raws"][sha] = new
