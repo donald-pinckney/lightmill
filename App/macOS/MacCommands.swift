@@ -149,9 +149,33 @@ struct MacSettings: View {
             }
             ImportTemplateView().tabItem { Label("Import", systemImage: "square.and.arrow.down") }
             MacExportSettings().tabItem { Label("Export", systemImage: "square.and.arrow.up") }
+            MacUpdateSettings().tabItem { Label("Updates", systemImage: "arrow.down.circle") }
             AcknowledgementsView().tabItem { Label("Credits", systemImage: "heart") }
         }
         .frame(width: 520, height: 640)
+    }
+}
+
+/// Whether the app asks GitHub once a day for a newer version (`AppUpdates`).
+struct MacUpdateSettings: View {
+    @Environment(AppUpdates.self) private var updates
+    @AppStorage(AppUpdates.enabledKey) private var enabled = true
+
+    var body: some View {
+        Form {
+            Toggle("Tell me when a new version is out", isOn: $enabled)
+                .onChange(of: enabled) { Task { await updates.start() } }
+                .disabled(updates.current == nil)
+            Group {
+                if let current = updates.current {
+                    Text("Once a day, Lightmill asks GitHub for its latest release. Nothing about you or your photos is sent. This is version \(current.description).")
+                } else {
+                    Text("This build was made from source, so it doesn’t check for new versions.")
+                }
+            }
+            .font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(20)
     }
 }
 

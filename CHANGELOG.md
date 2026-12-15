@@ -8,6 +8,7 @@ and the GitHub release notes are made from this file (`tools/changelog.py`).
 
 ## Unreleased
 
+- The Mac app tells you when a newer version is out, with a link to download it. It can be turned off in Settings.
 - Renamed to Lightmill.
 - New app icon.
 - The Mac status bar no longer repeats the camera's make ("Canon Canon EOS R100").

@@ -79,6 +79,7 @@ extension FocusedValues {
 /// and a search can be saved as a smart album.
 struct MacRootView: View {
     @Environment(Library.self) private var library
+    @Environment(AppUpdates.self) private var updates
     @State private var scope: LibraryScope? = .allPhotos
     @State private var search = SearchState()
     @State private var suggested: [SearchToken] = []
@@ -117,7 +118,7 @@ struct MacRootView: View {
 
     var body: some View {
         NavigationSplitView {
-            OrganiserSidebar(scope: $scope) { syncSection }
+            OrganiserSidebar(scope: $scope) { syncSection; updateSection }
                 .navigationSplitViewColumnWidth(min: 200, ideal: 230)
         } detail: {
             detail.environment(inspector)
@@ -386,6 +387,36 @@ struct MacRootView: View {
                 Label("Apply", systemImage: applyTool == nil ? "hand.tap" : "hand.tap.fill")
             }
             .help("Apply mode: pick a keyword, label, rating or album, then click photos to toggle it")
+        }
+    }
+
+    /// A newer version is out (`AppUpdates`): a link to download it, and a way to hide it.
+    @ViewBuilder
+    var updateSection: some View {
+        if let version = updates.available {
+            Section("Update") {
+                HStack(spacing: 6) {
+                    Link(destination: UpdateCheck.downloadURL) {
+                        Label {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Lightmill \(version.description) is available").foregroundStyle(Theme.ink)
+                                Text("Download it from lightmill.app").font(.caption).foregroundStyle(.secondary)
+                            }
+                            .multilineTextAlignment(.leading)
+                        } icon: {
+                            Image(systemName: "arrow.down.circle")
+                        }
+                    }
+                    .help("Download it from lightmill.app")
+                    Spacer(minLength: 0)
+                    Button { updates.dismiss() } label: { Image(systemName: "xmark") }
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(.secondary)
+                        .help("Don’t mention this version again")
+                        .accessibilityLabel("Hide")
+                }
+                .listItemTint(Theme.accent)
+            }
         }
     }
 
