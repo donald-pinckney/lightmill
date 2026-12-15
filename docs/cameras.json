@@ -3,13 +3,13 @@
  "libraw": "0.22.3",
  "issues": "https://github.com/donald-pinckney/lightmill/issues/",
  "counts": {
-  "works": 787,
+  "works": 790,
   "slight": 21,
   "partly": 25,
-  "no": 65,
+  "no": 62,
   "untested": 580
  },
- "supported": 808,
+ "supported": 811,
  "cameras": [
   {
    "make": "Adobe DNG Converter",
@@ -1028,8 +1028,8 @@
     "Rebel T6i",
     "Kiss X8i"
    ],
-   "status": "no",
-   "why": "Its raws come out wrong. That needs a fix in Lightmill.",
+   "status": "works",
+   "why": "",
    "issue": null,
    "raws": 1
   },
@@ -4752,8 +4752,8 @@
    "make": "Hasselblad",
    "model": "H6D-100c",
    "names": [],
-   "status": "no",
-   "why": "Its raws come out wrong. That needs a fix in Lightmill.",
+   "status": "works",
+   "why": "",
    "issue": null,
    "raws": 1
   },
@@ -8170,7 +8170,7 @@
     "Z6_3"
    ],
    "status": "partly",
-   "why": "Some of its raws can't be opened yet. LibRaw, which Lightmill reads raws with, doesn't support the camera yet.",
+   "why": "Some of its raws can't be opened yet. That waits for a LibRaw update.",
    "issue": null,
    "raws": 12
   },
@@ -12006,8 +12006,8 @@
    "names": [
     "Galaxy S8"
    ],
-   "status": "no",
-   "why": "Its raws come out wrong. That needs a fix in Lightmill.",
+   "status": "works",
+   "why": "",
    "issue": null,
    "raws": 1
   },
