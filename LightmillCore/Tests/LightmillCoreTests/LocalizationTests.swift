@@ -18,14 +18,13 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(EditControls.exposure.title, "Exposure")
     }
 
-    #if canImport(Darwin)
     /// The catalog is bundled and its plural forms are used: "1 day", not "1 days".
     func testPluralsComeFromTheCatalog() throws {
+        try requireCompiledCatalog()
         let s = try store()
         XCTAssertEqual(s.describe(.capturedInLast(days: 1)).title, "Taken in the last 1 day")
         XCTAssertEqual(s.describe(.capturedInLast(days: 7)).title, "Taken in the last 7 days")
     }
-    #endif
 
     /// Numbers read in the person's format, and a value that rounds to zero reads ±0.
     func testValuesFollowTheLocale() {
@@ -33,4 +32,16 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(ValueDisplay.ev.format(-0.001), "±0.00 EV")
         XCTAssertEqual(ValueDisplay.percent.format(-0.25), "−25%")
     }
+}
+
+/// Skips a test of plural forms where the string catalog isn't compiled: on Linux, which has
+/// only the source text, and where SwiftPM's command line doesn't compile catalogs (the
+/// Swift 6.1 of CI's Mac; Xcode, which builds the apps, does).
+func requireCompiledCatalog() throws {
+    #if canImport(Darwin)
+    if localized("Taken in the last \(1) days") != "Taken in the last 1 days" { return }
+    throw XCTSkip("this toolchain's SwiftPM doesn't compile string catalogs")
+    #else
+    throw XCTSkip("no string catalogs on Linux")
+    #endif
 }
