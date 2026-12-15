@@ -10,6 +10,9 @@
                                             between machines (raw.pixls.us can be very slow
                                             from home; a GitHub runner downloads fast)
     tools/cameras/survey.py --doc           only rewrite docs/cameras.md from survey.json
+    tools/cameras/survey.py --merge A.json B.json   take other runs' results (newer checks win)
+    tools/cameras/survey.py --import DIR    a run's results and renders (a downloaded release):
+                                            take them, judge again, rewrite the page
 
 Each raw is downloaded, checked and deleted, so the disk never holds more than a few. Its
 embedded JPEG (what the camera made of it) is the reference. Two renders are compared
@@ -27,12 +30,16 @@ downloading.
 """
 import argparse
 import concurrent.futures as futures
+import copy
 import datetime
+import glob
 import hashlib
 import json
 import os
+import platform
 import re
 import subprocess
+import tarfile
 import sys
 import threading
 import urllib.parse
@@ -289,7 +296,8 @@ def check(raw, work, cameras):
         if code == 0:
             entry["libraw"]["color_matrix"] = "none" not in re.search(r"colou?r matrix: (.*)", text).group(1)
             entry["libraw"]["size"] = [int(x) for x in re.search(r"— (\d+)×(\d+)", text).groups()]
-            shrink(base + ".libraw.png")
+            if not shrink(base + ".libraw.png"):
+                entry["libraw"] = {"ok": False, "error": "an empty image"}
         else:
             entry["libraw"]["error"] = failure(text, code)
         code, text = run(["develop", path, base + ".lightmill.png", "--preview", str(SIZE), "--max", str(SIZE)])
@@ -297,7 +305,9 @@ def check(raw, work, cameras):
         if code == 0:
             decoder = re.search(r"with (.+?) in \d+ ms", text)
             entry["lightmill"]["decoder"] = decoder.group(1) if decoder else None
-            shrink(base + ".lightmill.png")
+            if not shrink(base + ".lightmill.png"):
+                # Apple's decoder "reads" some raws it can't, as nothing (#19).
+                entry["lightmill"] = {"ok": False, "decoder": entry["lightmill"]["decoder"], "error": "an empty image"}
         else:
             entry["lightmill"]["error"] = failure(text, code)
         entry["darktable"] = darktable(path, base + ".darktable.jpg", work)
@@ -368,8 +378,13 @@ def judge(entry, base):
 
 
 def shrink(png):
-    """Keeps a render as a small JPEG (for the comparison and a look); returns its path."""
-    image = Image.open(png).convert("RGB")
+    """Keeps a render as a small JPEG (for the comparison and a look); returns its path,
+    or None when the render is empty (0×0)."""
+    image = Image.open(png)
+    if 0 in image.size:
+        os.remove(png)
+        return None
+    image = image.convert("RGB")
     image.thumbnail((SIZE, SIZE))
     out = png[:-4] + ".jpg"
     image.save(out, quality=92)
@@ -501,16 +516,36 @@ def main():
     ap.add_argument("--shard", help="K/N: only every Nth raw, from the Kth (to split the work between machines)")
     ap.add_argument("--doc", action="store_true")
     ap.add_argument("--rejudge", action="store_true", help="compare the kept renders again (after changing the limits)")
+    ap.add_argument("--merge", nargs="+", metavar="FILE", help="merge other runs' results (shards; a Mac's re-check) into these")
+    ap.add_argument("--import", dest="import_dir", metavar="DIR",
+                    help="a run's results and renders (a downloaded release): take them, judge again, rewrite the page")
     ap.add_argument("--work", default=os.path.expanduser("~/Library/Caches/Lightmill/camera-survey"))
     a = ap.parse_args()
     results = load()
+    if a.merge or a.import_dir:
+        parts = list(a.merge or [])
+        if a.import_dir:
+            # A run's release: its results, and the renders to look at and judge again.
+            for t in sorted(glob.glob(os.path.join(a.import_dir, "renders*.tar.gz"))):
+                with tarfile.open(t) as tar:
+                    tar.extractall(a.work, filter="data")
+            parts.append(os.path.join(a.import_dir, "survey.json"))
+        for part in parts:
+            merge(results, json.load(open(part)))
+        if not a.rejudge and not a.import_dir:
+            save(results)
+            return
+        a.rejudge = True
     if a.rejudge:
-        cameras = run(["libraw-cameras"])[1].splitlines()
+        cameras = run(["libraw-cameras"])[1].splitlines() if os.path.exists(CLI) else None
         for entry in results["raws"].values():
             if entry.get("verdict") != "error":
-                entry["in_libraw_list"] = libraw_lists(entry, cameras)
-                if "camera_jpeg" not in entry:
-                    entry["camera_jpeg"] = entry.get("reference") is True
+                if cameras:
+                    entry["in_libraw_list"] = libraw_lists(entry, cameras)
+                try:
+                    judge(copy.deepcopy(entry), os.path.join(a.work, "renders", entry["sha256"][:16]))
+                except FileNotFoundError:
+                    continue   # its renders aren't here: its verdict stays as it was
                 judge(entry, os.path.join(a.work, "renders", entry["sha256"][:16]))
         save(results)
         write_doc(results)
@@ -525,6 +560,7 @@ def main():
                        cwd=os.path.join(ROOT, "LightmillCore"), check=True, capture_output=True)
     cameras = run(["libraw-cameras"])[1].splitlines()
     results["libraw"] = libraw_version()
+    results.setdefault("tools", {})[platform.system()] = tool_versions()
     raws = [r for r in repository() if r["cc0"]]
     results["available"] = {"raws": len(raws), "cameras": len({(r["make"], r["model"]) for r in raws})}
     if a.only_verdict:
@@ -572,7 +608,8 @@ def main():
     with futures.ThreadPoolExecutor(a.jobs) as pool:
         for entry in pool.map(one, todo):
             done += 1
-            entry["checked"] = datetime.date.today().isoformat()
+            entry["checked"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+            entry["platform"] = platform.system()
             with lock:
                 results["raws"][entry["sha256"]] = entry
             print(f"[{done}/{len(todo)}] {entry['verdict']:<10} {entry['make']} {entry['model']} — {entry['mode']}"
@@ -581,6 +618,35 @@ def main():
                 save(results)
     save(results)
     write_doc(results)
+
+
+def merge(results, other):
+    """Takes another run's results: for each raw, the newer check. A Mac without darktable
+    keeps darktable's result from the run that had it."""
+    for sha, new in other.get("raws", {}).items():
+        old = results["raws"].get(sha)
+        if old and old.get("checked", "") >= new.get("checked", ""):
+            continue
+        if old and new.get("darktable", {}).get("error") == "darktable-cli isn't installed" and old.get("darktable"):
+            new = dict(new, darktable=old["darktable"])
+        results["raws"][sha] = new
+    for key in ("libraw", "available"):
+        results[key] = other.get(key, results.get(key))
+    results.setdefault("tools", {}).update(other.get("tools", {}))
+    for key in ("overrides", "issues"):
+        results.setdefault(key, {}).update(other.get(key, {}))
+
+
+def tool_versions():
+    """What this run used, so runs can be compared."""
+    def first_line(args):
+        try:
+            return subprocess.run(args, capture_output=True, text=True, timeout=120).stdout.strip().splitlines()[0]
+        except (OSError, IndexError, subprocess.TimeoutExpired):
+            return None
+    commit = first_line(["git", "-C", ROOT, "rev-parse", "--short", "HEAD"])
+    return {"lightmill": commit, "libraw": libraw_version(), "darktable": first_line([DARKTABLE, "--version"]) if DARKTABLE else None,
+            "exiftool": first_line(["exiftool", "-ver"])}
 
 
 def libraw_version():
