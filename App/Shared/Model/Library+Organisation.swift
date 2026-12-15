@@ -7,11 +7,18 @@ struct Toast: Identifiable, Equatable {
     let id = UUID()
     var message: String
     var undoable = true
+    /// Something didn't go as asked (an import left raws out, or found known problems):
+    /// it stays longer, with a button to close it sooner.
+    var warning = false
 
-    init(message: LocalizedStringResource, undoable: Bool = true) {
+    init(message: LocalizedStringResource, undoable: Bool = true, warning: Bool = false) {
         self.message = String(localized: message)
         self.undoable = undoable
+        self.warning = warning
     }
+
+    /// Seconds on screen.
+    var duration: Double { warning ? 12 : 4 }
 }
 
 /// Organising actions. Each is one undo step in the store (so it can be undone on this

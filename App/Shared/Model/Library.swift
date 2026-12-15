@@ -231,7 +231,8 @@ final class Library {
         if s.failed > 0 { parts.append(String(localized: "\(s.failed) files weren't photos Lightmill can add", comment: "Part of an import summary")) }
         guard !parts.isEmpty else { return }
         let message = parts.joined(separator: String(localized: "; ", comment: "Between the parts of an import summary"))
-        toast = Toast(message: .verbatim(message.prefix(1).localizedUppercase + message.dropFirst()), undoable: s.putBack > 0 && s.added == 0)
+        toast = Toast(message: .verbatim(message.prefix(1).localizedUppercase + message.dropFirst()), undoable: s.putBack > 0 && s.added == 0,
+                      warning: s.failed > 0 || s.knownProblems > 0 || !s.refused.isEmpty)
     }
 
     /// Adds files picked by the user (Files, Finder, drag and drop). The new photos become
