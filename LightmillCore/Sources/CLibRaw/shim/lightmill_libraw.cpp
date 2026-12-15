@@ -224,6 +224,25 @@ extern "C" void lightmill_libraw_reference_free(lightmill_libraw_reference *ref)
     ref->rgb = nullptr;
 }
 
+extern "C" int lightmill_libraw_identify(const char *path, lightmill_libraw_identity *out) {
+    std::memset(out, 0, sizeof *out);
+    auto raw = std::make_unique<LibRaw>();
+    int rc = raw->open_file(path);
+    if (rc != LIBRAW_SUCCESS) {
+        std::snprintf(out->error, sizeof out->error, "open: %s", libraw_strerror(rc));
+        return rc;
+    }
+    copy_string(out->make, sizeof out->make, raw->imgdata.idata.make);
+    copy_string(out->model, sizeof out->model, raw->imgdata.idata.model);
+    libraw_decoder_info_t info{};
+    if (raw->get_decoder_info(&info) == LIBRAW_SUCCESS && info.decoder_name)
+        copy_string(out->decoder, sizeof out->decoder, info.decoder_name);
+    out->filters = raw->imgdata.idata.filters;
+    out->colors = raw->imgdata.idata.colors;
+    out->dng_version = raw->imgdata.idata.dng_version;
+    return 0;
+}
+
 extern "C" const char **lightmill_libraw_camera_list(int *count) {
     *count = LibRaw::cameraCount();
     return LibRaw::cameraList();

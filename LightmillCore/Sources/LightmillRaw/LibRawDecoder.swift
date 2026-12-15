@@ -130,6 +130,16 @@ public enum LibRawDecoder {
                          make: string(out.make), model: string(out.model))
     }
 
+    /// What LibRaw makes of a raw from its headers, without decoding it (fast: no pixels
+    /// are read). Throws when LibRaw can't open the file.
+    public static func identify(file: URL) throws -> RawIdentity {
+        var out = lightmill_libraw_identity()
+        let rc = file.withUnsafeFileSystemRepresentation { lightmill_libraw_identify($0, &out) }
+        guard rc == 0 else { throw Failure(description: string(out.error)) }
+        return RawIdentity(make: string(out.make), model: string(out.model), decoder: string(out.decoder),
+                           filters: out.filters, colors: Int(out.colors))
+    }
+
     /// The cameras LibRaw lists as supported, as it names them ("Canon EOS R5").
     public static var cameraList: [String] {
         var count: Int32 = 0

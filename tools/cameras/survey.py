@@ -312,12 +312,34 @@ def check(raw, work, cameras):
         else:
             entry["lightmill"]["error"] = failure(text, code)
         entry["darktable"] = darktable(path, base + ".darktable.jpg", work)
+        entry["identity"] = identify(path)
     finally:
         if downloaded:
             os.remove(path)
     entry["camera_jpeg"] = jpeg is not None
     judge(entry, base)
     return entry
+
+
+def identify(path):
+    """What LibRaw makes of the raw from its headers (camera, decoder, layout), as import
+    asks it: the camera table (CameraSupportTable.swift) is keyed by it."""
+    code, text = run(["identify", path])
+    line = next((l for l in text.splitlines() if l.startswith("{")), None)
+    if code != 0 or not line:
+        return {"error": failure(text, code)}
+    found = json.loads(line)
+    return {k: found[k] for k in ("make", "model", "decoder", "layout", "error") if k in found}
+
+
+def identify_only(raw, work):
+    """--identify: download the raw and record what LibRaw makes of it, nothing else."""
+    path, downloaded = fetch(raw, work)
+    try:
+        return identify(path)
+    finally:
+        if downloaded:
+            os.remove(path)
 
 
 def failure(text, code):
@@ -528,6 +550,8 @@ def main():
     ap.add_argument("--merge", nargs="+", metavar="FILE", help="merge other runs' results (shards; a Mac's re-check) into these")
     ap.add_argument("--import", dest="import_dir", metavar="DIR",
                     help="a run's results and renders (a downloaded release): take them, judge again, rewrite the page")
+    ap.add_argument("--identify", action="store_true",
+                    help="only record what LibRaw makes of each raw (for the camera table), keeping its verdict")
     ap.add_argument("--work", default=os.path.expanduser("~/Library/Caches/Lightmill/camera-survey"))
     a = ap.parse_args()
     results = load()
@@ -575,7 +599,8 @@ def main():
     cameras = run(["libraw-cameras"])[1].splitlines()
     results["libraw_cameras"] = cameras
     results["libraw"] = libraw_version()
-    results.setdefault("tools", {})[platform.system()] = tool_versions()
+    if not a.identify:
+        results.setdefault("tools", {})[platform.system()] = tool_versions()
     raws = [r for r in repository() if r["cc0"]]
     results["available"] = {"raws": len(raws), "cameras": len({(r["make"], r["model"]) for r in raws})}
     if a.only_verdict:
@@ -588,6 +613,30 @@ def main():
         raws = [r for r in raws if r["sha256"] in local_samples()]
     if a.only:
         raws = [r for r in raws if a.only.lower() in f"{r['make']} {r['model']} {r['mode']}".lower()]
+    if a.identify:
+        todo = [r for r in raws if r["sha256"] in results["raws"]
+                and (a.redo or "identity" not in results["raws"][r["sha256"]])]
+        print(f"Identifying {len(todo)} raws", flush=True)
+
+        def ident(raw):
+            try:
+                return raw, identify_only(raw, a.work)
+            except Exception as e:  # noqa: BLE001
+                return raw, {"error": str(e)[:200]}
+
+        with futures.ThreadPoolExecutor(a.jobs) as pool:
+            for n, (raw, identity) in enumerate(pool.map(ident, todo), 1):
+                with lock:
+                    entry = results["raws"][raw["sha256"]]
+                    entry["identity"] = identity
+                    entry["identified"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+                print(f"[{n}/{len(todo)}] {raw['make']} {raw['model']} — {raw['mode']}: "
+                      + (identity.get("error") or f"{identity['decoder']} {identity['layout']}"), flush=True)
+                if n % 50 == 0:
+                    save(results)
+        save(results)
+        return
+
     def needed(r):
         e = results["raws"].get(r["sha256"])
         return a.redo or e is None or e.get("verdict") == "error" or (DARKTABLE and "darktable" not in e)
@@ -640,6 +689,11 @@ def merge(results, other):
     keeps darktable's result from the run that had it."""
     for sha, new in other.get("raws", {}).items():
         old = results["raws"].get(sha)
+        # An --identify run adds what LibRaw makes of the raw, without checking it again.
+        if old and "identity" in new and new.get("identified", new.get("checked", "")) > old.get("identified", old.get("checked", "")):
+            old["identity"] = new["identity"]
+            if "identified" in new:
+                old["identified"] = new["identified"]
         if old and old.get("checked", "") >= new.get("checked", ""):
             continue
         if old and new.get("verdict") == "error" and old.get("verdict") != "error":
