@@ -68,6 +68,7 @@ LIMITS = {
     "edge": 18.0,        # mean a*b* difference along an edge, beyond the interior's, at most
 }
 lock = threading.Lock()
+darktable_turn = threading.Lock()
 
 
 # raw.pixls.us
@@ -336,11 +337,15 @@ def darktable(path, out, work):
         return {"ok": False, "error": "darktable-cli isn't installed"}
     config = os.path.join(work, "darktable", str(threading.get_ident()))
     os.makedirs(config, exist_ok=True)
-    try:
-        p = subprocess.run([DARKTABLE, path, out, "--width", str(SIZE), "--height", str(SIZE), "--core",
-                            "--configdir", config, "--library", ":memory:"], capture_output=True, text=True, timeout=600)
-    except subprocess.TimeoutExpired:
-        return {"ok": False, "error": "timed out"}
+    # One at a time, with darktable's smallest memory setting: three at once on 100 MP
+    # raws ran a 16 GB runner out of memory (2026-12-15).
+    with darktable_turn:
+        try:
+            p = subprocess.run([DARKTABLE, path, out, "--width", str(SIZE), "--height", str(SIZE), "--core",
+                                "--configdir", config, "--library", ":memory:", "--conf", "resourcelevel=small"],
+                               capture_output=True, text=True, timeout=600)
+        except subprocess.TimeoutExpired:
+            return {"ok": False, "error": "timed out"}
     if os.path.exists(out):
         return {"ok": True}
     errors = [l for l in (p.stdout + p.stderr).splitlines() if "rawspeed" in l or "error" in l.lower()]
