@@ -22,6 +22,9 @@ struct ToastOverlay: ViewModifier {
                 .accessibilityElement(children: .combine)
             } else if let toast = library.toast {
                 HStack(spacing: 12) {
+                    if toast.warning {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.warning)
+                    }
                     Text(toast.message).lineLimit(2)
                     if toast.undoable && library.undoName != nil {
                         Button("Undo") { library.toast = nil; library.undo() }.bold()
@@ -36,7 +39,12 @@ struct ToastOverlay: ViewModifier {
                 }
                 .font(.callout)
                 .padding(.horizontal, 16).padding(.vertical, 10)
-                .background(.regularMaterial, in: Capsule())
+                // A warning: tinted yellow, with a yellow edge.
+                .background {
+                    Capsule().fill(.regularMaterial)
+                        .overlay(Capsule().fill(toast.warning ? Theme.warning.opacity(0.2) : .clear))
+                }
+                .overlay(Capsule().strokeBorder(toast.warning ? Theme.warning.opacity(0.7) : .clear, lineWidth: 1))
                 .shadow(radius: 6, y: 2)
                 .padding(.bottom, 70)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
