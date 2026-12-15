@@ -39,11 +39,15 @@
   (the maintainer, 2026-12-10): pushes, pull requests, issues and comments. `origin`
   uses the scenic-bot GitHub App's token, and `gh-bot` is gh as the bot; plain `gh`
   (the maintainer's login) is refused.
-- **Changes go through pull requests, and the maintainer merges.** Branch from `main`,
-  commit as the maintainer, push the branch, and open the pull request with
-  `gh-bot pr create`, requesting review from @donald-pinckney. Never push to `main` and
-  never merge: `.claude/settings.json` refuses both. Merges are "Rebase and merge" only,
-  so every commit keeps its author.
+- **Changes go through pull requests: the maintainer approves, Claude merges** (the
+  maintainer, 2026-12-15). Branch from `main`, commit as the maintainer, push the branch,
+  and open the pull request with `gh-bot pr create`, requesting review from
+  @donald-pinckney. Never push to `main`. Branch protection requires the maintainer's
+  approval; once a pull request is approved, act on its comments, rebase it if it
+  conflicts, and merge it when its checks pass: `gh-bot pr merge N --rebase`, or
+  `gh-bot stack merge N --yes --rebase` for one in a stack. Merges are "Rebase and
+  merge" only, so every commit keeps its author. `../lightmill-cloud/tools/merge-inbox.py`
+  lists what's approved, with its checks and comments; a Claude Code hook shows it.
 - **The app icon is generated** (`App/Icon/AppIcon.icon`, an Icon Composer document) by
   `../lightmill-cloud/brand/brand.py`, from the same drawing as the website's mark and
   wordmark. Change the drawing there and regenerate; don't edit the layers by hand.
