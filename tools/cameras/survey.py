@@ -547,6 +547,8 @@ def main():
         a.rejudge = True
     if a.rejudge:
         cameras = run(["libraw-cameras"])[1].splitlines() if os.path.exists(CLI) else None
+        if cameras:
+            results["libraw_cameras"] = cameras
         for entry in results["raws"].values():
             if entry.get("verdict") != "error":
                 if cameras:
@@ -560,6 +562,9 @@ def main():
         write_doc(results)
         return
     if a.doc:
+        if os.path.exists(CLI):
+            results["libraw_cameras"] = run(["libraw-cameras"])[1].splitlines()
+            save(results)
         write_doc(results)
         return
     os.makedirs(os.path.join(a.work, "renders"), exist_ok=True)
@@ -568,6 +573,7 @@ def main():
         subprocess.run(["swift", "build", "-c", "release", "--product", "lightmill-cli"],
                        cwd=os.path.join(ROOT, "LightmillCore"), check=True, capture_output=True)
     cameras = run(["libraw-cameras"])[1].splitlines()
+    results["libraw_cameras"] = cameras
     results["libraw"] = libraw_version()
     results.setdefault("tools", {})[platform.system()] = tool_versions()
     raws = [r for r in repository() if r["cc0"]]
@@ -693,6 +699,156 @@ def plain(entry):
     return f"{seen} (Lightmill's)"
 
 
+# The camera page (lightmill.app/cameras): docs/cameras.json, one entry per camera.
+
+# raw.pixls.us spells some makes several ways.
+MAKES = {"autel robotics": "Autel", "blackmagic design": "Blackmagic", "gitup": "GitUp", "kandao": "KanDao",
+         "minolta": "Minolta", "olympus": "Olympus", "parrot": "Parrot", "sjcam": "SJCAM", "asus": "ASUS",
+         "bq": "BQ", "huawei": "Huawei", "moto g8plus": "Motorola", "motorola": "Motorola",
+         "yi technology": "YI", "xiaoyi": "YI", "raspberrypi": "Raspberry Pi", "fujifilm": "Fujifilm"}
+# Names people know a camera by that neither raw.pixls.us nor LibRaw gives: Canon's
+# Rebel (America) and Kiss (Japan) names for the same cameras.
+CANON = {"300D": "Digital Rebel, Kiss Digital", "350D": "Rebel XT, Kiss Digital N", "400D": "Rebel XTi, Kiss Digital X",
+         "450D": "Rebel XSi, Kiss X2", "1000D": "Rebel XS, Kiss F", "500D": "Rebel T1i, Kiss X3",
+         "550D": "Rebel T2i, Kiss X4", "600D": "Rebel T3i, Kiss X5", "1100D": "Rebel T3, Kiss X50",
+         "650D": "Rebel T4i, Kiss X6i", "700D": "Rebel T5i, Kiss X7i", "100D": "Rebel SL1, Kiss X7",
+         "1200D": "Rebel T5, Kiss X70", "750D": "Rebel T6i, Kiss X8i", "760D": "Rebel T6s, 8000D",
+         "1300D": "Rebel T6, Kiss X80", "800D": "Rebel T7i, Kiss X9i", "77D": "9000D", "200D": "Rebel SL2, Kiss X9",
+         "2000D": "Rebel T7, Kiss X90", "4000D": "Rebel T100, 3000D", "250D": "Rebel SL3, Kiss X10, 200D Mark II",
+         "850D": "Rebel T8i, Kiss X10i", "M50": "Kiss M"}
+ROMAN = {"2": "II", "3": "III", "4": "IV", "5": "V", "6": "VI", "7": "VII"}
+# Short notes in LibRaw's list that aren't other names for the camera.
+NOT_A_NAME = re.compile(r"(?i)hack|support|format|only|firmware|DNG\)")
+
+
+def make_name(make):
+    return MAKES.get(make.lower(), make)
+
+
+def norm(s):
+    """For telling names apart: the P25+ isn't the P25."""
+    return re.sub(r"[^a-z0-9+]", "", s.lower())
+
+
+def model_name(make, model):
+    """The model without the make repeated ("SIGMA DP2 Merrill", "SAMSUNG-SM-G930A")."""
+    m = re.match(re.escape(make) + r"[\s-]+", model, re.I)
+    return model[m.end():] if m else model
+
+
+def libraw_entries(cameras):
+    """LibRaw's camera list as (make, name, other names): "Sony ILCE-7M4 (A7 IV)" is
+    ("Sony", "ILCE-7M4", ["A7 IV"]). CHDK firmware hacks and the DNG catch-all are left out."""
+    out = []
+    for entry in cameras or []:
+        if "CHDK" in entry or entry.startswith("Adobe Digital Negative"):
+            continue
+        aliases = [a.strip() for a in re.findall(r"\(([^)]*)\)", entry) if not NOT_A_NAME.search(a)]
+        name = re.sub(r"\s*\([^)]*\)", "", entry).strip()
+        make, _, model = name.partition(" ")
+        for two in ("Phase One", "OM Digital Solutions", "OM System", "Autel Robotics", "Blackmagic Design"):
+            if name.startswith(two + " "):
+                make, model = two, name[len(two) + 1:]
+        out.append((make_name(make), model, aliases))
+    return out
+
+
+def everyday_names(make, model):
+    """Other names for a camera, for searching: Sony's α numbers, Nikon's Z 6_3 as Z 6 III,
+    Canon's Rebel and Kiss names."""
+    names = []
+    m = re.fullmatch(r"ILCE-(\d{4})A?", model)
+    if make == "Sony" and m:
+        names.append("a" + m.group(1))
+    m = re.fullmatch(r"(Z ?\d+)_(\d)", model)
+    if make == "Nikon" and m:
+        names.append(f"{m.group(1)} {ROMAN.get(m.group(2), m.group(2))}")
+    m = re.fullmatch(r"EOS (\w+)", model)
+    if make == "Canon" and m and m.group(1) in CANON:
+        names += CANON[m.group(1)].split(", ")
+    return names
+
+
+ISSUE_URL = "https://github.com/donald-pinckney/lightmill/issues/"
+
+
+def camera_summary(results):
+    """Every camera, with what someone choosing an editor needs: works; works with colors
+    slightly different; some raw settings don't work yet; doesn't work yet; or probably
+    works but not tested (LibRaw lists it, and there was no sample or nothing to compare
+    it with). With why, in plain words, and the issue tracking it."""
+    overrides, issues, notes = results.get("overrides", {}), results.get("issues", {}), results.get("issue_notes", {})
+    listed = libraw_entries(results.get("libraw_cameras"))
+    cameras = {}
+    for e in results["raws"].values():
+        if e.get("verdict") == "error":
+            continue
+        make = make_name(e["make"])
+        model = model_name(make, e["model"])
+        cam = cameras.setdefault((make, norm(model)), {"make": make, "model": model, "raws": [], "keys": set()})
+        cam["raws"].append(decided(e, overrides)[0])
+        cam["keys"].add(f"{e['make']} {e['model']}")
+        cam.setdefault("slight", False)
+        if e["verdict"] == "supported" and e["sha256"] not in overrides and e.get("lightmill", {}).get("slight"):
+            cam["slight"] = True
+        cam.setdefault("listed", e.get("in_libraw_list", True))
+        cam["listed"] = cam["listed"] and e.get("in_libraw_list", True)
+    out, matched = [], set()
+    for (make, _), cam in sorted(cameras.items(), key=lambda kv: (kv[0][0].lower(), kv[1]["model"].lower())):
+        aliases = everyday_names(make, cam["model"])
+        for i, (lmake, lmodel, lalias) in enumerate(listed):
+            if norm(lmake)[:4] == norm(make)[:4] and libraw_lists({"model": cam["model"]}, [lmodel]):
+                matched.add(i)
+                aliases += [n.strip() for n in lmodel.split(" / ") + lalias]
+        vs = cam["raws"]
+        failed = [v for v in vs if v in ("lightmill", "libraw", "unreadable")]
+        some = any(v in ("supported", "unchecked") for v in vs)
+        issue = next((issues[k] for k in sorted(cam["keys"]) if k in issues), None)
+        if not failed and "supported" in vs:
+            status = "slight" if cam["slight"] else "works"
+            if status == "slight":
+                issue = issue or 20
+        elif not failed:
+            status = "untested"
+        else:
+            status = "partly" if some else "no"
+        why = []
+        if status == "slight":
+            why.append("Colors come out slightly different from the camera's own.")
+        elif status == "untested":
+            why.append("Its raws open, but there was nothing to compare them with.")
+        elif status in ("partly", "no"):
+            some_of = "Some of its raws" if status == "partly" else "Its raws"
+            if issue and str(issue) in notes:
+                why.append(notes[str(issue)])
+            for fault in [] if issue and str(issue) in notes else dict.fromkeys(failed):
+                if fault == "lightmill":
+                    why.append(f"{some_of} come out wrong. That needs a fix in Lightmill.")
+                elif fault == "libraw":
+                    why.append(f"{some_of} come out wrong in LibRaw, which Lightmill reads raws with."
+                               " That waits for a LibRaw update.")
+                elif fault == "unreadable":
+                    why.append(f"{some_of} can't be opened yet." + (" That waits for a LibRaw update." if cam["listed"]
+                               else " LibRaw, which Lightmill reads raws with, doesn't support the camera yet."))
+        names = []
+        for n in aliases:
+            if len(n) > 2 and norm(n) != norm(cam["model"]) and norm(n) not in map(norm, names) \
+                    and ("+" in n) == ("+" in cam["model"]):
+                names.append(n)
+        out.append({"make": make, "model": cam["model"], "names": names, "status": status,
+                    "why": " ".join(dict.fromkeys(why)), "issue": issue, "raws": len(vs)})
+    for i, (make, model, aliases) in enumerate(listed):
+        if i not in matched:
+            out.append({"make": make, "model": model, "names": aliases, "status": "untested",
+                        "why": "LibRaw, which Lightmill reads raws with, supports it. No sample raw was checked.",
+                        "issue": None, "raws": 0})
+    out.sort(key=lambda c: (c["make"].lower(), c["model"].lower()))
+    counts = {k: sum(1 for c in out if c["status"] == k) for k in ("works", "slight", "partly", "no", "untested")}
+    return {"about": "Generated by tools/cameras/survey.py from survey.json, for lightmill.app/cameras.",
+            "libraw": results.get("libraw"), "issues": ISSUE_URL,
+            "counts": counts, "supported": counts["works"] + counts["slight"], "cameras": out}
+
+
 def write_doc(results):
     overrides = results.get("overrides", {})
     raws = []
@@ -705,10 +861,12 @@ def write_doc(results):
     issues = results.get("issues", {})
     cameras = {}
     for e in raws:
-        cameras.setdefault((e["make"], e["model"]), []).append(e)
+        make = make_name(e["make"])
+        cameras.setdefault((make, norm(model_name(make, e["model"]))), []).append(e)
     counts = {"Yes": 0, "Partly": 0, "No": 0, "Not compared": 0}
     rows = {}
-    for (make, model), es in sorted(cameras.items(), key=lambda kv: (kv[0][0].lower(), kv[0][1].lower())):
+    for (make, _), es in sorted(cameras.items(), key=lambda kv: (kv[0][0].lower(), kv[0][1])):
+        model = model_name(make, es[0]["model"])
         verdicts = {e["verdict"] for e in es}
         failed = sorted((e for e in es if e["verdict"] not in ("supported", "unchecked")), key=lambda e: e["mode"])
         if not failed:
@@ -727,7 +885,7 @@ def write_doc(results):
             notes.append("colors slightly off from the camera's JPEG")
         if any(e.get("lightmill", {}).get("decoder") == "Core Image" for e in es if e["verdict"] == "supported"):
             notes.append("read by Apple's decoder: LibRaw can't")
-        issue = issues.get(f"{make} {model}")
+        issue = next((issues[f"{e['make']} {e['model']}"] for e in es if f"{e['make']} {e['model']}" in issues), None)
         if issue:
             notes.append(f"[#{issue}](https://github.com/donald-pinckney/lightmill/issues/{issue})")
         rows.setdefault(make, []).append(f"| {model} | {len(es)} | {result} | {'; '.join(notes)} |")
@@ -775,6 +933,9 @@ def write_doc(results):
     for make, make_rows in rows.items():
         lines += [f"## {make}", "", "| Camera | Raws | Works | Problems |", "|---|---|---|---|"] + make_rows + [""]
     open(os.path.join(ROOT, "docs", "cameras.md"), "w").write("\n".join(lines))
+    with open(os.path.join(ROOT, "docs", "cameras.json"), "w") as f:
+        json.dump(camera_summary(results), f, indent=1, ensure_ascii=False)
+        f.write("\n")
 
 
 if __name__ == "__main__":
