@@ -8,6 +8,9 @@ and the GitHub release notes are made from this file (`tools/changelog.py`).
 
 ## Unreleased
 
+
+## 0.1.0-alpha.2 (2026-12-15)
+
 - When an import leaves raws out or finds a problem, its message is yellow and stays longer, with a button to close it.
 - Shoots can be deleted: their photos move to the Trash. A shoot whose photos are all in the Trash is no longer listed.
 - In the Mac app's Trash, ⌘⌫ deletes the selected photos for good, after asking, instead of saying it moved them to the Trash.
