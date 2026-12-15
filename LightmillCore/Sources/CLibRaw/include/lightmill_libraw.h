@@ -78,6 +78,27 @@ int lightmill_libraw_develop_reference(const char *path, int half_size, lightmil
 
 void lightmill_libraw_reference_free(lightmill_libraw_reference *ref);
 
+/// What LibRaw makes of a raw from its headers alone, without decoding it: the camera, and
+/// how it would decode the file. Fast (no pixels are read), so import can ask it of every
+/// raw. A camera's raw sizes and compressions differ in `decoder` and `filters`, so a
+/// broken mode can be told from the camera's working ones.
+typedef struct {
+    /// LibRaw's names for the camera ("Sony", "ILCE-7M4").
+    char make[64], model[64];
+    /// LibRaw's decoder for the file ("sony_ljpeg_load_raw").
+    char decoder[64];
+    /// The colour filter pattern (0 when the file holds full-colour pixels, not a mosaic).
+    unsigned filters;
+    /// Colours per pixel the sensor records (1 monochrome, 3, or 4 for CMYG and RGBE).
+    int colors;
+    /// The file's DNG version, 0 when it isn't a DNG.
+    unsigned dng_version;
+    char error[256];
+} lightmill_libraw_identity;
+
+/// Returns 0 on success; on failure (LibRaw can't open the file), `out->error` says why.
+int lightmill_libraw_identify(const char *path, lightmill_libraw_identity *out);
+
 /// The cameras LibRaw lists as supported ("Canon EOS R5", …), and how many.
 const char **lightmill_libraw_camera_list(int *count);
 

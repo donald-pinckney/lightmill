@@ -40,6 +40,8 @@ func usage() -> Never {
                                                         balance, its colour matrix, sRGB, upright), to tell
                                                         LibRaw's problems from Lightmill's
       lightmill-cli libraw-cameras                         the cameras LibRaw lists as supported
+      lightmill-cli identify <raw>…                       what LibRaw makes of each raw without decoding it (camera,
+                                                        decoder, layout) and whether import takes it, as JSON lines
       lightmill-cli darktable-check <library.db>           import a darktable library into a scratch store and
                                                         check every photo against darktable's records
       lightmill-cli noise <raw>                            the noise Denoise measures in a raw, at full size
@@ -178,6 +180,28 @@ case "libraw":
 
 case "libraw-cameras":
     for camera in LibRawDecoder.cameraList { print(camera) }
+
+case "identify":
+    // One JSON object a line: what LibRaw makes of the raw, and the camera table's verdict
+    // (the camera survey records it, and builds the table from it).
+    guard !args.isEmpty else { usage() }
+    for path in args {
+        var line: [String: Any] = ["file": path]
+        do {
+            let id = try LibRawDecoder.identify(file: URL(fileURLWithPath: path))
+            line["make"] = id.make; line["model"] = id.model; line["decoder"] = id.decoder
+            line["filters"] = Int(id.filters); line["colors"] = id.colors; line["layout"] = id.layout
+            switch CameraSupport.verdict(for: id) {
+            case .works: line["import"] = "works"
+            case .cantDevelop: line["import"] = "can't develop"
+            case .knownProblem(_, let issue): line["import"] = "known problem"; line["issue"] = issue
+            }
+        } catch {
+            line["error"] = String(describing: error)
+        }
+        let data = try JSONSerialization.data(withJSONObject: line, options: [.sortedKeys])
+        print(String(decoding: data, as: UTF8.self))
+    }
 
 case "highlights":
     // How much of each raw is blown, and the light's colour around it.
