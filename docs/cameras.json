@@ -3,13 +3,13 @@
  "libraw": "0.22.3",
  "issues": "https://github.com/donald-pinckney/lightmill/issues/",
  "counts": {
-  "works": 790,
+  "works": 796,
   "slight": 21,
-  "partly": 25,
+  "partly": 19,
   "no": 62,
   "untested": 580
  },
- "supported": 811,
+ "supported": 817,
  "cameras": [
   {
    "make": "Adobe DNG Converter",
@@ -7713,9 +7713,9 @@
    "make": "Nikon",
    "model": "D4S",
    "names": [],
-   "status": "partly",
-   "why": "Its small raws (sRAW) come out pink.",
-   "issue": 12,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 7
   },
   {
@@ -12534,8 +12534,8 @@
    "model": "DSC-RX1RM3",
    "names": [],
    "status": "partly",
-   "why": "Its smaller and medium lossless raw sizes come out magenta.",
-   "issue": 2,
+   "why": "Its smaller lossless raw sizes come out with a band along the edge: LibRaw reads their size wrong. That waits for LibRaw's next release.",
+   "issue": 42,
    "raws": 5
   },
   {
@@ -12894,8 +12894,8 @@
    "model": "ILCE-1M2",
    "names": [],
    "status": "partly",
-   "why": "Its smaller and medium lossless raw sizes come out magenta.",
-   "issue": 2,
+   "why": "Its smaller lossless raw sizes come out with a band along the edge: LibRaw reads their size wrong. That waits for LibRaw's next release.",
+   "issue": 42,
    "raws": 9
   },
   {
@@ -12935,9 +12935,9 @@
    "names": [
     "A7CR"
    ],
-   "status": "partly",
-   "why": "Its smaller and medium lossless raw sizes come out magenta.",
-   "issue": 2,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 9
   },
   {
@@ -12968,9 +12968,9 @@
    "names": [
     "A7 IV"
    ],
-   "status": "partly",
-   "why": "Its smaller and medium lossless raw sizes come out magenta.",
-   "issue": 2,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 9
   },
   {
@@ -13054,9 +13054,9 @@
    "names": [
     "A7R V"
    ],
-   "status": "partly",
-   "why": "Its smaller and medium lossless raw sizes come out magenta.",
-   "issue": 2,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 9
   },
   {
@@ -13118,9 +13118,9 @@
    "names": [
     "A9 III"
    ],
-   "status": "partly",
-   "why": "Its smaller and medium lossless raw sizes come out magenta.",
-   "issue": 2,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 9
   },
   {
@@ -13286,9 +13286,9 @@
    "names": [
     "FX2"
    ],
-   "status": "partly",
-   "why": "Its smaller and medium lossless raw sizes come out magenta.",
-   "issue": 2,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 5
   },
   {
