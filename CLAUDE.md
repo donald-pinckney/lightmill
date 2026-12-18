@@ -85,6 +85,12 @@
   (app, device, build) and the date. Not only in chat, a TODO or the status page. A pull
   request that fixes one says `Fixes #N` in its description, so merging it closes the
   issue.
+- **Issues include specific repro commands when possible** (the maintainer, 2026-12-18).
+  Give commands someone can paste: the exact file (a raw.pixls.us link with its id, or
+  the sample's path), the `lightmill-cli` or test command that shows the bug, and the
+  number it gives today against what a fix should give (a survey cast, a brightness,
+  a size). Say which commands were run, where and on which commit, and which weren't.
+  When only the app shows it, give the steps and a sample instead.
 - **Triage: Claude recommends, the maintainer decides** (the maintainer, 2026-12-15).
   Every new issue gets `needs triage` (the Triage workflow adds it). Claude may set the
   facts on its own: one `area: …` label, `needs repro` (can't be fixed until it's
