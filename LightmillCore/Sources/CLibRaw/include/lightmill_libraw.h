@@ -53,6 +53,14 @@ int lightmill_libraw_decode_buffer(const void *data, size_t size, int half_size,
 
 void lightmill_libraw_free(lightmill_raw_image *img);
 
+/// The camera's as-shot white in camera-reference camera RGB (before the colour matrix),
+/// from `pre_mul` as LibRaw leaves it after processing and the camera's multipliers
+/// `cam_mul`. A neutral surface under the shooting light recorded 1/cam_mul, so it is
+/// pre_mul/cam_mul. `wb_applied` is 1 when the camera already balanced the pixels
+/// (LibRaw's as_shot_wb_applied: Sony's YCbCr raws, Nikon's sRAW): LibRaw has then
+/// divided pre_mul by cam_mul itself, so pre_mul is the answer as it stands.
+void lightmill_libraw_as_shot_camera(const float pre_mul[3], const float cam_mul[3], int wb_applied, float out[3]);
+
 /// LibRaw's version string.
 const char *lightmill_libraw_version(void);
 

@@ -15,7 +15,10 @@ final class RealRawTests: XCTestCase {
             let raw = try LibRawDecoder.decode(file: file, halfSize: true)
             let name = "\(file.lastPathComponent) (\(raw.make) \(raw.model))"
             XCTAssertGreaterThan(raw.fullWidth, 1000, name)
-            XCTAssertEqual(raw.image.width, (raw.fullWidth + 1) / 2, accuracy: 1, name)
+            // Half size halves a mosaic; full-color raws (Sony's and Nikon's small raws)
+            // have no mosaic to halve, so they decode whole.
+            XCTAssert(abs(raw.image.width - (raw.fullWidth + 1) / 2) <= 1 || raw.image.width == raw.fullWidth,
+                      "\(name): \(raw.image.width) of \(raw.fullWidth)")
             XCTAssertEqual(raw.context.scale, Float(raw.image.width) / Float(raw.fullWidth), accuracy: 1e-6)
             var sum = SIMD3<Double>(repeating: 0)
             for y in stride(from: 0, to: raw.image.height, by: 7) {

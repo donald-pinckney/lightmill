@@ -63,7 +63,7 @@ let package = Package(
         .executableTarget(name: "lightmill-cli", dependencies: ["LightmillCore", "LightmillGPU", "LightmillRaw", "LightmillApple"]),
         .testTarget(name: "LightmillCoreTests", dependencies: ["LightmillCore", "CBZip2"]),
         .testTarget(name: "LightmillGPUTests", dependencies: ["LightmillGPU"]),
-        .testTarget(name: "LightmillRawTests", dependencies: ["LightmillRaw"]),
+        .testTarget(name: "LightmillRawTests", dependencies: ["LightmillRaw", "CLibRaw"]),
         .testTarget(name: "LightmillAppleTests", dependencies: ["LightmillApple", "LightmillGPU"],
                     resources: [.copy("Fixtures")]),
     ],
