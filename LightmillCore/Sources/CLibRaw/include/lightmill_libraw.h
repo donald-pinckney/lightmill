@@ -18,11 +18,12 @@ typedef struct {
     ///
     /// When `camera_space` is 1 (three-colour sensors): the camera's own RGB, unclipped,
     /// where channel c saturates at `clip[c]`; `camera_to_rec2020` times `exposure`
-    /// takes it to Lightmill's raw stage (Rec.2020, 1.0 = the first channel to saturate).
-    /// Highlight reconstruction happens between the two (in Swift).
+    /// takes it to Lightmill's raw stage (Rec.2020, 1.0 = the first channel to saturate,
+    /// times a DNG's baseline exposure). Highlight reconstruction happens between the two
+    /// (in Swift).
     ///
     /// When 0 (other sensors): already linear Rec.2020 with 1.0 = white, highlights
-    /// clipped.
+    /// clipped; `exposure` (a DNG's baseline exposure, else 1) still to be applied.
     float *pixels;
     int camera_space;
     float clip[3];

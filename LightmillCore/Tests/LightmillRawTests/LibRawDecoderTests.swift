@@ -89,6 +89,19 @@ final class LibRawDecoderTests: XCTestCase {
         for k in 0..<4 { XCTAssertEqual(out[k], cmyg[k] / cmygMul[k], accuracy: 1e-6) }
     }
 
+    func testDNGBaselineExposureBrightens() throws {
+        // A DNG stored darker than it's meant to be says so in BaselineExposure; Samsung's
+        // Galaxy Ultra DNGs (+3 EV) developed nearly black without it (#16).
+        var dng = SyntheticDNG()
+        dng.scene = { _, _ in SIMD3(repeating: 0.05) }
+        let plain = try decode(dng).image.rgb(64, 48)
+        dng.baselineExposure = 2
+        let brighter = try decode(dng).image.rgb(64, 48)
+        for c in 0..<3 { XCTAssertEqual(brighter[c] / plain[c], 4, accuracy: 0.02) }
+        dng.baselineExposure = 0
+        XCTAssertEqual(try decode(dng).image.rgb(64, 48), plain)
+    }
+
     func testAsShotWhiteBalanceEndToEnd() throws {
         // A grey card shot under tungsten, developed with "as shot" white balance, comes
         // out grey.
