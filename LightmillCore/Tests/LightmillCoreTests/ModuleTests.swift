@@ -273,6 +273,10 @@ final class ModuleTests: XCTestCase {
         let mat = m.matrix(context: RenderContext(asShotIlluminant: RGBSpace.d65))
         let v = SIMD3<Float>(0.3, 0.5, 0.1)
         XCTAssertClose(mat * v, v, tolerance: 2e-3)
+        // A raw whose camera balance can't be read develops as daylight, its decode's own
+        // reference, not as the new edit's placeholder (equal energy, which turned a
+        // PowerShot G5's grey sky beige; #20).
+        XCTAssertClose(m.matrix(context: RenderContext()) * v, v, tolerance: 2e-3)
     }
 
     func testD50IsIdentityAsInDarktable() {
