@@ -113,15 +113,26 @@ int decode_into(LibRaw &raw, int opened, int half_size, lightmill_raw_image *out
     out->width = img->width;
     out->height = img->height;
 
-    // As-shot white in camera RGB (lightmill_libraw_as_shot_camera); rgb_cam takes it to
-    // linear sRGB.
+    // As-shot white in camera RGB (lightmill_libraw_as_shot_camera), over all the sensor's
+    // colours (four on CMYG sensors); rgb_cam takes it to
+    // linear sRGB. The daylight multipliers are pre_mul as the file was read
+    // (rawdata.color): processing changes imgdata.color's, differently for raws the
+    // camera already balanced, so reading those afterwards needed a special case (#2).
     const libraw_colordata_t &c = raw.imgdata.color;
-    if (c.cam_mul[0] > 0 && c.cam_mul[1] > 0 && c.cam_mul[2] > 0 && raw.imgdata.idata.colors >= 3) {
-        float cam[3];
-        lightmill_libraw_as_shot_camera(c.pre_mul, c.cam_mul, c.as_shot_wb_applied ? 1 : 0, cam);
+    const int colors = raw.imgdata.idata.colors;
+    float daylight[4];
+    for (int k = 0; k < 4; k++) daylight[k] = raw.imgdata.rawdata.color.pre_mul[k];
+    // As processing does when the file has none.
+    if (daylight[1] == 0) daylight[1] = 1;
+    if (daylight[3] == 0) daylight[3] = colors < 4 ? daylight[1] : 1;
+    bool known = colors >= 3 && colors <= 4;
+    for (int k = 0; k < colors && known; k++) known = c.cam_mul[k] > 0 && daylight[k] > 0;
+    if (known) {
+        float cam[4];
+        lightmill_libraw_as_shot_camera(daylight, c.cam_mul, colors, cam);
         for (int i = 0; i < 3; i++) {
             float v = 0;
-            for (int k = 0; k < 3; k++) v += c.rgb_cam[i][k] * cam[k];
+            for (int k = 0; k < colors; k++) v += c.rgb_cam[i][k] * cam[k];
             out->as_shot_srgb[i] = v;
         }
         out->has_as_shot = 1;
@@ -155,12 +166,8 @@ int decode_into(LibRaw &raw, int opened, int half_size, lightmill_raw_image *out
 
 } // namespace
 
-extern "C" void lightmill_libraw_as_shot_camera(const float pre_mul[3], const float cam_mul[3], int wb_applied, float out[3]) {
-    // When the camera balanced the pixels, LibRaw's processing for camera-reference
-    // balance (use_camera_wb = 0) has already set pre_mul to daylight/cam_mul (scale_colors,
-    // "Nikon sRAW, daylight"). Dividing again would leave a strong green white, which colour
-    // calibration then turns magenta (issue #2).
-    for (int k = 0; k < 3; k++) out[k] = wb_applied ? pre_mul[k] : pre_mul[k] / cam_mul[k];
+extern "C" void lightmill_libraw_as_shot_camera(const float daylight[4], const float cam_mul[4], int colors, float out[4]) {
+    for (int k = 0; k < 4; k++) out[k] = k < colors ? daylight[k] / cam_mul[k] : 0;
 }
 
 extern "C" int lightmill_libraw_decode_file(const char *path, int half_size, lightmill_raw_image *out) {
