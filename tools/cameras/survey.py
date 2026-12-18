@@ -5,6 +5,9 @@
     tools/cameras/survey.py --redo          check them all again (after a LibRaw upgrade,
                                             or a change to decoding or the default develop)
     tools/cameras/survey.py --only "X-E5"   only raws whose camera or mode contains this
+                                            (again for more: --only "EOS R50" --only "ILCE-1 ")
+    tools/cameras/survey.py --keep-raws DIR keep the raws it downloads, in DIR (a GitHub
+                                            runner's, to look into a camera at home)
     tools/cameras/survey.py --jobs 2        raws checked at once (downloads are the slow part)
     tools/cameras/survey.py --shard 0/8     every 8th raw from the first, to split the work
                                             between machines (raw.pixls.us can be very slow
@@ -284,7 +287,7 @@ def run(args):
     return p.returncode, p.stdout + p.stderr
 
 
-def check(raw, work, cameras):
+def check(raw, work, cameras, keep=None):
     folder = os.path.join(work, "renders")
     base = os.path.join(folder, raw["sha256"][:16])
     entry = {k: raw[k] for k in ("make", "model", "mode", "file", "id", "sha256")}
@@ -314,7 +317,10 @@ def check(raw, work, cameras):
         entry["darktable"] = darktable(path, base + ".darktable.jpg", work)
         entry["identity"] = identify(path)
     finally:
-        if downloaded:
+        if downloaded and keep:
+            os.makedirs(keep, exist_ok=True)
+            os.replace(path, os.path.join(keep, f"{raw['sha256'][:8]} {raw['file']}"))
+        elif downloaded:
             os.remove(path)
     entry["camera_jpeg"] = jpeg is not None
     judge(entry, base)
@@ -539,7 +545,8 @@ def save(results):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--redo", action="store_true")
-    ap.add_argument("--only")
+    ap.add_argument("--only", action="append", help="only raws whose camera or mode contains this (repeatable: any of them)")
+    ap.add_argument("--keep-raws", metavar="DIR", help="keep the raws it downloads, in DIR, instead of deleting them")
     ap.add_argument("--jobs", type=int, default=2)
     ap.add_argument("--limit", type=int, help="check at most this many (for trying it out)")
     ap.add_argument("--samples", action="store_true", help="only the raws already in the samples folder")
@@ -612,7 +619,7 @@ def main():
     if a.samples:
         raws = [r for r in raws if r["sha256"] in local_samples()]
     if a.only:
-        raws = [r for r in raws if a.only.lower() in f"{r['make']} {r['model']} {r['mode']}".lower()]
+        raws = [r for r in raws if any(o.lower() in f"{r['make']} {r['model']} {r['mode']}".lower() for o in a.only)]
     if a.identify:
         todo = [r for r in raws if r["sha256"] in results["raws"]
                 and (a.redo or "identity" not in results["raws"][r["sha256"]])]
@@ -663,7 +670,7 @@ def main():
 
     def one(raw):
         try:
-            return check(raw, a.work, cameras)
+            return check(raw, a.work, cameras, a.keep_raws)
         except Exception as e:  # noqa: BLE001 (a failed download shouldn't stop the rest)
             entry = {k: raw[k] for k in ("make", "model", "mode", "file", "id", "sha256")}
             entry["verdict"], entry["reason"] = "error", str(e)[:200]
