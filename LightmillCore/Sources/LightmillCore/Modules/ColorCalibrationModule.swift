@@ -119,7 +119,11 @@ public struct ColorCalibrationModule: EditModule {
         case .asShot, .fromWhiteBalance:
             // The decoder measures the as-shot illuminant physically; in darktable's frame
             // a light reads as it would after the D65 → D50 shift its input conversion does.
-            return context.asShotIlluminant.map(Self.darktableFrame) ?? stored
+            // A raw whose camera balance the decoder can't read (an old PowerShot G5 CRW)
+            // develops as daylight, its decode's own reference, as LibRaw develops it; the
+            // stored illuminant of a new edit is a placeholder (equal energy), which turned
+            // that G5's grey sky beige (#20).
+            return Self.darktableFrame(context.asShotIlluminant ?? RGBSpace.d65)
         case .fluorescent, .led, .custom, .detectSurfaces, .detectEdges: return stored
         }
     }
