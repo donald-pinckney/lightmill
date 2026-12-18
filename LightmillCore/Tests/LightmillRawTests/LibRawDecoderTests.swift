@@ -72,19 +72,21 @@ final class LibRawDecoderTests: XCTestCase {
         }
     }
 
-    func testAsShotWhiteOfRawsTheCameraAlreadyBalanced() {
-        // Sony's YCbCr raws and Nikon's sRAW hold pixels the camera already multiplied by
-        // cam_mul. For camera-reference balance LibRaw then sets pre_mul to daylight/cam_mul
-        // itself, so the as-shot white must come out the same as for a mosaic raw with the
-        // same multipliers, not divided by cam_mul a second time (issue #2: the Sony
-        // RX1R III's small raw came out x 0.30, y 0.53 and developed magenta).
-        let daylight: [Float] = [2.3, 1, 1.5]
-        let camMul: [Float] = [2447 / 1024, 1, 1781 / 1024]   // that RX1R III raw's
-        var mosaic = [Float](repeating: 0, count: 3), balanced = mosaic
-        lightmill_libraw_as_shot_camera(daylight, camMul, 0, &mosaic)
-        let processed = (0..<3).map { daylight[$0] / camMul[$0] }
-        lightmill_libraw_as_shot_camera(processed, camMul, 1, &balanced)
-        for k in 0..<3 { XCTAssertEqual(balanced[k] / balanced[1], mosaic[k] / mosaic[1], accuracy: 1e-6) }
+    func testAsShotWhiteIsDaylightOverTheCamerasMultipliers() {
+        // From the daylight multipliers as the file was read, for every kind of raw: the
+        // Sony RX1R III's small raw (camera-balanced pixels) came out x 0.30, y 0.53 and
+        // developed magenta when the multipliers were read after processing had changed
+        // them (#2).
+        let daylight: [Float] = [2.3, 1, 1.5, 0]
+        let camMul: [Float] = [2447 / 1024, 1, 1781 / 1024, 0]   // that RX1R III raw's
+        var out = [Float](repeating: -1, count: 4)
+        lightmill_libraw_as_shot_camera(daylight, camMul, 3, &out)
+        for k in 0..<3 { XCTAssertEqual(out[k], daylight[k] / camMul[k], accuracy: 1e-6) }
+        XCTAssertEqual(out[3], 0, "a three-colour sensor has no fourth")
+        // A CMYG sensor has four colours, and the fourth counts.
+        let cmyg: [Float] = [1.2, 1, 1.4, 1.1], cmygMul: [Float] = [1.5, 1, 1.9, 1.3]
+        lightmill_libraw_as_shot_camera(cmyg, cmygMul, 4, &out)
+        for k in 0..<4 { XCTAssertEqual(out[k], cmyg[k] / cmygMul[k], accuracy: 1e-6) }
     }
 
     func testAsShotWhiteBalanceEndToEnd() throws {
