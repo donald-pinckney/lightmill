@@ -167,9 +167,9 @@ extension SharpenModule: GPUModule {
 }
 
 extension DenoiseModule: GPUModule {
-    /// The same wavelet shrinkage as `process` (see Kernels.slang). The noise comes from
-    /// the context: the decoder's, or measured by the renderer on the CPU when there's
-    /// none (measuring here would need the image back from the GPU).
+    /// The same wavelet shrinkage as `process`, colour over brightness (see Kernels.slang).
+    /// The noise comes from the context: the decoder's, or measured by the renderer on the
+    /// CPU when there's none (measuring here would need the image back from the GPU).
     public func encode(on frame: GPUFrame, context: RenderContext) throws {
         guard isActive, frame.width > 1, frame.height > 1 else { return }
         guard let measured = context.noise else {
@@ -180,13 +180,13 @@ extension DenoiseModule: GPUModule {
         var next = try frame.scratch("dn.c1", floatsPerPixel: 4)
         let tmp = try frame.scratch("dn.t", floatsPerPixel: 4)
         let acc = try frame.scratch("dn.acc", floatsPerPixel: 4)
-        try frame.run(.dnForward, [frame.image, c, acc])
+        try frame.run(.dnForward, [frame.image, c, acc], [Self.darkest])
         for j in 0..<Self.levels {
             let step = Float(1 << j)
             try frame.run(.dnAtrousH, [c, tmp], [step])
             try frame.run(.dnAtrousV, [tmp, next], [step])
             let a = noise.a[j], b = noise.b[j], k = thresholds(level: j, scale: context.scale)
-            try frame.run(.dnShrink, [c, next, acc], [a.x, a.y, a.z, b.x, b.y, b.z, k.x, k.y, k.z])
+            try frame.run(.dnShrink, [c, next, acc], [a.x, a.y, a.z, b.x, b.y, b.z, k.x, k.y, k.z, Self.darkest])
             swap(&c, &next)
         }
         try frame.run(.dnFinish, [frame.image, c, acc])

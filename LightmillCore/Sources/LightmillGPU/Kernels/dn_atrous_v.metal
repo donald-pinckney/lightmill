@@ -45,7 +45,7 @@ bool outside_0(uint3 id_0, float device* p_0, uint thread* i_0)
 }
 
 
-#line 621
+#line 622
 struct KernelContext_0
 {
     packed_float4 device* entryPointParams_src_0;
@@ -54,78 +54,78 @@ struct KernelContext_0
 };
 
 
-#line 621
+#line 622
 [[kernel]] void dn_atrous_v(uint3 id_1 [[thread_position_in_grid]], packed_float4 device* entryPointParams_src_1 [[buffer(0)]], packed_float4 device* entryPointParams_dst_1 [[buffer(1)]], float device* entryPointParams_p_1 [[buffer(2)]])
 {
 
-#line 621
+#line 622
     thread KernelContext_0 kernelContext_0;
 
-#line 621
+#line 622
     (&kernelContext_0)->entryPointParams_src_0 = entryPointParams_src_1;
 
-#line 621
+#line 622
     (&kernelContext_0)->entryPointParams_dst_0 = entryPointParams_dst_1;
 
-#line 621
+#line 622
     (&kernelContext_0)->entryPointParams_p_0 = entryPointParams_p_1;
 
-#line 626
+#line 627
     thread uint i_1;
 
-#line 626
+#line 627
     bool _S4 = outside_0(id_1, entryPointParams_p_1, &i_1);
 
-#line 626
+#line 627
     if(_S4)
     {
 
-#line 626
+#line 627
         return;
     }
 
-#line 627
+#line 628
     int _S5 = int((&kernelContext_0)->entryPointParams_p_0[int(0)]);
 
-#line 627
+#line 628
     int _S6 = int((&kernelContext_0)->entryPointParams_p_0[int(1)]);
 
-#line 627
+#line 628
     int _S7 = int((&kernelContext_0)->entryPointParams_p_0[int(2)]);
     float4 _S8 = float4(0.0f) ;
 
-#line 628
+#line 629
     int k_0 = int(-2);
 
-#line 628
+#line 629
     float4 a_0 = _S8;
     for(;;)
     {
 
-#line 629
+#line 630
         if(k_0 <= int(2))
         {
         }
         else
         {
 
-#line 629
+#line 630
             break;
         }
 
-#line 629
+#line 630
         float4 a_1 = a_0 + float4(DN_TAPS_0[k_0 + int(2)])  * float4(*((&kernelContext_0)->entryPointParams_src_0+(uint(clamp(int(id_1.y) + k_0 * _S7, int(0), _S6 - int(1))) * uint(_S5) + id_1.x))) ;
 
-#line 629
+#line 630
         k_0 = k_0 + int(1);
 
-#line 629
+#line 630
         a_0 = a_1;
 
-#line 629
+#line 630
     }
 
-#line 629
+#line 630
     *((&kernelContext_0)->entryPointParams_dst_0+i_1) = packed_float4(a_0) ;
 
     return;

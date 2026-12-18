@@ -582,15 +582,15 @@ KERNEL void sharpen_apply(uint3 id : SV_DispatchThreadID,
 }
 
 // ---------------------------------------------------------------------------------------
-// Denoise (DenoiseModule): à trous wavelet shrinkage in Y, U, V. dn_forward makes the
-// opponent image and clears the accumulator; per level, dn_atrous_h then dn_atrous_v blur
+// Denoise (DenoiseModule): à trous wavelet shrinkage in Y, U/Y, V/Y. dn_forward makes the
+// opponent image and starts the accumulator (keeping Y for the way back); per level, dn_atrous_h then dn_atrous_v blur
 // with the B3 kernel, taps `step` apart, and dn_shrink adds the garrote-shrunk detail
 // (fine − coarse) to the accumulator; dn_finish turns coarse + accumulated detail back
 // into RGB.
 
 static const float DN_TAPS[5] = { 1.0 / 16.0, 4.0 / 16.0, 6.0 / 16.0, 4.0 / 16.0, 1.0 / 16.0 };
 
-/// c = (Y, U, V, 0) of image; acc = 0.                                         p: w, h
+/// c = (Y, U/y, V/y, 0) of image, y = max(Y, darkest); acc = (0, 0, 0, y). p: w, h, darkest
 KERNEL void dn_forward(uint3 id : SV_DispatchThreadID,
                        uniform RWStructuredBuffer<float4> image,
                        uniform RWStructuredBuffer<float4> c,
@@ -599,8 +599,9 @@ KERNEL void dn_forward(uint3 id : SV_DispatchThreadID,
 {
     uint i; if (outside(id, p, i)) return;
     float3 v = image[i].xyz;
-    c[i] = float4((v.x + v.y + v.z) / 3.0, (v.x - v.z) / 2.0, (v.x + v.z) / 2.0 - v.y, 0.0);
-    acc[i] = float4(0.0);
+    float Y = (v.x + v.y + v.z) / 3.0, y = max(Y, p[2]);
+    c[i] = float4(Y, (v.x - v.z) / 2.0 / y, ((v.x + v.z) / 2.0 - v.y) / y, 0.0);
+    acc[i] = float4(0.0, 0.0, 0.0, y);
 }
 
 /// Horizontal B3 blur, taps `step` apart, edges clamped.                 p: w, h, step
@@ -630,8 +631,8 @@ KERNEL void dn_atrous_v(uint3 id : SV_DispatchThreadID,
     dst[i] = a;
 }
 
-/// acc += d·max(0, 1 − T²/d²) per channel, d = fine − coarse, T² = k²·(a·μ + b), μ the
-/// coarse Y.                                   p: w, h, a (3), b (3), k (3)
+/// acc.xyz += d·max(0, 1 − T²/d²) per channel, d = fine − coarse, T² = k²·(a·μ + b), μ
+/// the coarse Y; over max(μ, darkest)² for colour.  p: w, h, a (3), b (3), k (3), darkest
 KERNEL void dn_shrink(uint3 id : SV_DispatchThreadID,
                       uniform RWStructuredBuffer<float4> fine,
                       uniform RWStructuredBuffer<float4> coarse,
@@ -643,7 +644,8 @@ KERNEL void dn_shrink(uint3 id : SV_DispatchThreadID,
     float mu = max(c.x, 0.0);
     float3 d = f.xyz - c.xyz;
     float3 a = float3(p[2], p[3], p[4]), b = float3(p[5], p[6], p[7]), k = float3(p[8], p[9], p[10]);
-    float3 t2 = k * k * (a * mu + b);
+    float y = max(mu, p[11]);
+    float3 t2 = k * k * (a * mu + b) / float3(1.0, y * y, y * y);
     float3 d2 = d * d;
     float3 kept = float3(d2.x > t2.x ? d.x * (1.0 - t2.x / d2.x) : 0.0,
                          d2.y > t2.y ? d.y * (1.0 - t2.y / d2.y) : 0.0,
@@ -651,7 +653,7 @@ KERNEL void dn_shrink(uint3 id : SV_DispatchThreadID,
     acc[i] = acc[i] + float4(kept, 0.0);
 }
 
-/// image.rgb = RGB of (coarse + acc); alpha kept.                              p: w, h
+/// image.rgb = RGB of coarse + acc, colour times acc's y; alpha kept.         p: w, h
 KERNEL void dn_finish(uint3 id : SV_DispatchThreadID,
                       uniform RWStructuredBuffer<float4> image,
                       uniform RWStructuredBuffer<float4> coarse,
@@ -659,8 +661,8 @@ KERNEL void dn_finish(uint3 id : SV_DispatchThreadID,
                       uniform StructuredBuffer<float> p)
 {
     uint i; if (outside(id, p, i)) return;
-    float4 s = coarse[i] + acc[i];
-    float y = s.x, u = s.y, v = s.z;
+    float4 a = acc[i], s = coarse[i] + a;
+    float y = s.x, u = s.y * a.w, v = s.z * a.w;
     image[i] = float4(y + v / 3.0 + u, y - 2.0 * v / 3.0, y + v / 3.0 - u, image[i].w);
 }
 
