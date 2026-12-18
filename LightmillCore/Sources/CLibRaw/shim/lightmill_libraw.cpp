@@ -113,13 +113,12 @@ int decode_into(LibRaw &raw, int opened, int half_size, lightmill_raw_image *out
     out->width = img->width;
     out->height = img->height;
 
-    // As-shot white: the camera's multipliers say a neutral surface under the shooting
-    // light recorded 1/cam_mul in camera RGB. Under camera-reference balance (pre_mul)
-    // that becomes pre_mul/cam_mul; rgb_cam takes it to linear sRGB.
+    // As-shot white in camera RGB (lightmill_libraw_as_shot_camera); rgb_cam takes it to
+    // linear sRGB.
     const libraw_colordata_t &c = raw.imgdata.color;
     if (c.cam_mul[0] > 0 && c.cam_mul[1] > 0 && c.cam_mul[2] > 0 && raw.imgdata.idata.colors >= 3) {
         float cam[3];
-        for (int k = 0; k < 3; k++) cam[k] = c.pre_mul[k] / c.cam_mul[k];
+        lightmill_libraw_as_shot_camera(c.pre_mul, c.cam_mul, c.as_shot_wb_applied ? 1 : 0, cam);
         for (int i = 0; i < 3; i++) {
             float v = 0;
             for (int k = 0; k < 3; k++) v += c.rgb_cam[i][k] * cam[k];
@@ -155,6 +154,14 @@ int decode_into(LibRaw &raw, int opened, int half_size, lightmill_raw_image *out
 }
 
 } // namespace
+
+extern "C" void lightmill_libraw_as_shot_camera(const float pre_mul[3], const float cam_mul[3], int wb_applied, float out[3]) {
+    // When the camera balanced the pixels, LibRaw's processing for camera-reference
+    // balance (use_camera_wb = 0) has already set pre_mul to daylight/cam_mul (scale_colors,
+    // "Nikon sRAW, daylight"). Dividing again would leave a strong green white, which colour
+    // calibration then turns magenta (issue #2).
+    for (int k = 0; k < 3; k++) out[k] = wb_applied ? pre_mul[k] : pre_mul[k] / cam_mul[k];
+}
 
 extern "C" int lightmill_libraw_decode_file(const char *path, int half_size, lightmill_raw_image *out) {
     std::memset(out, 0, sizeof *out);

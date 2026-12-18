@@ -1,6 +1,7 @@
 import XCTest
 @testable import LightmillCore
 @testable import LightmillRaw
+import CLibRaw
 
 final class LibRawDecoderTests: XCTestCase {
     /// Four flat patches in camera (= linear sRGB) values.
@@ -69,6 +70,21 @@ final class LibRawDecoderTests: XCTestCase {
             XCTAssertEqual(got.x, xy.x, accuracy: 2e-3, name)
             XCTAssertEqual(got.y, xy.y, accuracy: 2e-3, name)
         }
+    }
+
+    func testAsShotWhiteOfRawsTheCameraAlreadyBalanced() {
+        // Sony's YCbCr raws and Nikon's sRAW hold pixels the camera already multiplied by
+        // cam_mul. For camera-reference balance LibRaw then sets pre_mul to daylight/cam_mul
+        // itself, so the as-shot white must come out the same as for a mosaic raw with the
+        // same multipliers, not divided by cam_mul a second time (issue #2: the Sony
+        // RX1R III's small raw came out x 0.30, y 0.53 and developed magenta).
+        let daylight: [Float] = [2.3, 1, 1.5]
+        let camMul: [Float] = [2447 / 1024, 1, 1781 / 1024]   // that RX1R III raw's
+        var mosaic = [Float](repeating: 0, count: 3), balanced = mosaic
+        lightmill_libraw_as_shot_camera(daylight, camMul, 0, &mosaic)
+        let processed = (0..<3).map { daylight[$0] / camMul[$0] }
+        lightmill_libraw_as_shot_camera(processed, camMul, 1, &balanced)
+        for k in 0..<3 { XCTAssertEqual(balanced[k] / balanced[1], mosaic[k] / mosaic[1], accuracy: 1e-6) }
     }
 
     func testAsShotWhiteBalanceEndToEnd() throws {
