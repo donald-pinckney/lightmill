@@ -319,7 +319,9 @@ def check(raw, work, cameras, keep=None):
     finally:
         if downloaded and keep:
             os.makedirs(keep, exist_ok=True)
-            os.replace(path, os.path.join(keep, f"{raw['sha256'][:8]} {raw['file']}"))
+            # Without the characters GitHub's artifacts refuse (raw.pixls.us names have "3:2").
+            name = re.sub(r'[":<>|*?\\/]', "-", f"{raw['sha256'][:8]} {raw['file']}")
+            os.replace(path, os.path.join(keep, name))
         elif downloaded:
             os.remove(path)
     entry["camera_jpeg"] = jpeg is not None
