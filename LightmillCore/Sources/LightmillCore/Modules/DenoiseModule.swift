@@ -114,15 +114,20 @@ public struct NoiseProfile: Sendable, Equatable, Codable {
 /// luminance noise (grain) and colour noise (blotches), as most raw converters offer.
 ///
 /// - The image is split into brightness and two colour-difference channels
-///   (Y = (R+G+B)/3, U = (R−B)/2, V = (R+B)/2 − G) and each is decomposed by the
+///   (Y = (R+G+B)/3, U = (R−B)/2, V = (R+B)/2 − G). Colour is denoised relative to
+///   brightness, as U/Y and V/Y (a pixel's colour, whatever its brightness). Smoothing U
+///   and V themselves gave dark pixels the colour of bright neighbours at full strength,
+///   which is a lot of colour for a dark pixel: in a dim forest with sunlit leaves (Canon
+///   R50, ISO 6400) the shade turned yellow (b* +12, #20). Each is decomposed by the
 ///   "à trous" B3-spline wavelet transform (Starck, Murtagh & Bijaoui, *Image Processing
 ///   and Data Analysis: The Multiscale Approach*, 1998): five levels of detail, each the
 ///   difference between successive blurs with the kernel [1 4 6 4 1]/16 dilated by 2^j.
 /// - Each detail coefficient d is shrunk with the non-negative garrote (Breiman 1995;
 ///   Gao 1998, "Wavelet shrinkage denoising using the non-negative garrote"):
 ///   d' = d·max(0, 1 − T²/d²), T = k·σ, where σ is the noise expected there: the
-///   image's own `NoiseProfile` at that level, channel and brightness. Strong edges and
-///   texture pass almost untouched; coefficients the size of the noise go.
+///   image's own `NoiseProfile` at that level, channel and brightness (over the
+///   brightness, for colour). Strong edges and texture pass almost untouched;
+///   coefficients the size of the noise go.
 /// - k is the strength, growing with the square of the setting (fine control where it's
 ///   gentle): up to 1.2 for luminance (less on coarse levels, which carry texture people
 ///   want to keep) and 5.6 for colour (blotchy colour noise is never wanted). At 0.5,
@@ -153,6 +158,9 @@ public struct DenoiseModule: EditModule {
     public var darktable = Fields()
 
     public static let levels = 5
+    /// Colour is denoised as if no pixel were darker than this (1: white), so U/Y stays
+    /// finite where Y is about 0.
+    public static let darkest: Float = 1e-4
     /// Strength at 1 for luminance and colour (multiples of the noise's σ).
     static let maxLuminanceK: Float = 1.2
     static let maxColorK: Float = 5.6
@@ -274,8 +282,19 @@ public struct DenoiseModule: EditModule {
         guard isActive, image.width > 1, image.height > 1 else { return }
         let noise = (context.noise ?? Self.estimate(image, scale: context.scale)).at(scale: context.scale)
         let w = image.width, h = image.height, n = w * h
+        // Y, U/y, V/y, with y = max(Y, darkest) kept in acc's fourth float for the way back.
         var c = Self.opponent(image.pixels)
         var acc = [Float](repeating: 0, count: n * 4)
+        c.withUnsafeMutableBufferPointer { cp in
+            acc.withUnsafeMutableBufferPointer { ap in
+                Parallel.forChunks(count: n) { range in
+                    for i in range {
+                        let y = max(cp[4 * i], Self.darkest)
+                        cp[4 * i + 1] /= y; cp[4 * i + 2] /= y; ap[4 * i + 3] = y
+                    }
+                }
+            }
+        }
         for j in 0..<Self.levels {
             let coarse = Self.atrous(c, width: w, height: h, step: 1 << j)
             Self.shrink(fine: c, coarse: coarse, into: &acc, noise: noise, level: j, k: thresholds(level: j, scale: context.scale))
@@ -286,7 +305,8 @@ public struct DenoiseModule: EditModule {
                 acc.withUnsafeBufferPointer { ap in
                     Parallel.forChunks(count: n) { range in
                         for i in range {
-                            let y = cp[4 * i] + ap[4 * i], u = cp[4 * i + 1] + ap[4 * i + 1], v = cp[4 * i + 2] + ap[4 * i + 2]
+                            let y = cp[4 * i] + ap[4 * i]
+                            let u = (cp[4 * i + 1] + ap[4 * i + 1]) * ap[4 * i + 3], v = (cp[4 * i + 2] + ap[4 * i + 2]) * ap[4 * i + 3]
                             px[4 * i] = y + v / 3 + u
                             px[4 * i + 1] = y - 2 * v / 3
                             px[4 * i + 2] = y + v / 3 - u
@@ -362,7 +382,8 @@ public struct DenoiseModule: EditModule {
         return out
     }
 
-    /// acc += the garrote-shrunk detail (fine − coarse) of each channel.
+    /// acc += the garrote-shrunk detail (fine − coarse) of each channel. Colour is U/Y and
+    /// V/Y, so its noise is the profile's over Y² (in variance).
     static func shrink(fine: [Float], coarse: [Float], into acc: inout [Float], noise: NoiseProfile, level j: Int, k: SIMD3<Float>) {
         let n = fine.count / 4
         let a = noise.a[j], b = noise.b[j]
@@ -372,10 +393,10 @@ public struct DenoiseModule: EditModule {
                 acc.withUnsafeMutableBufferPointer { o in
                     Parallel.forChunks(count: n) { range in
                         for i in range {
-                            let mu = max(c[4 * i], 0)
+                            let mu = max(c[4 * i], 0), y = max(mu, darkest)
                             for ch in 0..<3 {
                                 let d = f[4 * i + ch] - c[4 * i + ch]
-                                let t2 = k2[ch] * (a[ch] * mu + b[ch])
+                                let t2 = k2[ch] * (a[ch] * mu + b[ch]) / (ch == 0 ? 1 : y * y)
                                 let d2 = d * d
                                 if d2 > t2 { o[4 * i + ch] += d * (1 - t2 / d2) }
                             }

@@ -265,4 +265,48 @@ final class DenoiseTests: XCTestCase {
         let before = error(noisy, clean), after = error(img, clean)
         XCTAssertLessThan(after.chroma, before.chroma, "colour closer to the scene than before denoising")
     }
+
+    /// A dim, noisy forest with sunlit leaves: colour denoise must leave the shade's colour
+    /// where it was, and the leaves their colour. Smoothing U and V themselves (not U/Y and
+    /// V/Y) gave the dark shade the leaves' colour at full strength, a strong yellow for
+    /// a pixel that dark (Canon R50 at ISO 6400, b* +12; #20): 0.11 of the shade's
+    /// brightness here.
+    func testShadeKeepsItsColourBesideBrightLeaves() {
+        let w = 512, h = 384
+        let a: Float = 3e-3, b: Float = 1e-6   // about ISO 6400: the shade's σ near its level
+        func noisy(_ c: SIMD3<Float>, _ g: inout Gaussian) -> SIMD3<Float> {
+            c + SIMD3(g.next(), g.next(), g.next()) * SIMD3(sqrtf(a * c.x + b), sqrtf(a * c.y + b), sqrtf(a * c.z + b))
+        }
+        var g = Gaussian(seed: 5)
+        let shade = SIMD3<Float>(0.005, 0.0055, 0.005), leaf = SIMD3<Float>(0.5, 0.45, 0.08)
+        // 6 px leaves on about a seventh of the picture, scattered.
+        func isLeaf(_ x: Int, _ y: Int) -> Bool { ((x / 6 &* 73_856_093) ^ (y / 6 &* 19_349_663)) % 7 == 0 }
+        var img = ImageBuffer(width: w, height: h)
+        for y in 0..<h { for x in 0..<w { img.setRGB(x, y, noisy(isLeaf(x, y) ? leaf : shade, &g)) } }
+        // The photo's noise as the decoder measures it: on the whole raw, where texture
+        // like this is a small part.
+        var ramp = ImageBuffer(width: w, height: h)
+        for y in 0..<h { for x in 0..<w { ramp.setRGB(x, y, noisy(SIMD3(repeating: 0.002 + 0.5 * Float(x) / Float(w)), &g)) } }
+        let context = RenderContext().with { $0.noise = DenoiseModule.estimate(ramp) }
+        var out = img
+        var m = DenoiseModule(); m.luminance = 0; m.color = 0.5
+        m.process(&out, context: context)
+
+        func uv(_ c: SIMD3<Float>) -> SIMD2<Float> { SIMD2((c.x - c.z) / 2, (c.x + c.z) / 2 - c.y) }
+        func length(_ v: SIMD2<Float>) -> Float { (v * v).sum().squareRoot() }
+        var shadeShift = SIMD2<Float>(), shadeCount = 0, leafChroma: Float = 0, leafCount = 0
+        for y in 8..<(h - 8) {
+            for x in 8..<(w - 8) {
+                if isLeaf(x, y) {
+                    leafChroma += length(uv(out.rgb(x, y))); leafCount += 1
+                } else if !(-2...2).contains(where: { dy in (-2...2).contains { dx in isLeaf(x + dx, y + dy) } }) {
+                    shadeShift += uv(out.rgb(x, y)) - uv(shade); shadeCount += 1
+                }
+            }
+        }
+        let shift = length(shadeShift / Float(shadeCount)) / (shade.sum() / 3)
+        XCTAssertLessThan(shift, 0.03, "the shade's colour moved by \(shift) of its brightness")
+        let kept = leafChroma / Float(leafCount) / length(uv(leaf))
+        XCTAssertGreaterThan(kept, 0.9, "the leaves kept \(kept) of their colour")
+    }
 }

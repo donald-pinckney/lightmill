@@ -8,6 +8,7 @@ and the GitHub release notes are made from this file (`tools/changelog.py`).
 
 ## Unreleased
 
+- Color noise reduction no longer tints dark, noisy photos toward the color of their bright parts (a dim forest with sunlit leaves turned yellow in the shade).
 - Small and medium raws from the Sony A7 IV, A7CR, A7R V, A9 III and FX2, and the Nikon D4S's small raws, have the right colors instead of coming out magenta or pink.
 
 ## 0.1.0-alpha.2 (2026-12-15)
