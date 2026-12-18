@@ -29,7 +29,6 @@ extension CameraSupport {
         .init("Nikon", "COOLPIX P1100", .cantDevelop),
         .init("Nikon", "COOLSCAN IV ED", .cantDevelop),
         .init("Nikon", "COOLSCAN V ED", .cantDevelop),
-        .init("Nikon", "D4S", decoder: "nikon_load_sraw()", layout: "full-color", .knownProblem(note: "This camera's small raws (sRAW) come out pink in this version. A fix is coming.", issue: 12)),
         .init("Nikon", "E5700", decoder: "packed_load_raw()", layout: "mosaic", .knownProblem(note: "Raws from this camera come out with a strong color cast in this version: the camera's sensor has four colors, not three. A fix is coming.", issue: 10)),
         .init("Nikon", "Z 8", decoder: "nikon_he_load_raw()", layout: "mosaic", .cantDevelop),
         .init("Nikon", "Z 9", decoder: "nikon_he_load_raw()", layout: "mosaic", .cantDevelop),
@@ -53,11 +52,6 @@ extension CameraSupport {
         .init("Samsung", "SM-S908U1", decoder: "lossless_dng_load_raw()", layout: "full-color", .knownProblem(note: "Raws from this camera come out much too dark in this version. A fix is coming.", issue: 16)),
         .init("Sony", "DSC-F828", decoder: "sony_load_raw()", layout: "mosaic", .knownProblem(note: "Raws from this camera come out with a strong color cast in this version: the camera's sensor has four colors, not three. A fix is coming.", issue: 10)),
         .init("Sony", "DSC-RX1RM3", decoder: "sony_ycbcr_load_raw()", layout: "full-color", .cantDevelop),
-        .init("Sony", "ILCE-1M2", decoder: "sony_ycbcr_load_raw()", layout: "full-color", .knownProblem(note: "This camera's smaller and medium lossless raw sizes come out magenta in this version. A fix is coming.", issue: 2)),
-        .init("Sony", "ILCE-7CR", decoder: "sony_ycbcr_load_raw()", layout: "full-color", .knownProblem(note: "This camera's smaller and medium lossless raw sizes come out magenta in this version. A fix is coming.", issue: 2)),
-        .init("Sony", "ILCE-7M4", decoder: "sony_ycbcr_load_raw()", layout: "full-color", .knownProblem(note: "This camera's smaller and medium lossless raw sizes come out magenta in this version. A fix is coming.", issue: 2)),
-        .init("Sony", "ILCE-7RM5", decoder: "sony_ycbcr_load_raw()", layout: "full-color", .knownProblem(note: "This camera's smaller and medium lossless raw sizes come out magenta in this version. A fix is coming.", issue: 2)),
-        .init("Sony", "ILCE-9M3", decoder: "sony_ycbcr_load_raw()", layout: "full-color", .knownProblem(note: "This camera's smaller and medium lossless raw sizes come out magenta in this version. A fix is coming.", issue: 2)),
-        .init("Sony", "ILME-FX2", decoder: "sony_ycbcr_load_raw()", layout: "full-color", .knownProblem(note: "This camera's smaller and medium lossless raw sizes come out magenta in this version. A fix is coming.", issue: 2)),
+        .init("Sony", "ILCE-1M2", decoder: "sony_ycbcr_load_raw()", layout: "full-color", .cantDevelop),
     ]
 }
