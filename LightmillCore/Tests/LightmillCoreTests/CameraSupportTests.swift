@@ -48,10 +48,10 @@ final class CameraSupportTests: XCTestCase {
         }
         let keys = CameraSupport.table.map { "\($0.make)|\($0.model)|\($0.decoder ?? "*")|\($0.layout ?? "*")" }
         XCTAssertEqual(Set(keys).count, keys.count, "no mode listed twice")
-        // Sony's smaller lossless sizes come out magenta (#2); its full size works.
-        guard case .knownProblem(_, 2) = CameraSupport.verdict(for: id("Sony", "ILCE-7M4", "sony_ycbcr_load_raw()", filters: 0)) else {
-            return XCTFail("the A7 IV's small lossless raws")
-        }
+        // Sony's smaller lossless sizes develop right since #2's fix, as does the full size;
+        // the RX1R III's are read at the wrong size by LibRaw (#42), so import leaves them out.
+        XCTAssertEqual(CameraSupport.verdict(for: id("Sony", "ILCE-7M4", "sony_ycbcr_load_raw()", filters: 0)), .works)
+        XCTAssertEqual(CameraSupport.verdict(for: id("Sony", "DSC-RX1RM3", "sony_ycbcr_load_raw()", filters: 0)), .cantDevelop)
         XCTAssertEqual(CameraSupport.verdict(for: id("Sony", "ILCE-7M4", "sony_ljpeg_load_raw()")), .works)
         XCTAssertEqual(CameraSupport.verdict(for: id("Sony", "ILCE-7M4", "sony_arw2_load_raw()")), .works)
         // LibRaw can't decode GoPro's raws, in any mode, nor Nikon's high-efficiency ones.
