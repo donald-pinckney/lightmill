@@ -80,6 +80,10 @@ public enum LibRawDecoder {
             let toRec2020 = Mat3(SIMD3(m.0.0, m.0.1, m.0.2), SIMD3(m.1.0, m.1.1, m.1.2), SIMD3(m.2.0, m.2.1, m.2.2))
             let exposure = out.exposure
             image.mapRGB { toRec2020 * $0 * exposure }
+        } else if out.exposure != 1 {
+            // A DNG's baseline exposure, on LibRaw's own Rec.2020.
+            let exposure = out.exposure
+            image.mapRGB { $0 * exposure }
         }
         var context = RenderContext(scale: 1, fileOrientation: orientation(libRawFlip: Int(out.flip)))
         if out.has_as_shot != 0 {

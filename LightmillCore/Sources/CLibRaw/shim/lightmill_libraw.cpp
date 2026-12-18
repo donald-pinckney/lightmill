@@ -6,6 +6,7 @@
 #include "../LibRaw/libraw/libraw.h"
 #include "../LibRaw/libraw/libraw_internal.h"
 
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -99,6 +100,11 @@ int decode_into(LibRaw &raw, int opened, int half_size, lightmill_raw_image *out
                 out->camera_to_rec2020[i][j] = float(v);
             }
     }
+
+    // A DNG's BaselineExposure: how much brighter than its values the picture is meant to
+    // be (Samsung's Galaxy Ultra DNGs are stored 3 EV dark; #16). LibRaw marks none as -999.
+    const float baseline = raw.imgdata.color.dng_levels.baseline_exposure;
+    if (raw.imgdata.idata.dng_version && baseline > -100 && baseline < 100) out->exposure *= std::exp2(baseline);
 
     const size_t n = size_t(img->width) * img->height;
     out->pixels = static_cast<float *>(std::malloc(n * 4 * sizeof(float)));

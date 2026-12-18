@@ -16,6 +16,9 @@ struct SyntheticDNG {
     /// How strongly each channel responds (sRGB × this is what the sensor records), so
     /// channels can saturate at different levels, as real sensors' do: green first.
     var sensitivity: SIMD3<Double> = SIMD3(1, 1, 1)
+    /// The DNG's BaselineExposure (EV), when it has one: how much brighter than its values
+    /// the picture is meant to be (Samsung's Galaxy Ultra DNGs: +3).
+    var baselineExposure: Double?
 
     func data() -> Data {
         // Bayer mosaic, RGGB.
@@ -43,6 +46,9 @@ struct SyntheticDNG {
             (50714, .long([0])), (50717, .long([whiteLevel])), (50721, .srational(colorMatrix)),
             (50728, .rational(neutral)), (50778, .short([21])),
         ]
+        if let baselineExposure {
+            tags.append((50730, .srational([(Int32((baselineExposure * 1000).rounded()), 1000)])))
+        }
         tags.sort { $0.0 < $1.0 }
 
         func bytes(_ v: Value) -> (type: UInt16, count: UInt32, data: Data) {

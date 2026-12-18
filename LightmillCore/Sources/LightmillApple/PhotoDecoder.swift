@@ -239,7 +239,11 @@ public enum RawDecoder {
             raw.neutralTemperature = 6504   // camera reference: D65 is neutral
             raw.neutralTint = 0
             raw.exposure = 0
-            raw.baselineExposure = 0
+            // A DNG's BaselineExposure, as the LibRaw path applies it (Samsung's Galaxy
+            // Ultra DNGs are stored 3 EV dark; #16). Other raws' are Apple's own per-camera
+            // adjustments, which LibRaw doesn't make.
+            let dng = props[kCGImagePropertyDNGDictionary] as? [CFString: Any]
+            raw.baselineExposure = (dng?[kCGImagePropertyDNGBaselineExposure] as? NSNumber)?.floatValue ?? 0
             raw.boostAmount = 0             // no tone curve: linear output
             raw.boostShadowAmount = 0
             raw.localToneMapAmount = 0
