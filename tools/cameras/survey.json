@@ -4743,7 +4743,7 @@
   },
   "05513ee72f7cac4165534c9f64995412084f414a033c80c473c79fd94154292e": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T14:00:50+00:00",
+   "checked": "2026-12-18T17:08:17+00:00",
    "darktable": {
     "aspect": 0.001,
     "cast": 1.3,
@@ -4755,7 +4755,6 @@
    },
    "file": "Ricoh - GR III - 14bit (3:2).DNG",
    "id": 3115,
-   "identified": "2026-12-15T04:33:55+00:00",
    "identity": {
     "decoder": "lossless_dng_load_raw()",
     "layout": "mosaic",
@@ -4779,19 +4778,19 @@
    },
    "lightmill": {
     "aspect": 0.003,
-    "cast": 0.9,
+    "cast": 0.6,
     "decoder": "LibRaw",
-    "edge": 1.6,
+    "edge": 1.7,
     "ok": true,
     "problems": [],
-    "saturation": 0.89,
+    "saturation": 0.87,
     "structure": 0.978,
     "vs_darktable": {
      "aspect": 0.004,
-     "cast": 1.2,
-     "edge": 1.1,
+     "cast": 1.5,
+     "edge": 0.8,
      "problems": [],
-     "saturation": 0.88,
+     "saturation": 0.87,
      "structure": 0.997
     }
    },
@@ -6459,13 +6458,12 @@
   },
   "0850ca7337169b609cef369f0de1e71952646d922b50cf1752b7ed6a2ef81ed5": {
    "camera_jpeg": false,
-   "checked": "2026-12-18T14:03:43+00:00",
+   "checked": "2026-12-18T17:08:59+00:00",
    "darktable": {
     "ok": true
    },
    "file": "Kodak - DCS Pro 14nx - 12bit (3:2).DCR",
    "id": 2319,
-   "identified": "2026-12-15T04:33:57+00:00",
    "identity": {
     "decoder": "kodak_65000_load_raw()",
     "layout": "mosaic",
@@ -6500,7 +6498,7 @@
      "color cast",
      "washed out"
     ],
-    "saturation": 0.21,
+    "saturation": 0.22,
     "structure": 0.993
    },
    "make": "Kodak",
@@ -6749,7 +6747,7 @@
   },
   "08d861ca7fc2890f0217034970d4c900b09373b421106e4ba080f6904a48b37c": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T14:01:42+00:00",
+   "checked": "2026-12-18T17:09:07+00:00",
    "darktable": {
     "aspect": 0.123,
     "cast": 3.2,
@@ -6764,7 +6762,6 @@
    },
    "file": "Canon - PowerShot G1 X Mark II - RAW (3:2).CR2",
    "id": 2186,
-   "identified": "2026-12-15T04:34:44+00:00",
    "identity": {
     "decoder": "lossless_jpeg_load_raw()",
     "layout": "mosaic",
@@ -6790,20 +6787,20 @@
    },
    "lightmill": {
     "aspect": 0.122,
-    "cast": 3.3,
+    "cast": 2.2,
     "decoder": "LibRaw",
-    "edge": 2.9,
+    "edge": 3.1,
     "note": "the camera's JPEG is 1.50:1, the render 1.33:1",
     "ok": true,
     "problems": [],
-    "saturation": 0.52,
+    "saturation": 0.51,
     "structure": 0.825,
     "vs_darktable": {
      "aspect": 0.002,
-     "cast": 3.3,
-     "edge": 0.8,
+     "cast": 2.9,
+     "edge": 0.7,
      "problems": [],
-     "saturation": 0.94,
+     "saturation": 0.9,
      "structure": 0.989
     }
    },
@@ -7237,7 +7234,7 @@
   },
   "09d8e533d93116294a9f3e161ed868e929454c7b946e083b644bd6bb75bcb5e4": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:59:11+00:00",
+   "checked": "2026-12-18T17:08:35+00:00",
    "darktable": {
     "aspect": 0.004,
     "cast": null,
@@ -7249,7 +7246,6 @@
    },
    "file": "Epson - R-D1 - 12bit (3:2).ERF",
    "id": 2680,
-   "identified": "2026-12-15T04:34:44+00:00",
    "identity": {
     "decoder": "packed_load_raw()",
     "layout": "mosaic",
@@ -7275,17 +7271,17 @@
     "aspect": 0.006,
     "cast": null,
     "decoder": "LibRaw",
-    "edge": 2.5,
+    "edge": 2.6,
     "ok": true,
     "problems": [],
-    "saturation": 0.86,
+    "saturation": 0.85,
     "structure": 0.968,
     "vs_darktable": {
      "aspect": 0.002,
      "cast": null,
      "edge": 0.5,
      "problems": [],
-     "saturation": 0.9,
+     "saturation": 0.89,
      "structure": 0.999
     }
    },
@@ -8255,13 +8251,12 @@
   },
   "0be8a86c490be74e50a31445aa7f147dfc65921cf8e3d46b7e0c2831b75908f4": {
    "camera_jpeg": false,
-   "checked": "2026-12-18T13:44:44+00:00",
+   "checked": "2026-12-18T16:59:19+00:00",
    "darktable": {
     "ok": true
    },
    "file": "Phase One - P25+ - IIQ L (4:3).IIQ",
    "id": 7384,
-   "identified": "2026-12-15T04:34:44+00:00",
    "identity": {
     "decoder": "phase_one_load_raw_c()",
     "layout": "mosaic",
@@ -12037,7 +12032,7 @@
   },
   "13ddd4b117299d16d47b6404ad1981258a00b6bce60382524a51cab15a41334d": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:46:40+00:00",
+   "checked": "2026-12-18T17:05:09+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": 2.4,
@@ -12049,7 +12044,6 @@
    },
    "file": "Samsung - Galaxy S22 Ultra - 4:3.dng",
    "id": 6625,
-   "identified": "2026-12-15T04:34:15+00:00",
    "identity": {
     "decoder": "lossless_dng_load_raw()",
     "layout": "full-color",
@@ -12073,9 +12067,9 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 3.4,
+    "cast": 3.3,
     "decoder": "LibRaw",
-    "edge": 0.9,
+    "edge": 0.8,
     "ok": true,
     "problems": [],
     "saturation": null,
@@ -12083,7 +12077,7 @@
     "vs_darktable": {
      "aspect": 0.0,
      "cast": 1.0,
-     "edge": 0.0,
+     "edge": -0.0,
      "problems": [],
      "saturation": null,
      "structure": 0.999
@@ -14352,13 +14346,12 @@
   },
   "1803a147f3e1b7be9ed541f6e8df254d97f2691d16d7f9d130cee68e1c50897b": {
    "camera_jpeg": false,
-   "checked": "2026-12-18T14:11:58+00:00",
+   "checked": "2026-12-18T17:09:56+00:00",
    "darktable": {
     "ok": true
    },
    "file": "Canon - PowerShot G1 X - 14bit 14bit CHDK_DE ver. 1.5.0 (4:3).DNG",
    "id": 1589,
-   "identified": "2026-12-15T04:34:50+00:00",
    "identity": {
     "decoder": "packed_dng_load_raw()",
     "layout": "mosaic",
@@ -14382,12 +14375,12 @@
    },
    "lightmill": {
     "aspect": 0.003,
-    "cast": 1.0,
+    "cast": 1.1,
     "decoder": "LibRaw",
-    "edge": 5.0,
+    "edge": 3.2,
     "ok": true,
     "problems": [],
-    "saturation": 0.81,
+    "saturation": 0.86,
     "structure": 0.989
    },
    "make": "Canon",
@@ -16743,7 +16736,7 @@
   },
   "1c04574f32b5a139922f075291c52018b89d9981ee155a16958a231c1fdbb067": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:49:58+00:00",
+   "checked": "2026-12-18T17:04:51+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": 2.0,
@@ -16755,7 +16748,6 @@
    },
    "file": "Samsung - Galaxy S23 - 4:3.dng",
    "id": 6697,
-   "identified": "2026-12-15T04:34:59+00:00",
    "identity": {
     "decoder": "lossless_dng_load_raw()",
     "layout": "full-color",
@@ -16779,20 +16771,20 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 2.2,
+    "cast": 1.5,
     "decoder": "LibRaw",
-    "edge": 6.2,
+    "edge": 4.0,
     "ok": true,
     "problems": [],
-    "saturation": 0.47,
-    "structure": 0.94,
+    "saturation": 0.6,
+    "structure": 0.941,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 0.4,
-     "edge": 0.4,
+     "cast": 1.9,
+     "edge": 1.4,
      "problems": [],
-     "saturation": 0.92,
-     "structure": 0.998
+     "saturation": 1.08,
+     "structure": 0.997
     }
    },
    "make": "Samsung",
@@ -16966,7 +16958,7 @@
   },
   "1c994e4bf5aa4e48d6ec97a1f83558184a866f71bca2b5b1bf914a159927e199": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:43:57+00:00",
+   "checked": "2026-12-18T16:59:31+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": 1.7,
@@ -16978,7 +16970,6 @@
    },
    "file": "OM System - OM-1 Mark II - 16bit (4:3).ori",
    "id": 7266,
-   "identified": "2026-12-15T04:34:59+00:00",
    "identity": {
     "decoder": "olympus_load_raw()",
     "layout": "mosaic",
@@ -17002,22 +16993,20 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 9.4,
+    "cast": 1.9,
     "decoder": "LibRaw",
-    "edge": 2.4,
+    "edge": 1.9,
     "ok": true,
     "problems": [],
-    "saturation": 1.2,
-    "slight": true,
-    "structure": 0.935,
+    "saturation": 0.74,
+    "structure": 0.933,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 8.2,
+     "cast": 1.1,
      "edge": 1.5,
      "problems": [],
-     "saturation": 1.19,
-     "slight": true,
-     "structure": 0.977
+     "saturation": 0.75,
+     "structure": 0.976
     }
    },
    "make": "OM System",
@@ -17322,14 +17311,13 @@
   },
   "1d73775444698df6012f2d1ce014fa0c4bab79d976be82d48d36f3f59985b72f": {
    "camera_jpeg": false,
-   "checked": "2026-12-18T13:39:18+00:00",
+   "checked": "2026-12-18T16:58:53+00:00",
    "darktable": {
     "error": "[rawspeed] Unsupported camera model for 1d73775444698df6.TIF",
     "ok": false
    },
    "file": "Phase One - P25 - IIQ S (4:3).TIF",
    "id": 7521,
-   "identified": "2026-12-15T04:35:05+00:00",
    "identity": {
     "decoder": "phase_one_load_raw_c()",
     "layout": "mosaic",
@@ -17524,7 +17512,7 @@
   },
   "1e318af31be4baa9949f0ed4af5cfe8ffb2c180e2c12926cd75ac1d029bb0fae": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:49:28+00:00",
+   "checked": "2026-12-18T17:05:27+00:00",
    "darktable": {
     "aspect": 0.001,
     "cast": 12.4,
@@ -17538,7 +17526,6 @@
    },
    "file": "Ricoh - GR IIIx - 14bit (3:2).DNG",
    "id": 5818,
-   "identified": "2026-12-15T04:35:05+00:00",
    "identity": {
     "decoder": "lossless_dng_load_raw()",
     "layout": "mosaic",
@@ -17564,20 +17551,21 @@
    },
    "lightmill": {
     "aspect": 0.003,
-    "cast": 11.5,
+    "cast": 12.5,
     "decoder": "LibRaw",
-    "edge": 4.5,
+    "edge": 3.5,
     "ok": true,
-    "problems": [],
+    "problems": [
+     "color cast"
+    ],
     "saturation": null,
-    "slight": true,
-    "structure": 0.991,
+    "structure": 0.99,
     "vs_darktable": {
      "aspect": 0.004,
-     "cast": 0.6,
-     "edge": 0.3,
+     "cast": 0.7,
+     "edge": 1.0,
      "problems": [],
-     "saturation": 0.9,
+     "saturation": 0.85,
      "structure": 0.995
     }
    },
@@ -17585,7 +17573,7 @@
    "mode": "14bit (3:2)",
    "model": "GR IIIx",
    "platform": "Linux",
-   "reason": "",
+   "reason": "the camera's JPEG has a look of its own: LibRaw's and darktable's renders agree with Lightmill's",
    "reference": "camera",
    "sha256": "1e318af31be4baa9949f0ed4af5cfe8ffb2c180e2c12926cd75ac1d029bb0fae",
    "verdict": "supported"
@@ -17655,7 +17643,7 @@
   },
   "1e486bbbdfb2c94accf0c5ef4558d1aa484e0ffd36fa03440e3ae34ba2aa338b": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T14:12:06+00:00",
+   "checked": "2026-12-18T17:10:04+00:00",
    "darktable": {
     "aspect": 0.003,
     "cast": 6.5,
@@ -17667,7 +17655,6 @@
    },
    "file": "Canon - PowerShot G1 X - RAW (4:3).CR2",
    "id": 1588,
-   "identified": "2026-12-15T04:34:59+00:00",
    "identity": {
     "decoder": "lossless_jpeg_load_raw()",
     "layout": "mosaic",
@@ -17691,20 +17678,19 @@
    },
    "lightmill": {
     "aspect": 0.003,
-    "cast": 7.4,
+    "cast": 5.7,
     "decoder": "LibRaw",
-    "edge": 5.8,
+    "edge": 6.2,
     "ok": true,
     "problems": [],
     "saturation": 0.69,
-    "slight": true,
     "structure": 0.978,
     "vs_darktable": {
      "aspect": 0.0,
      "cast": 0.7,
-     "edge": 4.3,
+     "edge": 4.0,
      "problems": [],
-     "saturation": 0.92,
+     "saturation": 0.9,
      "structure": 0.999
     }
    },
@@ -18452,7 +18438,7 @@
   },
   "1f8521e21d53e8df6c5f6b390aa4e0e9928e87412e94d0d0a6f34f4848c18304": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T14:09:57+00:00",
+   "checked": "2026-12-18T17:09:28+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": 3.9,
@@ -18464,7 +18450,6 @@
    },
    "file": "Canon - EOS 50D - sRAW2 (sRAW) (3:2).CR2",
    "id": 1794,
-   "identified": "2026-12-15T04:34:15+00:00",
    "identity": {
     "decoder": "canon_sraw_load_raw()",
     "layout": "full-color",
@@ -18488,19 +18473,19 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 3.1,
+    "cast": 4.9,
     "decoder": "LibRaw",
-    "edge": 0.4,
+    "edge": 0.8,
     "ok": true,
     "problems": [],
-    "saturation": 0.77,
+    "saturation": 0.63,
     "structure": 0.999,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 2.0,
-     "edge": 0.4,
+     "cast": 1.2,
+     "edge": 0.6,
      "problems": [],
-     "saturation": 0.92,
+     "saturation": 0.78,
      "structure": 0.997
     }
    },
@@ -18564,7 +18549,7 @@
   },
   "1fbfa025c04115eece6311351f4eed15e3066012deb0d44dce48916382e1b5e0": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T14:08:24+00:00",
+   "checked": "2026-12-18T17:10:12+00:00",
    "darktable": {
     "aspect": 0.001,
     "cast": 4.0,
@@ -18576,7 +18561,6 @@
    },
    "file": "Panasonic - DMC-FZ1000 - 4:3.RW2",
    "id": 1255,
-   "identified": "2026-12-15T04:34:23+00:00",
    "identity": {
     "decoder": "panasonic_load_raw()",
     "layout": "mosaic",
@@ -18600,19 +18584,19 @@
    },
    "lightmill": {
     "aspect": 0.002,
-    "cast": 1.2,
+    "cast": 1.1,
     "decoder": "LibRaw",
-    "edge": 4.5,
+    "edge": 4.6,
     "ok": true,
     "problems": [],
-    "saturation": 0.89,
+    "saturation": 0.86,
     "structure": 0.91,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 2.9,
-     "edge": 0.7,
+     "cast": 3.0,
+     "edge": 0.5,
      "problems": [],
-     "saturation": 0.95,
+     "saturation": 0.93,
      "structure": 0.998
     }
    },
@@ -22018,7 +22002,7 @@
   },
   "278f80205ffadb850d2538bd3544f70365b59eed59e8233f9f9667c33b03a729": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T14:10:45+00:00",
+   "checked": "2026-12-18T17:09:36+00:00",
    "darktable": {
     "aspect": 0.002,
     "cast": 8.1,
@@ -22031,7 +22015,6 @@
    },
    "file": "Canon - EOS 50D - sRAW1 (mRAW) (3:2).CR2",
    "id": 1793,
-   "identified": "2026-12-15T04:35:19+00:00",
    "identity": {
     "decoder": "canon_sraw_load_raw()",
     "layout": "full-color",
@@ -22055,20 +22038,20 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 8.1,
+    "cast": 9.7,
     "decoder": "LibRaw",
-    "edge": 1.1,
+    "edge": 1.0,
     "ok": true,
     "problems": [],
-    "saturation": 0.65,
+    "saturation": 0.58,
     "slight": true,
     "structure": 0.996,
     "vs_darktable": {
      "aspect": 0.002,
-     "cast": 1.1,
-     "edge": 0.4,
+     "cast": 2.0,
+     "edge": 0.7,
      "problems": [],
-     "saturation": 0.92,
+     "saturation": 0.88,
      "structure": 0.995
     }
    },
@@ -23183,7 +23166,7 @@
   },
   "2af14516a1fb0a519af7f71bdfec9b40c8a16882b0277b4141d712d6a5a7e8a5": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:52:03+00:00",
+   "checked": "2026-12-18T17:06:12+00:00",
    "darktable": {
     "aspect": 0.002,
     "cast": 0.8,
@@ -23195,7 +23178,6 @@
    },
    "file": "Panasonic - DC-FZ10002 - 3:2.RW2",
    "id": 4707,
-   "identified": "2026-12-15T04:34:33+00:00",
    "identity": {
     "decoder": "panasonic_load_raw()",
     "layout": "mosaic",
@@ -23221,15 +23203,15 @@
     "aspect": 0.002,
     "cast": 0.8,
     "decoder": "LibRaw",
-    "edge": 2.0,
+    "edge": 2.2,
     "ok": true,
     "problems": [],
     "saturation": 0.7,
-    "structure": 0.854,
+    "structure": 0.853,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 0.5,
-     "edge": 0.2,
+     "cast": 0.1,
+     "edge": 0.1,
      "problems": [],
      "saturation": 0.84,
      "structure": 0.999
@@ -29020,7 +29002,7 @@
   },
   "38fc458f2f74d0cfa04afd0ce513b40797080079f0786bedbfc55c39cc28d7d8": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:46:27+00:00",
+   "checked": "2026-12-18T17:04:51+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": 14.0,
@@ -29034,7 +29016,6 @@
    },
    "file": "Canon - EOS R50 - CRAW (3:2).CR3",
    "id": 6645,
-   "identified": "2026-12-15T04:35:32+00:00",
    "identity": {
     "decoder": "crxLoadRaw()",
     "layout": "mosaic",
@@ -29059,21 +29040,20 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 8.5,
+    "cast": 9.3,
     "decoder": "LibRaw",
-    "edge": 4.9,
+    "edge": 3.9,
     "ok": true,
     "problems": [],
-    "saturation": 0.74,
+    "saturation": 0.62,
     "slight": true,
     "structure": 0.999,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 9.9,
-     "edge": 0.8,
+     "cast": 2.5,
+     "edge": 2.3,
      "problems": [],
-     "saturation": 0.91,
-     "slight": true,
+     "saturation": 0.84,
      "structure": 0.998
     }
    },
@@ -30373,7 +30353,7 @@
   },
   "3c0436a269b7182079aead2d6eaf207efc95a35c3dd613a19a6d6514ab6bb012": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:46:55+00:00",
+   "checked": "2026-12-18T17:02:51+00:00",
    "darktable": {
     "aspect": 0.459,
     "cast": 6.1,
@@ -30388,7 +30368,6 @@
    },
    "file": "Samsung - Galaxy S23+ - 4:3.dng",
    "id": 7150,
-   "identified": "2026-12-15T04:35:35+00:00",
    "identity": {
     "decoder": "lossless_dng_load_raw()",
     "layout": "full-color",
@@ -30415,23 +30394,23 @@
    },
    "lightmill": {
     "aspect": 0.459,
-    "cast": 6.2,
+    "cast": 5.7,
     "decoder": "LibRaw",
-    "edge": -16.9,
+    "edge": -11.5,
     "note": "the camera's JPEG is 1.19:1, the render 0.75:1",
     "ok": true,
     "problems": [
      "washed out"
     ],
-    "saturation": 0.05,
-    "structure": 0.812,
+    "saturation": 0.33,
+    "structure": 0.944,
     "vs_darktable": {
      "aspect": 0.0,
      "cast": null,
-     "edge": -0.8,
+     "edge": -4.7,
      "problems": [],
-     "saturation": 0.94,
-     "structure": 0.861
+     "saturation": 1.4,
+     "structure": 0.859
     }
    },
    "make": "Samsung",
@@ -31251,7 +31230,7 @@
   },
   "3e148652ed0a68c245bdd1e52f531c355126c896a10da6c6c137f13dcd9af8cb": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:52:04+00:00",
+   "checked": "2026-12-18T17:05:33+00:00",
    "darktable": {
     "aspect": 0.002,
     "cast": 0.7,
@@ -31263,7 +31242,6 @@
    },
    "file": "Panasonic - DMC-FZ100 - 3:2.RW2",
    "id": 5466,
-   "identified": "2026-12-15T04:35:36+00:00",
    "identity": {
     "decoder": "panasonic_load_raw()",
     "layout": "mosaic",
@@ -31287,19 +31265,19 @@
    },
    "lightmill": {
     "aspect": 0.002,
-    "cast": 5.3,
+    "cast": 0.8,
     "decoder": "LibRaw",
-    "edge": 0.8,
+    "edge": 1.8,
     "ok": true,
     "problems": [],
-    "saturation": 0.98,
-    "structure": 0.983,
+    "saturation": 0.58,
+    "structure": 0.982,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 6.6,
-     "edge": 0.8,
+     "cast": 1.0,
+     "edge": 1.2,
      "problems": [],
-     "saturation": 1.12,
+     "saturation": 0.65,
      "structure": 0.996
     }
    },
@@ -32370,7 +32348,7 @@
   },
   "4012536ee0f938d8c5c5e932bb7953a03134abbd9f3f4c664cb2526c1903d492": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:55:52+00:00",
+   "checked": "2026-12-18T17:07:10+00:00",
    "darktable": {
     "aspect": 0.002,
     "cast": 0.4,
@@ -32382,7 +32360,6 @@
    },
    "file": "Sony - ILCE-1 - 14bit (4:3).ARW",
    "id": 4466,
-   "identified": "2026-12-15T04:35:41+00:00",
    "identity": {
     "decoder": "sony_ljpeg_load_raw()",
     "layout": "mosaic",
@@ -32406,23 +32383,20 @@
    },
    "lightmill": {
     "aspect": 0.002,
-    "cast": 10.4,
+    "cast": 2.1,
     "decoder": "LibRaw",
-    "edge": 1.7,
+    "edge": 0.1,
     "ok": true,
     "problems": [],
-    "saturation": 1.23,
-    "slight": true,
-    "structure": 0.91,
+    "saturation": 0.68,
+    "structure": 0.917,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 16.4,
-     "edge": 2.6,
-     "problems": [
-      "color cast"
-     ],
-     "saturation": 1.31,
-     "structure": 0.989
+     "cast": 4.1,
+     "edge": 1.1,
+     "problems": [],
+     "saturation": 0.76,
+     "structure": 0.991
     }
    },
    "make": "Sony",
@@ -35004,7 +34978,7 @@
   },
   "45bb0081baf1c813c7cd9e05b3e6ae734b90aba408dd1195118dc94dc6abbbb9": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:58:26+00:00",
+   "checked": "2026-12-18T17:08:20+00:00",
    "darktable": {
     "aspect": 0.004,
     "cast": 5.4,
@@ -35016,7 +34990,6 @@
    },
    "file": "Epson - R-D1s - 12bit (3:2).ERF",
    "id": 2834,
-   "identified": "2026-12-15T04:35:07+00:00",
    "identity": {
     "decoder": "packed_load_raw()",
     "layout": "mosaic",
@@ -35040,19 +35013,19 @@
    },
    "lightmill": {
     "aspect": 0.006,
-    "cast": 3.3,
+    "cast": 3.2,
     "decoder": "LibRaw",
-    "edge": 1.7,
+    "edge": 1.5,
     "ok": true,
     "problems": [],
-    "saturation": 0.86,
+    "saturation": 0.85,
     "structure": 0.993,
     "vs_darktable": {
      "aspect": 0.002,
      "cast": 3.6,
      "edge": 0.4,
      "problems": [],
-     "saturation": 0.97,
+     "saturation": 0.96,
      "structure": 0.998
     }
    },
@@ -35067,7 +35040,7 @@
   },
   "45eee786da72e284054ae81892b7226e8a08cf405b320edaaf767bbf1b2a77c8": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:54:46+00:00",
+   "checked": "2026-12-18T17:07:51+00:00",
    "darktable": {
     "aspect": 0.001,
     "cast": 8.3,
@@ -35080,7 +35053,6 @@
    },
    "file": "MINOLTA - DYNAX 5D - 3:2.MRW",
    "id": 4246,
-   "identified": "2026-12-15T04:35:50+00:00",
    "identity": {
     "decoder": "packed_load_raw()",
     "layout": "mosaic",
@@ -35104,20 +35076,20 @@
    },
    "lightmill": {
     "aspect": 0.003,
-    "cast": 8.3,
+    "cast": 8.0,
     "decoder": "LibRaw",
     "edge": 1.1,
     "ok": true,
     "problems": [],
-    "saturation": 0.67,
+    "saturation": 0.66,
     "slight": true,
     "structure": 0.993,
     "vs_darktable": {
      "aspect": 0.002,
      "cast": null,
-     "edge": 0.8,
+     "edge": 1.0,
      "problems": [],
-     "saturation": 0.94,
+     "saturation": 0.93,
      "structure": 0.995
     }
    },
@@ -36561,13 +36533,12 @@
   },
   "4908e8aa8112364ff9d27ec5b40331d21f14e20503cefa95e2e72070830c7b7c": {
    "camera_jpeg": false,
-   "checked": "2026-12-18T14:06:18+00:00",
+   "checked": "2026-12-18T17:09:19+00:00",
    "darktable": {
     "ok": true
    },
    "file": "Canon - Canon PowerShot A640 - 10bit 10bit CHDK DNG (4:3).DNG",
    "id": 1980,
-   "identified": "2026-12-15T04:35:05+00:00",
    "identity": {
     "decoder": "packed_dng_load_raw()",
     "layout": "mosaic",
@@ -36591,13 +36562,13 @@
    },
    "lightmill": {
     "aspect": 0.002,
-    "cast": 6.4,
+    "cast": 4.0,
     "decoder": "LibRaw",
-    "edge": -3.3,
+    "edge": -2.4,
     "ok": true,
     "problems": [],
-    "saturation": 1.52,
-    "structure": 0.971
+    "saturation": 1.3,
+    "structure": 0.97
    },
    "make": "Canon",
    "mode": "10bit 10bit CHDK DNG (4:3)",
@@ -39538,7 +39509,7 @@
   },
   "4f7344c67bfcfcfec45f754195ba612fc2ad6312f5fab87812bf04b9e9e7d46a": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:47:07+00:00",
+   "checked": "2026-12-18T17:03:23+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": 6.9,
@@ -39550,7 +39521,6 @@
    },
    "file": "OM System - TG-7 - 16bit (4:3).ORF",
    "id": 6946,
-   "identified": "2026-12-15T04:35:07+00:00",
    "identity": {
     "decoder": "olympus_load_raw()",
     "layout": "mosaic",
@@ -39574,20 +39544,19 @@
    },
    "lightmill": {
     "aspect": 0.002,
-    "cast": 7.5,
+    "cast": 4.1,
     "decoder": "LibRaw",
-    "edge": 3.6,
+    "edge": 5.5,
     "ok": true,
     "problems": [],
-    "saturation": 1.08,
-    "slight": true,
-    "structure": 0.905,
+    "saturation": 0.84,
+    "structure": 0.901,
     "vs_darktable": {
      "aspect": 0.002,
      "cast": null,
-     "edge": 1.8,
+     "edge": 3.2,
      "problems": [],
-     "saturation": 0.98,
+     "saturation": 0.76,
      "structure": 0.997
     }
    },
@@ -39796,7 +39765,7 @@
   },
   "4f9d1b085b328b6c7ae21437c4106889cb38d52fab604a786091bf5fe5ef3da4": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:46:22+00:00",
+   "checked": "2026-12-18T17:03:27+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": null,
@@ -39808,7 +39777,6 @@
    },
    "file": "Samsung - Galaxy S23 Ultra - 4:3.dng",
    "id": 6758,
-   "identified": "2026-12-15T04:35:07+00:00",
    "identity": {
     "decoder": "lossless_dng_load_raw()",
     "layout": "full-color",
@@ -39834,17 +39802,17 @@
     "aspect": 0.0,
     "cast": null,
     "decoder": "LibRaw",
-    "edge": 0.1,
+    "edge": 0.6,
     "ok": true,
     "problems": [],
-    "saturation": 1.0,
+    "saturation": 0.95,
     "structure": 0.998,
     "vs_darktable": {
      "aspect": 0.0,
      "cast": null,
-     "edge": 0.8,
+     "edge": 1.1,
      "problems": [],
-     "saturation": 0.96,
+     "saturation": 0.9,
      "structure": 0.995
     }
    },
@@ -40946,7 +40914,7 @@
   },
   "53e7f83a94c965495ba32d3ea6021ef08ed02244ce64d111d1329bbd01fd5581": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:48:40+00:00",
+   "checked": "2026-12-18T17:05:17+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": 4.4,
@@ -40961,7 +40929,6 @@
    },
    "file": "Samsung - Galaxy S22 Ulra - 4:3.dng",
    "id": 6261,
-   "identified": "2026-12-15T04:35:11+00:00",
    "identity": {
     "decoder": "lossless_dng_load_raw()",
     "layout": "full-color",
@@ -40985,22 +40952,19 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 4.5,
+    "cast": 2.2,
     "decoder": "LibRaw",
-    "edge": 21.9,
+    "edge": 11.6,
     "ok": true,
-    "problems": [
-     "washed out",
-     "band along an edge"
-    ],
-    "saturation": 0.26,
-    "structure": 0.968,
+    "problems": [],
+    "saturation": 0.63,
+    "structure": 0.974,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 0.2,
-     "edge": 0.9,
+     "cast": 2.4,
+     "edge": 10.3,
      "problems": [],
-     "saturation": 0.97,
+     "saturation": 1.99,
      "structure": 0.994
     }
    },
@@ -41008,10 +40972,10 @@
    "mode": "4:3",
    "model": "Galaxy S22 Ulra",
    "platform": "Linux",
-   "reason": "washed out, band along an edge",
+   "reason": "",
    "reference": "camera",
    "sha256": "53e7f83a94c965495ba32d3ea6021ef08ed02244ce64d111d1329bbd01fd5581",
-   "verdict": "lightmill"
+   "verdict": "supported"
   },
   "53eec9eecf1a7270b06750efe73f90712d5649ab50e41a7310d37c3097689e54": {
    "camera_jpeg": true,
@@ -43368,14 +43332,13 @@
   },
   "5a3295a202352b6179809d250772c5317cdc36e941a39ab3b2836380d681542d": {
    "camera_jpeg": false,
-   "checked": "2026-12-18T13:39:29+00:00",
+   "checked": "2026-12-18T16:59:07+00:00",
    "darktable": {
     "error": "[rawspeed] Unsupported camera model for 5a3295a202352b61.TIF",
     "ok": false
    },
    "file": "Phase One - P25 - IIQ L (4:3).TIF",
    "id": 7520,
-   "identified": "2026-12-15T04:35:16+00:00",
    "identity": {
     "decoder": "phase_one_load_raw_c()",
     "layout": "mosaic",
@@ -43848,7 +43811,7 @@
   },
   "5baeb5f0c4a125647df03b82c2d38b0f02784393bd39eff1a5b23d8f5308dc5e": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:47:05+00:00",
+   "checked": "2026-12-18T17:03:46+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": 0.6,
@@ -43862,7 +43825,6 @@
    },
    "file": "Samsung - Galaxy S21 Ultra - 4:3.dng",
    "id": 6728,
-   "identified": "2026-12-15T04:35:18+00:00",
    "identity": {
     "decoder": "lossless_dng_load_raw()",
     "layout": "full-color",
@@ -43886,30 +43848,29 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 0.9,
+    "cast": 1.5,
     "decoder": "LibRaw",
-    "edge": 1.2,
+    "edge": 3.1,
     "ok": true,
-    "problems": [
-     "washed out"
-    ],
-    "saturation": 0.09,
-    "structure": 0.995,
+    "problems": [],
+    "saturation": 0.71,
+    "structure": 0.998,
     "vs_darktable": {
      "aspect": 0.057,
-     "cast": 1.0,
-     "edge": -0.1,
+     "cast": 9.7,
+     "edge": 2.3,
      "note": "the camera's JPEG is 1.41:1, the render 1.33:1",
      "problems": [],
-     "saturation": 0.98,
-     "structure": 0.858
+     "saturation": 1.56,
+     "slight": true,
+     "structure": 0.862
     }
    },
    "make": "Samsung",
    "mode": "4:3",
    "model": "Galaxy S21 Ultra",
    "platform": "Linux",
-   "reason": "the camera's JPEG has a look of its own: LibRaw's and darktable's renders agree with Lightmill's",
+   "reason": "",
    "reference": "camera",
    "sha256": "5baeb5f0c4a125647df03b82c2d38b0f02784393bd39eff1a5b23d8f5308dc5e",
    "verdict": "supported"
@@ -44191,7 +44152,7 @@
   },
   "5c4845bcf87d868c1b770d7e92e574e148d82acb2806cddd9df5a7a47d7cd756": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:44:48+00:00",
+   "checked": "2026-12-18T17:00:52+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": 1.3,
@@ -44203,7 +44164,6 @@
    },
    "file": "OM System - OM-1 Mark II - 16bit (4:3).orf",
    "id": 7267,
-   "identified": "2026-12-15T04:35:19+00:00",
    "identity": {
     "decoder": "olympus_load_raw()",
     "layout": "mosaic",
@@ -44227,19 +44187,19 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 3.1,
+    "cast": 0.8,
     "decoder": "LibRaw",
-    "edge": 2.5,
+    "edge": 2.4,
     "ok": true,
     "problems": [],
-    "saturation": 0.93,
-    "structure": 0.967,
+    "saturation": 0.81,
+    "structure": 0.966,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 2.0,
-     "edge": 0.7,
+     "cast": 0.8,
+     "edge": 1.0,
      "problems": [],
-     "saturation": 0.95,
+     "saturation": 0.82,
      "structure": 0.985
     }
    },
@@ -45429,7 +45389,7 @@
   },
   "5f6b2bd1b1fb7fbdeca2300cb3ed63a3fe80cd3758534bfbad9b61863765c97c": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:50:55+00:00",
+   "checked": "2026-12-18T17:06:21+00:00",
    "darktable": {
     "aspect": 0.002,
     "cast": 0.7,
@@ -45441,7 +45401,6 @@
    },
    "file": "Panasonic - DC-FZ10002 - 1:1.RW2",
    "id": 4704,
-   "identified": "2026-12-15T04:35:21+00:00",
    "identity": {
     "decoder": "panasonic_load_raw()",
     "layout": "mosaic",
@@ -45467,14 +45426,14 @@
     "aspect": 0.002,
     "cast": 0.8,
     "decoder": "LibRaw",
-    "edge": 2.2,
+    "edge": 2.3,
     "ok": true,
     "problems": [],
     "saturation": 0.78,
     "structure": 0.86,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 0.1,
+     "cast": 0.2,
      "edge": 0.2,
      "problems": [],
      "saturation": 0.86,
@@ -52100,7 +52059,7 @@
   },
   "6eb2ba8974aba7af9eab4a9350f8ab3fc294dc47b5afcc9e0d04be26643b2923": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T14:07:52+00:00",
+   "checked": "2026-12-18T17:09:14+00:00",
    "darktable": {
     "aspect": 0.006,
     "cast": 6.3,
@@ -52112,7 +52071,6 @@
    },
    "file": "Sony - DSLR-A350 - 12bit 12bit compressed (3:2).ARW",
    "id": 2053,
-   "identified": "2026-12-15T04:35:44+00:00",
    "identity": {
     "decoder": "sony_arw_load_raw()",
     "layout": "mosaic",
@@ -52136,21 +52094,20 @@
    },
    "lightmill": {
     "aspect": 0.002,
-    "cast": 7.7,
+    "cast": 5.0,
     "decoder": "LibRaw",
-    "edge": 2.1,
+    "edge": 2.5,
     "ok": true,
     "problems": [],
-    "saturation": 0.78,
-    "slight": true,
-    "structure": 0.76,
+    "saturation": 0.65,
+    "structure": 0.761,
     "vs_darktable": {
      "aspect": 0.004,
-     "cast": 4.9,
+     "cast": 1.7,
      "edge": 0.7,
      "problems": [],
-     "saturation": 0.87,
-     "structure": 0.957
+     "saturation": 0.78,
+     "structure": 0.956
     }
    },
    "make": "Sony",
@@ -55036,7 +54993,7 @@
   },
   "780fa6a22ecd272cf3e86c04114439953b95fbc1bba8a05b4c99595a22e36bba": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:45:22+00:00",
+   "checked": "2026-12-18T17:00:52+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": 1.5,
@@ -55048,7 +55005,6 @@
    },
    "file": "OM System - OM-1 Mark II - 16bit (4:3).orf",
    "id": 7263,
-   "identified": "2026-12-15T04:36:26+00:00",
    "identity": {
     "decoder": "olympus_load_raw()",
     "layout": "mosaic",
@@ -55072,20 +55028,20 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 5.0,
+    "cast": 1.0,
     "decoder": "LibRaw",
-    "edge": 2.2,
+    "edge": 1.9,
     "ok": true,
     "problems": [],
-    "saturation": 1.02,
+    "saturation": 0.79,
     "structure": 0.967,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 3.7,
-     "edge": 0.6,
+     "cast": 1.0,
+     "edge": 0.9,
      "problems": [],
-     "saturation": 1.01,
-     "structure": 0.993
+     "saturation": 0.78,
+     "structure": 0.992
     }
    },
    "make": "OM System",
@@ -59530,7 +59486,7 @@
   },
   "84015493df96c877c0387071a627d6940187d75695b0598694901ac0ff83876a": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T14:00:49+00:00",
+   "checked": "2026-12-18T17:08:47+00:00",
    "darktable": {
     "aspect": 0.001,
     "cast": 1.1,
@@ -59542,7 +59498,6 @@
    },
    "file": "Canon - EOS 2000D - RAW (3:2).CR2",
    "id": 2612,
-   "identified": "2026-12-15T04:36:35+00:00",
    "identity": {
     "decoder": "lossless_jpeg_load_raw()",
     "layout": "mosaic",
@@ -59566,21 +59521,19 @@
    },
    "lightmill": {
     "aspect": 0.002,
-    "cast": 10.1,
+    "cast": 3.1,
     "decoder": "LibRaw",
-    "edge": 1.8,
+    "edge": 2.1,
     "ok": true,
     "problems": [],
-    "saturation": 0.89,
-    "slight": true,
+    "saturation": 0.64,
     "structure": 0.98,
     "vs_darktable": {
      "aspect": 0.003,
-     "cast": 11.2,
-     "edge": 1.5,
+     "cast": 2.9,
+     "edge": 2.3,
      "problems": [],
-     "saturation": 1.11,
-     "slight": true,
+     "saturation": 0.79,
      "structure": 0.973
     }
    },
@@ -61363,7 +61316,7 @@
   },
   "873184113210f9c4f684ad1eccea587a973b2c4d4ca88036b6962a1f6ca513bb": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:49:04+00:00",
+   "checked": "2026-12-18T17:03:33+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": 2.2,
@@ -61375,7 +61328,6 @@
    },
    "file": "Samsung - Galaxy S23 - 16:9.dng",
    "id": 6734,
-   "identified": "2026-12-15T04:36:41+00:00",
    "identity": {
     "decoder": "lossless_dng_load_raw()",
     "layout": "full-color",
@@ -61399,19 +61351,19 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 2.7,
+    "cast": 2.6,
     "decoder": "LibRaw",
-    "edge": 6.3,
+    "edge": 6.4,
     "ok": true,
     "problems": [],
     "saturation": 0.69,
     "structure": 0.999,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 0.9,
+     "cast": 0.6,
      "edge": 2.3,
      "problems": [],
-     "saturation": 0.83,
+     "saturation": 0.82,
      "structure": 0.999
     }
    },
@@ -63291,7 +63243,7 @@
   },
   "8b41d6c9bb69c81b26461df6729400c37615d676ed7403cc18526b771aeca17d": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:51:15+00:00",
+   "checked": "2026-12-18T17:05:39+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": 1.0,
@@ -63303,7 +63255,6 @@
    },
    "file": "Panasonic - DMC-FZ100 - 1:1.RW2",
    "id": 5468,
-   "identified": "2026-12-15T04:36:41+00:00",
    "identity": {
     "decoder": "panasonic_load_raw()",
     "layout": "mosaic",
@@ -63327,21 +63278,19 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 9.9,
+    "cast": 1.6,
     "decoder": "LibRaw",
-    "edge": 0.0,
+    "edge": 0.8,
     "ok": true,
     "problems": [],
-    "saturation": 0.89,
-    "slight": true,
-    "structure": 0.97,
+    "saturation": 0.58,
+    "structure": 0.969,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 7.3,
+     "cast": 0.5,
      "edge": 0.4,
      "problems": [],
-     "saturation": 1.04,
-     "slight": true,
+     "saturation": 0.64,
      "structure": 0.997
     }
    },
@@ -68194,7 +68143,7 @@
   },
   "955ff98710505498ce7f98cbcc5875793ef2d6941b3b5692ed3baf2817ee7c9f": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:40:42+00:00",
+   "checked": "2026-12-18T16:59:07+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": 2.1,
@@ -68209,7 +68158,6 @@
    },
    "file": "Canon - EOS R50 V - RAW (3:2).CR3",
    "id": 8403,
-   "identified": "2026-12-15T04:37:27+00:00",
    "identity": {
     "decoder": "crxLoadRaw()",
     "layout": "mosaic",
@@ -68233,17 +68181,17 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 1.3,
+    "cast": 1.2,
     "decoder": "LibRaw",
     "edge": 6.1,
     "ok": true,
     "problems": [],
-    "saturation": 0.59,
+    "saturation": 0.58,
     "structure": 0.927,
     "vs_darktable": {
      "aspect": 0.0,
      "cast": null,
-     "edge": 3.3,
+     "edge": 3.1,
      "problems": [
       "garbled"
      ],
@@ -69061,7 +69009,7 @@
   },
   "979d27717906ce0d7b66132a68eb01cf63d22388de1808239ee65991184540c5": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:47:48+00:00",
+   "checked": "2026-12-18T17:04:51+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": 3.6,
@@ -69073,7 +69021,6 @@
    },
    "file": "Canon - EOS R50 - RAW (3:2).CR3",
    "id": 6647,
-   "identified": "2026-12-15T04:36:13+00:00",
    "identity": {
     "decoder": "crxLoadRaw()",
     "layout": "mosaic",
@@ -69097,20 +69044,19 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 7.1,
+    "cast": 2.6,
     "decoder": "LibRaw",
-    "edge": 5.1,
+    "edge": 5.9,
     "ok": true,
     "problems": [],
-    "saturation": 0.8,
-    "slight": true,
-    "structure": 0.997,
+    "saturation": 0.75,
+    "structure": 0.998,
     "vs_darktable": {
      "aspect": 0.0,
      "cast": null,
-     "edge": 2.7,
+     "edge": 2.6,
      "problems": [],
-     "saturation": 0.91,
+     "saturation": 0.83,
      "structure": 0.998
     }
    },
@@ -71024,7 +70970,7 @@
   },
   "9cbd548e53a282deb8cb973683554ac6a66b47bdb9706981635095806226e8aa": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T14:13:50+00:00",
+   "checked": "2026-12-18T17:10:20+00:00",
    "darktable": {
     "aspect": 0.002,
     "cast": 3.9,
@@ -71036,7 +70982,6 @@
    },
    "file": "Panasonic - DMC-FZ1000 - 16:9.RW2",
    "id": 1256,
-   "identified": "2026-12-15T04:36:19+00:00",
    "identity": {
     "decoder": "panasonic_load_raw()",
     "layout": "mosaic",
@@ -71060,19 +71005,19 @@
    },
    "lightmill": {
     "aspect": 0.002,
-    "cast": 1.3,
+    "cast": 1.1,
     "decoder": "LibRaw",
-    "edge": 3.6,
+    "edge": 3.5,
     "ok": true,
     "problems": [],
-    "saturation": 0.88,
+    "saturation": 0.86,
     "structure": 0.909,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 2.7,
-     "edge": 0.5,
+     "cast": 2.8,
+     "edge": 0.4,
      "problems": [],
-     "saturation": 0.96,
+     "saturation": 0.94,
      "structure": 0.999
     }
    },
@@ -72513,7 +72458,7 @@
   },
   "9fed5f7f400fd2ad87b1c4f93dacfcc70b10fee3ec24ee5b1c63b9621e74ecf7": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:50:51+00:00",
+   "checked": "2026-12-18T17:06:29+00:00",
    "darktable": {
     "aspect": 0.002,
     "cast": 0.8,
@@ -72525,7 +72470,6 @@
    },
    "file": "Panasonic - DC-FZ10002 - 16:9.RW2",
    "id": 4705,
-   "identified": "2026-12-15T04:36:58+00:00",
    "identity": {
     "decoder": "panasonic_load_raw()",
     "layout": "mosaic",
@@ -72549,16 +72493,16 @@
    },
    "lightmill": {
     "aspect": 0.002,
-    "cast": 0.8,
+    "cast": 0.9,
     "decoder": "LibRaw",
-    "edge": 2.1,
+    "edge": 2.2,
     "ok": true,
     "problems": [],
     "saturation": 0.72,
     "structure": 0.852,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 0.5,
+     "cast": 0.2,
      "edge": 0.1,
      "problems": [],
      "saturation": 0.85,
@@ -72689,7 +72633,7 @@
   },
   "a07cd3dd47fc7bddd0ab42af5352d6242967518cc7fa7f4ba00885ac0b66b860": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T14:10:30+00:00",
+   "checked": "2026-12-18T17:10:26+00:00",
    "darktable": {
     "aspect": 0.002,
     "cast": 4.1,
@@ -72701,7 +72645,6 @@
    },
    "file": "Panasonic - DMC-FZ1000 - 3:2.RW2",
    "id": 1254,
-   "identified": "2026-12-15T04:36:20+00:00",
    "identity": {
     "decoder": "panasonic_load_raw()",
     "layout": "mosaic",
@@ -72725,19 +72668,19 @@
    },
    "lightmill": {
     "aspect": 0.002,
-    "cast": 1.3,
+    "cast": 1.1,
     "decoder": "LibRaw",
-    "edge": 4.6,
+    "edge": 4.7,
     "ok": true,
     "problems": [],
-    "saturation": 0.88,
+    "saturation": 0.86,
     "structure": 0.866,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 2.8,
-     "edge": 0.6,
+     "cast": 2.9,
+     "edge": 0.4,
      "problems": [],
-     "saturation": 0.95,
+     "saturation": 0.94,
      "structure": 0.999
     }
    },
@@ -73579,13 +73522,12 @@
   },
   "a2fa7abe9dc1a4978ec7bda31dd6b5e4b37ce1ddf9067e0eeb9123d38ea13f69": {
    "camera_jpeg": false,
-   "checked": "2026-12-18T14:00:25+00:00",
+   "checked": "2026-12-18T17:08:17+00:00",
    "darktable": {
     "ok": true
    },
    "file": "Kodak - DCS Pro 14n - 12bit (3:2).DCR",
    "id": 2970,
-   "identified": "2026-12-15T04:36:20+00:00",
    "identity": {
     "decoder": "kodak_65000_load_raw()",
     "layout": "mosaic",
@@ -73613,10 +73555,10 @@
     "aspect": 0.002,
     "cast": 9.1,
     "decoder": "LibRaw",
-    "edge": 2.1,
+    "edge": 2.4,
     "ok": true,
     "problems": [],
-    "saturation": 0.6,
+    "saturation": 0.59,
     "slight": true,
     "structure": 0.997
    },
@@ -74690,7 +74632,7 @@
   },
   "a5ee1e874d7aa357192173e12695627f90a8800a272b6c6e4959f029afb59837": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:46:43+00:00",
+   "checked": "2026-12-18T17:00:52+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": 1.3,
@@ -74702,7 +74644,6 @@
    },
    "file": "OM System - OM-1 Mark II - 16bit (4:3).ori",
    "id": 7268,
-   "identified": "2026-12-15T04:36:28+00:00",
    "identity": {
     "decoder": "olympus_load_raw()",
     "layout": "mosaic",
@@ -74726,22 +74667,20 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 8.6,
+    "cast": 1.2,
     "decoder": "LibRaw",
-    "edge": 2.5,
+    "edge": 2.0,
     "ok": true,
     "problems": [],
-    "saturation": 1.19,
-    "slight": true,
-    "structure": 0.935,
+    "saturation": 0.73,
+    "structure": 0.933,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 7.9,
-     "edge": 1.5,
+     "cast": 0.8,
+     "edge": 1.6,
      "problems": [],
-     "saturation": 1.18,
-     "slight": true,
-     "structure": 0.977
+     "saturation": 0.74,
+     "structure": 0.976
     }
    },
    "make": "OM System",
@@ -75996,7 +75935,7 @@
   },
   "a7e286e9b877a455d289f709bfad2ebc1fdbdb13e180f3cb0e15117e491708ac": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:52:11+00:00",
+   "checked": "2026-12-18T17:05:46+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": 1.0,
@@ -76008,7 +75947,6 @@
    },
    "file": "Panasonic - DMC-FZ100 - 4:3.RW2",
    "id": 5465,
-   "identified": "2026-12-15T04:37:48+00:00",
    "identity": {
     "decoder": "panasonic_load_raw()",
     "layout": "mosaic",
@@ -76032,19 +75970,19 @@
    },
    "lightmill": {
     "aspect": 0.002,
-    "cast": 4.6,
+    "cast": 0.9,
     "decoder": "LibRaw",
-    "edge": 0.0,
+    "edge": 0.7,
     "ok": true,
     "problems": [],
-    "saturation": 0.81,
+    "saturation": 0.52,
     "structure": 0.985,
     "vs_darktable": {
      "aspect": 0.002,
-     "cast": 6.7,
-     "edge": 0.2,
+     "cast": 0.7,
+     "edge": 0.1,
      "problems": [],
-     "saturation": 1.0,
+     "saturation": 0.6,
      "structure": 0.995
     }
    },
@@ -77142,7 +77080,7 @@
   },
   "ab30922774bd829a992471d89eeefe1e829565a886d1477958130a2fa4fb77a1": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:52:13+00:00",
+   "checked": "2026-12-18T17:06:41+00:00",
    "darktable": {
     "aspect": 0.002,
     "cast": 0.8,
@@ -77154,7 +77092,6 @@
    },
    "file": "Panasonic - DC-FZ10002 - 4:3.RW2",
    "id": 4706,
-   "identified": "2026-12-15T04:36:29+00:00",
    "identity": {
     "decoder": "panasonic_load_raw()",
     "layout": "mosaic",
@@ -77178,16 +77115,16 @@
    },
    "lightmill": {
     "aspect": 0.002,
-    "cast": 0.8,
+    "cast": 0.9,
     "decoder": "LibRaw",
-    "edge": 2.0,
+    "edge": 2.2,
     "ok": true,
     "problems": [],
     "saturation": 0.72,
-    "structure": 0.856,
+    "structure": 0.855,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 0.5,
+     "cast": 0.1,
      "edge": 0.1,
      "problems": [],
      "saturation": 0.84,
@@ -79618,14 +79555,13 @@
   },
   "b0391cb29ebb0773ef53553572df2abffc9093b37d919aeab76d15e72751569d": {
    "camera_jpeg": false,
-   "checked": "2026-12-18T13:43:21+00:00",
+   "checked": "2026-12-18T16:59:20+00:00",
    "darktable": {
     "error": "[rawspeed] (b0391cb29ebb0773.IIQ) virtual rawspeed::RawImage rawspeed::IiqDecoder::decodeRawInternal(), line 208: Unsupported RawFormat: 5",
     "ok": false
    },
    "file": "Phase One - P25+ - IIQ S (4:3).IIQ",
    "id": 7385,
-   "identified": "2026-12-15T04:37:55+00:00",
    "identity": {
     "decoder": "phase_one_load_raw_c()",
     "layout": "mosaic",
@@ -80260,7 +80196,7 @@
   },
   "b1c3870c8c794f0271053a80a15296e3a9b575ab736796cdb53929d50c86a084": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T14:01:34+00:00",
+   "checked": "2026-12-18T17:08:50+00:00",
    "darktable": {
     "aspect": 0.002,
     "cast": 24.9,
@@ -80274,7 +80210,6 @@
    },
    "file": "Kodak - KODAK P712 ZOOM DIGITAL CAMERA - NAN.KDC",
    "id": 2345,
-   "identified": "2026-12-15T04:36:41+00:00",
    "identity": {
     "decoder": "packed_load_raw()",
     "layout": "mosaic",
@@ -80301,9 +80236,9 @@
    },
    "lightmill": {
     "aspect": 0.003,
-    "cast": 9.9,
+    "cast": 9.0,
     "decoder": "LibRaw",
-    "edge": 17.3,
+    "edge": 17.9,
     "ok": true,
     "problems": [],
     "saturation": null,
@@ -80312,12 +80247,12 @@
     "vs_darktable": {
      "aspect": 0.001,
      "cast": 19.2,
-     "edge": 4.1,
+     "edge": 3.8,
      "problems": [
       "color cast",
       "washed out"
      ],
-     "saturation": 0.39,
+     "saturation": 0.35,
      "structure": 0.993
     }
    },
@@ -82967,7 +82902,7 @@
   },
   "b79af9ffa184dd740e8af7a9f451f7150053d7e456b3435ca2e43bbbf5f65026": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:46:38+00:00",
+   "checked": "2026-12-18T17:04:51+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": 3.4,
@@ -82979,7 +82914,6 @@
    },
    "file": "Canon - EOS R50 - CRAW (3:2).CR3",
    "id": 6646,
-   "identified": "2026-12-15T04:38:02+00:00",
    "identity": {
     "decoder": "crxLoadRaw()",
     "layout": "mosaic",
@@ -83003,20 +82937,19 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 7.5,
+    "cast": 3.1,
     "decoder": "LibRaw",
-    "edge": 4.9,
+    "edge": 5.7,
     "ok": true,
     "problems": [],
-    "saturation": 0.82,
-    "slight": true,
-    "structure": 0.997,
+    "saturation": 0.77,
+    "structure": 0.998,
     "vs_darktable": {
      "aspect": 0.0,
      "cast": null,
      "edge": 2.4,
      "problems": [],
-     "saturation": 0.92,
+     "saturation": 0.84,
      "structure": 0.998
     }
    },
@@ -85036,7 +84969,7 @@
   },
   "bb084223d714871b99de4f549eaf00513e30a7080feeead700252c2008060196": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T14:05:00+00:00",
+   "checked": "2026-12-18T17:09:48+00:00",
    "darktable": {
     "aspect": 0.002,
     "cast": 36.5,
@@ -85050,7 +84983,6 @@
    },
    "file": "Canon - PowerShot G5 - RAW (4:3).CRW",
    "id": 1746,
-   "identified": "2026-12-15T04:36:44+00:00",
    "identity": {
     "decoder": "canon_load_raw()",
     "layout": "mosaic",
@@ -85074,23 +85006,22 @@
    },
    "lightmill": {
     "aspect": 0.002,
-    "cast": 8.5,
+    "cast": 4.0,
     "decoder": "LibRaw",
-    "edge": 1.9,
+    "edge": 1.2,
     "ok": true,
     "problems": [],
-    "saturation": 0.81,
-    "slight": true,
+    "saturation": 0.55,
     "structure": 0.996,
     "vs_darktable": {
      "aspect": 0.0,
      "cast": null,
-     "edge": 0.8,
+     "edge": 0.9,
      "problems": [
       "washed out"
      ],
-     "saturation": 0.21,
-     "structure": 0.999
+     "saturation": 0.1,
+     "structure": 0.998
     }
    },
    "make": "Canon",
@@ -86344,7 +86275,7 @@
   },
   "bdb8a6438456855fad2ff9b406da707019da88a38c8d1e0202d66ad9f9f21c80": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:51:33+00:00",
+   "checked": "2026-12-18T17:06:03+00:00",
    "darktable": {
     "aspect": 0.294,
     "cast": 1.3,
@@ -86357,7 +86288,6 @@
    },
    "file": "Sony - DSC-HX95 - 12bit 12bit compressed (4:3).ARW",
    "id": 4915,
-   "identified": "2026-12-15T04:38:06+00:00",
    "identity": {
     "decoder": "sony_arw2_load_raw()",
     "layout": "mosaic",
@@ -86382,22 +86312,20 @@
    },
    "lightmill": {
     "aspect": 0.291,
-    "cast": 9.8,
+    "cast": 2.2,
     "decoder": "LibRaw",
-    "edge": 2.9,
+    "edge": 4.0,
     "note": "the camera's JPEG is 0.56:1, the render 0.75:1",
     "ok": true,
     "problems": [],
-    "saturation": 0.91,
-    "slight": true,
-    "structure": 0.948,
+    "saturation": 0.65,
+    "structure": 0.945,
     "vs_darktable": {
      "aspect": 0.003,
-     "cast": 11.2,
-     "edge": 0.9,
+     "cast": 1.5,
+     "edge": 2.0,
      "problems": [],
-     "saturation": 0.93,
-     "slight": true,
+     "saturation": 0.68,
      "structure": 0.989
     }
    },
@@ -90582,7 +90510,7 @@
   },
   "c7bd43b29ed89542058534b867fa894b8550d1960503cf4b4cb9f5912fd242b3": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:45:13+00:00",
+   "checked": "2026-12-18T17:01:24+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": 0.6,
@@ -90594,7 +90522,6 @@
    },
    "file": "OM System - OM-1 Mark II - 16bit (4:3).orf",
    "id": 7265,
-   "identified": "2026-12-15T04:37:01+00:00",
    "identity": {
     "decoder": "olympus_load_raw()",
     "layout": "mosaic",
@@ -90618,19 +90545,19 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 2.5,
+    "cast": 1.2,
     "decoder": "LibRaw",
-    "edge": 2.5,
+    "edge": 2.4,
     "ok": true,
     "problems": [],
-    "saturation": 0.9,
+    "saturation": 0.78,
     "structure": 0.966,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 2.0,
-     "edge": 0.4,
+     "cast": 0.8,
+     "edge": 0.7,
      "problems": [],
-     "saturation": 0.95,
+     "saturation": 0.83,
      "structure": 0.996
     }
    },
@@ -91577,7 +91504,7 @@
   },
   "c9e6ae6f77c8fbc5f4bd68dd1f7dfdcb47905a7655402a17d9bca4a1900f6ff7": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T14:14:37+00:00",
+   "checked": "2026-12-18T17:10:31+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": 3.9,
@@ -91589,7 +91516,6 @@
    },
    "file": "Panasonic - DMC-FZ1000 - 1:1.RW2",
    "id": 1253,
-   "identified": "2026-12-15T04:38:30+00:00",
    "identity": {
     "decoder": "panasonic_load_raw()",
     "layout": "mosaic",
@@ -91613,19 +91539,19 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 1.9,
+    "cast": 1.8,
     "decoder": "LibRaw",
-    "edge": 3.1,
+    "edge": 3.0,
     "ok": true,
     "problems": [],
-    "saturation": 0.89,
+    "saturation": 0.87,
     "structure": 0.951,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 2.9,
+     "cast": 3.0,
      "edge": 0.3,
      "problems": [],
-     "saturation": 0.95,
+     "saturation": 0.93,
      "structure": 0.998
     }
    },
@@ -91707,7 +91633,7 @@
   },
   "ca052ed025432fdacfba7347cb4374fa3b727155912a91c42ed9a275d13bedf5": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T14:00:15+00:00",
+   "checked": "2026-12-18T17:08:32+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": 2.4,
@@ -91719,7 +91645,6 @@
    },
    "file": "Canon - PowerShot G1 X Mark III - RAW (3:2).CR2",
    "id": 2695,
-   "identified": "2026-12-15T04:37:51+00:00",
    "identity": {
     "decoder": "lossless_jpeg_load_raw()",
     "layout": "mosaic",
@@ -91745,15 +91670,15 @@
     "aspect": 0.002,
     "cast": 1.0,
     "decoder": "LibRaw",
-    "edge": 4.6,
+    "edge": 4.5,
     "ok": true,
     "problems": [],
-    "saturation": 0.77,
+    "saturation": 0.78,
     "structure": 0.919,
     "vs_darktable": {
      "aspect": 0.002,
      "cast": 1.5,
-     "edge": 1.0,
+     "edge": 0.9,
      "problems": [],
      "saturation": 0.68,
      "structure": 0.998
@@ -92416,7 +92341,7 @@
   },
   "cbc0666f27d37007203df53f3668c30d3980aab93c3e33e7bff41c72b77414e9": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:47:46+00:00",
+   "checked": "2026-12-18T17:05:03+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": null,
@@ -92428,7 +92353,6 @@
    },
    "file": "Canon - EOS R50 - RAW (3:2).CR3",
    "id": 6648,
-   "identified": "2026-12-15T04:37:51+00:00",
    "identity": {
     "decoder": "crxLoadRaw()",
     "layout": "mosaic",
@@ -92454,17 +92378,17 @@
     "aspect": 0.0,
     "cast": null,
     "decoder": "LibRaw",
-    "edge": 5.6,
+    "edge": 5.7,
     "ok": true,
     "problems": [],
-    "saturation": 0.8,
+    "saturation": 0.74,
     "structure": 0.996,
     "vs_darktable": {
      "aspect": 0.0,
      "cast": null,
-     "edge": 2.8,
+     "edge": 2.6,
      "problems": [],
-     "saturation": 0.9,
+     "saturation": 0.84,
      "structure": 0.998
     }
    },
@@ -93223,7 +93147,7 @@
   },
   "ce460cf2b6762c8c22ebeb00e9e1edccd728edcb7c4e82c78f3bce61d21fa88d": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T14:11:22+00:00",
+   "checked": "2026-12-18T17:09:48+00:00",
    "darktable": {
     "aspect": 0.004,
     "cast": 1.6,
@@ -93235,7 +93159,6 @@
    },
    "file": "Canon - EOS 50D - RAW (3:2).CR2",
    "id": 1792,
-   "identified": "2026-12-15T04:38:30+00:00",
    "identity": {
     "decoder": "lossless_jpeg_load_raw()",
     "layout": "mosaic",
@@ -93259,20 +93182,20 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 2.2,
+    "cast": 1.7,
     "decoder": "LibRaw",
-    "edge": 0.8,
+    "edge": 0.5,
     "ok": true,
     "problems": [],
-    "saturation": 0.96,
-    "structure": 0.994,
+    "saturation": 0.74,
+    "structure": 0.995,
     "vs_darktable": {
      "aspect": 0.004,
-     "cast": 3.0,
-     "edge": 0.8,
+     "cast": 0.6,
+     "edge": 1.1,
      "problems": [],
-     "saturation": 1.0,
-     "structure": 0.951
+     "saturation": 0.77,
+     "structure": 0.95
     }
    },
    "make": "Canon",
@@ -94268,7 +94191,7 @@
   },
   "d0fe58daf2f0bd749ecb18311e55408f0e7804de8e5e6580e815eae50d834cbd": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:45:22+00:00",
+   "checked": "2026-12-18T17:01:33+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": 2.0,
@@ -94280,7 +94203,6 @@
    },
    "file": "OM System - OM-1 Mark II - 16bit (4:3).orf",
    "id": 7262,
-   "identified": "2026-12-15T04:37:53+00:00",
    "identity": {
     "decoder": "olympus_load_raw()",
     "layout": "mosaic",
@@ -94304,22 +94226,20 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 9.4,
+    "cast": 1.9,
     "decoder": "LibRaw",
-    "edge": 2.5,
+    "edge": 2.1,
     "ok": true,
     "problems": [],
-    "saturation": 1.19,
-    "slight": true,
-    "structure": 0.934,
+    "saturation": 0.72,
+    "structure": 0.932,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 8.0,
-     "edge": 1.6,
+     "cast": 0.9,
+     "edge": 1.5,
      "problems": [],
-     "saturation": 1.18,
-     "slight": true,
-     "structure": 0.977
+     "saturation": 0.73,
+     "structure": 0.976
     }
    },
    "make": "OM System",
@@ -96963,7 +96883,7 @@
   },
   "d7fea34029b9926e7d9cf6ecdfef9de90cbda41ff6eea009cc1a4f5b1813b8df": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:44:08+00:00",
+   "checked": "2026-12-18T17:01:47+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": 1.8,
@@ -96975,7 +96895,6 @@
    },
    "file": "OM System - OM-1 Mark II - 16bit (4:3).ori",
    "id": 7264,
-   "identified": "2026-12-15T04:38:30+00:00",
    "identity": {
     "decoder": "olympus_load_raw()",
     "layout": "mosaic",
@@ -96999,22 +96918,20 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 9.2,
+    "cast": 1.6,
     "decoder": "LibRaw",
-    "edge": 2.6,
+    "edge": 2.0,
     "ok": true,
     "problems": [],
-    "saturation": 1.19,
-    "slight": true,
-    "structure": 0.934,
+    "saturation": 0.73,
+    "structure": 0.932,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 8.1,
-     "edge": 1.7,
+     "cast": 0.9,
+     "edge": 1.5,
      "problems": [],
-     "saturation": 1.18,
-     "slight": true,
-     "structure": 0.977
+     "saturation": 0.73,
+     "structure": 0.976
     }
    },
    "make": "OM System",
@@ -99141,13 +99058,12 @@
   },
   "dca734570b532771ae94e8b8b3171d13c1a19cd670f5b450e307845ac2407ca6": {
    "camera_jpeg": false,
-   "checked": "2026-12-18T14:06:24+00:00",
+   "checked": "2026-12-18T17:09:25+00:00",
    "darktable": {
     "ok": true
    },
    "file": "Canon - Powershot A640 - 10bit 10bit CHDK raw dump (4:3).CRW",
    "id": 1981,
-   "identified": "2026-12-15T04:37:31+00:00",
    "identity": {
     "decoder": "packed_load_raw()",
     "layout": "mosaic",
@@ -99175,10 +99091,10 @@
     "aspect": 0.0,
     "cast": null,
     "decoder": "LibRaw",
-    "edge": 0.7,
+    "edge": 1.2,
     "ok": true,
     "problems": [],
-    "saturation": 0.99,
+    "saturation": 0.76,
     "structure": 0.994
    },
    "make": "Canon",
@@ -99633,7 +99549,7 @@
   },
   "dd2a6c1c4ca4d86201207925477e2ea8e50ebd53d7df9117847093f5023540ec": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:46:06+00:00",
+   "checked": "2026-12-18T17:02:17+00:00",
    "darktable": {
     "aspect": 0.002,
     "cast": 1.2,
@@ -99645,7 +99561,6 @@
    },
    "file": "OM System - OM-1 Mark II - 16bit (4:3).orf",
    "id": 7269,
-   "identified": "2026-12-15T04:38:06+00:00",
    "identity": {
     "decoder": "olympus_load_raw()",
     "layout": "mosaic",
@@ -99669,19 +99584,19 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 5.0,
+    "cast": 1.0,
     "decoder": "LibRaw",
-    "edge": 2.1,
+    "edge": 2.0,
     "ok": true,
     "problems": [],
-    "saturation": 1.02,
+    "saturation": 0.79,
     "structure": 0.968,
     "vs_darktable": {
      "aspect": 0.002,
-     "cast": 4.0,
-     "edge": 0.8,
+     "cast": 0.7,
+     "edge": 1.1,
      "problems": [],
-     "saturation": 1.01,
+     "saturation": 0.8,
      "structure": 0.985
     }
    },
@@ -99934,7 +99849,7 @@
   },
   "ddb72880da333b46a4c13286f78473dacc11377ea874bc3656e64e30a8122a88": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:52:19+00:00",
+   "checked": "2026-12-18T17:07:29+00:00",
    "darktable": {
     "aspect": 0.002,
     "cast": 0.3,
@@ -99946,7 +99861,6 @@
    },
    "file": "Sony - ILCE-1 - 14bit 14bit compressed (3:2).ARW",
    "id": 4465,
-   "identified": "2026-12-15T04:37:18+00:00",
    "identity": {
     "decoder": "sony_arw2_load_raw()",
     "layout": "mosaic",
@@ -99970,23 +99884,20 @@
    },
    "lightmill": {
     "aspect": 0.002,
-    "cast": 8.9,
+    "cast": 1.9,
     "decoder": "LibRaw",
-    "edge": 2.0,
+    "edge": -0.2,
     "ok": true,
     "problems": [],
-    "saturation": 1.23,
-    "slight": true,
-    "structure": 0.907,
+    "saturation": 0.68,
+    "structure": 0.914,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 15.3,
-     "edge": 2.3,
-     "problems": [
-      "color cast"
-     ],
-     "saturation": 1.32,
-     "structure": 0.989
+     "cast": 3.8,
+     "edge": 1.0,
+     "problems": [],
+     "saturation": 0.75,
+     "structure": 0.991
     }
    },
    "make": "Sony",
@@ -102264,7 +102175,7 @@
   },
   "e4f3583f0bfb1efb0f40b201c5bb0cb1c30ace875a7f96d93fa7dddcc6966f5f": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:45:28+00:00",
+   "checked": "2026-12-18T17:02:28+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": 1.2,
@@ -102276,7 +102187,6 @@
    },
    "file": "OM System - OM-1 Mark II - 16bit (4:3).ori",
    "id": 7270,
-   "identified": "2026-12-15T04:38:12+00:00",
    "identity": {
     "decoder": "olympus_load_raw()",
     "layout": "mosaic",
@@ -102300,22 +102210,20 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 9.1,
+    "cast": 1.5,
     "decoder": "LibRaw",
-    "edge": 2.4,
+    "edge": 2.1,
     "ok": true,
     "problems": [],
-    "saturation": 1.19,
-    "slight": true,
-    "structure": 0.935,
+    "saturation": 0.73,
+    "structure": 0.933,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 8.3,
+     "cast": 1.1,
      "edge": 1.6,
      "problems": [],
-     "saturation": 1.19,
-     "slight": true,
-     "structure": 0.977
+     "saturation": 0.74,
+     "structure": 0.976
     }
    },
    "make": "OM System",
@@ -102393,7 +102301,7 @@
   },
   "e53a7b2afd6f2e298ca9343c2e7411f321e4329ae0132c4f615aa22b72d09986": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:48:33+00:00",
+   "checked": "2026-12-18T17:03:23+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": 3.4,
@@ -102407,7 +102315,6 @@
    },
    "file": "Samsung - Galaxy S23 Ultra - 4:3.dng",
    "id": 7104,
-   "identified": "2026-12-15T04:38:43+00:00",
    "identity": {
     "decoder": "lossless_dng_load_raw()",
     "layout": "full-color",
@@ -102431,30 +102338,28 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 3.4,
+    "cast": 2.9,
     "decoder": "LibRaw",
-    "edge": 9.5,
+    "edge": 6.5,
     "ok": true,
-    "problems": [
-     "washed out"
-    ],
-    "saturation": 0.21,
-    "structure": 0.971,
+    "problems": [],
+    "saturation": 0.5,
+    "structure": 0.973,
     "vs_darktable": {
      "aspect": 0.248,
-     "cast": 1.4,
-     "edge": 0.7,
+     "cast": 2.5,
+     "edge": 4.3,
      "note": "the camera's JPEG is 1.04:1, the render 1.33:1",
      "problems": [],
      "saturation": null,
-     "structure": 0.604
+     "structure": 0.601
     }
    },
    "make": "Samsung",
    "mode": "4:3",
    "model": "Galaxy S23 Ultra",
    "platform": "Linux",
-   "reason": "the camera's JPEG has a look of its own: LibRaw's and darktable's renders agree with Lightmill's",
+   "reason": "",
    "reference": "camera",
    "sha256": "e53a7b2afd6f2e298ca9343c2e7411f321e4329ae0132c4f615aa22b72d09986",
    "verdict": "supported"
@@ -104780,7 +104685,7 @@
   },
   "ebc775fd757a853d018c18664fda4258be87a9597af3f7a260182ddbcbec985e": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:53:49+00:00",
+   "checked": "2026-12-18T17:07:48+00:00",
    "darktable": {
     "aspect": 0.002,
     "cast": 0.5,
@@ -104792,7 +104697,6 @@
    },
    "file": "Sony - ILCE-1 - 14bit 14bit uncompressed (3:2).ARW",
    "id": 4467,
-   "identified": "2026-12-15T04:37:48+00:00",
    "identity": {
     "decoder": "unpacked_load_raw()",
     "layout": "mosaic",
@@ -104816,23 +104720,20 @@
    },
    "lightmill": {
     "aspect": 0.002,
-    "cast": 11.0,
+    "cast": 2.2,
     "decoder": "LibRaw",
-    "edge": 1.3,
+    "edge": -0.2,
     "ok": true,
     "problems": [],
-    "saturation": 1.2,
-    "slight": true,
-    "structure": 0.908,
+    "saturation": 0.68,
+    "structure": 0.914,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 17.4,
-     "edge": 1.8,
-     "problems": [
-      "color cast"
-     ],
-     "saturation": 1.29,
-     "structure": 0.989
+     "cast": 4.3,
+     "edge": 0.8,
+     "problems": [],
+     "saturation": 0.76,
+     "structure": 0.991
     }
    },
    "make": "Sony",
@@ -105407,7 +105308,7 @@
   },
   "ed849a4050fa114373ae1ba41e0c16405c29426e8afff2c8028078c78ca22101": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:50:51+00:00",
+   "checked": "2026-12-18T17:05:52+00:00",
    "darktable": {
     "aspect": 0.002,
     "cast": 1.0,
@@ -105419,7 +105320,6 @@
    },
    "file": "Panasonic - DMC-FZ100 - 16:9.RW2",
    "id": 5467,
-   "identified": "2026-12-15T04:37:33+00:00",
    "identity": {
     "decoder": "panasonic_load_raw()",
     "layout": "mosaic",
@@ -105443,21 +105343,19 @@
    },
    "lightmill": {
     "aspect": 0.004,
-    "cast": 8.3,
+    "cast": 1.7,
     "decoder": "LibRaw",
-    "edge": 1.2,
+    "edge": 2.6,
     "ok": true,
     "problems": [],
-    "saturation": 0.97,
-    "slight": true,
+    "saturation": 0.59,
     "structure": 0.986,
     "vs_darktable": {
      "aspect": 0.002,
-     "cast": 10.7,
-     "edge": 1.0,
+     "cast": 2.6,
+     "edge": 1.8,
      "problems": [],
-     "saturation": 1.16,
-     "slight": true,
+     "saturation": 0.68,
      "structure": 0.995
     }
    },
@@ -109986,7 +109884,7 @@
   },
   "fa1bff3e0b9b9a14f83b8db9fae022c2aca8d455896bf4f25f2c1a0034e295e6": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:59:25+00:00",
+   "checked": "2026-12-18T17:07:55+00:00",
    "darktable": {
     "aspect": 0.004,
     "cast": 8.9,
@@ -109999,7 +109897,6 @@
    },
    "file": "Epson - R-D1x - 12bit (3:2).ERF",
    "id": 3158,
-   "identified": "2026-12-15T04:38:13+00:00",
    "identity": {
     "decoder": "packed_load_raw()",
     "layout": "mosaic",
@@ -110024,9 +109921,9 @@
    },
    "lightmill": {
     "aspect": 0.006,
-    "cast": 8.1,
+    "cast": 7.7,
     "decoder": "LibRaw",
-    "edge": 2.0,
+    "edge": 1.9,
     "ok": true,
     "problems": [],
     "saturation": 0.72,
@@ -112891,7 +112788,7 @@
    "darktable": "darktable 5.6.0",
    "exiftool": "12.76",
    "libraw": "0.22.3",
-   "lightmill": "35a697a"
+   "lightmill": "f2caaef"
   }
  }
 }

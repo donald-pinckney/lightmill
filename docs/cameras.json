@@ -3,8 +3,8 @@
  "libraw": "0.22.3",
  "issues": "https://github.com/donald-pinckney/lightmill/issues/",
  "counts": {
-  "works": 796,
-  "slight": 21,
+  "works": 806,
+  "slight": 11,
   "partly": 19,
   "no": 62,
   "untested": 580
@@ -1127,9 +1127,9 @@
     "EOS 1500D",
     "2000D"
    ],
-   "status": "slight",
-   "why": "Colors come out slightly different from the camera's own.",
-   "issue": 20,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 1
   },
   {
@@ -1974,9 +1974,9 @@
    "make": "Canon",
    "model": "PowerShot G1 X",
    "names": [],
-   "status": "slight",
-   "why": "Colors come out slightly different from the camera's own.",
-   "issue": 20,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 2
   },
   {
@@ -2028,9 +2028,9 @@
    "make": "Canon",
    "model": "PowerShot G5",
    "names": [],
-   "status": "slight",
-   "why": "Colors come out slightly different from the camera's own.",
-   "issue": 20,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 1
   },
   {
@@ -9091,9 +9091,9 @@
    "make": "OM System",
    "model": "OM-1 Mark II",
    "names": [],
-   "status": "slight",
-   "why": "Colors come out slightly different from the camera's own.",
-   "issue": 20,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 9
   },
   {
@@ -9127,9 +9127,9 @@
    "make": "OM System",
    "model": "TG-7",
    "names": [],
-   "status": "slight",
-   "why": "Colors come out slightly different from the camera's own.",
-   "issue": 20,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 1
   },
   {
@@ -9881,9 +9881,9 @@
    "make": "Panasonic",
    "model": "DMC-FZ100",
    "names": [],
-   "status": "slight",
-   "why": "Colors come out slightly different from the camera's own.",
-   "issue": 20,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 4
   },
   {
@@ -11457,9 +11457,9 @@
    "make": "Ricoh",
    "model": "GR IIIx",
    "names": [],
-   "status": "slight",
-   "why": "Colors come out slightly different from the camera's own.",
-   "issue": 20,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 1
   },
   {
@@ -12457,9 +12457,9 @@
    "make": "Sony",
    "model": "DSC-HX95",
    "names": [],
-   "status": "slight",
-   "why": "Colors come out slightly different from the camera's own.",
-   "issue": 20,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 1
   },
   {
@@ -12747,9 +12747,9 @@
    "make": "Sony",
    "model": "DSLR-A350",
    "names": [],
-   "status": "slight",
-   "why": "Colors come out slightly different from the camera's own.",
-   "issue": 20,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 1
   },
   {
@@ -12884,9 +12884,9 @@
    "make": "Sony",
    "model": "ILCE-1",
    "names": [],
-   "status": "slight",
-   "why": "Colors come out slightly different from the camera's own.",
-   "issue": 20,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 3
   },
   {
