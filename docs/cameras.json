@@ -3,8 +3,8 @@
  "libraw": "0.22.3",
  "issues": "https://github.com/donald-pinckney/lightmill/issues/",
  "counts": {
-  "works": 807,
-  "slight": 11,
+  "works": 812,
+  "slight": 6,
   "partly": 19,
   "no": 61,
   "untested": 580
@@ -4536,18 +4536,18 @@
    "make": "Hasselblad",
    "model": "CFV-50",
    "names": [],
-   "status": "slight",
-   "why": "Colors come out slightly different from the camera's own.",
-   "issue": 20,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 1
   },
   {
    "make": "Hasselblad",
    "model": "CFV-50c",
    "names": [],
-   "status": "slight",
-   "why": "Colors come out slightly different from the camera's own.",
-   "issue": 20,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 3
   },
   {
@@ -4698,9 +4698,9 @@
    "make": "Hasselblad",
    "model": "H4D-50",
    "names": [],
-   "status": "slight",
-   "why": "Colors come out slightly different from the camera's own.",
-   "issue": 20,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 1
   },
   {
@@ -4716,9 +4716,9 @@
    "make": "Hasselblad",
    "model": "H5D-40",
    "names": [],
-   "status": "slight",
-   "why": "Colors come out slightly different from the camera's own.",
-   "issue": 20,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 1
   },
   {
@@ -4853,9 +4853,9 @@
    "make": "Hasselblad",
    "model": "X1D II 50C",
    "names": [],
-   "status": "slight",
-   "why": "Colors come out slightly different from the camera's own.",
-   "issue": 20,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 2
   },
   {
