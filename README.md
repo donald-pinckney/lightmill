@@ -95,7 +95,8 @@ On Linux the engine needs `libsqlite3-dev`, `zlib1g-dev` and `libbz2-dev` (and
 
 The GPU kernels are written once, in Slang (`LightmillCore/Shaders/Kernels.slang`). Their
 compiled outputs are committed; `LightmillCore/Shaders/build.sh` rebuilds them with
-[`slangc`](https://github.com/shader-slang/slang/releases).
+[`slangc`](https://github.com/shader-slang/slang/releases), the pinned version, which
+`tools/slangc.sh` downloads on a Mac. `tools/check.sh` fails if they're stale.
 
 ## Layout
 

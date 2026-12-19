@@ -24,7 +24,8 @@
   or screen out), not only the step that changed. A change there isn't verified until
   those tests have run on a Mac; until then, say so.
 - **CPU is the reference.** Every GPU kernel has a CPU implementation and a parity test.
-  After changing `Shaders/Kernels.slang`, run `Shaders/build.sh` and commit the outputs.
+  After changing `Shaders/Kernels.slang`, run `Shaders/build.sh` (it fetches the pinned
+  slangc) and commit the outputs; `tools/check.sh` fails if they're stale.
 - **Vendored LibRaw is never edited** (`LightmillCore/Sources/CLibRaw/LibRaw`). It's used under
   CDDL, which requires publishing changes to its files; adapt behaviour in
   `CLibRaw/shim` instead. It's upgraded only to releases, and each upgrade runs

@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
 # Compiles Kernels.slang into one SPIR-V module (Vulkan) and one Metal source file per
 # kernel, under Sources/LightmillGPU/Kernels. The outputs are committed, so building the
-# app needs neither slangc nor this script; run it after changing a kernel.
+# app needs neither slangc nor this script; run it after changing a kernel, and commit
+# what it writes (tools/check.sh fails when they differ).
 #
-#   SLANGC=/path/to/slangc ./Shaders/build.sh
+#   Shaders/build.sh                     with the pinned slangc (tools/slangc.sh)
+#   SLANGC=/path/to/slangc Shaders/build.sh
+#   OUT=/some/folder Shaders/build.sh    somewhere else (how tools/check.sh compares)
 #
 # Each kernel is compiled on its own so its buffers are numbered from 0 on both backends.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-SLANGC="${SLANGC:-slangc}"
+SLANGC="${SLANGC:-$(../tools/slangc.sh)}"
 SRC=Shaders/Kernels.slang
-OUT=Sources/LightmillGPU/Kernels
+OUT="${OUT:-Sources/LightmillGPU/Kernels}"
 mkdir -p "$OUT"
 rm -f "$OUT"/*.spv "$OUT"/*.metal
 
