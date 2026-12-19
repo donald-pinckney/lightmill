@@ -4,8 +4,9 @@
 # requests get only the quick checks in CI (.github/workflows/checks.yml); the engine's
 # tests on Linux are the Full tests workflow.
 #
-#   tools/check.sh            the quick checks, the engine's tests (Apple tests included),
-#                             and both apps built
+#   tools/check.sh            the quick checks, the GPU kernels' committed outputs against
+#                             Kernels.slang, the engine's tests (Apple tests included), and
+#                             both apps built
 #   tools/check.sh --quick    only the quick checks (what CI runs), in a second or two
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -19,6 +20,18 @@ python3 tools/i18n/sync.py --check
 python3 tools/test_changelog.py 2>&1 | tail -1
 python3 tools/changelog.py check
 [ $quick = 1 ] && { echo; echo "Quick checks passed ($((SECONDS - start)) s)."; exit 0; }
+
+step "Shader outputs match Kernels.slang"
+# The kernels compiled again with the pinned slangc must be what's committed, so a kernel
+# change can't ship with stale Metal or SPIR-V.
+shaders="$(mktemp -d)"
+OUT="$shaders" LightmillCore/Shaders/build.sh >/dev/null
+if ! diff -rq LightmillCore/Sources/LightmillGPU/Kernels "$shaders" >&2; then
+  rm -rf "$shaders"
+  echo "The committed kernels differ from Kernels.slang: run LightmillCore/Shaders/build.sh and commit its outputs." >&2; exit 1
+fi
+rm -rf "$shaders"
+echo "Shader outputs match."
 
 step "Engine tests (with Metal's validation layer)"
 log="${TMPDIR:-/tmp}/lightmill-check-tests.log"
