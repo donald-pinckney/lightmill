@@ -15698,21 +15698,12 @@
   },
   "1aad9319fcbab81b851a74c3eeaa2a07fc5013bf2c4e272fd31d6419b6b9adb0": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T14:05:56+00:00",
+   "checked": "2026-12-19T09:20:47+00:00",
    "darktable": {
-    "aspect": 0.002,
-    "cast": 5.7,
-    "edge": 6.9,
-    "ok": true,
-    "problems": [
-     "washed out"
-    ],
-    "saturation": 0.15,
-    "structure": 0.986
+    "ok": true
    },
    "file": "Hasselblad - H5D-50c - 16bit (4:3).fff",
    "id": 1639,
-   "identified": "2026-12-15T04:34:22+00:00",
    "identity": {
     "decoder": "hasselblad_load_raw()",
     "layout": "mosaic",
@@ -15721,47 +15712,35 @@
    },
    "in_libraw_list": true,
    "libraw": {
-    "aspect": 0.002,
-    "cast": 6.5,
+    "aspect": 0.0,
+    "cast": 0.8,
     "color_matrix": true,
-    "edge": 5.5,
+    "edge": -0.1,
     "ok": true,
-    "problems": [
-     "washed out"
-    ],
-    "saturation": 0.23,
+    "problems": [],
+    "saturation": 1.07,
     "size": [
      4136,
      3100
     ],
-    "structure": 0.987
+    "structure": 0.997
    },
    "lightmill": {
-    "aspect": 0.002,
-    "cast": 6.1,
+    "aspect": 0.0,
+    "cast": 0.7,
     "decoder": "LibRaw",
-    "edge": 7.5,
+    "edge": -0.4,
     "ok": true,
-    "problems": [
-     "washed out"
-    ],
-    "saturation": 0.13,
-    "structure": 0.987,
-    "vs_darktable": {
-     "aspect": 0.0,
-     "cast": 0.7,
-     "edge": -0.4,
-     "problems": [],
-     "saturation": 0.89,
-     "structure": 0.998
-    }
+    "problems": [],
+    "saturation": 0.89,
+    "structure": 0.998
    },
    "make": "Hasselblad",
    "mode": "16bit (4:3)",
    "model": "H5D-50c",
-   "platform": "Linux",
-   "reason": "the camera's JPEG has a look of its own: LibRaw's and darktable's renders agree with Lightmill's",
-   "reference": "camera",
+   "platform": "Darwin",
+   "reason": " (compared with darktable's render: a Phocus .fff's JPEG is an unprocessed preview)",
+   "reference": "darktable",
    "sha256": "1aad9319fcbab81b851a74c3eeaa2a07fc5013bf2c4e272fd31d6419b6b9adb0",
    "verdict": "supported"
   },
@@ -16663,19 +16642,12 @@
   },
   "1bfe64fa6fc07453ae74ed50c2f817d77a12a310b34a7f9893d32dd03f8c2ad0": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T14:10:27+00:00",
+   "checked": "2026-12-19T09:21:11+00:00",
    "darktable": {
-    "aspect": 0.0,
-    "cast": null,
-    "edge": 1.4,
-    "ok": true,
-    "problems": [],
-    "saturation": 1.0,
-    "structure": 0.984
+    "ok": true
    },
    "file": "Hasselblad - H4D-40 - 16bit (4:3).fff",
    "id": 931,
-   "identified": "2026-12-15T04:34:22+00:00",
    "identity": {
     "decoder": "hasselblad_load_raw()",
     "layout": "mosaic",
@@ -16687,40 +16659,32 @@
     "aspect": 0.002,
     "cast": null,
     "color_matrix": true,
-    "edge": 2.5,
+    "edge": 3.1,
     "ok": true,
     "problems": [],
-    "saturation": 0.98,
+    "saturation": 0.94,
     "size": [
      3664,
      2751
     ],
-    "structure": 0.986
+    "structure": 0.99
    },
    "lightmill": {
     "aspect": 0.002,
     "cast": null,
     "decoder": "LibRaw",
-    "edge": 0.7,
+    "edge": 3.8,
     "ok": true,
     "problems": [],
-    "saturation": 1.03,
-    "structure": 0.987,
-    "vs_darktable": {
-     "aspect": 0.002,
-     "cast": null,
-     "edge": 3.8,
-     "problems": [],
-     "saturation": 1.04,
-     "structure": 0.993
-    }
+    "saturation": 1.0,
+    "structure": 0.993
    },
    "make": "Hasselblad",
    "mode": "16bit (4:3)",
    "model": "H4D-40",
-   "platform": "Linux",
-   "reason": "",
-   "reference": "camera",
+   "platform": "Darwin",
+   "reason": " (compared with darktable's render: a Phocus .fff's JPEG is an unprocessed preview)",
+   "reference": "darktable",
    "sha256": "1bfe64fa6fc07453ae74ed50c2f817d77a12a310b34a7f9893d32dd03f8c2ad0",
    "verdict": "supported"
   },
@@ -19029,22 +18993,12 @@
   },
   "209d464e13702de5f4fdb830ac26ac140c98a8d0dc3e81c5ba61d93677330832": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T14:06:09+00:00",
+   "checked": "2026-12-19T09:20:47+00:00",
    "darktable": {
-    "aspect": 0.0,
-    "cast": 10.9,
-    "edge": 9.4,
-    "ok": true,
-    "problems": [
-     "washed out"
-    ],
-    "saturation": 0.14,
-    "slight": true,
-    "structure": 0.983
+    "ok": true
    },
    "file": "Hasselblad - H5D-40 - 16bit (4:3).fff",
    "id": 1640,
-   "identified": "2026-12-15T04:34:26+00:00",
    "identity": {
     "decoder": "hasselblad_load_raw()",
     "layout": "mosaic",
@@ -19054,48 +19008,34 @@
    "in_libraw_list": true,
    "libraw": {
     "aspect": 0.002,
-    "cast": 11.9,
+    "cast": 1.5,
     "color_matrix": true,
-    "edge": 9.1,
+    "edge": -0.0,
     "ok": true,
-    "problems": [
-     "washed out"
-    ],
-    "saturation": 0.21,
+    "problems": [],
+    "saturation": 1.01,
     "size": [
      3664,
      2751
     ],
-    "slight": true,
-    "structure": 0.987
+    "structure": 0.994
    },
    "lightmill": {
     "aspect": 0.002,
-    "cast": 11.0,
+    "cast": 1.5,
     "decoder": "LibRaw",
-    "edge": 10.0,
+    "edge": -0.3,
     "ok": true,
-    "problems": [
-     "washed out"
-    ],
-    "saturation": 0.1,
-    "slight": true,
-    "structure": 0.985,
-    "vs_darktable": {
-     "aspect": 0.002,
-     "cast": 1.5,
-     "edge": -0.2,
-     "problems": [],
-     "saturation": 0.87,
-     "structure": 0.996
-    }
+    "problems": [],
+    "saturation": 0.87,
+    "structure": 0.996
    },
    "make": "Hasselblad",
    "mode": "16bit (4:3)",
    "model": "H5D-40",
-   "platform": "Linux",
-   "reason": "the camera's JPEG has a look of its own: LibRaw's and darktable's renders agree with Lightmill's",
-   "reference": "camera",
+   "platform": "Darwin",
+   "reason": " (compared with darktable's render: a Phocus .fff's JPEG is an unprocessed preview)",
+   "reference": "darktable",
    "sha256": "209d464e13702de5f4fdb830ac26ac140c98a8d0dc3e81c5ba61d93677330832",
    "verdict": "supported"
   },
@@ -30157,22 +30097,12 @@
   },
   "3b68a04f14d4a95e8c4a29007ece53e993aefa0a7f50b3571970a51ac64acaa4": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T14:06:27+00:00",
+   "checked": "2026-12-19T09:20:04+00:00",
    "darktable": {
-    "aspect": 0.0,
-    "cast": 9.0,
-    "edge": 6.8,
-    "ok": true,
-    "problems": [
-     "washed out"
-    ],
-    "saturation": 0.35,
-    "slight": true,
-    "structure": 0.968
+    "ok": true
    },
    "file": "Hasselblad - CFV-50 - 16bit (4:3).fff",
    "id": 1637,
-   "identified": "2026-12-15T04:34:51+00:00",
    "identity": {
     "decoder": "hasselblad_load_raw()",
     "layout": "mosaic",
@@ -30182,48 +30112,34 @@
    "in_libraw_list": true,
    "libraw": {
     "aspect": 0.002,
-    "cast": 9.8,
+    "cast": 5.9,
     "color_matrix": true,
-    "edge": 7.4,
+    "edge": 0.8,
     "ok": true,
-    "problems": [
-     "washed out"
-    ],
-    "saturation": 0.44,
+    "problems": [],
+    "saturation": 1.01,
     "size": [
      4100,
      3078
     ],
-    "slight": true,
-    "structure": 0.975
+    "structure": 0.983
    },
    "lightmill": {
     "aspect": 0.002,
-    "cast": 9.1,
+    "cast": 1.1,
     "decoder": "LibRaw",
-    "edge": 7.3,
+    "edge": -0.6,
     "ok": true,
-    "problems": [
-     "washed out"
-    ],
-    "saturation": 0.29,
-    "slight": true,
-    "structure": 0.97,
-    "vs_darktable": {
-     "aspect": 0.002,
-     "cast": 1.1,
-     "edge": -0.5,
-     "problems": [],
-     "saturation": 0.88,
-     "structure": 0.987
-    }
+    "problems": [],
+    "saturation": 0.88,
+    "structure": 0.987
    },
    "make": "Hasselblad",
    "mode": "16bit (4:3)",
    "model": "CFV-50",
-   "platform": "Linux",
-   "reason": "the camera's JPEG has a look of its own: LibRaw's and darktable's renders agree with Lightmill's",
-   "reference": "camera",
+   "platform": "Darwin",
+   "reason": " (compared with darktable's render: a Phocus .fff's JPEG is an unprocessed preview)",
+   "reference": "darktable",
    "sha256": "3b68a04f14d4a95e8c4a29007ece53e993aefa0a7f50b3571970a51ac64acaa4",
    "verdict": "supported"
   },
@@ -33873,22 +33789,12 @@
   },
   "44433062a0916fc41302d3bce0f18d5682e7cc2badcdf45a6441b11b7b412b92": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:54:56+00:00",
+   "checked": "2026-12-19T09:19:03+00:00",
    "darktable": {
-    "aspect": 0.0,
-    "cast": 12.1,
-    "edge": 4.5,
-    "ok": true,
-    "problems": [
-     "color cast",
-     "washed out"
-    ],
-    "saturation": 0.23,
-    "structure": 0.99
+    "ok": true
    },
    "file": "Hasselblad - H4D-50 - 16bit (4:3).fff",
    "id": 3958,
-   "identified": "2026-12-15T04:34:59+00:00",
    "identity": {
     "decoder": "hasselblad_load_raw()",
     "layout": "mosaic",
@@ -33898,48 +33804,35 @@
    "in_libraw_list": true,
    "libraw": {
     "aspect": 0.002,
-    "cast": 9.2,
+    "cast": 7.2,
     "color_matrix": true,
-    "edge": 8.6,
+    "edge": -1.1,
     "ok": true,
-    "problems": [
-     "washed out"
-    ],
-    "saturation": 0.4,
+    "problems": [],
+    "saturation": 0.71,
     "size": [
      3078,
      4100
     ],
     "slight": true,
-    "structure": 0.986
+    "structure": 0.996
    },
    "lightmill": {
     "aspect": 0.002,
-    "cast": 11.5,
+    "cast": 0.3,
     "decoder": "LibRaw",
-    "edge": 5.5,
+    "edge": 0.0,
     "ok": true,
-    "problems": [
-     "washed out"
-    ],
-    "saturation": 0.2,
-    "slight": true,
-    "structure": 0.989,
-    "vs_darktable": {
-     "aspect": 0.002,
-     "cast": 0.7,
-     "edge": -0.0,
-     "problems": [],
-     "saturation": 0.9,
-     "structure": 0.997
-    }
+    "problems": [],
+    "saturation": 0.9,
+    "structure": 0.997
    },
    "make": "Hasselblad",
    "mode": "16bit (4:3)",
    "model": "H4D-50",
-   "platform": "Linux",
-   "reason": "the camera's JPEG has a look of its own: LibRaw's and darktable's renders agree with Lightmill's",
-   "reference": "camera",
+   "platform": "Darwin",
+   "reason": " (compared with darktable's render: a Phocus .fff's JPEG is an unprocessed preview)",
+   "reference": "darktable",
    "sha256": "44433062a0916fc41302d3bce0f18d5682e7cc2badcdf45a6441b11b7b412b92",
    "verdict": "supported"
   },
@@ -57785,13 +57678,12 @@
   },
   "809d498263d6f07cbaa4b9a5be97933057b4ab21e7243bb7afbe3862f3b48b47": {
    "camera_jpeg": false,
-   "checked": "2026-12-18T13:53:52+00:00",
+   "checked": "2026-12-19T09:19:26+00:00",
    "darktable": {
     "ok": true
    },
    "file": "Hasselblad - X1D II 50C - 16bit (4:3).3FR",
    "id": 3941,
-   "identified": "2026-12-15T04:36:35+00:00",
    "identity": {
     "decoder": "unpacked_load_raw()",
     "layout": "mosaic",
@@ -57815,18 +57707,18 @@
    },
    "lightmill": {
     "aspect": 0.002,
-    "cast": 2.8,
+    "cast": 2.9,
     "decoder": "LibRaw",
-    "edge": 0.7,
+    "edge": 0.9,
     "ok": true,
     "problems": [],
-    "saturation": 0.78,
+    "saturation": 0.74,
     "structure": 0.996
    },
    "make": "Hasselblad",
    "mode": "16bit (4:3)",
    "model": "X1D II 50C",
-   "platform": "Linux",
+   "platform": "Darwin",
    "reason": " (compared with darktable's render: the raw has no JPEG of its own)",
    "reference": "darktable",
    "sha256": "809d498263d6f07cbaa4b9a5be97933057b4ab21e7243bb7afbe3862f3b48b47",
@@ -63802,21 +63694,12 @@
   },
   "8c2451b3478fb529b4e9bd51ed3267999ce26eb1fcb5c3b93c3ae7bc56267794": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:58:24+00:00",
+   "checked": "2026-12-19T09:19:59+00:00",
    "darktable": {
-    "aspect": 0.0,
-    "cast": 7.0,
-    "edge": 9.9,
-    "ok": true,
-    "problems": [
-     "washed out"
-    ],
-    "saturation": 0.29,
-    "structure": 0.993
+    "ok": true
    },
    "file": "Hasselblad - X1D II 50C - 16bit (4:3).fff",
    "id": 3874,
-   "identified": "2026-12-15T04:37:20+00:00",
    "identity": {
     "decoder": "hasselblad_load_raw()",
     "layout": "mosaic",
@@ -63826,48 +63709,34 @@
    "in_libraw_list": true,
    "libraw": {
     "aspect": 0.002,
-    "cast": 8.7,
+    "cast": 2.8,
     "color_matrix": true,
-    "edge": 10.4,
+    "edge": 0.5,
     "ok": true,
-    "problems": [
-     "washed out"
-    ],
-    "saturation": 0.42,
+    "problems": [],
+    "saturation": 1.21,
     "size": [
      4139,
      3104
     ],
-    "slight": true,
-    "structure": 0.992
+    "structure": 0.998
    },
    "lightmill": {
     "aspect": 0.002,
-    "cast": 9.2,
+    "cast": 1.0,
     "decoder": "LibRaw",
-    "edge": 10.3,
+    "edge": 0.3,
     "ok": true,
-    "problems": [
-     "washed out"
-    ],
-    "saturation": 0.27,
-    "slight": true,
-    "structure": 0.993,
-    "vs_darktable": {
-     "aspect": 0.002,
-     "cast": 1.2,
-     "edge": 0.0,
-     "problems": [],
-     "saturation": 1.0,
-     "structure": 0.998
-    }
+    "problems": [],
+    "saturation": 0.98,
+    "structure": 0.998
    },
    "make": "Hasselblad",
    "mode": "16bit (4:3)",
    "model": "X1D II 50C",
-   "platform": "Linux",
-   "reason": "the camera's JPEG has a look of its own: LibRaw's and darktable's renders agree with Lightmill's",
-   "reference": "camera",
+   "platform": "Darwin",
+   "reason": " (compared with darktable's render: a Phocus .fff's JPEG is an unprocessed preview)",
+   "reference": "darktable",
    "sha256": "8c2451b3478fb529b4e9bd51ed3267999ce26eb1fcb5c3b93c3ae7bc56267794",
    "verdict": "supported"
   },
@@ -91059,22 +90928,12 @@
   },
   "c8d78912ae725a59acff42a4b4731350bbddd4a600423f319579261bd41da932": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:46:33+00:00",
+   "checked": "2026-12-19T09:18:18+00:00",
    "darktable": {
-    "aspect": 0.0,
-    "cast": 7.3,
-    "edge": 9.2,
-    "ok": true,
-    "problems": [
-     "washed out"
-    ],
-    "saturation": 0.35,
-    "slight": true,
-    "structure": 0.996
+    "ok": true
    },
    "file": "Hasselblad - CFV-50c - 16bit (4:3).fff",
    "id": 7218,
-   "identified": "2026-12-15T04:37:51+00:00",
    "identity": {
     "decoder": "hasselblad_load_raw()",
     "layout": "mosaic",
@@ -91084,46 +90943,34 @@
    "in_libraw_list": true,
    "libraw": {
     "aspect": 0.0,
-    "cast": 7.9,
+    "cast": 2.8,
     "color_matrix": true,
-    "edge": 13.5,
+    "edge": 4.9,
     "ok": true,
     "problems": [],
-    "saturation": 0.59,
+    "saturation": 1.51,
     "size": [
      4136,
      3100
     ],
-    "slight": true,
-    "structure": 0.995
+    "structure": 0.999
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 7.5,
+    "cast": 0.6,
     "decoder": "LibRaw",
-    "edge": 7.8,
+    "edge": 1.0,
     "ok": true,
-    "problems": [
-     "washed out"
-    ],
-    "saturation": 0.31,
-    "slight": true,
-    "structure": 0.997,
-    "vs_darktable": {
-     "aspect": 0.0,
-     "cast": 0.6,
-     "edge": 1.0,
-     "problems": [],
-     "saturation": 0.83,
-     "structure": 0.999
-    }
+    "problems": [],
+    "saturation": 0.83,
+    "structure": 0.999
    },
    "make": "Hasselblad",
    "mode": "16bit (4:3)",
    "model": "CFV-50c",
-   "platform": "Linux",
-   "reason": "the camera's JPEG has a look of its own: LibRaw's and darktable's renders agree with Lightmill's",
-   "reference": "camera",
+   "platform": "Darwin",
+   "reason": " (compared with darktable's render: a Phocus .fff's JPEG is an unprocessed preview)",
+   "reference": "darktable",
    "sha256": "c8d78912ae725a59acff42a4b4731350bbddd4a600423f319579261bd41da932",
    "verdict": "supported"
   },
@@ -101250,7 +101097,7 @@
   },
   "e27ff177519298fe7bae64506b975190789dc0e6ad70bea58be7c78fd094eae0": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:47:50+00:00",
+   "checked": "2026-12-19T09:18:12+00:00",
    "darktable": {
     "aspect": 0.002,
     "cast": 2.1,
@@ -101262,7 +101109,6 @@
    },
    "file": "Hasselblad - CFV-50c - 16bit (4:3).3FR",
    "id": 7217,
-   "identified": "2026-12-15T04:38:41+00:00",
    "identity": {
     "decoder": "hasselblad_load_raw()",
     "layout": "mosaic",
@@ -101296,7 +101142,7 @@
     "vs_darktable": {
      "aspect": 0.0,
      "cast": 0.8,
-     "edge": 0.9,
+     "edge": 1.0,
      "problems": [],
      "saturation": 0.84,
      "structure": 0.999
@@ -101305,7 +101151,7 @@
    "make": "Hasselblad",
    "mode": "16bit (4:3)",
    "model": "CFV-50c",
-   "platform": "Linux",
+   "platform": "Darwin",
    "reason": "",
    "reference": "camera",
    "sha256": "e27ff177519298fe7bae64506b975190789dc0e6ad70bea58be7c78fd094eae0",
@@ -103553,19 +103399,12 @@
   },
   "e8fccbf0f746561f6445b54cbe9c40e4962b8019a9436627c326b73c3a30c1b2": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:45:52+00:00",
+   "checked": "2026-12-19T09:18:51+00:00",
    "darktable": {
-    "aspect": 0.0,
-    "cast": 5.1,
-    "edge": 7.1,
-    "ok": true,
-    "problems": [],
-    "saturation": 1.01,
-    "structure": 0.977
+    "ok": true
    },
    "file": "Hasselblad - CFV-50c - 16bit (4:3).fff",
    "id": 7199,
-   "identified": "2026-12-15T04:38:12+00:00",
    "identity": {
     "decoder": "hasselblad_load_raw()",
     "layout": "mosaic",
@@ -103575,42 +103414,34 @@
    "in_libraw_list": true,
    "libraw": {
     "aspect": 0.0,
-    "cast": 6.3,
+    "cast": null,
     "color_matrix": true,
-    "edge": 13.3,
+    "edge": 4.3,
     "ok": true,
     "problems": [],
-    "saturation": 1.46,
+    "saturation": 1.22,
     "size": [
      4136,
      3100
     ],
-    "structure": 0.973
+    "structure": 0.999
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 5.3,
+    "cast": null,
     "decoder": "LibRaw",
-    "edge": 3.2,
+    "edge": 3.5,
     "ok": true,
     "problems": [],
     "saturation": 0.85,
-    "structure": 0.984,
-    "vs_darktable": {
-     "aspect": 0.0,
-     "cast": null,
-     "edge": 3.5,
-     "problems": [],
-     "saturation": 0.84,
-     "structure": 0.998
-    }
+    "structure": 0.998
    },
    "make": "Hasselblad",
    "mode": "16bit (4:3)",
    "model": "CFV-50c",
-   "platform": "Linux",
-   "reason": "",
-   "reference": "camera",
+   "platform": "Darwin",
+   "reason": " (compared with darktable's render: a Phocus .fff's JPEG is an unprocessed preview)",
+   "reference": "darktable",
    "sha256": "e8fccbf0f746561f6445b54cbe9c40e4962b8019a9436627c326b73c3a30c1b2",
    "verdict": "supported"
   },
@@ -112703,7 +112534,7 @@
    "darktable": "darktable 5.6.0",
    "exiftool": "13.55",
    "libraw": "0.22.3",
-   "lightmill": "006fbaa"
+   "lightmill": "d506df3"
   },
   "Linux": {
    "darktable": "darktable 5.6.0",
