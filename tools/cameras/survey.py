@@ -382,12 +382,21 @@ def darktable(path, out, work):
     return {"ok": False, "error": re.sub(r"^\s*[\d.]+\s*", "", errors[0])[:200] if errors else f"exit {p.returncode}"}
 
 
+def phocus(entry):
+    """A .fff file, as Hasselblad's Phocus writes them (the cameras write .3FR): its embedded
+    JPEG is an unprocessed preview, dark and green, not the camera's look. Every .fff sample
+    measured against it came out cast and washed out, LibRaw's and darktable's renders
+    alike, while the .3FR files of the same cameras were fine (2026-12-19, #56, #57). Its
+    reference is darktable's render instead."""
+    return entry["file"].lower().endswith(".fff")
+
+
 def judge(entry, base):
     """Compares the kept renders with the reference, and decides. The reference is the
     camera's own JPEG, or darktable's render when the camera didn't keep one."""
     if "colour_matrix" in entry.get("libraw", {}):   # results from before the American spelling
         entry["libraw"]["color_matrix"] = entry["libraw"].pop("colour_matrix")
-    if entry.get("camera_jpeg"):
+    if entry.get("camera_jpeg") and not phocus(entry):
         reference, entry["reference"] = base + ".camera.jpg", "camera"
     elif entry.get("darktable", {}).get("ok"):
         reference, entry["reference"] = base + ".darktable.jpg", "darktable"
@@ -463,7 +472,9 @@ def verdict(e):
             + f" ({clean_error(lr.get('error') or lm.get('error'))})" + ("; darktable can" if dt.get("ok") else "")
     if not e["reference"]:
         return "unchecked", "nothing to compare with: no JPEG of the camera's, and darktable can't read it"
-    against = "" if e["reference"] == "camera" else " (compared with darktable's render: the raw has no JPEG of its own)"
+    against = "" if e["reference"] == "camera" else \
+        " (compared with darktable's render: " + ("a Phocus .fff's JPEG is an unprocessed preview)" if phocus(e) and e.get("camera_jpeg")
+                                                   else "the raw has no JPEG of its own)")
     if not lm["problems"]:
         return "supported", ("read by Apple's decoder: LibRaw can't" if lm.get("decoder") == "Core Image" else "") + against
     what = ", ".join(lm["problems"])
