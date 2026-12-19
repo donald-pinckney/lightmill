@@ -3,13 +3,13 @@
  "libraw": "0.22.3",
  "issues": "https://github.com/donald-pinckney/lightmill/issues/",
  "counts": {
-  "works": 806,
+  "works": 807,
   "slight": 11,
   "partly": 19,
-  "no": 62,
+  "no": 61,
   "untested": 580
  },
- "supported": 817,
+ "supported": 818,
  "cameras": [
   {
    "make": "Adobe DNG Converter",
@@ -10183,8 +10183,8 @@
    "make": "Panasonic",
    "model": "DMC-GM1S",
    "names": [],
-   "status": "no",
-   "why": "Its raws come out with a yellow-green cast.",
+   "status": "works",
+   "why": "",
    "issue": 14,
    "raws": 4
   },

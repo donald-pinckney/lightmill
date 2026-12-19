@@ -37,7 +37,6 @@ extension CameraSupport {
         .init("Nikon", "Z5_2", .cantDevelop),
         .init("Nikon", "Z6_3", decoder: "nikon_he_load_raw()", layout: "mosaic", .cantDevelop),
         .init("Panasonic", "DC-TZ95D", .cantDevelop),
-        .init("Panasonic", "DMC-GM1S", decoder: "panasonic_load_raw()", layout: "mosaic", .knownProblem(note: "Raws from this camera come out with a yellow-green cast in this version. A fix is coming.", issue: 14)),
         .init("Pentax", "K-3 Mark III Monochrome", decoder: "lossless_dng_load_raw()", layout: "mono", .cantDevelop),
         .init("Pentax", "K-3 Mark III Monochrome", decoder: "pentax_load_raw()", layout: "mono", .cantDevelop),
         .init("Phase One", "iXM-100", .cantDevelop),
