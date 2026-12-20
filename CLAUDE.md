@@ -40,7 +40,8 @@
 - **Commits and pull requests name only the maintainer.** No `Co-Authored-By` or
   `Claude-Session` trailers, and no "Generated with Claude Code" lines in pull request
   descriptions. `.claude/settings.json` turns Claude Code's attribution off for this
-  repository; keep it that way.
+  repository; keep it that way. `AGENTS.md` is a symlink to this file for OpenCode, and
+  `opencode.json` holds OpenCode's permissions.
 - **Never commit as anyone but the maintainer's no-reply address**
   (`4752260+donald-pinckney@users.noreply.github.com`), set in the repository's git
   config.
@@ -56,7 +57,8 @@
   conflicts, and merge it when its checks pass: `gh-bot pr merge N --rebase`, or
   `gh-bot stack merge N --yes --rebase` for one in a stack. Merges are "Rebase and
   merge" only, so every commit keeps its author. `../lightmill-cloud/tools/merge-inbox.py`
-  lists what's approved, with its checks and comments; a Claude Code hook shows it.
+  lists what's approved, with its checks and comments; a hook in both Claude Code and
+  OpenCode shows it.
 - **The app icon is generated** (`App/Icon/AppIcon.icon`, an Icon Composer document) by
   `../lightmill-cloud/brand/brand.py`, from the same drawing as the website's mark and
   wordmark. Change the drawing there and regenerate; don't edit the layers by hand.
