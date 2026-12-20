@@ -1,6 +1,17 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "permissions": [
-    { "action": "shell", "resource": "gh *", "effect": "deny" }
-  ]
+    { "action": "shell", "resource": "gh *", "effect": "deny" },
+    { "action": "edit", "resource": "LightmillCore/Sources/CLibRaw/LibRaw/*", "effect": "deny" },
+    { "action": "edit", "resource": "Lightmill.xcodeproj/*", "effect": "deny" }
+  ],
+  "references": {
+    "lightmill-cloud": {
+      "path": "../lightmill-cloud",
+      "description": "The maintainer's private notes: DECISIONS.md, status page, roadmap, design docs, and site"
+    }
+  },
+  "watcher": {
+    "ignore": [".build/**", ".swiftpm/**", "*.xcodeproj/**", "**/__pycache__/**"]
+  }
 }
