@@ -97,7 +97,11 @@
 - **Triage: Claude recommends, the maintainer decides** (the maintainer, 2026-12-15).
   Every new issue gets `needs triage` (the Triage workflow adds it). Claude may set the
   facts on its own: one `area: …` label, `needs repro` (can't be fixed until it's
-  reproduced), `upstream` (waits for LibRaw's or another project's release). Priority
+  reproduced), `upstream` (waits for LibRaw's or another project's release). A camera
+  survey finding whose cause isn't known yet gets `survey finding` instead of an area:
+  the survey says a render differs, not why, so `area: cameras` waits until it's traced to
+  the camera or its decoding (the maintainer, 2026-12-21; #17 turned out to be the
+  default look). Priority
   (`priority: high`, `medium`, `low`) and the next release's milestone are the
   maintainer's. In a triage session Claude lists what's waiting
   (`../lightmill-cloud/tools/triage.py`), with a recommendation and a one-line reason for
