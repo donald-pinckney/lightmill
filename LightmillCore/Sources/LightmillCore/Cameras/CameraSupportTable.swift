@@ -3,7 +3,6 @@
 
 extension CameraSupport {
     public static let table: [Entry] = [
-        .init("Apple", "iPhone11,2 back camera", decoder: "lossless_dng_load_raw()", layout: "mosaic", .knownProblem(note: "Raws from this camera come out paler than they should in this version. A fix is coming.", issue: 17)),
         .init("Canon", "EOS D30", decoder: "canon_load_raw()", layout: "mosaic", .knownProblem(note: "Raws from this camera come out with a strong yellow cast in this version. A fix is coming.", issue: 11)),
         .init("Canon", "EOS R6 Mark III", .cantDevelop),
         .init("Canon", "PowerShot G1", decoder: "canon_load_raw()", layout: "mosaic", .knownProblem(note: "Raws from this camera come out with a strong color cast in this version: the camera's sensor has four colors, not three. A fix is coming.", issue: 10)),
@@ -46,7 +45,6 @@ extension CameraSupport {
         .init("Samsung", "Galaxy S23 Ultra", decoder: "lossless_dng_load_raw()", layout: "full-color", .knownProblem(note: "Raws from this camera come out much too dark in this version. A fix is coming.", issue: 16)),
         .init("Samsung", "GX-1L", decoder: "packed_load_raw()", layout: "mosaic", .cantDevelop),
         .init("Samsung", "SAMSUNG-SM-G930A", .cantDevelop),
-        .init("Samsung", "SM-G930F", decoder: "packed_dng_load_raw()", layout: "mosaic", .knownProblem(note: "Raws from this camera come out paler than they should in this version. A fix is coming.", issue: 17)),
         .init("Samsung", "SM-G998B", decoder: "lossless_dng_load_raw()", layout: "full-color", .knownProblem(note: "Raws from this camera come out much too dark in this version. A fix is coming.", issue: 16)),
         .init("Samsung", "SM-S908U1", decoder: "lossless_dng_load_raw()", layout: "full-color", .knownProblem(note: "Raws from this camera come out much too dark in this version. A fix is coming.", issue: 16)),
         .init("Sony", "DSC-F828", decoder: "sony_load_raw()", layout: "mosaic", .knownProblem(note: "Raws from this camera come out with a strong color cast in this version: the camera's sensor has four colors, not three. A fix is coming.", issue: 10)),
