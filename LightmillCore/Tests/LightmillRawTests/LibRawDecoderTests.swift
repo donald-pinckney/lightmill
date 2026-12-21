@@ -265,6 +265,27 @@ final class LibRawDecoderTests: XCTestCase {
         XCTAssertTrue(list.contains("Canon EOS R5"), "\(list.prefix(5))")
     }
 
+    /// A raw developed with the defaults keeps its colours about as saturated as the scene
+    /// (#17: phone DNGs and a Canon's blue sky came out much paler than LibRaw's own
+    /// development). Saturation here is Oklab chroma over lightness, which exposure alone
+    /// doesn't change, so it measures what tone mapping takes away.
+    func testDefaultDevelopKeepsColoursSaturated() throws {
+        let orange = SIMD3<Double>(0.4, 0.2, 0.1)    // a midtone
+        let sky = SIMD3<Double>(0.2, 0.33, 0.6)      // a bright blue sky: +0.7 EV puts it high on the curve
+        var dng = SyntheticDNG()
+        dng.scene = { x, _ in x < dng.width / 2 ? orange : sky }
+        let raw = try decode(dng)
+        let developed = Pipeline.render(raw.image, history: .sceneReferredDefaults(), context: raw.context).image
+        func saturation(_ rec2020: SIMD3<Float>) -> Float {
+            let lab = Oklab.fromXYZ(RGBSpace.rec2020.toXYZ * rec2020)
+            return (lab.y * lab.y + lab.z * lab.z).squareRoot() / lab.x
+        }
+        for (name, x, minimum) in [("orange", 32, Float(0.9)), ("sky", 96, Float(0.55))] {
+            let kept = saturation(developed.rgb(x, 48)) / saturation(raw.image.rgb(x, 48))
+            XCTAssertGreaterThan(kept, minimum, "\(name) keeps \(kept) of its saturation")
+        }
+    }
+
     func testDecodedPhotoRendersThroughThePipeline() throws {
         var dng = SyntheticDNG()
         dng.scene = quadrantScene(dng.width, dng.height)

@@ -75,10 +75,17 @@ public struct SigmoidModule: EditModule {
         return w.data
     }
 
+    /// Lightmill's tone mapping for new raws, and what it uses when an edit has none:
+    /// sigmoid at darktable's defaults (contrast 1.5, skew 0, per channel keeping hue, no
+    /// primaries), as darktable's scene-referred develop has it.
+    public static let standard = SigmoidModule()
+
     /// darktable's "smooth" preset: per channel, with each primary attenuated and turned a
     /// little, so the brightest, purest colours fade smoothly to white instead of clipping
-    /// (sigmoid's answer to AgX). Lightmill's tone mapping for new raws, and what it uses when
-    /// an edit's tone mapper can't be rendered (decided by a blind test).
+    /// (sigmoid's answer to AgX). AgX edits are converted with its primaries. It was the
+    /// default for new raws until #17: with purity 0 the attenuation is never given back,
+    /// so every colour came out about 12% less saturated than with `standard`, and bright
+    /// blue skies and snow washed out.
     public static let smooth: SigmoidModule = {
         var m = SigmoidModule()
         m.contrast = 1.5
