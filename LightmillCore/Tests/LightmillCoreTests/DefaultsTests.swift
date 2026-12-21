@@ -68,6 +68,41 @@ final class DefaultsTests: XCTestCase {
         XCTAssertTrue(Pipeline.plan(none).steps.contains { $0.instance.operation == SigmoidModule.operation })
     }
 
+    /// New raws get sigmoid at its plain defaults, as darktable's scene-referred workflow
+    /// does. darktable's "smooth" preset attenuates every primary without recovering purity,
+    /// which washes out colors across the photo (#17).
+    func testDefaultToneMappingIsPlainSigmoid() {
+        let raw = EditHistory.sceneReferredDefaults()
+        XCTAssertEqual(raw.settings(SigmoidModule.self), SigmoidModule())
+        XCTAssertNotEqual(raw.settings(SigmoidModule.self), SigmoidModule.smooth)
+        XCTAssertNil(raw.settings(SigmoidModule.self)?.primaries)
+
+        // A raw edit with no tone mapping gets the same default.
+        let plan = Pipeline.plan(EditHistory(items: [ExposureModule().historyItem()], order: .v50))
+        XCTAssertEqual(plan.steps.compactMap { $0.module as? SigmoidModule }, [SigmoidModule()])
+
+        // JPEGs and HEICs start with it switched off, at the same settings.
+        let display = EditHistory.displayReferredDefaults()
+        XCTAssertEqual(display.settings(SigmoidModule.self), SigmoidModule())
+        XCTAssertFalse(display.current(ModuleInstanceID(operation: SigmoidModule.operation))?.enabled ?? true)
+    }
+
+    /// The default develop keeps a saturated color's chroma, where smooth leaves it paler.
+    func testDefaultDevelopKeepsMoreColorThanSmooth() {
+        let w = 16, h = 16
+        let pixels = (0..<(w * h)).flatMap { _ -> [Float] in [0.5, 0.2, 0.1, 1] }
+        let input = ImageBuffer(width: w, height: h, pixels: pixels)
+        let plain = Pipeline.render(input, history: .sceneReferredDefaults(), context: RenderContext()).image
+        var smoothHistory = EditHistory.sceneReferredDefaults()
+        smoothHistory.update(SigmoidModule.smooth)
+        let smooth = Pipeline.render(input, history: smoothHistory, context: RenderContext()).image
+        func chroma(_ image: ImageBuffer) -> Float {
+            let p = image.rgb(w / 2, h / 2)
+            return p.max() - p.min()
+        }
+        XCTAssertGreaterThan(chroma(plain), chroma(smooth) * 1.15)
+    }
+
     /// darktable's input profile with "blue mapping" keeps the camera's as-shot balance:
     /// Lightmill balances to the as-shot light before anything else.
     func testBlueMappingBalancesAsShotFirst() {

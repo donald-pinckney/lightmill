@@ -8,6 +8,7 @@ and the GitHub release notes are made from this file (`tools/changelog.py`).
 
 ## Unreleased
 
+- New raws develop with their full color instead of looking pale, fixing washed-out renders from cameras such as the Apple iPhone XS, Canon EOS 1200D and Samsung SM-G930F.
 - Raws from the Panasonic GM1S develop without a yellow-green cast, and Develop no longer warns about them.
 - DNGs stored darker than they're meant to be, such as the Samsung Galaxy S21 and S22 Ultra's, develop at their intended brightness instead of nearly black.
 - Raws whose white balance can't be read, such as the Canon PowerShot G5's, develop as daylight instead of with a beige cast.
