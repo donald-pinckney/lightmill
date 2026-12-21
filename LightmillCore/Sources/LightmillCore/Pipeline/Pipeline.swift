@@ -135,7 +135,7 @@ public enum Pipeline {
         let choseNone = history.pipe.contains { !$0.enabled && ModuleRegistry.displayTransforms.contains($0.operation) }
         if !hasDisplayTransform && !choseNone && sceneReferred {
             let id = ModuleInstanceID(operation: SigmoidModule.operation)
-            steps.append(PipelineStep(instance: id, module: SigmoidModule.smooth, opacity: nil))
+            steps.append(PipelineStep(instance: id, module: SigmoidModule(), opacity: nil))
             if !pipe.contains(where: { ModuleRegistry.displayTransforms.contains($0.operation) }) {
                 notes.append(RenderNote(instance: id, kind: .substituted,
                                         detail: localized("no tone mapping in this edit; added the default so the image is viewable")))
@@ -245,16 +245,18 @@ public extension EditHistory {
     /// balance guessed without the camera's data. With this, exporting an untouched photo
     /// gives back the original.
     static func displayReferredDefaults() -> EditHistory {
-        EditHistory(items: [FlipModule().historyItem(), SigmoidModule.smooth.historyItem(enabled: false)], order: .v50)
+        EditHistory(items: [FlipModule().historyItem(), SigmoidModule().historyItem(enabled: false)], order: .v50)
     }
 
     /// What a freshly imported raw gets, matching darktable's scene-referred defaults:
     /// orientation from the file, +0.7 EV with the camera's exposure compensation undone,
-    /// white balance from the camera via color calibration, and sigmoid tone mapping; plus,
-    /// as most raw converters do (decided 2026-11-27), gentle sharpening (darktable's own
-    /// sharpen defaults: radius 2, amount 0.5, threshold 0.5) and colour noise reduction
-    /// (Denoise's Color at 50 %, Luminance off, so nothing is softened). Photos imported
-    /// before keep the defaults they were imported with.
+    /// white balance from the camera via color calibration, and sigmoid tone mapping at its
+    /// plain defaults (darktable's scene-referred default: the "smooth" preset's primary
+    /// attenuation left every raw about a sixth paler, #17); plus, as most raw converters
+    /// do (decided 2026-11-27), gentle sharpening (darktable's own sharpen defaults:
+    /// radius 2, amount 0.5, threshold 0.5) and colour noise reduction (Denoise's Color
+    /// at 50 %, Luminance off, so nothing is softened). Photos imported before keep the
+    /// defaults they were imported with.
     static func sceneReferredDefaults() -> EditHistory {
         var exposure = ExposureModule()
         exposure.exposure = 0.7
@@ -269,7 +271,7 @@ public extension EditHistory {
             calibration.historyItem(),
             colorDenoise.historyItem(),
             SharpenModule().historyItem(),
-            SigmoidModule.smooth.historyItem(),
+            SigmoidModule().historyItem(),
         ]
         return EditHistory(items: items, order: .v50)
     }

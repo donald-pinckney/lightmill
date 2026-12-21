@@ -228,6 +228,21 @@ final class ModuleTests: XCTestCase {
         XCTAssertClose(o.x, o.y); XCTAssertClose(o.y, o.z)
     }
 
+    /// The default sigmoid keeps a bright, saturated colour's chroma; the "smooth" preset's
+    /// attenuated primaries give a third of it away before the curve even runs. This was
+    /// enough to develop some phone DNGs and a Canon EOS 1200D paler than LibRaw does (#17).
+    func testSigmoidDefaultsPreserveChroma() {
+        let blue = SIMD3<Float>(0.05, 0.3, 2.0)
+        func chroma(_ module: SigmoidModule) -> Float {
+            var img = flat(blue)
+            module.process(&img, context: RenderContext())
+            let o = img.rgb(0, 0)
+            return (o.max() - o.min()) / max(o.max(), 1e-6)
+        }
+        let plain = chroma(SigmoidModule()), smooth = chroma(SigmoidModule.smooth)
+        XCTAssertGreaterThan(plain, smooth * 1.1, "plain: \(plain), smooth: \(smooth)")
+    }
+
     // MARK: Color calibration
 
     // darktable's color calibration works in the pipeline's D50 frame (ICC convention):

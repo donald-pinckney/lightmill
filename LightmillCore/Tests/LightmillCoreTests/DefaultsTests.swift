@@ -57,6 +57,26 @@ final class DefaultsTests: XCTestCase {
         XCTAssertNil(try store.editTime(for: heic.id), "resetting to its own defaults clears it")
     }
 
+    /// A raw's tone mapping is sigmoid at its plain defaults — darktable's scene-referred
+    /// default — not its "smooth" preset, whose attenuated primaries left every raw about
+    /// a sixth paler than darktable and LibRaw develop it (#17). Same for the other places
+    /// the default tone mapping appears: a JPEG's (switched off) and the one added to an
+    /// edit that has none.
+    func testDefaultsUseSigmoidsPlainSettings() {
+        let sigmoid = ModuleInstanceID(operation: SigmoidModule.operation)
+        let raw = EditHistory.sceneReferredDefaults().settings(SigmoidModule.self)
+        XCTAssertEqual(raw, SigmoidModule())
+        XCTAssertNotEqual(raw, SigmoidModule.smooth, "smooth attenuates the primaries; it stays a preset (#17)")
+        let jpeg = EditHistory.displayReferredDefaults().settings(SigmoidModule.self)
+        XCTAssertEqual(jpeg, SigmoidModule())
+        XCTAssertEqual(EditHistory.displayReferredDefaults().current(sigmoid)?.enabled, false)
+
+        // An edit without tone mapping gets the same default added so it's viewable.
+        let none = EditHistory(items: [ExposureModule().historyItem()], order: .v50)
+        let added = Pipeline.plan(none).steps.compactMap { $0.module as? SigmoidModule }.first
+        XCTAssertEqual(added, SigmoidModule())
+    }
+
     /// Switching tone mapping off is respected; an edit with none at all (as some
     /// darktable edits have) still gets the default so it's viewable.
     func testToneMappingOffStaysOff() {
