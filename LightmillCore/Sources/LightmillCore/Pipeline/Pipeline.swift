@@ -252,9 +252,15 @@ public extension EditHistory {
     /// orientation from the file, +0.7 EV with the camera's exposure compensation undone,
     /// white balance from the camera via color calibration, and sigmoid tone mapping; plus,
     /// as most raw converters do (decided 2026-11-27), gentle sharpening (darktable's own
-    /// sharpen defaults: radius 2, amount 0.5, threshold 0.5) and colour noise reduction
-    /// (Denoise's Color at 50 %, Luminance off, so nothing is softened). Photos imported
-    /// before keep the defaults they were imported with.
+    /// sharpen defaults: radius 2, amount 0.5, threshold 0.5), colour noise reduction
+    /// (Denoise's Color at 50 %, Luminance off, so nothing is softened), and a lift of
+    /// saturation in the highlights (decided 2026-12-21, #17). The tone curve takes a
+    /// bright saturated colour (a blue sky) towards white, channel by channel, and
+    /// "smooth"'s primaries take a little more, so skies came out pale beside the camera's
+    /// own picture and LibRaw's: median chroma 0.4 of the camera JPEG's on a Canon and a
+    /// Samsung sample, 0.5 to 0.6 with this. It's weighted to the highlights because the
+    /// rest of a picture already matches; a lift everywhere overshot most cameras.
+    /// Photos imported before keep the defaults they were imported with.
     static func sceneReferredDefaults() -> EditHistory {
         var exposure = ExposureModule()
         exposure.exposure = 0.7
@@ -263,11 +269,14 @@ public extension EditHistory {
         calibration.illuminant = ColorCalibrationModule.Illuminant.asShot.rawValue
         var colorDenoise = DenoiseModule()
         colorDenoise.luminance = 0
+        var grading = ColorBalanceRGBModule()
+        grading.saturation.highlights = 0.4
         let items: [HistoryItem] = [
             FlipModule().historyItem(),
             exposure.historyItem(),
             calibration.historyItem(),
             colorDenoise.historyItem(),
+            grading.historyItem(),
             SharpenModule().historyItem(),
             SigmoidModule.smooth.historyItem(),
         ]

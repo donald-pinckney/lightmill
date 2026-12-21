@@ -180,9 +180,9 @@ final class DarktableInteropTests: XCTestCase {
         try lib.saveHistory(h, imageID: 1)
 
         let rows = try db.query("SELECT num, operation, module, enabled FROM history WHERE imgid = 1 ORDER BY num")
-        XCTAssertEqual(rows.map { $0["operation"]?.string }, ["flip", "exposure", "channelmixerrgb", "denoiseprofile", "sharpen", "sigmoid", "toneequal"])
-        XCTAssertEqual(rows.map { $0["num"]?.int }, [0, 1, 2, 3, 4, 5, 6])
-        XCTAssertEqual(try db.query("SELECT history_end FROM images WHERE id = 1").first?["history_end"]?.int, 7)
+        XCTAssertEqual(rows.map { $0["operation"]?.string }, ["flip", "exposure", "channelmixerrgb", "denoiseprofile", "colorbalancergb", "sharpen", "sigmoid", "toneequal"])
+        XCTAssertEqual(rows.map { $0["num"]?.int }, [0, 1, 2, 3, 4, 5, 6, 7])
+        XCTAssertEqual(try db.query("SELECT history_end FROM images WHERE id = 1").first?["history_end"]?.int, 8)
         XCTAssertEqual(try db.query("SELECT version FROM module_order WHERE imgid = 1").first?["version"]?.int, 4)
         XCTAssertEqual(try db.query("SELECT mipmap_hash FROM history_hash WHERE imgid = 1").first?["mipmap_hash"], .null)
         XCTAssertEqual(try lib.history(imageID: 1), h)

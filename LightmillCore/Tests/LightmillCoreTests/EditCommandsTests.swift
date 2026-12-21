@@ -52,7 +52,7 @@ final class EditCommandsTests: XCTestCase {
     func testModulesAndActions() throws {
         let rows = palette.suggestions(for: "grade", history: start).map(\.title)
         XCTAssertTrue(rows.contains("Reset Color Grading"), "\(rows)")
-        XCTAssertTrue(rows.contains("Turn Color Grading On"), "it isn't in a new edit")
+        XCTAssertFalse(rows.contains("Turn Color Grading On"), "it's on in a new raw edit (the highlights saturation lift)")
         XCTAssertTrue(palette.suggestions(for: "denoise", history: start).map(\.title).contains("Turn Denoise Off"))
         XCTAssertEqual(best("crop 4")?.command, .action(id: "crop.4:5"))
         XCTAssertEqual(best("3 st")?.command, .action(id: "rate.3"))

@@ -35,6 +35,34 @@ final class DefaultsTests: XCTestCase {
         XCTAssertNotEqual(developed.pixels, out.pixels)
     }
 
+    /// A bright blue sky develops less pale than the tone curve alone makes it (#17: the
+    /// camera survey found skies at 0.4 of the camera JPEG's chroma), while greys and
+    /// shadows are left as they were.
+    func testDefaultsKeepBrightSaturatedColorsFromGoingPale() throws {
+        func developed(_ rgb: SIMD3<Float>, _ history: EditHistory) -> SIMD3<Float> {
+            let input = ImageBuffer(width: 8, height: 8, pixels: (0..<64).flatMap { _ in [rgb.x, rgb.y, rgb.z, 1] })
+            return Pipeline.render(input, history: history, context: RenderContext()).image.rgb(4, 4)
+        }
+        /// How far the color is from grey, relative to its brightest channel.
+        func saturation(_ v: SIMD3<Float>) -> Float { (v.max() - v.min()) / max(v.max(), 1e-6) }
+
+        let defaults = EditHistory.sceneReferredDefaults()
+        let grading = ModuleInstanceID(operation: ColorBalanceRGBModule.operation)
+        XCTAssertNotNil(defaults.current(grading), "the raw defaults carry the highlights lift")
+        var without = defaults
+        without.setEnabled(false, for: grading)
+
+        // Linear Rec.2020: a clear blue sky, a mid grey, and dark brown ground.
+        let sky = SIMD3<Float>(0.14, 0.30, 0.62), grey = SIMD3<Float>(repeating: 0.18), ground = SIMD3<Float>(0.030, 0.022, 0.014)
+
+        XCTAssertGreaterThan(saturation(developed(sky, defaults)), 1.15 * saturation(developed(sky, without)))
+        let g = developed(grey, defaults), g0 = developed(grey, without)
+        XCTAssertEqual(g.x, g.y, accuracy: 1e-3); XCTAssertEqual(g.y, g.z, accuracy: 1e-3)
+        XCTAssertEqual(g.x, g0.x, accuracy: 0.01, "grey is where it was")
+        let d = developed(ground, defaults), d0 = developed(ground, without)
+        XCTAssertEqual(saturation(d), saturation(d0), accuracy: 0.03, "shadows aren't pushed")
+    }
+
     /// Saving a photo's own defaults isn't an edit; the other kind's defaults are.
     func testEditedMeansDifferentFromThisPhotosDefaults() throws {
         let store = try LightmillStore(path: try temporaryDirectory(self).appendingPathComponent("d.db").path, device: "d")

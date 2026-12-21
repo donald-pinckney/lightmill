@@ -221,7 +221,7 @@ final class GPUParityTests: XCTestCase {
         // flip runs on the CPU before upload; everything else stays on the GPU (denoise
         // included: it's planned after orientation).
         XCTAssertEqual(renderer.lastStats.cpuSteps, 1)
-        XCTAssertEqual(renderer.lastStats.gpuSteps, 6, "denoise, exposure, calibration, sharpening, sigmoid, tone equalizer")
+        XCTAssertEqual(renderer.lastStats.gpuSteps, 7, "denoise, exposure, calibration, color grading, sharpening, sigmoid, tone equalizer")
         XCTAssertEqual(renderer.lastStats.transfers, 2)
     }
 
