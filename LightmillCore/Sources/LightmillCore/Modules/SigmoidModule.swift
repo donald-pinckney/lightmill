@@ -77,8 +77,8 @@ public struct SigmoidModule: EditModule {
 
     /// darktable's "smooth" preset: per channel, with each primary attenuated and turned a
     /// little, so the brightest, purest colours fade smoothly to white instead of clipping
-    /// (sigmoid's answer to AgX). Lightmill's tone mapping for new raws, and what it uses when
-    /// an edit's tone mapper can't be rendered (decided by a blind test).
+    /// (sigmoid's answer to AgX). A preset users can choose; new raws develop with the
+    /// module's plain defaults instead (see `sceneReferredDefaults`).
     public static let smooth: SigmoidModule = {
         var m = SigmoidModule()
         m.contrast = 1.5
