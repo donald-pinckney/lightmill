@@ -94,6 +94,13 @@
   number it gives today against what a fix should give (a survey cast, a brightness,
   a size). Say which commands were run, where and on which commit, and which weren't.
   When only the app shows it, give the steps and a sample instead.
+- **Plans for larger changes go in GitHub issues labeled `plan`** (the maintainer,
+  2026-12-21): a new subsystem, a change of approach, or work that takes more than one
+  pull request. One issue per step, each with a written spec: goal, why, design, tests,
+  verification, out of scope, and when it's done. Write them before starting the work,
+  so the maintainer can review the plan, not only the code. The pull request that carries
+  out a step says `Fixes #N` for its plan issue, and the issue is updated if the plan
+  changes on the way.
 - **Triage: Claude recommends, the maintainer decides** (the maintainer, 2026-12-15).
   Every new issue gets `needs triage` (the Triage workflow adds it). Claude may set the
   facts on its own: one `area: …` label, `needs repro` (can't be fixed until it's
