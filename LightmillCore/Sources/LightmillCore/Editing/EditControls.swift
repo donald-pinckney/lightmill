@@ -71,7 +71,7 @@ public struct EditControl: Identifiable {
     public let range: ClosedRange<Float>
     /// The control's value when its module has default settings. Sliders, the Edited view
     /// and reset measure change from the photo's start instead, which on a raw differs
-    /// (+0.7 EV, Tone Mapping's smooth look).
+    /// (+0.7 EV, Tone Mapping's default look).
     public let defaultValue: Float
     public let display: ValueDisplay
     /// A custom reading (Tone Mapping's skew in words); nil uses `display`.

@@ -429,8 +429,8 @@ final class EditSession {
     func value(_ control: EditControl) -> Float { control.value(in: history) }
 
     /// Where a control started on this photo: what its slider shows change from, and what
-    /// a double-click puts back. On a raw that's Lightmill's develop (+0.7 EV, Tone
-    /// Mapping's smooth look), not each control's own default.
+    /// a double-click puts back. On a raw that's Lightmill's develop (+0.7 EV, plain
+    /// sigmoid tone mapping), not each control's own default.
     func startValue(_ control: EditControl) -> Float { control.value(in: start) }
 
     /// The same for one field of a module's settings.

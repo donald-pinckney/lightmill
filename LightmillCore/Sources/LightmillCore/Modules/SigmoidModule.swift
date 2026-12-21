@@ -77,8 +77,9 @@ public struct SigmoidModule: EditModule {
 
     /// darktable's "smooth" preset: per channel, with each primary attenuated and turned a
     /// little, so the brightest, purest colours fade smoothly to white instead of clipping
-    /// (sigmoid's answer to AgX). Lightmill's tone mapping for new raws, and what it uses when
-    /// an edit's tone mapper can't be rendered (decided by a blind test).
+    /// (sigmoid's answer to AgX). A look to choose in the app, and what AgX edits are shown
+    /// with (their conversion keeps its primaries); the default for new raws is plain
+    /// sigmoid, as the inset primaries washed out every raw's colours (#17).
     public static let smooth: SigmoidModule = {
         var m = SigmoidModule()
         m.contrast = 1.5
