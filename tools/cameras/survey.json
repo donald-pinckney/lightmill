@@ -12,22 +12,18 @@
   "14": "Its raws come out with a yellow-green cast.",
   "15": "Its raws come out hazy and too bright.",
   "16": "Its raws come out much too dark.",
-  "17": "Its raws come out paler than they should.",
   "18": "Its raws can't be opened yet: they have a single color channel, and Lightmill expects three.",
   "22": "Its raws come out with a red cast.",
   "3": "Raws shot at the very highest ISOs get a purple cast in the shadows.",
   "42": "Its smaller lossless raw sizes come out with a band along the edge: LibRaw reads their size wrong. That waits for LibRaw's next release."
  },
  "issues": {
-  "Apple iPhone XS": 17,
-  "Canon EOS 1200D": 17,
   "Canon EOS D30": 11,
   "Canon EOS R6 Mark III": 1,
   "Canon PowerShot G1": 10,
   "Canon PowerShot G6": 10,
   "Canon PowerShot S100V": 10,
   "Fujifilm FinePix S5Pro": 15,
-  "Fujifilm X20": 17,
   "Kodak EOS DCS 3": 22,
   "Leica M Monochrom": 18,
   "Leica M Monochrom (Typ 246)": 18,
@@ -41,11 +37,9 @@
   "Samsung Galaxy S21 Ultra": 16,
   "Samsung Galaxy S22 Ulra": 16,
   "Samsung Galaxy S23 Ultra": 16,
-  "Samsung SM-G930F": 17,
   "Sony DSC-F828": 10,
   "Sony DSC-RX1RM3": 42,
-  "Sony ILCE-1M2": 42,
-  "Xiaomi M2010J19CG": 17
+  "Sony ILCE-1M2": 42
  },
  "libraw": "0.22.3",
  "libraw_cameras": [
@@ -1359,6 +1353,11 @@
    "reason": "much too dark (darktable's render too; LibRaw's own isn't)",
    "verdict": "lightmill"
   },
+  "50bc64ee8cfbbfb6c0531e29ab428ff985506a16fe2d1d2e74656f21b54505f6": {
+   "camera": "Apple iPhone XS — 16bit (4:3)",
+   "reason": "paler than the camera's JPEG because of Lightmill's default look (Tone Mapping's \"smooth\" preset; #17), not the camera; 0.62 on a Mac, where exposure compensation is read (#65)",
+   "verdict": "supported"
+  },
   "53ba694a8210b09b6e3d43cc0f5725f868afe5453674363350e8f76a45c6f7bf": {
    "camera": "Hasselblad H6D-100c — 16bit (4:3)",
    "reason": "the camera's JPEG is a dark green preview and darktable's render is washed out; LibRaw's agrees with Lightmill's",
@@ -1399,9 +1398,19 @@
    "reason": "a purple cast in the shadows at ISO 204,800",
    "verdict": "lightmill"
   },
+  "9811ddfb5a893be286fc9c750272d672716811bb0ca601a78b71e205135263ff": {
+   "camera": "Samsung SM-G930F — 16bit (4:3)",
+   "reason": "paler than the camera's JPEG because of Lightmill's default look (Tone Mapping's \"smooth\" preset; #17), not the camera",
+   "verdict": "supported"
+  },
   "a4363d0ad891327d5a48ac0a1f09dd28e7fbbba6e48cb48079c35a6bdbdace7a": {
    "camera": "Canon PowerShot SX220 HS — 12bit 12bit CHDK ver. 1.4.1 (4:3)",
    "reason": "darktable's render, the only reference, is green; LibRaw's agrees with Lightmill's",
+   "verdict": "supported"
+  },
+  "afb9ad199a6ad2fcbf8b48fc6fda09add990f7fd23cae5b9a3b97540cdb0f299": {
+   "camera": "Canon EOS 1200D — RAW (3:2)",
+   "reason": "paler than the camera's JPEG because of Lightmill's default look (Tone Mapping's \"smooth\" preset; #17), not the camera",
    "verdict": "supported"
   },
   "d577931bcfb073b80ae04c2cda5dab0d0250faf429a5c399bbda8ef3c4bf5644": {

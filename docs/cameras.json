@@ -3,13 +3,13 @@
  "libraw": "0.22.3",
  "issues": "https://github.com/donald-pinckney/lightmill/issues/",
  "counts": {
-  "works": 812,
+  "works": 815,
   "slight": 6,
   "partly": 19,
-  "no": 61,
+  "no": 58,
   "untested": 580
  },
- "supported": 818,
+ "supported": 821,
  "cameras": [
   {
    "make": "Adobe DNG Converter",
@@ -231,9 +231,9 @@
    "make": "Apple",
    "model": "iPhone XS",
    "names": [],
-   "status": "no",
-   "why": "Its raws come out paler than they should.",
-   "issue": 17,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 1
   },
   {
@@ -1101,9 +1101,9 @@
     "Rebel T5",
     "Kiss X70"
    ],
-   "status": "no",
-   "why": "Its raws come out paler than they should.",
-   "issue": 17,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 1
   },
   {
@@ -3789,7 +3789,7 @@
    "names": [],
    "status": "works",
    "why": "",
-   "issue": 17,
+   "issue": null,
    "raws": 1
   },
   {
@@ -11977,9 +11977,9 @@
    "make": "Samsung",
    "model": "SM-G930F",
    "names": [],
-   "status": "no",
-   "why": "Its raws come out paler than they should.",
-   "issue": 17,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 1
   },
   {
@@ -13772,7 +13772,7 @@
    "names": [],
    "status": "works",
    "why": "",
-   "issue": 17,
+   "issue": null,
    "raws": 1
   },
   {
