@@ -376,6 +376,15 @@ final class EditSession {
         return CGSize(width: s.width, height: s.height)
     }
 
+    #if DEBUG
+    /// How wide what the preview shows is at the original's full size, in pixels
+    /// (`DebugLaunch`'s zoom).
+    var fullShownWidth: Double? {
+        guard let d = decoded, let shown = shownSize else { return nil }
+        return shown.width * Double(d.fullWidth) / Double(max(d.image.width, 1))
+    }
+    #endif
+
     /// The crop, as fractions of the uncropped photo (as shown).
     var cropRect: CGRect {
         let c = settings(CropModule.self)

@@ -107,7 +107,12 @@ struct MacDevelopView: View {
                 }
             }
         }
-        .task { await session.load() }
+        .task {
+            await session.load()
+            #if DEBUG
+            await DebugLaunch.photoLoaded(session) { showingOriginal = true }
+            #endif
+        }
         .onDisappear { session.saveNow(); session.cropEditing = false }
         .onChange(of: library.cloud.generation) { session.reloadFromStore() }
         .onChange(of: inspector.editRequest) { _, request in

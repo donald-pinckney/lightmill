@@ -10,8 +10,8 @@ import UniformTypeIdentifiers
 /// UI tests launch the app with `-LightmillUITest` (debug builds only). They get their own
 /// library, proxies, copied originals and settings, emptied at every launch, and sync
 /// doesn't start, so tests never touch real photos, settings or the live service.
-/// `-LightmillUITestPhotos <folder>` then imports that folder's photos, as the app's own
-/// copies, so tests have something to work with without the system pickers.
+/// `-LightmillUITestPhotos <folder>` (or one photo) then imports that folder's photos, as the
+/// app's own copies, so tests have something to work with without the system pickers.
 enum LocalData {
     /// Decided once, on first use, which is before any folder or setting is touched; a UI
     /// test run's data is emptied at that moment.
@@ -48,14 +48,19 @@ enum LocalData {
     /// Originals the app holds itself (copied out of Photos, or a UI test's photos).
     static var ownedOriginals: URL { folder(.documentDirectory, uiTesting ? "LightmillUITest/Originals" : "Originals") }
 
-    /// The photos a UI test asked to start with: a folder, or "generate" for a few the app
-    /// makes itself (a sandboxed Mac build can't read a folder it wasn't given).
+    /// The photos a UI test asked to start with: a folder, one photo, or "generate" for a
+    /// few the app makes itself (a sandboxed Mac build can't read a folder it wasn't given,
+    /// except in Pictures).
     static var uiTestPhotos: [URL] {
         let args = ProcessInfo.processInfo.arguments
         guard uiTesting, let i = args.firstIndex(of: "-LightmillUITestPhotos"), i + 1 < args.count else { return [] }
         #if DEBUG
         if args[i + 1] == "generate" { return generatedTestPhotos() }
         #endif
+        var isFolder: ObjCBool = false
+        if FileManager.default.fileExists(atPath: args[i + 1], isDirectory: &isFolder), !isFolder.boolValue {
+            return [URL(fileURLWithPath: args[i + 1])]
+        }
         let folder = URL(fileURLWithPath: args[i + 1], isDirectory: true)
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         return files.filter { !$0.lastPathComponent.hasPrefix(".") }.sorted { $0.lastPathComponent < $1.lastPathComponent }

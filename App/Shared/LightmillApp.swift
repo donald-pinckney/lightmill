@@ -50,6 +50,8 @@ struct LightmillApp: App {
     func window(_ content: some View, _ library: Library) -> some View {
         content
             .environment(library)
+            // `@AppStorage`'s settings: a UI test's are its own.
+            .defaultAppStorage(LocalData.defaults)
             .preferredColorScheme(.dark)
             .tint(Theme.accent)
             .task { if !LocalData.uiTesting { await library.cloud.start() } }

@@ -9,9 +9,9 @@ final class InspectorState {
     typealias Page = InspectorPages.Page
 
     /// The page showing (remembered between launches), and what's open on it.
-    private var pages = InspectorPages(page: .from(UserDefaults.standard.string(forKey: "inspector.page") ?? "Light")) {
+    private var pages = InspectorPages(page: .from(LocalData.defaults.string(forKey: "inspector.page") ?? "Light")) {
         didSet {
-            if pages.page != oldValue.page { UserDefaults.standard.set(pages.page.key, forKey: "inspector.page") }
+            if pages.page != oldValue.page { LocalData.defaults.set(pages.page.key, forKey: "inspector.page") }
             // Geometry has no sliders: let go of another page's, so ← → move between photos.
             if pages.isCropping, !oldValue.isCropping { active = nil }
         }
