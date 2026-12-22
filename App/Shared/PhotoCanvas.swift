@@ -78,9 +78,19 @@ struct PhotoCanvas: View {
     /// fit.
     var maxZoom: Double { session.cropEditing ? 1 : session.proxyOf == nil ? 8 : 2 }
 
+    /// Space around the photo while cropping, so the crop's handles are in reach.
+    static let cropMargin: CGFloat = 26
+    /// Space around the photo at fit. On the Mac it's the crop's, so going in and out of
+    /// cropping doesn't move the photo; an iPhone's screen is too small to give any up.
+    #if os(macOS)
+    static let margin = cropMargin
+    #else
+    static let margin: CGFloat = 0
+    #endif
+
     var body: some View {
         ZStack(alignment: .bottom) {
-            Theme.canvas
+            Theme.surround
             if let unavailable = session.unavailable {
                 ContentUnavailableView {
                     Label("Original not on this device", systemImage: "externaldrive.badge.questionmark")
@@ -89,30 +99,34 @@ struct PhotoCanvas: View {
                 }
                 .foregroundStyle(.white)
             } else if session.hasPreview || session.preview != nil {
-                // The photo, inset while cropping so the crop's handles are in reach.
+                // The photo with its margin, and what's drawn on it lined up with it.
                 ZStack {
                     if let surface = session.surface, session.hasPreview {
                         MetalPreview(surface: surface, showsBefore: showingOriginal && session.hasOriginal,
-                                     maxZoom: maxZoom, hdr: session.hdrPeak != nil, pressing: pressing,
+                                     maxZoom: maxZoom, margin: Self.margin, hdr: session.hdrPeak != nil, pressing: pressing,
                                      onDetail: { session.requestDetail($0) })
                     } else if let image = showingOriginal ? session.original : session.preview {
                         ZoomableImage(image: image, maxScale: CGFloat(maxZoom))
+                            .padding(Self.margin)
                             .onLongPressGesture(minimumDuration: 0.15, perform: {}, onPressingChanged: { held in
                                 if let pressing { pressing.wrappedValue = held }
                             })
                     }
                     if session.cropEditing, let size = session.shownSize {
-                        if session.levelling {
-                            LevelOverlay(imageSize: size, image: session.levelImage) { session.level(from: $0, to: $1) }
-                                .transition(.opacity)
-                        } else {
-                            CropOverlay(imageSize: size, crop: session.cropRect,
-                                        ratio: session.cropAspect.ratio(imageAspect: size.width / max(size.height, 1))) { session.setCrop($0) }
-                                .transition(.opacity)
+                        Group {
+                            if session.levelling {
+                                LevelOverlay(imageSize: size, image: session.levelImage) { session.level(from: $0, to: $1) }
+                                    .transition(.opacity)
+                            } else {
+                                CropOverlay(imageSize: size, crop: session.cropRect,
+                                            ratio: session.cropAspect.ratio(imageAspect: size.width / max(size.height, 1))) { session.setCrop($0) }
+                                    .transition(.opacity)
+                            }
                         }
+                        .padding(Self.margin)
                     }
                 }
-                .padding(session.cropEditing ? 26 : 0)
+                .padding(session.cropEditing ? Self.cropMargin - Self.margin : 0)
                 .animation(.snappy(duration: 0.25), value: session.cropEditing)
                 .animation(.easeInOut(duration: 0.15), value: session.levelling)
             } else if session.isLoading {
