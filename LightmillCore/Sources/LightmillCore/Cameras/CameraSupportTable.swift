@@ -35,8 +35,6 @@ extension CameraSupport {
         .init("Nikon", "Z6_3", decoder: "nikon_he_load_raw()", layout: "mosaic", .cantDevelop),
         .init("Panasonic", "DC-TZ95D", .cantDevelop),
         .init("Phase One", "iXM-100", .cantDevelop),
-        .init("Plustek", "OpticFilm 8100", .cantDevelop),
-        .init("Plustek", "OpticFilm 8200i", .cantDevelop),
         .init("Ricoh", "GXR S10", .cantDevelop),
         .init("Samsung", "Galaxy S23 Ultra", decoder: "lossless_dng_load_raw()", layout: "full-color", .knownProblem(note: "Raws from this camera come out much too dark in this version. A fix is coming.", issue: 16)),
         .init("Samsung", "GX-1L", decoder: "packed_load_raw()", layout: "mosaic", .cantDevelop),
