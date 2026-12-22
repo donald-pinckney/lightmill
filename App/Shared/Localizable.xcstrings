@@ -826,9 +826,11 @@
       "comment" : "An aperture"
     },
     "File" : {},
+    "Find" : {},
     "Find a keyword" : {},
     "Find a tool" : {},
     "Find a tool, module or action (⌘K)" : {},
+    "Find a Tool…" : {},
     "Find an action, album, shoot or keyword" : {},
     "Find an action, album, shoot or keyword (⌘K)" : {},
     "Find or create a keyword" : {},
