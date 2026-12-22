@@ -31,6 +31,8 @@ public enum EditCommand: Equatable, Sendable {
 public struct CommandSuggestion: Equatable, Sendable {
     public var title: String
     public var detail: String
+    /// For a control or a module, the group of tools it's in.
+    public var group: ToolGroup? = nil
     /// For a control, its value now.
     public var value: String
     public var command: EditCommand
@@ -71,7 +73,7 @@ public struct CommandPalette {
             guard let edit else { break }
             let s = Self.score(q, c.searchNames)
             guard s > 0 else { continue }
-            out.append(CommandSuggestion(title: c.title, detail: "\(c.group.title) · \(c.moduleName)",
+            out.append(CommandSuggestion(title: c.title, detail: "\(c.group.title) · \(c.moduleName)", group: c.group,
                                          value: c.format(c.value(in: edit.history, context: edit.context)), command: .focus(control: c.id), score: s))
         }
         for m in modules {
@@ -83,20 +85,27 @@ public struct CommandPalette {
             // Just under the module's own controls.
             out.append(CommandSuggestion(title: on ? localized("Turn \(m.name) Off") : localized("Turn \(m.name) On"),
                                          detail: localized("\(m.group.title) · module", comment: "A tool group, and that this is a module"),
-                                         value: "", command: .switchModule(operation: m.operation, on: !on), score: s - 2))
+                                         group: m.group, value: "", command: .switchModule(operation: m.operation, on: !on), score: s - 2))
             out.append(CommandSuggestion(title: localized("Reset \(m.name)"),
                                          detail: localized("\(m.group.title) · module", comment: "A tool group, and that this is a module"),
-                                         value: "", command: .resetModule(operation: m.operation), score: s - 3))
+                                         group: m.group, value: "", command: .resetModule(operation: m.operation), score: s - 3))
         }
         for a in actions {
             let s = Self.score(q, [a.title] + a.aliases)
             guard s > 0 else { continue }
             out.append(CommandSuggestion(title: a.title, detail: a.detail, value: "", command: .action(id: a.id), score: s - 1))
         }
+        // Letters scattered through a name are only a guess: they're offered when nothing
+        // has a word that starts like what's typed.
+        if out.contains(where: { $0.score >= Self.wordScore }) { out.removeAll { $0.score < Self.wordScore } }
         return Array(out.sorted { $0.score > $1.score }.prefix(limit))
     }
 
     // MARK: Matching
+
+    /// Under the least a match by whole words or their starts scores, and over the most a
+    /// match by letters does.
+    static let wordScore = 600
 
     /// How well `query` names one of `names`: 0 for not at all. A whole name, then its
     /// start, then the starts of its words in order ("blue sat" → Blue saturation), then

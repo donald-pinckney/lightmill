@@ -2,9 +2,10 @@ import AppKit
 import LightmillCore
 import SwiftUI
 
-/// Develop: the photo, the inspector beside it (a rail of tool groups, Find, and an Edited
-/// view), and a filmstrip below. Keyboard first:
-/// - ⌘K or / opens the command palette (tools, modules, actions);
+/// Develop: the photo, the inspector beside it (a rail of tool groups, an Edited view, and
+/// the search at the bottom), and a filmstrip below. Nothing covers the photo. Keyboard
+/// first:
+/// - ⌘K or / opens the search in the inspector (tools, modules, actions);
 /// - an active control (clicked, or chosen in the palette) takes ← → (⇧ ×10, ⌥ fine), ↑ ↓
 ///   move between controls, ⌫ resets it, = types a value, Esc lets go; h j k l too;
 /// - with no active control, ← → move through the filmstrip, and ↑ ↓ adjust the slider
@@ -34,35 +35,20 @@ struct MacDevelopView: View {
                     .frame(minWidth: 400)
                     // Develop's keys work while the photo has the keyboard: the handlers
                     // below see what it gets. Not the whole view, as that would hand the
-                    // keyboard on to the first text field in it, Find.
+                    // keyboard on to the first text field in it.
                     .focusable()
                     .focusEffectDisabled()
                     .focused($keyboard)
-                    .overlay(alignment: .top) {
-                        if let id = inspector.active, let control = EditControls.control(id) {
-                            ActiveControlHUD(control: control, session: session).padding(.top, 14)
-                        }
-                    }
-                MacInspector(session: session)
+                MacInspector(session: session, suggest: { palette.suggestions(for: $0, edit: (session.history, session.context), limit: 12) }, run: run)
                     .frame(minWidth: 320, idealWidth: 370, maxWidth: 480)
             }
             Divider()
             Filmstrip(photos: photos, focus: $focus)
                 .frame(height: 92)
         }
-        .overlay(alignment: .top) {
-            if inspector.commandBarOpen {
-                MacCommandBar(placeholder: "Find a tool, module or action",
-                              hint: "on a tool: ← → nudge · ↑↓ next tool · = type · esc done",
-                              suggest: { palette.suggestions(for: $0, edit: (session.history, session.context), limit: 9) }, run: run)
-                    .padding(.top, 60)
-                    .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
-            }
-        }
-        .animation(.snappy(duration: 0.15), value: inspector.commandBarOpen)
         .cullingKeys(library, targets: { [session.photoID] }, previous: { arrow(-1) }, next: { arrow(1) }, focusable: false)
         .onAppear { takeKeyboard() }
-        .onChange(of: inspector.keyboardReturned) { takeKeyboard() }
+        .onChange(of: inspector.typing) { _, id in if id == nil, !inspector.commandBarOpen { takeKeyboard() } }
         .onChange(of: inspector.commandBarOpen) { _, open in if !open { takeKeyboard() } }
         // The Geometry page crops: also when Develop opens on it, or moves to another photo.
         .onChange(of: inspector.isCropping, initial: true) { syncCropping() }
@@ -88,7 +74,8 @@ struct MacDevelopView: View {
             inspector.active = nil
             return .handled
         }
-        .onKeyPress(.delete) {
+        // The Delete key sends U+007F; SwiftUI's `.delete` is U+0008.
+        .onKeyPress(keys: [.delete, "\u{7F}"]) { _ in
             guard let c = activeControl, !TextEntry.active else { return .ignored }
             session.apply([.reset(control: c.id)])
             return .handled
@@ -98,7 +85,7 @@ struct MacDevelopView: View {
             inspector.typing = c.id
             return .handled
         }
-        .onKeyPress("/") { guard !TextEntry.active else { return .ignored }; openBar(""); return .handled }
+        .onKeyPress("/") { guard !TextEntry.active else { return .ignored }; inspector.openCommandBar(); return .handled }
         .task(id: hdr) { session.hdr = hdr && Platform.supportsHDR }
         .onKeyPress("\\") { guard !TextEntry.active else { return .ignored }; showingOriginal.toggle(); return .handled }
         .toolbar {
@@ -149,16 +136,10 @@ struct MacDevelopView: View {
         DispatchQueue.main.async { keyboard = true }
     }
 
-    /// The keyboard step, with ⇧ ten times bigger and ⌥ ten times finer.
-    func step(_ c: EditControl) -> Float {
-        let flags = NSEvent.modifierFlags
-        return c.step * (flags.contains(.shift) ? 10 : flags.contains(.option) ? 0.1 : 1)
-    }
-
     /// ← →: adjust the active control, or move through the filmstrip.
     func arrow(_ dir: Int) {
         if let c = activeControl {
-            session.set(c, session.value(c) + Float(dir) * step(c))
+            session.nudge(c, dir)
         } else {
             move(dir)
         }
@@ -168,14 +149,14 @@ struct MacDevelopView: View {
     /// adjust the slider under the pointer (up raises it).
     func vertical(_ dir: Int) -> KeyPress.Result {
         if let id = inspector.active {
-            let list = inspector.visibleControls
+            let list = inspector.visibleControls(session).map(\.id)
             guard !list.isEmpty else { return .handled }
             let i = list.firstIndex(of: id) ?? (dir > 0 ? -1 : list.count)
             inspector.active = list[min(max(i + dir, 0), list.count - 1)]
             return .handled
         }
         if let id = inspector.hovered, let c = EditControls.control(id) {
-            session.set(c, session.value(c) - Float(dir) * step(c))
+            session.nudge(c, -dir)
             return .handled
         }
         return .ignored
@@ -189,11 +170,6 @@ struct MacDevelopView: View {
     func startCropping() {
         inspector.show(.geometry)
         syncCropping()
-    }
-
-    func openBar(_ text: String) {
-        inspector.commandText = text
-        inspector.commandBarOpen = true
     }
 
     // MARK: Commands
@@ -239,10 +215,8 @@ struct MacDevelopView: View {
     func run(_ command: EditCommand) {
         switch command {
         case .focus(let id):
-            if let c = EditControls.control(id), !inspector.visibleControls.contains(id) {
-                inspector.show(.group(c.group))
-            }
-            inspector.active = id
+            guard let c = EditControls.control(id) else { return }
+            inspector.focus(c, changed: session.changedControls(), sceneReferred: session.isSceneReferred)
         case .action(let id):
             perform(id)
         default:

@@ -151,6 +151,7 @@ struct MacRootView: View {
         // Back from Develop, the photo last developed is the one selected (Develop's
         // filmstrip may have moved on from what was selected before).
         .onChange(of: mode) { old, new in
+            if old == .develop { inspector.closeCommandBar() }
             if old == .develop, new == .library, let f = focus, !selection.contains(f) { selection = [f] }
         }
         .task(id: Reload(revision: library.revision, scope: current, search: search, tool: applyTool)) { reload() }
@@ -192,10 +193,9 @@ struct MacRootView: View {
             Text("\(library.trashCount) photos will be removed from Lightmill on all your devices. The original files aren't touched.")
         }
         .overlay(alignment: .top) {
-            // Develop shows its own palette, with its tools.
+            // Develop's is in its panel, with its tools.
             if inspector.commandBarOpen && mode != .develop {
-                MacCommandBar(placeholder: "Find an action, album, shoot or keyword",
-                              hint: "esc closes",
+                MacCommandBar(place: .window, placeholder: "Find an action, album, shoot or keyword",
                               suggest: { CommandPalette(controls: [], actions: libraryCommands).suggestions(for: $0, limit: 9) },
                               run: { if case .action(let id) = $0 { performLibrary(id) } })
                     .environment(inspector)
@@ -233,11 +233,10 @@ struct MacRootView: View {
                 selection = [id]
                 inspector.show(.from(tab))
                 mode = .develop
-                inspector.active = DebugLaunch.focusControl?.id
+                if let control = DebugLaunch.focusControl { inspector.focus(control, changed: [control]) }
             }
             if let text = DebugLaunch.command {
-                inspector.commandText = text
-                inspector.commandBarOpen = true
+                inspector.openCommandBar(text)
             }
             await library.debugLaunchApplied()
         }
@@ -371,7 +370,7 @@ struct MacRootView: View {
             .frame(width: 180)
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            Button { inspector.commandText = ""; inspector.commandBarOpen = true } label: {
+            Button { inspector.openCommandBar() } label: {
                 Label("Commands", systemImage: "command")
             }
             .help(mode == .develop ? "Find a tool, module or action (⌘K)" : "Find an action, album, shoot or keyword (⌘K)")
