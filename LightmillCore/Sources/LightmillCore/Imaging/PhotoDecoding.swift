@@ -45,7 +45,9 @@ public struct DecodeRequest: Sendable, Equatable {
     public init(maxEdge: Int? = nil) { self.maxEdge = maxEdge }
 }
 
-/// What a decoder makes of a file from its headers, without decoding it.
+/// What a decoder makes of a file from its headers, without decoding it: what routing
+/// needs, and what the library stores about the photo (`PhotoInfo`). It comes from the
+/// decoder that develops the photo, so the two always agree.
 public struct PhotoIdentity: Sendable, Equatable {
     /// Size of a full decode.
     public var fullWidth: Int
@@ -53,11 +55,46 @@ public struct PhotoIdentity: Sendable, Equatable {
     /// What LibRaw makes of a raw (camera, decoder, layout), for the camera table; nil for
     /// photos that aren't raws and for raws LibRaw can't open.
     public var raw: RawIdentity?
+    /// Which decoder read it (set by `PhotoDecoding.identify`).
+    public var decoder: DecoderKind?
+    /// When the photo was taken: the camera's wall-clock time, stored as if it were UTC
+    /// (as darktable stores it). See `captureTime(exif:)`.
+    public var captureTime: Date?
+    /// The camera's make and model as the file spells them, and the lens.
+    public var maker: String?
+    public var model: String?
+    public var lens: String?
+    /// The camera's exposure compensation in EV; nil when the file records none.
+    public var exposureBias: Double?
+    /// Darktable orientation bits of the file.
+    public var orientation: Int32
 
-    public init(fullWidth: Int, fullHeight: Int, raw: RawIdentity? = nil) {
+    public init(fullWidth: Int, fullHeight: Int, raw: RawIdentity? = nil, captureTime: Date? = nil,
+                maker: String? = nil, model: String? = nil, lens: String? = nil, exposureBias: Double? = nil,
+                orientation: Int32 = 0) {
         self.fullWidth = fullWidth
         self.fullHeight = fullHeight
         self.raw = raw
+        self.captureTime = captureTime
+        self.maker = maker
+        self.model = model
+        self.lens = lens
+        self.exposureBias = exposureBias
+        self.orientation = orientation
+    }
+
+    /// A capture time as EXIF writes it, "2025:01:12 15:04:05" (or ISO 8601's
+    /// "2025-01-12T15:04:05", as Hasselblad's files have it), as wall-clock time in UTC.
+    public static func captureTime(exif: String) -> Date? {
+        let text = exif.trimmingCharacters(in: .whitespaces)
+        for format in ["yyyy:MM:dd HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd HH:mm:ss"] {
+            let f = DateFormatter()
+            f.locale = Locale(identifier: "en_US_POSIX")
+            f.timeZone = TimeZone(identifier: "UTC")
+            f.dateFormat = format
+            if let date = f.date(from: String(text.prefix(19))) { return date }
+        }
+        return nil
     }
 }
 
@@ -127,6 +164,23 @@ public enum PhotoDecoding {
     /// The decoders that may read `url`, in order.
     public static func candidates(for url: URL, in decoders: PhotoDecoders) -> [any PhotoDecoder] {
         PhotoInfo.isRaw(filename: url.lastPathComponent) ? decoders.raw : decoders.image
+    }
+
+    /// What `url` is, from the decoder `decode` would use (the first that can read it), so
+    /// a photo's stored metadata and its render come from the same decoder.
+    public static func identify(_ url: URL, with decoders: PhotoDecoders) throws -> PhotoIdentity {
+        guard FileManager.default.fileExists(atPath: url.path) else { throw Missing(filename: url.lastPathComponent) }
+        var failures: [(decoder: DecoderKind, error: any Error)] = []
+        for decoder in candidates(for: url, in: decoders) {
+            do {
+                var identity = try decoder.identify(url)
+                identity.decoder = decoder.kind
+                return identity
+            } catch {
+                failures.append((decoder.kind, error))
+            }
+        }
+        throw Failure(failures: failures, filename: url.lastPathComponent)
     }
 
     public static func decode(_ url: URL, _ request: DecodeRequest = DecodeRequest(),

@@ -16,7 +16,13 @@ public struct LibRawPhotoDecoder: PhotoDecoder {
 
     public func identify(_ url: URL) throws -> PhotoIdentity {
         let headers = try LibRawDecoder.headers(file: url)
-        return PhotoIdentity(fullWidth: headers.fullWidth, fullHeight: headers.fullHeight, raw: headers.identity)
+        // Make and model as the file spells them (what darktable and ImageIO show),
+        // not LibRaw's normalized names; LibRaw's are in `raw`, for the camera table.
+        return PhotoIdentity(fullWidth: headers.fullWidth, fullHeight: headers.fullHeight, raw: headers.identity,
+                             captureTime: headers.dateTimeOriginal.flatMap(PhotoIdentity.captureTime(exif:)),
+                             maker: headers.exifMake ?? headers.identity.make, model: headers.exifModel ?? headers.identity.model,
+                             lens: headers.lens, exposureBias: headers.hasExposureBias ? Double(headers.exposureBias) : nil,
+                             orientation: headers.orientation)
     }
 
     /// Whether a raw of this size is decoded at half size for `maxEdge`: when that's still

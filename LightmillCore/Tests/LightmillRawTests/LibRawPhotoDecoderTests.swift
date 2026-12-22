@@ -105,3 +105,70 @@ final class LibRawPhotoDecoderTests: XCTestCase {
         XCTAssertThrowsError(try PhotoDecoding.decode(jpeg, with: .libRawOnly))
     }
 }
+
+/// What import stores about a raw comes from LibRaw too (#70): the shim reads the EXIF's own
+/// make, model, capture time and lens, in either byte order.
+final class LibRawMetadataTests: XCTestCase {
+    func write(_ dng: SyntheticDNG) throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("lightmill-\(UUID().uuidString).dng")
+        try dng.data().write(to: url)
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        return url
+    }
+
+    func testIdentifyReadsWhatImportStores() throws {
+        for bigEndian in [false, true] {
+            var dng = SyntheticDNG()
+            dng.bigEndian = bigEndian
+            dng.make = "NIKON CORPORATION"
+            dng.model = "NIKON Z fc"
+            dng.orientation = 8
+            dng.dateTimeOriginal = "2025:01:12 15:04:05"
+            dng.lensModel = "NIKKOR Z 28mm f/2.8 (SE)"
+            dng.exposureBias = (2, 3)
+            let order = bigEndian ? "big-endian" : "little-endian"
+            let id = try LibRawPhotoDecoder().identify(write(dng))
+            XCTAssertEqual(id.maker, "NIKON CORPORATION", order)
+            XCTAssertEqual(id.model, "NIKON Z fc", order)
+            XCTAssertEqual(id.lens, "NIKKOR Z 28mm f/2.8 (SE)", order)
+            XCTAssertEqual(id.captureTime, PhotoIdentity.captureTime(exif: "2025:01:12 15:04:05"), order)
+            XCTAssertEqual(id.captureTime?.timeIntervalSince1970, 1_736_694_245, order)
+            XCTAssertEqual(try XCTUnwrap(id.exposureBias, order), 2.0 / 3, accuracy: 1e-6)
+            XCTAssertEqual(id.orientation, FlipModule.orientation(exif: 8), order)
+            XCTAssertEqual(id.fullWidth, 128, order)
+            XCTAssertEqual(id.fullHeight, 96, order)
+            XCTAssertNotNil(id.raw, "LibRaw's own names, for the camera table")
+        }
+    }
+
+    func testWhatTheFileDoesntSayIsNil() throws {
+        let id = try LibRawPhotoDecoder().identify(write(SyntheticDNG()))
+        XCTAssertNil(id.exposureBias)
+        XCTAssertNil(id.captureTime)
+        XCTAssertNil(id.lens)
+        XCTAssertEqual(id.maker, "Lightmill")
+
+        var zero = SyntheticDNG()
+        zero.exposureBias = (0, 1)
+        XCTAssertEqual(try LibRawPhotoDecoder().identify(write(zero)).exposureBias, 0, "0 EV is recorded, not missing")
+    }
+
+    /// The route reads metadata with the decoder it would develop with, and import's
+    /// record of the photo is built from it.
+    func testImportReadsTheRawThroughLibRaw() throws {
+        var dng = SyntheticDNG()
+        dng.dateTimeOriginal = "2024:09:01 08:00:00"
+        dng.exposureBias = (-1, 3)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("lightmill-\(UUID().uuidString)-IMG_0001.DNG")
+        try dng.data().write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let (info, identity) = try PhotoInfo.read(url, with: .libRawOnly)
+        XCTAssertEqual(identity?.decoder, .libRaw)
+        XCTAssertEqual(info.maker, "Lightmill")
+        XCTAssertEqual(info.model, "Test Camera")
+        XCTAssertEqual(info.width, 128)
+        XCTAssertEqual(try XCTUnwrap(info.exposureBias), -1.0 / 3, accuracy: 1e-6)
+        XCTAssertEqual(info.captureTime, PhotoIdentity.captureTime(exif: "2024:09:01 08:00:00"))
+        XCTAssertTrue(info.isRaw)
+    }
+}

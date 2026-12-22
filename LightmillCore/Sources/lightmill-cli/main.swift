@@ -191,6 +191,10 @@ case "identify":
             let headers = try LibRawDecoder.headers(file: URL(fileURLWithPath: path))
             let id = headers.identity
             line["exposure_bias"] = headers.exposureBias
+            line["full_width"] = headers.fullWidth; line["full_height"] = headers.fullHeight
+            line["orientation"] = Int(headers.orientation)
+            line["exif_make"] = headers.exifMake; line["exif_model"] = headers.exifModel
+            line["date_time_original"] = headers.dateTimeOriginal; line["lens"] = headers.lens
             line["make"] = id.make; line["model"] = id.model; line["decoder"] = id.decoder
             line["filters"] = Int(id.filters); line["colors"] = id.colors; line["layout"] = id.layout
             switch CameraSupport.verdict(for: id) {

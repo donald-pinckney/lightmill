@@ -92,3 +92,61 @@ final class PhotoDecodingTests: XCTestCase {
         }
     }
 }
+
+/// Import's record of a photo (`PhotoInfo.read`), from the decoder that develops it.
+final class PhotoReadingTests: XCTestCase {
+    struct Reader: PhotoDecoder {
+        let kind: DecoderKind
+        var fails = false
+        func identify(_ url: URL) throws -> PhotoIdentity {
+            if fails { throw PhotoDecodingTests.Unreadable(what: "no") }
+            return PhotoIdentity(fullWidth: 30, fullHeight: 20, captureTime: Date(timeIntervalSince1970: 100),
+                                 maker: kind.rawValue, model: "M", lens: "L", exposureBias: -1, orientation: 6)
+        }
+        func decode(_ url: URL, _ request: DecodeRequest) throws -> DecodedPhoto { throw PhotoDecodingTests.Unreadable(what: "no") }
+    }
+
+    func file(_ name: String) throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("lightmill-\(UUID().uuidString)-\(name)")
+        try Data("some bytes".utf8).write(to: url)
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        return url
+    }
+
+    func testTheSameDecoderAsDevelopingWould() throws {
+        let decoders = PhotoDecoders(raw: [Reader(kind: .libRaw, fails: true), Reader(kind: .coreImage)], image: [Reader(kind: .imageIO)])
+        XCTAssertEqual(try PhotoDecoding.identify(file("a.CR3"), with: decoders).decoder, .coreImage)
+        XCTAssertEqual(try PhotoDecoding.identify(file("a.jpg"), with: decoders).decoder, .imageIO)
+        let (info, identity) = try PhotoInfo.read(file("a.NEF"), with: decoders)
+        XCTAssertEqual(identity?.decoder, .coreImage)
+        XCTAssertEqual(info.maker, "Core Image")
+        XCTAssertEqual(info.width, 30)
+        XCTAssertEqual(info.height, 20)
+        XCTAssertEqual(info.exposureBias, -1)
+        XCTAssertEqual(info.orientation, 6)
+        XCTAssertEqual(info.lens, "L")
+        XCTAssertEqual(info.captureTime, Date(timeIntervalSince1970: 100))
+    }
+
+    /// A raw nothing reads is still a raw (import refuses it later); anything else isn't
+    /// a photo.
+    func testUnreadableFiles() throws {
+        let none = PhotoDecoders(raw: [Reader(kind: .libRaw, fails: true)], image: [Reader(kind: .imageIO, fails: true)])
+        let (info, identity) = try PhotoInfo.read(file("IMG_0001.CR2"), with: none)
+        XCTAssertNil(identity)
+        XCTAssertTrue(info.isRaw)
+        XCTAssertNil(info.maker)
+        XCTAssertThrowsError(try PhotoInfo.read(file("notes.txt"), with: none)) { error in
+            XCTAssertTrue(error is PhotoInfo.NotAPhoto, "\(error)")
+        }
+    }
+
+    func testCaptureTimesAsCamerasWriteThem() {
+        let expected = Date(timeIntervalSince1970: 1_683_117_920)  // 2023-05-03 12:45:20, wall clock as UTC
+        XCTAssertEqual(PhotoIdentity.captureTime(exif: "2023:05:03 12:45:20"), expected)
+        XCTAssertEqual(PhotoIdentity.captureTime(exif: "2023-05-03T12:45:20"), expected, "Hasselblad's")
+        XCTAssertEqual(PhotoIdentity.captureTime(exif: "2023:05:03 12:45:20\u{0}"), expected)
+        XCTAssertNil(PhotoIdentity.captureTime(exif: "    :  :     :  :  "))
+        XCTAssertNil(PhotoIdentity.captureTime(exif: ""))
+    }
+}

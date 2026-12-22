@@ -50,6 +50,22 @@ final class AppleDecodersTests: XCTestCase {
         XCTAssertEqual(photo.context.exposureBias, -0.5)
     }
 
+    /// Import reads a raw through LibRaw on a Mac too: the exposure compensation is the
+    /// file's +2/3 EV, where ImageIO says +1/2 for real raws (#73).
+    func testImportReadsARawThroughLibRaw() throws {
+        var dng = dng()
+        dng.exposureBias = (2, 3)
+        dng.dateTimeOriginal = "2025:01:12 15:04:05"
+        let url = try write(dng.data(), "IMG_0001.dng")
+        let (info, identity) = try PhotoInfo.read(url, with: .apple)
+        XCTAssertEqual(identity?.decoder, .libRaw)
+        XCTAssertEqual(try XCTUnwrap(info.exposureBias), 2.0 / 3, accuracy: 1e-6)
+        XCTAssertEqual(info.orientation, FlipModule.orientation(exif: 6))
+        XCTAssertEqual(info.width, 1024)
+        XCTAssertEqual(info.captureTime, PhotoIdentity.captureTime(exif: "2025:01:12 15:04:05"))
+        XCTAssertEqual(RawSupport.check(url, identity: identity), RawSupport.check(url))
+    }
+
     func testImageIOReadsItsPhotosMetadata() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("lightmill-\(UUID().uuidString)-photo.jpg")
         addTeardownBlock { try? FileManager.default.removeItem(at: url) }
@@ -70,6 +86,15 @@ final class AppleDecodersTests: XCTestCase {
         XCTAssertEqual(photo.context.fileOrientation, FlipModule.orientation(exif: 6))
         XCTAssertFalse(photo.context.sceneReferred)
         XCTAssertEqual(try ImageIODecoder().identify(url).fullWidth, 64)
+        let (info, identity) = try PhotoInfo.read(url, with: .apple)
+        XCTAssertEqual(identity?.decoder, .imageIO)
+        XCTAssertEqual(info.exposureBias, -0.5)
+        XCTAssertEqual(info.orientation, FlipModule.orientation(exif: 6))
+        XCTAssertEqual(info.width, 64)
+        XCTAssertFalse(info.isRaw)
+        // Not a photo at all.
+        let text = try write(Data("not a photo".utf8), "notes.txt")
+        XCTAssertThrowsError(try PhotoInfo.read(text, with: .apple)) { XCTAssertTrue($0 is PhotoInfo.NotAPhoto, "\($0)") }
     }
 }
 #endif

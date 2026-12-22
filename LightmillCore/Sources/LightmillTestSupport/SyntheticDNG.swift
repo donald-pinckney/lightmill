@@ -22,6 +22,12 @@ public struct SyntheticDNG {
     /// The camera's exposure compensation (EXIF ExposureBiasValue, in the Exif IFD), as a
     /// fraction, when it recorded one: (-1, 2) is −½ EV.
     public var exposureBias: (Int32, Int32)?
+    /// EXIF DateTimeOriginal and LensModel (in the Exif IFD), when set.
+    public var dateTimeOriginal: String?
+    public var lensModel: String?
+    /// IFD0's Make and Model.
+    public var make = "Lightmill"
+    public var model = "Test Camera"
     /// Motorola byte order ("MM") instead of Intel's ("II").
     public var bigEndian = false
 
@@ -52,7 +58,7 @@ public struct SyntheticDNG {
         let neutral = [asShotNeutral.x, asShotNeutral.y, asShotNeutral.z].map { (UInt32(($0 * 1_000_000).rounded()), UInt32(1_000_000)) }
         var tags: [(UInt16, Value)] = [
             (254, .long([0])), (256, .long([UInt32(width)])), (257, .long([UInt32(height)])), (258, .short([16])),
-            (259, .short([1])), (262, .short([32803])), (271, .ascii("Lightmill")), (272, .ascii("Test Camera")),
+            (259, .short([1])), (262, .short([32803])), (271, .ascii(make)), (272, .ascii(model)),
             (273, .long([0])), (274, .short([orientation])), (277, .short([1])), (278, .long([UInt32(height)])),
             (279, .long([UInt32(pixelBytes.count)])), (284, .short([1])), (33421, .short([2, 2])), (33422, .byte([0, 1, 1, 2])),
             (50706, .byte([1, 4, 0, 0])), (50707, .byte([1, 1, 0, 0])), (50708, .ascii("Lightmill Test Camera")),
@@ -63,7 +69,9 @@ public struct SyntheticDNG {
             tags.append((50730, .srational([(Int32((baselineExposure * 1000).rounded()), 1000)])))
         }
         var exifTags: [(UInt16, Value)] = []
+        if let dateTimeOriginal { exifTags.append((36867, .ascii(dateTimeOriginal))) }
         if let exposureBias { exifTags.append((37380, .srational([exposureBias]))) }
+        if let lensModel { exifTags.append((42036, .ascii(lensModel))) }
         if !exifTags.isEmpty { tags.append((34665, .long([0]))) }  // the Exif IFD's offset, filled in below
         tags.sort { $0.0 < $1.0 }
 

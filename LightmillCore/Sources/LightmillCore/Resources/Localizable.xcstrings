@@ -20,6 +20,7 @@
     },
     "%@ brightness" : {},
     "%@ hue" : {},
+    "%@ isn't a photo." : {},
     "%@ isn't in Lightmill yet; skipped" : {},
     "%@ isn't in Lightmill yet; using Tone Mapping (sigmoid) instead" : {},
     "%@ isn't where Lightmill last saw it." : {},

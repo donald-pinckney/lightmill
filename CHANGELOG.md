@@ -9,6 +9,7 @@ and the GitHub release notes are made from this file (`tools/changelog.py`).
 ## Unreleased
 
 - Raws shot with +2/3 EV of exposure compensation develop at the right brightness instead of 1/6 EV too bright.
+- Newly imported raws from a few cameras don't show their lens yet: older Nikon lenses, and Sony and Panasonic compacts.
 - Develop no longer warns that raws from the Apple iPhone XS and Samsung Galaxy S7 (SM-G930F) come out pale: they develop with Lightmill's usual look.
 - Raws from the Panasonic GM1S develop without a yellow-green cast, and Develop no longer warns about them.
 - DNGs stored darker than they're meant to be, such as the Samsung Galaxy S21 and S22 Ultra's, develop at their intended brightness instead of nearly black.

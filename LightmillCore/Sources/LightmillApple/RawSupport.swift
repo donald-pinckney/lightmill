@@ -18,7 +18,17 @@ public enum RawSupport {
     }
 
     public static func check(_ url: URL) -> Check {
-        if let id = try? LibRawDecoder.identify(file: url) {
+        check(url, raw: try? LibRawDecoder.identify(file: url))
+    }
+
+    /// The same, from what import already read of the file (`PhotoInfo.read`), so LibRaw
+    /// opens it once.
+    public static func check(_ url: URL, identity: PhotoIdentity?) -> Check {
+        check(url, raw: identity?.raw)
+    }
+
+    static func check(_ url: URL, raw id: RawIdentity?) -> Check {
+        if let id {
             return Check(verdict: CameraSupport.verdict(for: id), camera: id.camera)
         }
         let image = CIRAWFilter(imageURL: url)?.outputImage

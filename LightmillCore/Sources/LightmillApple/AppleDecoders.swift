@@ -27,11 +27,12 @@ public struct ImageIODecoder: PhotoDecoder {
     public init() {}
 
     public func identify(_ url: URL) throws -> PhotoIdentity {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), CGImageSourceGetCount(source) > 0,
-              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), CGImageSourceGetType(source) != nil,
+              CGImageSourceGetCount(source) > 0
         else { throw PhotoFileError(errorDescription: String(localized: "This file isn't a photo Lightmill can open.", bundle: .module)) }
-        return PhotoIdentity(fullWidth: (props[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue ?? 0,
-                             fullHeight: (props[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue ?? 0)
+        let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] ?? [:]
+        return AppleDecoding.identity(props, fullWidth: (props[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue ?? 0,
+                                      fullHeight: (props[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue ?? 0)
     }
 
     public func decode(_ url: URL, _ request: DecodeRequest) throws -> DecodedPhoto {
@@ -55,7 +56,10 @@ public struct CoreImageRawDecoder: PhotoDecoder {
     public func identify(_ url: URL) throws -> PhotoIdentity {
         guard let raw = CIRAWFilter(imageURL: url), raw.nativeSize.width >= 1, raw.nativeSize.height >= 1
         else { throw PhotoFileError(errorDescription: String(localized: "Couldn't decode this raw file.", bundle: .module)) }
-        return PhotoIdentity(fullWidth: Int(raw.nativeSize.width), fullHeight: Int(raw.nativeSize.height))
+        // Apple's raw decoder reads its metadata through ImageIO: it's this decoder's own.
+        let props = CGImageSourceCreateWithURL(url as CFURL, nil)
+            .flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [CFString: Any] } ?? [:]
+        return AppleDecoding.identity(props, fullWidth: Int(raw.nativeSize.width), fullHeight: Int(raw.nativeSize.height))
     }
 
     public func decode(_ url: URL, _ request: DecodeRequest) throws -> DecodedPhoto {
@@ -74,6 +78,23 @@ public struct PhotoFileError: Error, LocalizedError {
 /// What Apple's decoders share.
 enum AppleDecoding {
     typealias Failure = PhotoFileError
+
+    /// What ImageIO's properties say about a photo, for the decoders that read through it.
+    static func identity(_ props: [CFString: Any], fullWidth: Int, fullHeight: Int) -> PhotoIdentity {
+        let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any] ?? [:]
+        let tiff = props[kCGImagePropertyTIFFDictionary] as? [CFString: Any] ?? [:]
+        let exifAux = props[kCGImagePropertyExifAuxDictionary] as? [CFString: Any] ?? [:]
+        func text(_ value: Any?) -> String? {
+            (value as? String)?.trimmingCharacters(in: .whitespaces).nilIfEmpty
+        }
+        return PhotoIdentity(
+            fullWidth: fullWidth, fullHeight: fullHeight,
+            captureTime: (exif[kCGImagePropertyExifDateTimeOriginal] as? String).flatMap(PhotoIdentity.captureTime(exif:)),
+            maker: text(tiff[kCGImagePropertyTIFFMake]), model: text(tiff[kCGImagePropertyTIFFModel]),
+            lens: text(exif[kCGImagePropertyExifLensModel]) ?? text(exifAux[kCGImagePropertyExifAuxLensModel]),
+            exposureBias: (exif[kCGImagePropertyExifExposureBiasValue] as? NSNumber)?.doubleValue,
+            orientation: FlipModule.orientation(exif: (props[kCGImagePropertyOrientation] as? NSNumber)?.intValue ?? 1))
+    }
 
     static let context = CIContext(options: [
         .workingColorSpace: CGColorSpace(name: CGColorSpace.extendedLinearITUR_2020)!,
@@ -266,5 +287,8 @@ enum AppleDecoding {
         return DecodedPhoto(image: ImageBuffer(width: width, height: height, pixels: pixels), context: renderContext,
                             fullWidth: Int(fullSize.width), fullHeight: Int(fullSize.height), decoder: .coreImage)
     }
+}
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
 }
 #endif

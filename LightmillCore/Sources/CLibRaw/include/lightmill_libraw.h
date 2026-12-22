@@ -110,8 +110,18 @@ typedef struct {
     int full_width, full_height;
     /// LibRaw's orientation code, as `lightmill_raw_image.flip`.
     int flip;
-    /// As `lightmill_raw_image.exposure_bias`.
+    /// As `lightmill_raw_image.exposure_bias`; `has_exposure_bias` is 1 when the file
+    /// records one (0 EV included).
     float exposure_bias;
+    int has_exposure_bias;
+    /// The EXIF's own Make and Model, as the file spells them ("NIKON CORPORATION");
+    /// `make` and `model` above are LibRaw's normalized names. Empty when absent.
+    char exif_make[64], exif_model[64];
+    /// EXIF DateTimeOriginal as written ("2025:01:12 15:04:05"), wall-clock time; empty
+    /// when absent.
+    char date_time_original[32];
+    /// The lens, as LibRaw reads it from the EXIF or maker notes; empty when unknown.
+    char lens[128];
     char error[256];
 } lightmill_libraw_identity;
 
