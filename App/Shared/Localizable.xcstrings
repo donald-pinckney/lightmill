@@ -817,7 +817,6 @@
       }
     },
     "Exporting the photos you chose" : {},
-    "Exports are SDR for now" : {},
     "Exports queued on your other devices, for photos whose originals are on this Mac, are saved here." : {},
     "Exposure" : {},
     "f/%@" : {
@@ -855,8 +854,6 @@
     "has %@" : {
       "comment" : "The photo has the apply-mode tool's keyword, label, album…"
     },
-    "HDR" : {},
-    "HDR Preview" : {},
     "Hide" : {},
     "Hide password" : {},
     "Highlights" : {},
@@ -1431,7 +1428,6 @@
     "Show" : {},
     "Show %@ Tools" : {},
     "Show Edited" : {},
-    "Show highlights in HDR on this screen. Exports are SDR for now." : {},
     "Show Original in Finder" : {},
     "Show password" : {},
     "Show Stack" : {},

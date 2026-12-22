@@ -43,15 +43,10 @@ actor RenderService {
     /// Renders the editor's preview straight into `surface`'s `slot`, which `MetalPreview`
     /// draws: the edit runs on the GPU, is encoded for the screen there, and is copied into
     /// a texture without leaving it.
-    ///
-    /// - Parameter hdrPeak: the screen's headroom for an HDR preview (tone mapping lets
-    ///   highlights go up to it), or nil for SDR.
     func renderToSurface(_ photo: DecodedPhoto, history: EditHistory, sourceKey: String?,
-                         surface: PreviewSurface, slot: PreviewSurface.Slot, hdrPeak: Float? = nil) throws -> [RenderNote] {
-        var context = photo.context
-        context.displayPeak = hdrPeak ?? 1
-        return try renderToSurface(photo.image, history: history, context: context, sourceKey: sourceKey,
-                                   surface: surface, slot: slot, hdrPeak: hdrPeak, region: .full, inner: .full)
+                         surface: PreviewSurface, slot: PreviewSurface.Slot) throws -> [RenderNote] {
+        try renderToSurface(photo.image, history: history, context: photo.context, sourceKey: sourceKey,
+                            surface: surface, slot: slot, region: .full, inner: .full)
     }
 
     /// The cut-out source for the last detail layout, so moving a slider while zoomed in
@@ -67,9 +62,7 @@ actor RenderService {
     ///     back as floats.
     ///   - sourceID: names `full` (photo and decode), for reusing its cut-outs.
     func renderDetail(_ full: CompactImage, context: RenderContext, sourceID: String, history: EditHistory,
-                      region: NormalizedRect, scale: Double, surface: PreviewSurface, hdrPeak: Float?) throws {
-        var context = context
-        context.displayPeak = hdrPeak ?? 1
+                      region: NormalizedRect, scale: Double, surface: PreviewSurface) throws {
         guard let layout = RegionRender.layout(sourceWidth: full.width, sourceHeight: full.height,
                                                history: history, context: context, region: region, scale: scale) else {
             surface.clear(.detail)
@@ -86,24 +79,23 @@ actor RenderService {
         // Keyed by the layout too, so the cut-out stays on the GPU while sliders move.
         _ = try renderToSurface(prepared.image, history: prepared.history, context: prepared.context,
                                 sourceKey: "\(sourceID)|\(layout.hashValue)", surface: surface, slot: .detail,
-                                hdrPeak: hdrPeak, region: prepared.region, inner: prepared.inner)
+                                region: prepared.region, inner: prepared.inner)
     }
 
     private func renderToSurface(_ image: ImageBuffer, history: EditHistory, context: RenderContext, sourceKey: String?,
-                                 surface: PreviewSurface, slot: PreviewSurface.Slot, hdrPeak: Float?,
+                                 surface: PreviewSurface, slot: PreviewSurface.Slot,
                                  region: NormalizedRect, inner: NormalizedRect) throws -> [RenderNote] {
         guard let gpu, let metal = gpu.backend as? MetalBackend else {
             throw PhotoFileError(errorDescription: String(localized: "The preview needs Metal."))
         }
-        let encoding: GPURenderer.DisplayEncoding = hdrPeak.map { .extendedLinear(peak: $0) } ?? .sdr
         var target: MTLTexture?
         let result = try gpu.renderDisplay(image, history: history, context: context, space: .displayP3,
-                                           encoding: encoding, sourceKey: sourceKey) { encoded, width, height in
-            let texture = try surface.nextTexture(width: width, height: height, hdr: hdrPeak != nil)
-            try metal.copy(encoded, width: width, height: height, bytesPerPixel: encoding.bytesPerPixel, to: texture)
+                                           sourceKey: sourceKey) { encoded, width, height in
+            let texture = try surface.nextTexture(width: width, height: height)
+            try metal.copy(encoded, width: width, height: height, to: texture)
             target = texture
         }
-        if let target { surface.present(target, in: slot, linear: hdrPeak != nil, region: region, inner: inner) }
+        if let target { surface.present(target, in: slot, region: region, inner: inner) }
         return result.notes
     }
 
