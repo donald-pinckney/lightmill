@@ -152,15 +152,36 @@ struct LightmillSlider: View {
     #endif
 }
 
-/// The tone equalizer's nine zones as vertical faders. Drag across several faders in one
-/// stroke to paint a curve; double-tap a fader to zero it. It fills the height it's given,
+#if os(macOS)
+/// How much faster than the pointer a drag moves a control: ⌥ fine, ⇧ coarse.
+@MainActor var dragGain: Float {
+    let flags = NSEvent.modifierFlags
+    return flags.contains(.option) ? 0.1 : flags.contains(.shift) ? 4 : 1
+}
+#endif
+
+/// The tone equalizer's nine zones as vertical faders. It fills the height it's given,
 /// thumbs and labels included.
+/// - By touch, a fader goes where it's touched; dragging across several in one stroke
+///   paints a curve, and double-tapping one zeroes it.
+/// - With the mouse, pressing a fader chooses it without moving it. Dragging moves that one
+///   from where it was (`FaderDrag`; ⌥ fine, ⇧ coarse), and double-clicking resets it.
 struct ZoneEqualizer: View {
     @Binding var gains: [Float]
     var range: ClosedRange<Float> = -2...2
     let labels: [String]
-    /// A click or tap on a fader, without a drag.
-    var clicked: (Int) -> Void = { _ in }
+    #if os(macOS)
+    /// A fader was pressed, right as it is; let go of; and double-clicked.
+    var pressed: (Int) -> Void = { _ in }
+    var released: (Int) -> Void = { _ in }
+    var reset: (Int) -> Void = { _ in }
+
+    private struct Press { var fader: Int; var clicks: Int; var drag: FaderDrag }
+    @State private var press: Press?
+    /// False again also when the system takes the drag away, which ends it without
+    /// `onEnded`: the next press must be a new one.
+    @GestureState private var isDown = false
+    #endif
 
     private static let labelHeight: CGFloat = 14, labelGap: CGFloat = 4
 
@@ -186,19 +207,48 @@ struct ZoneEqualizer: View {
                     }
                     .frame(width: colW - 6)
                     .offset(x: CGFloat(i) * colW + 3)
+                    #if os(iOS)
                     .onTapGesture(count: 2) { gains[i] = 0 }
+                    #endif
                 }
             }
             .contentShape(Rectangle())
+            #if os(macOS)
+            // One gesture for a press, a drag and a double click, so none waits for another.
+            .gesture(DragGesture(minimumDistance: 0).updating($isDown) { _, down, _ in down = true }.onChanged { g in
+                if press == nil {
+                    let i = min(max(Int(g.startLocation.x / colW), 0), n - 1)
+                    let event = NSApp.currentEvent
+                    press = Press(fader: i, clicks: event?.type == .leftMouseDown ? event?.clickCount ?? 1 : 1,
+                                  drag: FaderDrag(track: track, start: gains[i]))
+                    pressed(i)
+                }
+                guard let i = press?.fader, let v = press?.drag.value(draggedBy: g.translation.height, gain: dragGain) else { return }
+                gains[i] = v
+            }.onEnded { _ in
+                if let press, press.clicks >= 2, !press.drag.isMoving { reset(press.fader) }
+                letGo()
+            })
+            .onChange(of: isDown) { _, down in if !down { letGo() } }
+            #else
             .gesture(DragGesture(minimumDistance: 0).onChanged { g in
                 let i = min(max(Int(g.location.x / colW), 0), n - 1)
                 gains[i] = (track.value(at: g.location.y) * 20).rounded() / 20  // 0.05 EV steps
-            }.onEnded { g in
-                if hypot(g.translation.width, g.translation.height) < 3 { clicked(min(max(Int(g.location.x / colW), 0), n - 1)) }
             })
+            #endif
         }
     }
 }
+
+#if os(macOS)
+extension ZoneEqualizer {
+    private func letGo() {
+        guard let i = press?.fader else { return }
+        press = nil
+        released(i)
+    }
+}
+#endif
 
 /// A colour wheel for grading: the puck's angle is the hue, its distance from the centre
 /// the strength, and the colour under it the one it adds (`GradingWheel`). Double-tap to
@@ -208,8 +258,9 @@ struct ColorWheel: View {
     @Binding var hue: Float      // degrees
     @Binding var chroma: Float   // 0…maxChroma
     var maxChroma: Float = 0.5
-    /// A click or tap on the wheel, without a drag.
-    var clicked: () -> Void = {}
+    /// The wheel is held (from the press on, and as it's dragged), and let go of.
+    var pressed: () -> Void = {}
+    var released: () -> Void = {}
 
     private static let drawing = try? PhotoWriter.cgImage(GradingWheel.image(size: 256), space: .sRGB)
 
@@ -229,12 +280,11 @@ struct ColorWheel: View {
                 }
                 .contentShape(Circle())
                 .gesture(DragGesture(minimumDistance: 0).onChanged { g in
+                    pressed()
                     let tint = GradingWheel.tint(at: SIMD2(Float((g.location.x - c.x) / r), Float((g.location.y - c.y) / r)))
                     hue = tint.hue
                     chroma = tint.strength * maxChroma
-                }.onEnded { g in
-                    if hypot(g.translation.width, g.translation.height) < 3 { clicked() }
-                })
+                }.onEnded { _ in released() })
                 .onTapGesture(count: 2) { chroma = 0 }
             }
             .aspectRatio(1, contentMode: .fit)

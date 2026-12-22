@@ -41,10 +41,23 @@ final class InspectorState {
     /// the Edited page lists.
     func focus(_ control: EditControl, changed: [EditControl], sceneReferred: Bool = true) {
         pages.reveal(control, changed: changed, sceneReferred: sceneReferred)
-        active = control.id
+        activate(control.id)
     }
+    /// Makes a control active from the keyboard, and brings it to the middle of the page.
+    func activate(_ id: String) {
+        active = id
+        scrollRequest = ScrollRequest(control: id, centered: true)
+    }
+    /// The mouse went down on a control: it's the active one at once, and stays so. The page
+    /// doesn't move under the pointer.
+    func press(_ id: String) { if active != id { active = id } }
+    /// The mouse let go of it: scrolls only if it's out of sight (the readout, appearing,
+    /// takes some of the page's height).
+    func release(_ id: String) { scrollRequest = ScrollRequest(control: id, centered: false) }
+    struct ScrollRequest: Equatable { let control: String, centered: Bool }
+    var scrollRequest: ScrollRequest?
 
-    /// The control the keyboard adjusts (← →), highlighted and kept in view.
+    /// The control the keyboard adjusts (← →), highlighted.
     var active: String? {
         didSet { if active != oldValue { typing = nil } }
     }
@@ -166,9 +179,7 @@ struct MacSlider: View {
                 // A drag doesn't make the slider active: ← → should still move between
                 // photos afterwards. A click does.
                 if dragStart == nil { dragStart = v }
-                let flags = NSEvent.modifierFlags
-                let gain: Float = flags.contains(.option) ? 0.1 : flags.contains(.shift) ? 4 : 1
-                session.set(control, (dragStart ?? v) + Float(g.translation.width / max(w, 1)) * span * gain)
+                session.set(control, (dragStart ?? v) + Float(g.translation.width / max(w, 1)) * span * dragGain)
             }.onEnded { _ in dragStart = nil })
             .onTapGesture {
                 if let result { result.choose(); return }
@@ -177,7 +188,8 @@ struct MacSlider: View {
                 if NSApp.currentEvent?.clickCount ?? 1 >= 2 {
                     session.reset(control)
                 } else {
-                    state.active = control.id
+                    state.press(control.id)
+                    state.release(control.id)
                 }
             }
         }
@@ -304,10 +316,13 @@ struct MacInspector: View {
                             .editControls(library)
                             .padding(.horizontal, 12).padding(.bottom, 16)
                     }
-                    .onChange(of: state.active) { _, id in
+                    .onChange(of: state.scrollRequest) { _, request in
+                        guard let request else { return }
+                        state.scrollRequest = nil
                         // Once what it's in has opened (another page, the Mask group).
-                        guard let id else { return }
-                        DispatchQueue.main.async { withAnimation(.snappy) { scroller.scrollTo(id, anchor: .center) } }
+                        DispatchQueue.main.async {
+                            withAnimation(.snappy) { scroller.scrollTo(request.control, anchor: request.centered ? .center : nil) }
+                        }
                     }
                 }
                 Divider()
@@ -440,7 +455,8 @@ struct MacInspector: View {
                       controls: []) {
                 ZoneEqualizer(gains: binding(session, ToneEqualizerModule.self, \.gains),
                               labels: ["−8", "−7", "−6", "−5", "−4", "−3", "−2", "−1", "0 EV"],
-                              clicked: { state.active = zones[$0].id })
+                              pressed: { state.press(zones[$0].id) }, released: { state.release(zones[$0].id) },
+                              reset: { session.reset(zones[$0]) })
                     .frame(height: 170)
                     .overlay {
                         // A column for each fader, as wide as its own: the active one's
@@ -510,8 +526,8 @@ struct MacInspector: View {
 }
 
 /// A grading wheel, with its hue and strength as numbers under it. Either can be the
-/// active control (click its number; a click on the wheel takes the hue): it's lit, and
-/// the wheel has a ring.
+/// active control: pressing the wheel takes the hue, unless its strength is active already,
+/// and a click on a number takes that one. The number is lit, and the wheel has a ring.
 struct MacWheel: View {
     let title: LocalizedStringResource
     let wheel: EditControls.Wheel
@@ -522,7 +538,8 @@ struct MacWheel: View {
         let active = state.active == wheel.hue.id || state.active == wheel.strength.id
         VStack(spacing: 3) {
             ColorWheel(title: title, hue: value(wheel.hue), chroma: value(wheel.strength),
-                       clicked: { state.active = wheel.hue.id })
+                       pressed: { if state.active != wheel.strength.id { state.press(wheel.hue.id) } },
+                       released: { if let id = state.active { state.release(id) } })
                 .overlay(alignment: .top) {
                     Circle().strokeBorder(Theme.accent, lineWidth: 1.5).aspectRatio(1, contentMode: .fit)
                         .padding(-3).opacity(active ? 1 : 0).allowsHitTesting(false)
@@ -541,7 +558,7 @@ struct MacWheel: View {
 
     func number(_ control: EditControl) -> some View {
         let active = state.active == control.id
-        return Button { state.active = control.id } label: {
+        return Button { state.press(control.id) } label: {
             Text(control.format(session.value(control))).font(.system(size: 10.5).monospacedDigit())
                 .foregroundStyle(active ? Theme.accent : Theme.inkSecondary).lineLimit(1).fixedSize()
                 .padding(.horizontal, 4).padding(.vertical, 2)

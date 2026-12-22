@@ -464,11 +464,13 @@ struct FilterOptions: View {
 /// Lays its children out in rows, wrapping to the next row when one is full.
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8
+    /// Between rows, when it isn't the same.
+    var rowSpacing: CGFloat?
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let rows = arrange(width: proposal.width ?? .infinity, subviews: subviews)
         let width = rows.map { $0.width }.max() ?? 0
-        let height = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
+        let height = rows.map(\.height).reduce(0, +) + (rowSpacing ?? spacing) * CGFloat(max(rows.count - 1, 0))
         return CGSize(width: proposal.width ?? width, height: height)
     }
 
@@ -481,7 +483,7 @@ struct FlowLayout: Layout {
                 subviews[i].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: min(size.width, bounds.width), height: size.height))
                 x += min(size.width, bounds.width) + spacing
             }
-            y += row.height + spacing
+            y += row.height + (rowSpacing ?? spacing)
         }
     }
 

@@ -152,7 +152,7 @@ struct MacDevelopView: View {
             let list = inspector.visibleControls(session).map(\.id)
             guard !list.isEmpty else { return .handled }
             let i = list.firstIndex(of: id) ?? (dir > 0 ? -1 : list.count)
-            inspector.active = list[min(max(i + dir, 0), list.count - 1)]
+            inspector.activate(list[min(max(i + dir, 0), list.count - 1)])
             return .handled
         }
         if let id = inspector.hovered, let c = EditControls.control(id) {
