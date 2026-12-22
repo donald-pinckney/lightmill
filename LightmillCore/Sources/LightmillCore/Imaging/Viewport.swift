@@ -5,24 +5,38 @@ import Foundation
 ///
 /// Units are the view's (points), with y down. `pan` is how far the photo's centre is from
 /// the view's centre.
+///
+/// `margin` is space kept around the fitted photo. It belongs to the fit, not to the view:
+/// zooming in grows the photo from there over the margin, and once it's bigger than the
+/// view it fills all of it.
 public struct Viewport: Equatable, Sendable {
     /// 1 shows the whole photo, fitted.
     public var zoom: Double = 1
     public var pan: SIMD2<Double> = .zero
+    /// Space on every side of the photo at zoom 1.
+    public var margin: Double = 0
 
-    public init(zoom: Double = 1, pan: SIMD2<Double> = .zero) {
+    public init(zoom: Double = 1, pan: SIMD2<Double> = .zero, margin: Double = 0) {
         self.zoom = zoom
         self.pan = pan
+        self.margin = margin
+    }
+
+    /// Back to the whole photo, fitted.
+    public mutating func fit() {
+        zoom = 1
+        pan = .zero
     }
 
     /// The photo's size on screen at zoom 1.
-    public static func fitted(_ image: SIMD2<Double>, in view: SIMD2<Double>) -> SIMD2<Double> {
+    public static func fitted(_ image: SIMD2<Double>, in view: SIMD2<Double>, margin: Double = 0) -> SIMD2<Double> {
         guard image.x > 0, image.y > 0 else { return .zero }
-        return image * min(view.x / image.x, view.y / image.y)
+        let room = simd_max_zero(view - 2 * margin)
+        return image * min(room.x / image.x, room.y / image.y)
     }
 
     public func displayedSize(_ image: SIMD2<Double>, in view: SIMD2<Double>) -> SIMD2<Double> {
-        Self.fitted(image, in: view) * zoom
+        Self.fitted(image, in: view, margin: margin) * zoom
     }
 
     /// Zooms by `factor` (within 1…`maxZoom`), keeping the point under `anchor` where it is.

@@ -143,10 +143,7 @@ final class PreviewSurface: @unchecked Sendable {
             let pass = MTLRenderPassDescriptor()
             pass.colorAttachments[0].texture = drawable.texture
             pass.colorAttachments[0].loadAction = .clear
-            // Around the photo: Lightmill's canvas (#0C0C0D), so the photo area is one
-            // surface with the screen. The HDR layer is linear; the SDR one stores sRGB codes.
-            let canvas = layerIsLinear ? 0.0037 : 12.0 / 255
-            pass.colorAttachments[0].clearColor = MTLClearColor(red: canvas, green: canvas, blue: canvas * 1.08, alpha: 1)
+            pass.colorAttachments[0].clearColor = Self.surround(linear: layerIsLinear)
             pass.colorAttachments[0].storeAction = .store
             guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
             encoder.setRenderPipelineState(pipeline)
@@ -164,6 +161,16 @@ final class PreviewSurface: @unchecked Sendable {
             // Submitted while locked: a render can't pick these textures until it's queued.
             buffer.commit()
         }
+    }
+
+    /// The color around the photo (`Theme.surround`). The HDR layer is linear; the SDR one
+    /// stores sRGB codes.
+    static func surround(linear: Bool) -> MTLClearColor {
+        func channel(_ shift: UInt32) -> Double {
+            let code = Double((Theme.surroundHex >> shift) & 0xFF) / 255
+            return linear ? Double(Transfer.srgbDecode(Float(code))) : code
+        }
+        return MTLClearColor(red: channel(16), green: channel(8), blue: channel(0), alpha: 1)
     }
 
     private func draw(_ entry: Entry, image: SIMD2<Double>, layerIsLinear: Bool, viewport: Viewport,

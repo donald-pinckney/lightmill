@@ -14,6 +14,7 @@ has a theme: one line naming what matters most in it.
 - Tone's faders and Grade's color wheels can be adjusted from the keyboard themselves, and each wheel shows its hue and strength. The copies of them as sliders are gone.
 - On the Mac, clicking one of Tone's faders selects it without moving it, and dragging moves it from where it was instead of jumping to the pointer. A drag now moves one fader, not every one it crosses.
 - On the Mac, the Delete key resets the active control in Develop, as it says it does.
+- On the Mac, the photo in Develop has an even margin around it, in one neutral gray on every side. Zoomed in, it still fills the whole area.
 - On the Mac, opening Geometry shows the crop's frame on the photo, to drag and move. C goes to Geometry and back, and the toolbar's Crop button is gone.
 - Straighten a photo by drawing a line on it with Draw a Line, beside the Straighten dial. It replaces Level, which did nothing on the Mac unless Crop was on.
 - The Tone Equalizer's faders no longer cover its on/off button and menu, or the labels below them.
