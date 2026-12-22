@@ -65,15 +65,6 @@ final class EditSession {
     /// The next render to run when the current one finishes; the latest request wins.
     private var pendingRender: Quality?
 
-    /// Show the preview in HDR on screens that can: tone mapping lets highlights go up to
-    /// the screen's headroom, while mid-grey stays put. Exports stay SDR for now.
-    var hdr = false {
-        didSet { if hdr != oldValue { rerenderAll() } }
-    }
-
-    /// The headroom to render the preview for, or nil for SDR.
-    var hdrPeak: Float? { hdr && surface != nil && Platform.supportsHDR ? Platform.hdrHeadroom : nil }
-
     /// What the view is zoomed into, when that needs more detail than the preview has.
     struct DetailRequest: Equatable {
         /// The part of the finished photo to render, as fractions of it.
@@ -87,7 +78,6 @@ final class EditSession {
     private struct DetailKey: Equatable {
         var request: DetailRequest
         var history: EditHistory
-        var peak: Float?
     }
     private var lastDetail: DetailKey?
     private var detailTask: Task<Void, Never>?
@@ -560,7 +550,7 @@ final class EditSession {
         do {
             if let surface {
                 _ = try await library.renderer.renderToSurface(decoded, history: before, sourceKey: nil,
-                                                               surface: surface, slot: .before, hdrPeak: hdrPeak)
+                                                               surface: surface, slot: .before)
                 surfaceHasOriginal = true
             } else {
                 original = try await library.renderer.renderImage(decoded, history: before).0
@@ -569,15 +559,6 @@ final class EditSession {
             self.error = error.localizedDescription
             Log.editor.error("\(String(describing: error), privacy: .public)")
         }
-    }
-
-    /// After switching HDR: everything again, in the new format.
-    private func rerenderAll() {
-        guard decoded != nil else { return }
-        request(.full)
-        lastDetail = nil
-        renderDetail()
-        Task { await renderBefore() }
     }
 
     /// Renders the preview after a change: the live, screen-size preview now, and the
@@ -611,12 +592,11 @@ final class EditSession {
         let history = self.shownHistory
         let renderer = library.renderer
         let surface = self.surface
-        let peak = hdrPeak
         renderTask = Task {
             do {
                 if let surface {
                     self.notes = try await renderer.renderToSurface(source, history: history, sourceKey: key,
-                                                                    surface: surface, slot: .edited, hdrPeak: peak)
+                                                                    surface: surface, slot: .edited)
                     self.surfaceHasPreview = true
                     if quality == .full { self.renderDetail() }
                 } else {
@@ -658,7 +638,7 @@ final class EditSession {
     private func renderDetail() {
         guard let surface, let request = detailRequest else { return }
         guard let full else { return loadFullResolution() }
-        let key = DetailKey(request: request, history: history, peak: hdrPeak)
+        let key = DetailKey(request: request, history: history)
         guard key != lastDetail else { return }
         if detailTask != nil { pendingDetail = true; return }
 
@@ -671,7 +651,7 @@ final class EditSession {
         detailTask = Task {
             do {
                 try await renderer.renderDetail(image, context: context, sourceID: sourceID, history: key.history,
-                                                region: request.region, scale: scale, surface: surface, hdrPeak: key.peak)
+                                                region: request.region, scale: scale, surface: surface)
                 self.lastDetail = key
             } catch {
                 self.error = error.localizedDescription

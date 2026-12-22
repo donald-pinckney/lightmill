@@ -13,9 +13,7 @@ import LightmillCore
 ///   from the full-resolution original at screen resolution ("true zoom"), drawn over
 ///   `edited` where it belongs.
 ///
-/// Textures are either SDR (8-bit, sRGB-encoded Display P3, exactly what an export holds)
-/// or HDR (half-float linear Display P3, up to the screen's headroom). The draw converts
-/// when a texture and the layer differ, for the moment after HDR is switched.
+/// Textures and the layer are 8-bit, sRGB-encoded Display P3: exactly what an export holds.
 ///
 /// Ordering: renders and draws share one command queue, so work runs in the order it's
 /// submitted. A render only ever writes into a texture that isn't on screen, and the lock
@@ -25,8 +23,6 @@ final class PreviewSurface: @unchecked Sendable {
 
     struct Entry {
         let texture: MTLTexture
-        /// Linear half floats (HDR) rather than sRGB-encoded bytes.
-        let linear: Bool
         /// Which part of the finished photo it shows, and where that is in the texture.
         let region: NormalizedRect
         let inner: NormalizedRect
@@ -34,20 +30,26 @@ final class PreviewSurface: @unchecked Sendable {
 
     let device: MTLDevice
     let queue: MTLCommandQueue
-    private var pipelines: [MTLPixelFormat: MTLRenderPipelineState] = [:]
+    private let pipeline: MTLRenderPipelineState
     private let sampler: MTLSamplerState
-    private let library: MTLLibrary
     private let lock = NSLock()
     private var shown: [Slot: Entry] = [:]
     /// Textures not on screen, ready to render into.
     private var spare: [MTLTexture] = []
     private var changed: (() -> Void)?
 
-    static let sdrFormat = MTLPixelFormat.bgra8Unorm
-    static let hdrFormat = MTLPixelFormat.rgba16Float
+    /// The Metal layer's pixel format.
+    static let format = MTLPixelFormat.bgra8Unorm
 
     init?(device: MTLDevice, queue: MTLCommandQueue) {
-        guard let library = try? device.makeLibrary(source: Self.shaders, options: nil) else { return nil }
+        guard let library = try? device.makeLibrary(source: Self.shaders, options: nil),
+              let vertex = library.makeFunction(name: "preview_vertex"),
+              let fragment = library.makeFunction(name: "preview_fragment") else { return nil }
+        let d = MTLRenderPipelineDescriptor()
+        d.vertexFunction = vertex
+        d.fragmentFunction = fragment
+        d.colorAttachments[0].pixelFormat = Self.format
+        guard let pipeline = try? device.makeRenderPipelineState(descriptor: d) else { return nil }
         let s = MTLSamplerDescriptor()
         s.minFilter = .linear
         s.magFilter = .linear
@@ -57,22 +59,8 @@ final class PreviewSurface: @unchecked Sendable {
         guard let sampler = device.makeSamplerState(descriptor: s) else { return nil }
         self.device = device
         self.queue = queue
-        self.library = library
+        self.pipeline = pipeline
         self.sampler = sampler
-        guard pipeline(Self.sdrFormat) != nil, pipeline(Self.hdrFormat) != nil else { return nil }
-    }
-
-    private func pipeline(_ format: MTLPixelFormat) -> MTLRenderPipelineState? {
-        if let p = pipelines[format] { return p }
-        guard let vertex = library.makeFunction(name: "preview_vertex"),
-              let fragment = library.makeFunction(name: "preview_fragment") else { return nil }
-        let d = MTLRenderPipelineDescriptor()
-        d.vertexFunction = vertex
-        d.fragmentFunction = fragment
-        d.colorAttachments[0].pixelFormat = format
-        let p = try? device.makeRenderPipelineState(descriptor: d)
-        pipelines[format] = p
-        return p
     }
 
     /// Called on the main thread when a slot gets a new image (or loses one).
@@ -88,13 +76,12 @@ final class PreviewSurface: @unchecked Sendable {
     // MARK: Rendering into it
 
     /// A texture to render the next image into: never one on screen.
-    func nextTexture(width: Int, height: Int, hdr: Bool) throws -> MTLTexture {
-        let format: MTLPixelFormat = hdr ? .rgba16Float : .rgba8Unorm
-        return try lock.withLock {
-            if let i = spare.firstIndex(where: { $0.width == width && $0.height == height && $0.pixelFormat == format }) {
+    func nextTexture(width: Int, height: Int) throws -> MTLTexture {
+        try lock.withLock {
+            if let i = spare.firstIndex(where: { $0.width == width && $0.height == height }) {
                 return spare.remove(at: i)
             }
-            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: width, height: height, mipmapped: true)
+            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: width, height: height, mipmapped: true)
             d.usage = [.shaderRead]
             d.storageMode = .private
             guard let texture = device.makeTexture(descriptor: d) else {
@@ -105,9 +92,9 @@ final class PreviewSurface: @unchecked Sendable {
     }
 
     /// Shows a rendered texture in `slot`. The one it replaces goes back to the pool.
-    func present(_ texture: MTLTexture, in slot: Slot, linear: Bool, region: NormalizedRect = .full,
+    func present(_ texture: MTLTexture, in slot: Slot, region: NormalizedRect = .full,
                  inner: NormalizedRect = .full) {
-        update(slot, Entry(texture: texture, linear: linear, region: region, inner: inner))
+        update(slot, Entry(texture: texture, region: region, inner: inner))
     }
 
     /// Stops showing `slot` (a detail render that no longer matches the edit).
@@ -135,15 +122,13 @@ final class PreviewSurface: @unchecked Sendable {
     /// viewport's units (points).
     func draw(_ slot: Slot, in layer: CAMetalLayer, viewport: Viewport, view: SIMD2<Double>) {
         guard layer.drawableSize.width > 0, layer.drawableSize.height > 0,
-              let pipeline = pipeline(layer.pixelFormat),
               let drawable = layer.nextDrawable() else { return }
-        let layerIsLinear = layer.pixelFormat == Self.hdrFormat
         lock.withLock {
             guard let buffer = queue.makeCommandBuffer() else { return }
             let pass = MTLRenderPassDescriptor()
             pass.colorAttachments[0].texture = drawable.texture
             pass.colorAttachments[0].loadAction = .clear
-            pass.colorAttachments[0].clearColor = Self.surround(linear: layerIsLinear)
+            pass.colorAttachments[0].clearColor = Self.surround
             pass.colorAttachments[0].storeAction = .store
             guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
             encoder.setRenderPipelineState(pipeline)
@@ -151,9 +136,9 @@ final class PreviewSurface: @unchecked Sendable {
 
             if let base = shown[slot] ?? shown[.edited] {
                 let image = SIMD2(Double(base.texture.width), Double(base.texture.height))
-                draw(base, image: image, layerIsLinear: layerIsLinear, viewport: viewport, view: view, encoder: encoder)
+                draw(base, image: image, viewport: viewport, view: view, encoder: encoder)
                 if slot == .edited, let detail = shown[.detail] {
-                    draw(detail, image: image, layerIsLinear: layerIsLinear, viewport: viewport, view: view, encoder: encoder)
+                    draw(detail, image: image, viewport: viewport, view: view, encoder: encoder)
                 }
             }
             encoder.endEncoding()
@@ -163,25 +148,18 @@ final class PreviewSurface: @unchecked Sendable {
         }
     }
 
-    /// The color around the photo (`Theme.surround`). The HDR layer is linear; the SDR one
-    /// stores sRGB codes.
-    static func surround(linear: Bool) -> MTLClearColor {
-        func channel(_ shift: UInt32) -> Double {
-            let code = Double((Theme.surroundHex >> shift) & 0xFF) / 255
-            return linear ? Double(Transfer.srgbDecode(Float(code))) : code
-        }
+    /// The color around the photo (`Theme.surround`), as the layer's sRGB codes.
+    static let surround: MTLClearColor = {
+        func channel(_ shift: UInt32) -> Double { Double((Theme.surroundHex >> shift) & 0xFF) / 255 }
         return MTLClearColor(red: channel(16), green: channel(8), blue: channel(0), alpha: 1)
-    }
+    }()
 
-    private func draw(_ entry: Entry, image: SIMD2<Double>, layerIsLinear: Bool, viewport: Viewport,
+    private func draw(_ entry: Entry, image: SIMD2<Double>, viewport: Viewport,
                       view: SIMD2<Double>, encoder: MTLRenderCommandEncoder) {
         var placement = Placement(
             quad: viewport.quad(image: image, view: view, region: entry.region),
             uv: SIMD4(Float(entry.inner.x), Float(entry.inner.y), Float(entry.inner.width), Float(entry.inner.height)))
-        // 0: as is; 1: sRGB bytes onto a linear (HDR) layer; 2: linear onto an SDR layer.
-        var mode: Int32 = entry.linear == layerIsLinear ? 0 : (layerIsLinear ? 1 : 2)
         encoder.setVertexBytes(&placement, length: MemoryLayout<Placement>.stride, index: 0)
-        encoder.setFragmentBytes(&mode, length: MemoryLayout<Int32>.size, index: 0)
         encoder.setFragmentTexture(entry.texture, index: 0)
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
     }
@@ -217,21 +195,9 @@ final class PreviewSurface: @unchecked Sendable {
         return out;
     }
 
-    float srgb_decode(float v) { return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4); }
-    float srgb_encode(float v) {
-        v = clamp(v, 0.0, 1.0);
-        return v <= 0.0031308 ? 12.92 * v : 1.055 * pow(v, 1.0 / 2.4) - 0.055;
-    }
-
     fragment float4 preview_fragment(Varyings in [[stage_in]], texture2d<float> image [[texture(0)]],
-                                     sampler s [[sampler(0)]], constant int &mode [[buffer(0)]]) {
-        float3 c = image.sample(s, in.uv).rgb;
-        if (mode == 1) {
-            c = float3(srgb_decode(c.r), srgb_decode(c.g), srgb_decode(c.b));
-        } else if (mode == 2) {
-            c = float3(srgb_encode(c.r), srgb_encode(c.g), srgb_encode(c.b));
-        }
-        return float4(c, 1.0);
+                                     sampler s [[sampler(0)]]) {
+        return float4(image.sample(s, in.uv).rgb, 1.0);
     }
     """
 }

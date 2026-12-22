@@ -26,7 +26,7 @@ extension ColorCalibrationModule: GPUModule {
 
 extension SigmoidModule: GPUModule {
     public func encode(on frame: GPUFrame, context: RenderContext) throws {
-        let c = curve(context)
+        let c = curve
         let mode: Float = colorProcessing == ColorProcessing.rgbRatio.rawValue ? 1 : 0
         let keep = min(max(huePreservation / 100, 0), 1)
         // The primaries section: into the rendering primaries, the curve, and back.

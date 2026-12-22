@@ -48,27 +48,6 @@ public enum OutputEncoder {
         return out
     }
 
-    /// Linear RGBA in the display space for an extended-range (HDR) screen: out-of-gamut
-    /// colours pulled toward their luminance as in `rgba8`, but not clipped at SDR white,
-    /// only at `peak`. The CPU reference for the GPU's `encode_half` kernel.
-    public static func extendedLinear(_ image: ImageBuffer, space: Space = .displayP3, peak: Float) -> [Float] {
-        let m = RGBSpace.rec2020.to(space.rgb), lum = space.rgb.luminance
-        var out = [Float](repeating: 1, count: image.pixelCount * 4)
-        for i in 0..<image.pixelCount {
-            var c = m * SIMD3(image.pixels[4 * i], image.pixels[4 * i + 1], image.pixels[4 * i + 2])
-            let y = max((lum * c).sum(), 0)
-            let lo = c.min()
-            if lo < 0 {
-                let t = y / max(y - lo, 1e-9)
-                c = SIMD3(repeating: y) + (c - SIMD3(repeating: y)) * t
-            }
-            out[4 * i] = clamp(c.x, 0, peak)
-            out[4 * i + 1] = clamp(c.y, 0, peak)
-            out[4 * i + 2] = clamp(c.z, 0, peak)
-        }
-        return out
-    }
-
     /// 16-bit RGB, gamma-encoded, big-endian (for PNG/TIFF).
     public static func rgb16BigEndian(_ image: ImageBuffer, space: Space = .sRGB) -> [UInt8] {
         let m = RGBSpace.rec2020.to(space.rgb), lum = space.rgb.luminance

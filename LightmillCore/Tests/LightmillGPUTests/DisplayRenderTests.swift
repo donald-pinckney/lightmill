@@ -126,43 +126,6 @@ extension DisplayRenderTests {
 }
 
 extension DisplayRenderTests {
-    /// IEEE half → Float, by hand so the test doesn't depend on Float16 being available.
-    static func halfToFloat(_ h: UInt16) -> Float {
-        let sign: Float = (h & 0x8000) != 0 ? -1 : 1
-        let exponent = Int((h >> 10) & 0x1F), mantissa = Float(h & 0x3FF)
-        if exponent == 0 { return sign * mantissa * powf(2, -24) }
-        if exponent == 31 { return mantissa == 0 ? sign * .infinity : .nan }
-        return sign * (1 + mantissa / 1024) * powf(2, Float(exponent - 15))
-    }
-
-    /// The HDR preview's encoding matches the CPU reference, highlights above 1 included.
-    func testExtendedLinearMatchesTheCPU() throws {
-        let src = image()
-        var context = RenderContext()
-        context.displayPeak = 4
-        let h = edit(exposure: 1.5)
-        var delivered: (GPUBuffer, Int, Int)?
-        _ = try renderer.renderDisplay(src, history: h, context: context, space: .displayP3,
-                                       encoding: .extendedLinear(peak: 4)) { delivered = ($0, $1, $2) }
-        let (buffer, w, hgt) = try XCTUnwrap(delivered)
-        let bytes = renderer.backend.readBytes(buffer, count: w * hgt * 8)
-        let expected = OutputEncoder.extendedLinear(Pipeline.render(src, history: h, context: context).image,
-                                                    space: .displayP3, peak: 4)
-        var worst: Float = 0, brightest: Float = 0
-        for i in 0..<(w * hgt) {
-            for c in 0..<3 {
-                let k = 8 * i + 2 * c
-                let v = Self.halfToFloat(UInt16(bytes[k]) | UInt16(bytes[k + 1]) << 8)
-                let e = expected[4 * i + c]
-                worst = max(worst, abs(v - e) / max(1, e))
-                brightest = max(brightest, v)
-            }
-        }
-        XCTAssertLessThan(worst, 2e-3, "half precision is about 1e-3")
-        XCTAssertGreaterThan(brightest, 1.5, "highlights go past SDR white")
-        XCTAssertLessThanOrEqual(brightest, 4.01)
-    }
-
     /// A zoomed-in region renders the same on the GPU as on the CPU: the GPU's tone
     /// equalizer sizes its filter from the whole photo too.
     func testRegionRendersTheSameOnTheGPU() throws {

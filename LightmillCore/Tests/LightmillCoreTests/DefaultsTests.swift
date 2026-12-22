@@ -128,20 +128,3 @@ final class DefaultsTests: XCTestCase {
         XCTAssertEqual(raw.items.count, count)
     }
 }
-
-/// HDR: a brighter display lifts highlights, not the picture.
-final class DisplayPeakTests: XCTestCase {
-    func testMidGreyStaysAndHighlightsExtend() {
-        let sigmoid = SigmoidModule()
-        var hdr = RenderContext()
-        hdr.displayPeak = 4
-        let sdr = sigmoid.curve(RenderContext()), bright = sigmoid.curve(hdr)
-        XCTAssertEqual(sdr(0.1845), 0.1845, accuracy: 2e-3)
-        XCTAssertEqual(bright(0.1845), 0.1845, accuracy: 2e-3)
-        XCTAssertLessThanOrEqual(sdr(64), 1)
-        XCTAssertGreaterThan(bright(64), 2.5)
-        XCTAssertLessThanOrEqual(bright(64), 4)
-        // Exports use a peak of 1: unchanged from before.
-        XCTAssertEqual(sdr(3), sigmoid.curve(3), accuracy: 1e-6)
-    }
-}

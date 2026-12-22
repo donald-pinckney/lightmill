@@ -45,8 +45,8 @@ final class CodecTests: XCTestCase {
     ]
 
     func testCurrentReleaseVersionsDecode() throws {
-        // sigmoid v3: v4 without "follow output peak", which reads as on (how Lightmill's
-        // HDR preview treats every edit).
+        // sigmoid v3: v4 without "follow output peak", which reads as on, as in
+        // Lightmill's own edits.
         var sigmoid = SigmoidModule()
         sigmoid.contrast = 2.1; sigmoid.skew = -0.3; sigmoid.displayWhiteTarget = 120
         sigmoid.colorProcessing = SigmoidModule.ColorProcessing.rgbRatio.rawValue
