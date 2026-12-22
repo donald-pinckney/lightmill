@@ -15,7 +15,7 @@ The file is a title, a paragraph or two, then sections, newest first:
 
     ## 0.1.0-alpha.2 (2026-12-20)
 
-    Theme: Neutral shadows, and more cameras
+    Theme: More cameras and truer colors
 
     - ...
 

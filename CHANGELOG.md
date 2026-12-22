@@ -9,6 +9,8 @@ has a theme: one line naming what matters most in it.
 
 ## Unreleased
 
+Theme: More cameras and truer colors
+
 - Raws shot at high ISO keep neutral shadows instead of turning purple or magenta in the dark.
 - Raws shot with +2/3 EV of exposure compensation develop at the right brightness instead of 1/6 EV too bright.
 - Newly imported raws from a few cameras don't show their lens yet: older Nikon lenses, and Sony and Panasonic compacts.
@@ -23,7 +25,7 @@ has a theme: one line naming what matters most in it.
 
 ## 0.1.0-alpha.2 (2026-12-15)
 
-Theme: A new name, clearer imports, and shoots you can delete
+Theme: A new name, clearer imports and shoot management
 
 - When an import leaves raws out or finds a problem, its message is yellow and stays longer, with a button to close it.
 - Shoots can be deleted: their photos move to the Trash. A shoot whose photos are all in the Trash is no longer listed.

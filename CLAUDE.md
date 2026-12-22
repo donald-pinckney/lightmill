@@ -77,7 +77,7 @@
   change, put `Changelog: none` on its own line in the pull request's description.
 - **Every release has a one-line theme** (the maintainer, 2026-12-22): plain words, at most
   80 characters, naming the two or three things in it people will care about most
-  ("Neutral shadows, and more cameras"), not a slogan and nothing the release doesn't have.
+  ("More cameras and truer colors"), not a slogan and nothing the release doesn't have.
   When a release is being prepared, Claude suggests two or three from what's under
   Unreleased and the maintainer picks. It's a `Theme:` line in `CHANGELOG.md`, put there
   by `tools/changelog.py release <version> "<theme>"`, and goes into the GitHub release's
