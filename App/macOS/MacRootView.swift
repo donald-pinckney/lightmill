@@ -13,15 +13,15 @@ enum MacMode: String { case library, develop, cull, compare }
 /// binding from before Develop opened: that must count for Develop, not for the library.
 struct MacLayout {
     var mode: MacMode = .library
-    private var library = UserDefaults.standard.object(forKey: "sidebar.library") as? Bool ?? true
-    private var develop = UserDefaults.standard.object(forKey: "sidebar.develop") as? Bool ?? false
+    private var library = LocalData.defaults.object(forKey: "sidebar.library") as? Bool ?? true
+    private var develop = LocalData.defaults.object(forKey: "sidebar.develop") as? Bool ?? false
 
     var columns: NavigationSplitViewVisibility {
         get { (mode == .develop ? develop : library) ? .all : .detailOnly }
         set {
             let shows = newValue != .detailOnly
             if mode == .develop { develop = shows } else { library = shows }
-            UserDefaults.standard.set(shows, forKey: mode == .develop ? "sidebar.develop" : "sidebar.library")
+            LocalData.defaults.set(shows, forKey: mode == .develop ? "sidebar.develop" : "sidebar.library")
         }
     }
 }
@@ -254,6 +254,9 @@ struct MacRootView: View {
                 inspector.show(.from(tab))
                 mode = .develop
                 if let control = DebugLaunch.focusControl { inspector.focus(control, changed: [control]) }
+                // The search after it: opening, Develop gives the photo the keyboard, and the
+                // search closes when it loses it.
+                await DebugLaunch.waitForPhoto()
             }
             if let text = DebugLaunch.command {
                 inspector.openCommandBar(text)
