@@ -23,10 +23,10 @@ public enum PhotoWriter {
         }
         let cg = try cgImage(image, space: space)
         guard let dest = CGImageDestinationCreateWithURL(url as CFURL, format.type.identifier as CFString, 1, nil) else {
-            throw RawDecoder.Failure(errorDescription: String(localized: "Couldn't create the export file.", bundle: .module))
+            throw PhotoFileError(errorDescription: String(localized: "Couldn't create the export file.", bundle: .module))
         }
         CGImageDestinationAddImage(dest, cg, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
-        guard CGImageDestinationFinalize(dest) else { throw RawDecoder.Failure(errorDescription: String(localized: "Couldn't write the export.", bundle: .module)) }
+        guard CGImageDestinationFinalize(dest) else { throw PhotoFileError(errorDescription: String(localized: "Couldn't write the export.", bundle: .module)) }
     }
 
     /// An 8-bit image of a render, encoded for and tagged with `space`.
@@ -42,7 +42,7 @@ public enum PhotoWriter {
                                bytesPerRow: width * 4, space: colorSpace,
                                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
                                provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
-        else { throw RawDecoder.Failure(errorDescription: String(localized: "Couldn't create the image.", bundle: .module)) }
+        else { throw PhotoFileError(errorDescription: String(localized: "Couldn't create the image.", bundle: .module)) }
         return cg
     }
 }

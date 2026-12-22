@@ -471,7 +471,7 @@ final class Library {
             decoded = DecodedPhoto(proxy: proxy)
         } else if let local {
             decoded = try? await DecodeQueue.run(priority: .high) {
-                try Platform.withAccess(to: local) { try RawDecoder.decode($0, maxEdge: maxEdge) }
+                try Platform.withAccess(to: local) { try PhotoDecoding.decode($0, DecodeRequest(maxEdge: maxEdge), with: .apple) }
             }
         }
         guard let decoded else { return nil }

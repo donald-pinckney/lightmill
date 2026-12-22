@@ -19,7 +19,7 @@ final class RawSupportTests: XCTestCase {
         let url = try temporary("IMG_0001.CR2", Data((0..<4096).map { UInt8(truncatingIfNeeded: $0 &* 31) }))
         XCTAssertEqual(RawSupport.check(url), RawSupport.Check(verdict: .cantDevelop, camera: nil))
         XCTAssertNil(RawSupport.knownProblem(url))
-        XCTAssertThrowsError(try RawDecoder.decode(url, maxEdge: 256))
+        XCTAssertThrowsError(try PhotoDecoding.decode(url, DecodeRequest(maxEdge: 256), with: .apple))
     }
 
     /// Real raws (not committed) are checked, quickly, and named by their camera:

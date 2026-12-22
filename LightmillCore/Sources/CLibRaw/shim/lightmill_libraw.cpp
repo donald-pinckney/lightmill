@@ -7,6 +7,7 @@
 #include "../LibRaw/libraw/libraw_internal.h"
 
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -23,8 +24,46 @@ int fail(lightmill_raw_image *out, const char *what, int code) {
     return code ? code : -1;
 }
 
-int decode_into(LibRaw &raw, int opened, int half_size, lightmill_raw_image *out) {
+// EXIF tags LibRaw reads past without keeping, caught through its EXIF callback (LibRaw
+// calls it for every tag it parses, with the stream at the tag's value). Register with
+// watch() before opening the file.
+struct ExifReader {
+    // ExposureBiasValue (0x9204), in EV. LibRaw has no field for it.
+    float exposure_bias = 0;
+    // 2: from an EXIF IFD (parse_exif passes the bare tag); 1: from another IFD (TIFF IFDs
+    // and RW2's add bits above the tag); 0: not seen. The first of the best kind wins.
+    int exposure_bias_found = 0;
+
+    void watch(LibRaw &raw) { raw.set_exifparser_handler(&ExifReader::callback, this); }
+
+    static int32_t read32(LibRaw_abstract_datastream *s, unsigned order) {
+        unsigned char b[4];
+        if (s->read(b, 1, 4) != 4) return 0;
+        uint32_t v = order == 0x4949 ? uint32_t(b[0]) | uint32_t(b[1]) << 8 | uint32_t(b[2]) << 16 | uint32_t(b[3]) << 24
+                                     : uint32_t(b[3]) | uint32_t(b[2]) << 8 | uint32_t(b[1]) << 16 | uint32_t(b[0]) << 24;
+        return int32_t(v);
+    }
+
+    static void callback(void *context, int tag, int type, int len, unsigned int order, void *stream, INT64) {
+        auto *self = static_cast<ExifReader *>(context);
+        if ((tag & 0xffff) != 0x9204 || len < 1) return;
+        const int kind = tag == 0x9204 ? 2 : 1;
+        if (kind <= self->exposure_bias_found) return;
+        // SRATIONAL (10) as the standard says; RATIONAL (5) seen in the wild too.
+        if (type != 10 && type != 5) return;
+        auto *s = static_cast<LibRaw_abstract_datastream *>(stream);
+        const int32_t num = read32(s, order), den = read32(s, order);
+        if (den == 0) return;
+        const double ev = type == 10 ? double(num) / double(den) : double(uint32_t(num)) / double(uint32_t(den));
+        if (!std::isfinite(ev) || std::fabs(ev) > 20) return;
+        self->exposure_bias = float(ev);
+        self->exposure_bias_found = kind;
+    }
+};
+
+int decode_into(LibRaw &raw, const ExifReader &exif, int opened, int half_size, lightmill_raw_image *out) {
     if (opened != LIBRAW_SUCCESS) return fail(out, "open", opened);
+    out->exposure_bias = exif.exposure_bias;
 
     libraw_output_params_t &p = raw.imgdata.params;
     // Three-colour sensors: the camera's RGB, unclipped (Lightmill converts and rebuilds
@@ -179,13 +218,17 @@ extern "C" void lightmill_libraw_as_shot_camera(const float daylight[4], const f
 extern "C" int lightmill_libraw_decode_file(const char *path, int half_size, lightmill_raw_image *out) {
     std::memset(out, 0, sizeof *out);
     auto raw = std::make_unique<LibRaw>();
-    return decode_into(*raw, raw->open_file(path), half_size, out);
+    ExifReader exif;
+    exif.watch(*raw);
+    return decode_into(*raw, exif, raw->open_file(path), half_size, out);
 }
 
 extern "C" int lightmill_libraw_decode_buffer(const void *data, size_t size, int half_size, lightmill_raw_image *out) {
     std::memset(out, 0, sizeof *out);
     auto raw = std::make_unique<LibRaw>();
-    return decode_into(*raw, raw->open_buffer(data, size), half_size, out);
+    ExifReader exif;
+    exif.watch(*raw);
+    return decode_into(*raw, exif, raw->open_buffer(data, size), half_size, out);
 }
 
 extern "C" void lightmill_libraw_free(lightmill_raw_image *img) {
@@ -247,11 +290,17 @@ extern "C" void lightmill_libraw_reference_free(lightmill_libraw_reference *ref)
 extern "C" int lightmill_libraw_identify(const char *path, lightmill_libraw_identity *out) {
     std::memset(out, 0, sizeof *out);
     auto raw = std::make_unique<LibRaw>();
+    ExifReader exif;
+    exif.watch(*raw);
     int rc = raw->open_file(path);
     if (rc != LIBRAW_SUCCESS) {
         std::snprintf(out->error, sizeof out->error, "open: %s", libraw_strerror(rc));
         return rc;
     }
+    out->full_width = raw->imgdata.sizes.width;
+    out->full_height = raw->imgdata.sizes.height;
+    out->flip = raw->imgdata.sizes.flip;
+    out->exposure_bias = exif.exposure_bias;
     copy_string(out->make, sizeof out->make, raw->imgdata.idata.make);
     copy_string(out->model, sizeof out->model, raw->imgdata.idata.model);
     libraw_decoder_info_t info{};

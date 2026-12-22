@@ -29,8 +29,8 @@ final class ProxyCache: @unchecked Sendable {
     static func make(fromOriginal url: URL) throws -> (proxy: Proxy, data: Data, encoding: ProxyEncoding) {
         // Decode at twice the proxy size, then area-average down: sharper than asking the
         // decoder for 512 px directly.
-        let decoded = try Platform.withAccess(to: url) { try RawDecoder.decode($0, maxEdge: Proxy.defaultMaxEdge * 2) }
-        let meta = ProxyMetadata(fullWidth: Int(decoded.fullSize.width), fullHeight: Int(decoded.fullSize.height),
+        let decoded = try Platform.withAccess(to: url) { try PhotoDecoding.decode($0, DecodeRequest(maxEdge: Proxy.defaultMaxEdge * 2), with: .apple) }
+        let meta = ProxyMetadata(fullWidth: decoded.fullWidth, fullHeight: decoded.fullHeight,
                                  context: decoded.context)
         let proxy = Proxy(from: decoded.image, metadata: meta)
         let encoding = ProxyCodec.encoding(sceneReferred: decoded.context.sceneReferred, filename: url.lastPathComponent)

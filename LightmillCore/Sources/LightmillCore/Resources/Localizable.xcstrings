@@ -2,6 +2,12 @@
   "sourceLanguage" : "en",
   "strings" : {
     " and " : {},
+    ", nor compress %@" : {},
+    ", white point %@" : {},
+    "; AgX's %@ not carried over" : {},
+    "; its %@ not carried over" : {},
+    "); its color adjustments aren't carried over" : {},
+    "%@ · module" : {},
     "%@ %@" : {
       "localizations" : {
         "en" : {
@@ -16,6 +22,7 @@
     "%@ hue" : {},
     "%@ isn't in Lightmill yet; skipped" : {},
     "%@ isn't in Lightmill yet; using Tone Mapping (sigmoid) instead" : {},
+    "%@ isn't where Lightmill last saw it." : {},
     "%@ not found" : {},
     "%@ not supported yet" : {},
     "%@ not supported yet; applied to the whole image" : {},
@@ -52,7 +59,6 @@
         }
       }
     },
-    "%@ · module" : {},
     "%lld raws from %lld cameras weren't added: Lightmill can't develop them yet" : {
       "localizations" : {
         "en" : {
@@ -141,11 +147,10 @@
         }
       }
     },
-    "); its color adjustments aren't carried over" : {},
-    ", nor compress %@" : {},
-    ", white point %@" : {},
-    "; AgX's %@ not carried over" : {},
-    "; its %@ not carried over" : {},
+    "a keyword needs a name" : {},
+    "a shoot needs a name" : {},
+    "a smart album needs a query" : {},
+    "a stack needs at least two photos" : {},
     "Add Keyword" : {},
     "Add to Album" : {},
     "Added in the last %lld days" : {
@@ -181,17 +186,39 @@
         }
       }
     },
+    "album" : {},
+    "an album needs a name" : {},
+    "and" : {},
     "Any date" : {},
+    "aspect adjust" : {},
+    "balanced" : {},
     "Before %@" : {},
+    "bilateral grid mode (rendered as local Laplacian)" : {},
     "Black level" : {},
+    "black relative exposure" : {},
     "Blue" : {},
+    "brightness" : {},
+    "but not" : {},
+    "can't move something inside itself" : {},
     "Chroma" : {},
     "Color" : {},
     "Color Grading" : {},
     "Color Mixer" : {},
     "Color noise" : {},
     "Contrast" : {},
+    "contrast beyond %f–%f" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "contrast beyond %1$f–%2$f"
+          }
+        }
+      }
+    },
+    "conversion to another lens geometry" : {},
     "Crop" : {},
+    "curve gamma" : {},
     "Cyan" : {},
     "Delete" : {},
     "Delete Keyword" : {},
@@ -199,30 +226,45 @@
     "Deleted keyword" : {},
     "Deleted shoot" : {},
     "Denoise" : {},
+    "denoise's per-frequency curves (averaged)" : {},
+    "denoise's variance mode" : {},
     "Detail" : {},
+    "distort mode" : {},
+    "dynamic range scaling" : {},
     "Edge detection" : {},
     "Edit Smart Album" : {},
     "Edited" : {},
     "Exposure" : {},
+    "folder" : {},
     "From %@" : {},
     "Geometry" : {},
     "Grade" : {},
     "Grade contrast" : {},
     "Green" : {},
     "Has keywords" : {},
+    "highlight reconstruction uses the default clipping threshold, not %@" : {},
     "Highlights" : {},
+    "highlights and shadows other than 50%" : {},
+    "highlights are rebuilt Lightmill's way (like darktable's inpaint opposed), not with this method" : {},
     "Highlights brightness" : {},
     "Highlights saturation" : {},
+    "highlights were clipped in darktable; Lightmill rebuilds them" : {},
     "Hue shift" : {},
+    "hue shifts" : {},
     "Image %lld isn't in the library." : {},
     "In an album" : {},
     "In the Trash" : {},
     "Keep hue" : {},
+    "keyword" : {},
     "Label" : {},
     "Lavender" : {},
     "Lens Correction" : {},
+    "lens correction from the file's own metadata isn't read yet" : {},
+    "lens profiles haven't been downloaded yet" : {},
+    "lift" : {},
     "Light" : {},
     "Light temperature" : {},
+    "Lightmill can't open this kind of file here." : {},
     "Local Contrast" : {},
     "Luminance noise" : {},
     "Magenta" : {},
@@ -231,8 +273,11 @@
     "Mask smoothing" : {},
     "Merge Keywords" : {},
     "Merge Shoots" : {},
+    "midtone range other than 0.5" : {},
     "Midtones" : {},
     "Midtones brightness" : {},
+    "more highlight contrast" : {},
+    "more shadow contrast" : {},
     "Move" : {},
     "Move Keyword" : {},
     "Move to Shoot" : {},
@@ -241,44 +286,93 @@
     "New Folder" : {},
     "New Smart Album" : {},
     "No keywords" : {},
+    "no lens profile for %@" : {},
     "No stars" : {},
+    "no tone mapping in this edit; added the default so the image is viewable" : {},
+    "non-local means denoising (rendered with Lightmill's wavelets)" : {},
+    "not" : {},
+    "not %@" : {},
     "Not edited" : {},
     "Not in any album" : {},
     "Not in the Trash" : {},
     "Not rejected" : {},
     "Not: %@" : {},
+    "only folders can hold albums" : {},
+    "only smart albums have a query" : {},
+    "or" : {},
     "Orange" : {},
     "Orientation" : {},
     "Original in Lightmill Cloud" : {},
     "Original not in Lightmill Cloud" : {},
     "Original not on this device" : {},
     "Original on this device" : {},
+    "photos can only be added to albums" : {},
+    "pivot" : {},
+    "pivot target" : {},
     "Purple" : {},
     "Put Back" : {},
-    "RGB wavelet denoising (rendered in Lightmill's brightness and color channels)" : {},
     "Red" : {},
     "Rejected" : {},
-    "Remove Keyword" : {},
     "Remove from Album" : {},
     "Remove from Stack" : {},
+    "Remove Keyword" : {},
     "Rename" : {},
     "Rename Keyword" : {},
     "Rename Label" : {},
     "Rename Shoot" : {},
     "Reorder" : {},
     "Reset %@" : {},
+    "rgb primaries converted to a color mix (purity red %@, green %@, blue %@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "rgb primaries converted to a color mix (purity red %1$@, green %2$@, blue %3$@)"
+          }
+        }
+      }
+    },
+    "RGB wavelet denoising (rendered in Lightmill's brightness and color channels)" : {},
     "Rotate & Perspective" : {},
+    "saturation" : {},
     "Saturation" : {},
     "Set Cover" : {},
     "Shadows" : {},
+    "shadows & highlights converted to Tone Equalizer (shadows %@, highlights %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "shadows & highlights converted to Tone Equalizer (shadows %1$@, highlights %2$@"
+          }
+        }
+      }
+    },
+    "shadows & highlights needs tone mapping before it to convert; skipped" : {},
     "Shadows brightness" : {},
     "Shadows saturation" : {},
     "Sharpen amount" : {},
     "Sharpen radius" : {},
     "Sharpen threshold" : {},
     "Sharpening" : {},
+    "shear with perspective (approximate)" : {},
+    "shoot" : {},
+    "shoulder power beyond %f–%f" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "shoulder power beyond %1$f–%2$f"
+          }
+        }
+      }
+    },
+    "shoulder start" : {},
     "Skew" : {},
+    "slope" : {},
+    "stack" : {},
     "Stack" : {},
+    "strong perspective (approximate)" : {},
     "Taken in the last %lld days" : {
       "localizations" : {
         "en" : {
@@ -301,7 +395,14 @@
         }
       }
     },
+    "target black" : {},
+    "target white" : {},
+    "the color equalizer's contrast" : {},
+    "the color equalizer's spatial smoothing (applied per pixel)" : {},
     "The library is open read-only." : {},
+    "the manual vignette" : {},
+    "the specific lens model (rendered with the generic one)" : {},
+    "there's already one called %@ there" : {},
     "This isn't a darktable library." : {},
     "This library is from a newer darktable (schema %lld; Lightmill knows up to %lld). It's open read-only." : {
       "localizations" : {
@@ -313,116 +414,6 @@
         }
       }
     },
-    "Tone" : {},
-    "Tone Equalizer" : {},
-    "Tone Mapping" : {},
-    "Turn %@ Off" : {},
-    "Turn %@ On" : {},
-    "Unmarked" : {},
-    "Unstack" : {},
-    "Vibrance" : {},
-    "White Balance & Color" : {},
-    "Yellow" : {},
-    "Zone %@" : {},
-    "a keyword needs a name" : {},
-    "a shoot needs a name" : {},
-    "a smart album needs a query" : {},
-    "a stack needs at least two photos" : {},
-    "album" : {},
-    "an album needs a name" : {},
-    "and" : {},
-    "aspect adjust" : {},
-    "balanced" : {},
-    "bilateral grid mode (rendered as local Laplacian)" : {},
-    "black relative exposure" : {},
-    "brightness" : {},
-    "but not" : {},
-    "can't move something inside itself" : {},
-    "contrast beyond %f–%f" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "contrast beyond %1$f–%2$f"
-          }
-        }
-      }
-    },
-    "conversion to another lens geometry" : {},
-    "curve gamma" : {},
-    "denoise's per-frequency curves (averaged)" : {},
-    "denoise's variance mode" : {},
-    "distort mode" : {},
-    "dynamic range scaling" : {},
-    "folder" : {},
-    "highlight reconstruction uses the default clipping threshold, not %@" : {},
-    "highlights and shadows other than 50%" : {},
-    "highlights are rebuilt Lightmill's way (like darktable's inpaint opposed), not with this method" : {},
-    "highlights were clipped in darktable; Lightmill rebuilds them" : {},
-    "hue shifts" : {},
-    "keyword" : {},
-    "lens correction from the file's own metadata isn't read yet" : {},
-    "lens profiles haven't been downloaded yet" : {},
-    "lift" : {},
-    "midtone range other than 0.5" : {},
-    "more highlight contrast" : {},
-    "more shadow contrast" : {},
-    "no lens profile for %@" : {},
-    "no tone mapping in this edit; added the default so the image is viewable" : {},
-    "non-local means denoising (rendered with Lightmill's wavelets)" : {},
-    "not" : {},
-    "not %@" : {},
-    "only folders can hold albums" : {},
-    "only smart albums have a query" : {},
-    "or" : {},
-    "photos can only be added to albums" : {},
-    "pivot" : {},
-    "pivot target" : {},
-    "rgb primaries converted to a color mix (purity red %@, green %@, blue %@)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "rgb primaries converted to a color mix (purity red %1$@, green %2$@, blue %3$@)"
-          }
-        }
-      }
-    },
-    "saturation" : {},
-    "shadows & highlights converted to Tone Equalizer (shadows %@, highlights %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "shadows & highlights converted to Tone Equalizer (shadows %1$@, highlights %2$@"
-          }
-        }
-      }
-    },
-    "shadows & highlights needs tone mapping before it to convert; skipped" : {},
-    "shear with perspective (approximate)" : {},
-    "shoot" : {},
-    "shoulder power beyond %f–%f" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "shoulder power beyond %1$f–%2$f"
-          }
-        }
-      }
-    },
-    "shoulder start" : {},
-    "slope" : {},
-    "stack" : {},
-    "strong perspective (approximate)" : {},
-    "target black" : {},
-    "target white" : {},
-    "the color equalizer's contrast" : {},
-    "the color equalizer's spatial smoothing (applied per pixel)" : {},
-    "the manual vignette" : {},
-    "the specific lens model (rendered with the generic one)" : {},
-    "there's already one called %@ there" : {},
     "tint" : {},
     "toe power beyond %f–%f" : {
       "localizations" : {
@@ -435,8 +426,19 @@
       }
     },
     "toe start" : {},
+    "Tone" : {},
+    "Tone Equalizer" : {},
+    "Tone Mapping" : {},
+    "Turn %@ Off" : {},
+    "Turn %@ On" : {},
+    "Unmarked" : {},
+    "Unstack" : {},
+    "Vibrance" : {},
+    "White Balance & Color" : {},
     "white balance in the legacy white balance module isn't applied; Lightmill starts from camera reference" : {},
-    "white relative exposure" : {}
+    "white relative exposure" : {},
+    "Yellow" : {},
+    "Zone %@" : {}
   },
   "version" : "1.0"
 }

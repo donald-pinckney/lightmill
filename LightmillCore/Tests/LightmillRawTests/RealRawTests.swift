@@ -5,7 +5,7 @@ import XCTest
 
 /// Decodes every raw in $LIGHTMILL_RAW_SAMPLES (e.g. samples from raw.pixls.us, which are
 /// CC0) and checks the results are sane. Plain import: this is also how the apps call
-/// LibRawDecoder (LightmillApple/PhotoDecoder.swift).
+/// LibRawDecoder (through LibRawPhotoDecoder).
 final class RealRawTests: XCTestCase {
     func testDecodesRealCameraFiles() throws {
         guard let dir = ProcessInfo.processInfo.environment["LIGHTMILL_RAW_SAMPLES"] else { throw XCTSkip("set LIGHTMILL_RAW_SAMPLES") }

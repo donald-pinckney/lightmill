@@ -34,8 +34,8 @@ final class ProxyImagesTests: XCTestCase {
     }
 
     func proxies(_ url: URL, as forced: ProxyEncoding? = nil) throws -> (linear: Data, compact: Data, encoding: ProxyEncoding) {
-        let decoded = try RawDecoder.decode(url, maxEdge: Proxy.defaultMaxEdge * 2)
-        let meta = ProxyMetadata(fullWidth: Int(decoded.fullSize.width), fullHeight: Int(decoded.fullSize.height),
+        let decoded = try PhotoDecoding.decode(url, DecodeRequest(maxEdge: Proxy.defaultMaxEdge * 2), with: .apple)
+        let meta = ProxyMetadata(fullWidth: decoded.fullWidth, fullHeight: decoded.fullHeight,
                                  context: decoded.context)
         let proxy = Proxy(from: decoded.image, metadata: meta)
         let encoding = forced ?? ProxyCodec.encoding(sceneReferred: decoded.context.sceneReferred, filename: url.lastPathComponent)

@@ -1,3 +1,4 @@
+import LightmillTestSupport
 import XCTest
 @testable import LightmillCore
 @testable import LightmillRaw
