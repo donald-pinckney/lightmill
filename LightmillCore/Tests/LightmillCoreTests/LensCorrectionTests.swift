@@ -78,6 +78,102 @@ final class LensCorrectionTests: XCTestCase {
         XCTAssertNil(db.lens(named: "Something Else 85mm", camera: cam))
     }
 
+    /// Lenses the camera can't name, and cameras with a fixed one (#74). Made-up entries,
+    /// laid out as lensfun's are.
+    func describedLenses() throws -> LensDatabase {
+        func camera(_ maker: String, _ model: String, _ mount: String, _ crop: String = "1.5") -> String {
+            "<camera><maker>\(maker)</maker><model>\(model)</model><mount>\(mount)</mount><cropfactor>\(crop)</cropfactor></camera>"
+        }
+        func lens(_ maker: String, _ model: String, _ mount: String, crop: String = "1.5", focals: [Int]) -> String {
+            let points = focals.map { "<distortion model=\"poly3\" focal=\"\($0)\" k1=\"-0.01\"/>" }.joined()
+            return "<lens><maker>\(maker)</maker><model>\(model)</model><mount>\(mount)</mount><cropfactor>\(crop)</cropfactor>"
+                + "<calibration>\(points)</calibration></lens>"
+        }
+        let xml = "<lensdatabase version=\"2\">"
+            + "<mount><name>Test F</name><compat>Generic</compat></mount>"
+            + "<mount><name>Generic</name><compat>Test F</compat><compat>Rival</compat></mount>"
+            + camera("Testco Corporation", "Testco D1", "Test F") + camera("Rival", "R1", "Rival")
+            + camera("Compacta", "C-1", "compactaC1", "2.7") + camera("Compacta", "C-2", "compactaC2", "2.7")
+            + lens("Testco", "Testco AF-S DX 18-140mm f/3.5-5.6G ED VR", "Test F", focals: [18, 140])
+            + lens("Testco", "Testco AF-S 50mm f/1.4G", "Test F", focals: [50])
+            + lens("Thirdly", "Thirdly 50mm f/1.4 EX", "Test F", focals: [50])
+            + lens("Testco", "Testco AF-S 24mm f/1.8G", "Test F", focals: [24])
+            + lens("Thirdly", "Thirdly 24mm f/1.8 EX", "Rival", focals: [24])
+            + lens("Testco", "Testco AF-S 17-55mm f/2.8G", "Test F", focals: [17, 55])
+            + lens("Rival", "Rival 17-55mm f/2.8 IS", "Rival", focals: [17, 55])
+            + lens("Testco", "Testco AF-S 35mm f/2D", "Test F", focals: [35])
+            + lens("Zeta", "Zeta Distagon 2/35 ZF", "Test F", focals: [35])
+            + lens("Testco", "Testco AF-S 18-55mm f/3.5-5.6G II", "Test F", focals: [18, 55])
+            + lens("Panorama", "Lumo G Vario 12-32mm f/3.5-5.6 Asph.", "Micro", crop: "2", focals: [12, 32])
+            + lens("Odd", "28mm f/2", "Generic", focals: [28])
+            + lens("Compacta", "C-1 &amp; compatibles", "compactaC1", crop: "2.7", focals: [9, 72])
+            + lens("Compacta", "C-1 &amp; compatibles, with a converter", "compactaC1", crop: "2.7", focals: [9, 72])
+            + lens("Compacta", "C-2 &amp; compatibles, with a wide converter", "compactaC2", crop: "2.7", focals: [9])
+            + lens("Compacta", "C-2 &amp; compatibles, with a tele converter", "compactaC2", crop: "2.7", focals: [9])
+            + "</lensdatabase>"
+        return try LensDatabase(xml: [Data(xml.utf8)])
+    }
+
+    /// A lens known by its focal lengths and apertures only is found when it can be one
+    /// lens, and not when it could be another.
+    func testFindsALensByItsRangeOnlyWhenItsTheOnlyOne() throws {
+        let db = try describedLenses()
+        let camera = try XCTUnwrap(db.camera(maker: "Testco", model: "D1"), "the database's maker is \"Testco Corporation\"")
+        XCTAssertEqual(camera.cropFactor, 1.5)
+        func found(_ name: String, _ focal: Double, _ camera: CameraProfile?) -> String? {
+            db.lens(named: name, camera: camera, focal: focal)?.model
+        }
+        let zoom = "Testco AF-S DX 18-140mm f/3.5-5.6G ED VR"
+        XCTAssertEqual(found("18-140mm f/3.5-5.6", 56, camera), zoom)
+        XCTAssertEqual(found("18.0-140.0 mm f/3.5-5.6", 56, camera), zoom, "as some cameras write it")
+        XCTAssertEqual(found("18-140mm f/3.5-5.6G VR", 56, camera), zoom)
+        XCTAssertNil(found("18-140mm f/3.5-6.3", 56, camera), "another aperture")
+        XCTAssertNil(found("18-105mm f/3.5-5.6", 56, camera))
+        XCTAssertNil(found("18-140mm f/3.5-5.6", 56, nil), "a camera the database doesn't know")
+
+        XCTAssertNil(found("50mm f/1.4", 50, camera), "two makers' lenses")
+        XCTAssertNil(found("50mm f/1.4G", 50, camera), "a G lens can be any maker's")
+        XCTAssertNil(found("24mm f/1.8", 24, camera), "Thirdly makes lenses for this mount, though this one is listed for another")
+        XCTAssertNil(found("35mm f/2", 35, camera), "\"2/35\" is a 35mm f/2 too")
+        XCTAssertNil(found("18-55mm f/3.5-5.6", 35, camera), "it may be the first version, which isn't listed")
+        XCTAssertEqual(found("17-55mm f/2.8", 20, camera), "Testco AF-S 17-55mm f/2.8G", "a rival camera maker's lens doesn't fit")
+        // The names stored in an edit are still found as they are.
+        XCTAssertEqual(db.lens(named: "Testco AF-S 50mm f/1.4G", camera: camera)?.model, "Testco AF-S 50mm f/1.4G")
+        XCTAssertEqual(db.lens(named: "28mm f/2", camera: camera)?.maker, "Odd")
+    }
+
+    /// Words narrow it down as well, for a camera that isn't in the database too. The crop
+    /// factor is then the one the lens was measured at.
+    func testFindsALensByItsWordsAndRange() throws {
+        let db = try describedLenses()
+        let photo = CameraInfo(make: "Panorama", model: "GM1S", lens: "LUMO G VARIO 12-32/F3.5-5.6", focalLength: 12, aperture: 3.5)
+        let module = try XCTUnwrap(LensModule(camera: photo, database: db))
+        XCTAssertEqual(module.lens, "Lumo G Vario 12-32mm f/3.5-5.6 Asph.")
+        XCTAssertEqual(module.cropFactor, 2)
+        XCTAssertNotNil(module.correction(in: db))
+        XCTAssertNil(db.lens(named: "LUMO G VARIO 12-32/F3.5-5.6 II", focal: 12), "a version that isn't listed")
+        XCTAssertNil(db.lens(named: "OTHER G VARIO 12-32/F3.5-5.6", focal: 12))
+    }
+
+    /// A camera with a fixed lens finds it by the camera, whatever the raw calls the lens.
+    func testFixedLensIsFoundByTheCamera() throws {
+        let db = try describedLenses()
+        for name in ["", "24-200mm f/2.8-4.5", "28mm f/2"] {
+            let photo = CameraInfo(make: "Compacta", model: "C-1", lens: name, focalLength: 28.5, aperture: 4.5)
+            let module = try XCTUnwrap(LensModule(camera: photo, database: db), name)
+            XCTAssertEqual(module.lens, "C-1 & compatibles", "without the converter")
+            XCTAssertEqual(module.cropFactor, 2.7)
+            XCTAssertNotNil(module.correction(in: db))
+        }
+        func module(_ model: String, _ focal: Float) -> LensModule? {
+            LensModule(camera: CameraInfo(make: "Compacta", model: model, lens: "", focalLength: focal, aperture: 4), database: db)
+        }
+        XCTAssertNil(module("C-1", 2), "a focal length the lens doesn't have: a phone's other camera")
+        XCTAssertNil(module("C-1", 0), "no focal length")
+        XCTAssertNil(module("C-2", 9), "two profiles, neither the plain lens")
+        XCTAssertNil(module("C-3", 9))
+    }
+
     /// darktable's settings left unset (has_been_set 0) come from the photo itself, with
     /// the camera named as LibRaw names it.
     func testUnsetSettingsComeFromThePhoto() throws {

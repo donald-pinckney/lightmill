@@ -18,6 +18,8 @@ has a theme: one line naming what matters most in it.
 - On the Mac, typing a temperature with a comma, such as 5,600, sets that temperature instead of 2000 K.
 - A library last used by a newer version of Lightmill opens for viewing and exporting only, with a line saying so, so an older version can't damage it.
 - If the library can't be opened or upgraded, Lightmill says so in its window instead of quitting.
+- Raws that don't name their lens now show its focal lengths and apertures ("18-140mm f/3.5-5.6"), and Lens Correction finds more lenses: Nikon DSLR lenses that can only be one lens, the fixed lenses of compact cameras such as the Sony RX100 series, and some Panasonic Lumix lenses.
+- Lens Correction is no longer the wrong strength on Nikon cameras with a DX (APS-C) sensor.
 
 ## 0.1.0-alpha.3 (2026-12-22): More cameras and truer colors
 

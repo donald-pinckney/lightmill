@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <vector>
 
 namespace {
 
@@ -90,23 +91,103 @@ struct ExifReader {
     }
 };
 
-// The lens: the EXIF's LensModel, else what LibRaw found (maker notes too). The same for
-// identifying (what the library stores) and decoding (what Lens Correction looks up).
-const char *lens_name(const LibRaw &raw, const ExifReader &exif) {
-    if (exif.lens_model[0]) return exif.lens_model;
-    return raw.imgdata.lens.Lens[0] ? raw.imgdata.lens.Lens : raw.imgdata.lens.makernotes.Lens;
-}
-
-// LibRaw, saying whether it leaves this raw's black level to its general code (some
-// formats subtract it their own way).
+// LibRaw, with what it keeps to itself.
 struct Decoder : LibRaw {
+    // Whether it leaves this raw's black level to its general code (some formats subtract
+    // it their own way).
     bool ordinary_black() {
         if (is_phaseone_compressed() || imgdata.idata.is_foveon) return false;
         libraw_decoder_info_t info{};
         return get_decoder_info(&info) == LIBRAW_SUCCESS && info.decoder_name
             && std::strcmp(info.decoder_name, "canon_600_load_raw()") != 0;
     }
+
+    // The first `n` bytes of the JPEG preview (fewer if it's shorter); none without one.
+    std::vector<unsigned char> preview_start(size_t n) {
+        std::vector<unsigned char> out;
+        LibRaw_abstract_datastream *s = libraw_internal_data.internal_data.input;
+        const INT64 at = libraw_internal_data.internal_data.toffset;
+        const size_t length = std::min(n, size_t(imgdata.thumbnail.tlength));
+        if (!s || at <= 0 || length < 4) return out;
+        out.resize(length);
+        const INT64 was = s->tell();
+        s->seek(at, SEEK_SET);
+        const int got = s->read(out.data(), 1, length);
+        s->seek(was, SEEK_SET);
+        out.resize(got > 0 ? size_t(got) : 0);
+        if (out.size() < 4 || out[0] != 0xff || out[1] != 0xd8) out.clear();
+        return out;
+    }
 };
+
+// Panasonic's maker note names the lens (LensType, 0x0051: "LUMIX G VARIO 12-32/F3.5-5.6"),
+// in every camera's raws, but in the EXIF of the JPEG preview, which LibRaw doesn't parse.
+// Newer cameras write LensModel as well.
+struct PanasonicLens {
+    char name[128] = {0};
+
+    static void callback(void *context, int tag, int type, int len, unsigned int, void *stream, INT64) {
+        if (tag != 0x0051 || type != 2) return;
+        auto *self = static_cast<PanasonicLens *>(context);
+        ExifReader::read_ascii(static_cast<LibRaw_abstract_datastream *>(stream), len, self->name, sizeof self->name);
+        if (std::strcmp(self->name, "N/A") == 0) self->name[0] = 0;  // cameras with a fixed lens
+    }
+
+    explicit PanasonicLens(Decoder &raw) {
+        // LibRaw's own parser reads the preview: its EXIF is in the first segment, 64 KB
+        // at most. LibRaw then says it isn't a raw, which doesn't matter.
+        std::vector<unsigned char> jpeg = raw.preview_start(68 * 1024);
+        if (jpeg.empty()) return;
+        auto preview = std::make_unique<LibRaw>();
+        preview->set_makernotes_handler(&PanasonicLens::callback, this);
+        preview->open_buffer(jpeg.data(), jpeg.size());
+    }
+};
+
+// "18-140mm f/3.5-5.6", from a focal and aperture range; false when either is missing.
+bool describe_lens(float min_focal, float max_focal, float ap_wide, float ap_tele, char *dst, size_t n) {
+    // One focal length or aperture is recorded twice, or once with 0 for the other.
+    if (max_focal == 0) max_focal = min_focal;
+    if (ap_tele == 0) ap_tele = ap_wide;
+    auto within = [](float v, float lo, float hi) { return std::isfinite(v) && v >= lo && v <= hi; };
+    if (!within(min_focal, 1, 3000) || !within(max_focal, min_focal, 3000)) return false;
+    if (!within(ap_wide, 0.5f, 64) || !within(ap_tele, 0.5f, 64)) return false;
+    // At most one decimal, and none when it's 0.
+    struct Number {
+        char text[16];
+        explicit Number(float v) {
+            const long tenths = std::lround(double(v) * 10);
+            if (tenths % 10) std::snprintf(text, sizeof text, "%ld.%ld", tenths / 10, tenths % 10);
+            else std::snprintf(text, sizeof text, "%ld", tenths / 10);
+        }
+    };
+    const Number f0(min_focal), f1(max_focal), a0(ap_wide), a1(ap_tele);
+    const bool zoom = std::strcmp(f0.text, f1.text) != 0, varies = std::strcmp(a0.text, a1.text) != 0;
+    std::snprintf(dst, n, "%s%s%smm f/%s%s%s", f0.text, zoom ? "-" : "", zoom ? f1.text : "",
+                  a0.text, varies ? "-" : "", varies ? a1.text : "");
+    return true;
+}
+
+// The lens, the same for identifying (what the library stores) and decoding (what Lens
+// Correction looks up): its name where the file has one (the EXIF's LensModel, else what
+// LibRaw found in the maker notes, else Panasonic's), else its focal lengths and apertures
+// (#74). Those come from the maker notes first: Sony's compacts give the 35 mm equivalents
+// there ("24-200mm"), the way Sony names those lenses, and the real ones in the EXIF.
+void copy_lens_name(Decoder &raw, const ExifReader &exif, char *dst, size_t n) {
+    const libraw_lensinfo_t &lens = raw.imgdata.lens;
+    for (const char *name : {(const char *)exif.lens_model, (const char *)lens.Lens, (const char *)lens.makernotes.Lens})
+        if (name[0]) return copy_string(dst, n, name);
+    if (std::strcmp(raw.imgdata.idata.make, "Panasonic") == 0) {
+        const PanasonicLens panasonic(raw);
+        if (panasonic.name[0]) return copy_string(dst, n, panasonic.name);
+    }
+    const libraw_makernotes_lens_t &mn = lens.makernotes;
+    const libraw_dnglens_t &dng = lens.dng;
+    if (describe_lens(mn.MinFocal, mn.MaxFocal, mn.MaxAp4MinFocal, mn.MaxAp4MaxFocal, dst, n)) return;
+    if (describe_lens(lens.MinFocal, lens.MaxFocal, lens.MaxAp4MinFocal, lens.MaxAp4MaxFocal, dst, n)) return;
+    if (describe_lens(dng.MinFocal, dng.MaxFocal, dng.MaxAp4MinFocal, dng.MaxAp4MaxFocal, dst, n)) return;
+    dst[0] = 0;
+}
 
 // Takes the part of the black level that every pixel shares out of LibRaw's settings and
 // returns it. LibRaw cuts whatever is below black to 0, but noise goes below black as
@@ -307,7 +388,7 @@ int decode_into(Decoder &raw, const ExifReader &exif, int opened, int half_size,
 
     copy_string(out->make, sizeof out->make, raw.imgdata.idata.make);
     copy_string(out->model, sizeof out->model, raw.imgdata.idata.model);
-    copy_string(out->lens, sizeof out->lens, lens_name(raw, exif));
+    copy_lens_name(raw, exif, out->lens, sizeof out->lens);
     out->iso = raw.imgdata.other.iso_speed;
     out->shutter = raw.imgdata.other.shutter;
     out->aperture = raw.imgdata.other.aperture;
@@ -396,7 +477,7 @@ extern "C" void lightmill_libraw_reference_free(lightmill_libraw_reference *ref)
 
 extern "C" int lightmill_libraw_identify(const char *path, lightmill_libraw_identity *out) {
     std::memset(out, 0, sizeof *out);
-    auto raw = std::make_unique<LibRaw>();
+    auto raw = std::make_unique<Decoder>();
     ExifReader exif;
     exif.watch(*raw);
     int rc = raw->open_file(path);
@@ -412,7 +493,7 @@ extern "C" int lightmill_libraw_identify(const char *path, lightmill_libraw_iden
     copy_string(out->exif_make, sizeof out->exif_make, exif.make);
     copy_string(out->exif_model, sizeof out->exif_model, exif.model);
     copy_string(out->date_time_original, sizeof out->date_time_original, exif.date_time_original);
-    copy_string(out->lens, sizeof out->lens, lens_name(*raw, exif));
+    copy_lens_name(*raw, exif, out->lens, sizeof out->lens);
     copy_string(out->make, sizeof out->make, raw->imgdata.idata.make);
     copy_string(out->model, sizeof out->model, raw->imgdata.idata.model);
     libraw_decoder_info_t info{};

@@ -327,7 +327,7 @@ case "lens-db":
         let cam = db.camera(maker: "", model: args[1])
         let focal = Double(args[3]) ?? 0
         guard let lens = db.lens(named: args[2], camera: cam, focal: focal) else { fail("no profile for \(args[2])") }
-        let c = LensCorrection(profile: lens, cameraCrop: cam?.cropFactor ?? 1, focal: focal, aperture: 8, distance: 1000)
+        let c = LensCorrection(profile: lens, cameraCrop: cam?.cropFactor ?? lens.cropFactor, focal: focal, aperture: 8, distance: 1000)
         print("camera: \(cam.map { "\($0.model), crop \($0.cropFactor)" } ?? "unknown")")
         print("lens: \(lens.model) (calibrated at crop \(lens.cropFactor))")
         print("distortion \(c.distortion ?? []) tca \(c.tca.map { "\($0.red) \($0.blue)" } ?? "none") vignetting \(c.vignetting ?? [])")
