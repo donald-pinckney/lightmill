@@ -78,7 +78,6 @@ struct MacCommandBar: View {
                     .font(.system(size: inPanel ? 13 : 19))
                     .focused($focused)
                     .onSubmit { go(selected) }
-                Text("esc").font(.system(size: 10.5)).foregroundStyle(Theme.inkTertiary)
             }
             .padding(.horizontal, inPanel ? 10 : 16)
             .frame(height: inPanel ? Self.boxHeight : 48)
@@ -106,7 +105,7 @@ struct MacCommandBar: View {
     @ViewBuilder
     func list(_ results: CommandResults) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            if inPanel, !results.ranked.isEmpty { keys(results) }
+            if inPanel { keys(results) }
             if !results.ranked.isEmpty {
                 // Scrolls only when the window is too short for all of them.
                 ViewThatFits(in: .vertical) {
@@ -142,11 +141,18 @@ struct MacCommandBar: View {
             .padding(.horizontal, 9).padding(.bottom, 4)
     }
 
+    /// Every key that does something here. The ones for a tool are dimmed while something
+    /// else is chosen, so the list doesn't jump as the choice moves.
     func keys(_ results: CommandResults) -> some View {
-        HStack(spacing: 12) {
-            KeyHint("↑ ↓", "choose")
-            if chosenControl(results) != nil { KeyHint("← →", "adjust") }
-            KeyHint("⏎", "go")
+        let hasTools = inPanel && results.ranked.contains { if case .focus = $0.command { true } else { false } }
+        let onTool = chosenControl(results) != nil
+        return KeyHints {
+            if !results.ranked.isEmpty { KeyHint("↑ ↓", "choose") }
+            if hasTools {
+                Group { KeyHint("← →", "adjust"); KeyHint("⇧", "×10"); KeyHint("⌥", "fine") }.opacity(onTool ? 1 : 0.35)
+            }
+            if !results.ranked.isEmpty { KeyHint("⏎", "go") }
+            KeyHint("esc", "close")
         }
         .padding(.horizontal, 9)
     }
@@ -236,7 +242,16 @@ struct CommandRow: View {
     }
 }
 
-/// A key and what it does, in a line of them.
+/// The keys that work now: all of them, on as many lines as the width needs.
+struct KeyHints<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        FlowLayout(spacing: 11, rowSpacing: 4) { content() }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A key and what it does.
 struct KeyHint: View {
     let key: String
     let what: LocalizedStringResource
@@ -276,24 +291,13 @@ struct ActiveControlReadout: View {
                 }
             }
             .frame(height: 22)
-            if typing {
-                HStack(spacing: 12) { KeyHint("⏎", "set"); KeyHint("esc", "cancel") }
-            } else {
-                // All of them where they fit; on a narrow panel, without the variations and
-                // then without =, which clicking the value does too.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 10) {
-                        KeyHint("← →", "adjust"); KeyHint("⇧", "×10"); KeyHint("⌥", "fine"); KeyHint("↑ ↓", "next")
-                        KeyHint("⌫", "reset"); KeyHint("=", "type"); KeyHint("esc", "done")
-                    }
-                    HStack(spacing: 9) {
-                        KeyHint("← →", "adjust"); KeyHint("↑ ↓", "next"); KeyHint("⌫", "reset"); KeyHint("=", "type"); KeyHint("esc", "done")
-                    }
-                    HStack(spacing: 9) {
-                        KeyHint("← →", "adjust"); KeyHint("↑ ↓", "next"); KeyHint("⌫", "reset"); KeyHint("esc", "done")
-                    }
+            KeyHints {
+                if typing {
+                    KeyHint("⏎", "set"); KeyHint("esc", "cancel")
+                } else {
+                    KeyHint("← →", "adjust"); KeyHint("⇧", "×10"); KeyHint("⌥", "fine"); KeyHint("↑ ↓", "next")
+                    KeyHint("⌫", "reset"); KeyHint("=", "type"); KeyHint("esc", "done")
                 }
-                .help("⇧ adjusts ten times faster, ⌥ ten times finer.")
             }
         }
         .padding(.horizontal, 14).padding(.top, 8)
