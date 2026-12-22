@@ -3,6 +3,10 @@ import SwiftUI
 
 /// The line at the top of the window while the library can't be changed because a newer
 /// Lightmill has used it (`Library.isReadOnly`).
+///
+/// No `fixedSize` on its text: the Mac's split view asks its columns how small they can
+/// be, and text that insists on its full height answers with a line per word. That made
+/// the window's content 1,700 points tall, with everything pushed off its top.
 struct NewerLibraryNotice: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -10,7 +14,6 @@ struct NewerLibraryNotice: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text("This library was last used by a newer version of Lightmill. You can look at your photos, but changes need the newer version.")
                     .foregroundStyle(Theme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
                 Link("Get the newer version", destination: UpdateCheck.downloadURL)
                     .foregroundStyle(Theme.accent)
             }
