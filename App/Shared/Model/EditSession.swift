@@ -14,7 +14,10 @@ final class EditSession {
     let filename: String
     private let library: Library
 
-    private(set) var history: EditHistory
+    private(set) var history: EditHistory {
+        // A line being drawn was drawn on the photo as it was.
+        didSet { if levelling, history != oldValue { levelling = false } }
+    }
     /// Where the preview lives on a Metal device: on the GPU, drawn straight to the screen
     /// by `MetalPreview`. Nil otherwise, when `preview` and `original` images are used.
     let surface: PreviewSurface?

@@ -613,6 +613,9 @@
       "comment" : "Joins choices in the filter bar's sentence"
     },
     "By tonal range" : {},
+    "C or ⌘6" : {
+      "comment" : "The keys that open the Geometry tools"
+    },
     "Camera" : {},
     "Can't export" : {},
     "Cancel" : {},
@@ -713,7 +716,6 @@
     "Crisper edges and fine detail" : {},
     "Crop" : {},
     "Crop %@" : {},
-    "Crop on the photo: drag its corners and edges (C)" : {},
     "Cull" : {},
     "Cull %lld Unmarked Photos" : {},
     "Cull Decision" : {
@@ -748,8 +750,11 @@
     "Downloading lens profiles from lensfun…" : {},
     "Downloading Profiles…" : {},
     "Drag along a line that should be level or upright" : {},
+    "Drag along the horizon or a wall, then apply." : {},
     "Drag near an end to place it exactly" : {},
     "Drag raw files or folders here, or import them. Your originals stay where they are." : {},
+    "Draw a Line" : {},
+    "Draw a line on the photo" : {},
     "Edge detection" : {},
     "Edit Details" : {
       "comment" : "An undo step"
@@ -1024,8 +1029,6 @@
     "Lens" : {},
     "Lens profiles (distortion, chromatic aberration, vignetting) come from the lensfun database by the lensfun contributors, under CC BY-SA 3.0. Lightmill downloads it from lensfun's site, unmodified, when a photo first needs it." : {},
     "Lens profiles aren't downloaded yet" : {},
-    "Level" : {},
-    "Level by Drawing" : {},
     "Library" : {},
     "Light" : {},
     "Light temperature" : {},
@@ -1468,7 +1471,10 @@
     "Stars" : {},
     "Start Culling" : {},
     "Start your library" : {},
+    "Stop drawing (Esc)" : {},
     "Straighten" : {},
+    "Straighten by Drawing a Line" : {},
+    "Straighten by drawing a line on the photo, along the horizon or a wall" : {},
     "Swipe right to keep, left to reject" : {},
     "Sync" : {},
     "Sync Now" : {},
@@ -1483,7 +1489,7 @@
     "The photo goes back to how it looked when you imported it. This can't be undone." : {},
     "The photos stay in your library." : {},
     "The preview needs Metal." : {},
-    "Then drag along a line on the photo that should be level" : {},
+    "Then drag along a line on the photo that should be level or upright" : {},
     "This build was made from source, so it doesn’t check for new versions." : {},
     "This is version %@." : {},
     "this photo" : {},

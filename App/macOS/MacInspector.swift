@@ -6,45 +6,32 @@ import SwiftUI
 /// keyboard: the page showing, and the active and hovered controls.
 @MainActor @Observable
 final class InspectorState {
-    enum Page: Hashable {
-        case edited
-        case group(ToolGroup)
+    typealias Page = InspectorPages.Page
 
-        var title: String {
-            switch self {
-            case .edited: String(localized: "Edited")
-            case .group(let g): g.title
-            }
+    /// The page showing (remembered between launches) and Find.
+    private var pages = InspectorPages(page: .from(UserDefaults.standard.string(forKey: "inspector.page") ?? "Light")) {
+        didSet {
+            if pages.page != oldValue.page { UserDefaults.standard.set(pages.page.key, forKey: "inspector.page") }
+            // Geometry has no sliders: let go of another page's, so ← → move between photos.
+            if pages.isCropping, !oldValue.isCropping { active = nil }
         }
-
-        var symbol: String {
-            switch self {
-            case .edited: "circle.fill"
-            case .group(.light): "sun.max"
-            case .group(.tone): "circle.lefthalf.filled"
-            case .group(.color): "thermometer.medium"
-            case .group(.grade): "paintpalette"
-            case .group(.detail): "camera.aperture"
-            case .group(.geometry): "crop.rotate"
-            }
-        }
-
-        static let all: [Page] = [.edited] + ToolGroup.allCases.map(Page.group)
-
-        /// Stored in settings by name.
-        var key: String { title }
-        static func from(_ key: String) -> Page { all.first { $0.key == key } ?? .group(.light) }
     }
-
-    var page: Page = .from(UserDefaults.standard.string(forKey: "inspector.page") ?? "Light") {
-        didSet { UserDefaults.standard.set(page.key, forKey: "inspector.page") }
+    var page: Page { pages.page }
+    /// Find, at the top of the inspector.
+    var find: String {
+        get { pages.find }
+        set { pages.find = newValue }
     }
+    /// The Geometry page is showing, so the photo shows the crop's frame.
+    var isCropping: Bool { pages.isCropping }
+    func show(_ page: Page) { pages.show(page) }
+    /// C: to Geometry, and back.
+    func toggleCropping() { pages.toggleCropping() }
+
     /// The control the keyboard adjusts (← →), highlighted and kept in view.
     var active: String?
     /// The control under the pointer: ↑ ↓ adjust it, as in Lightroom.
     var hovered: String?
-    /// Find, at the top of the inspector.
-    var find = ""
     var commandBarOpen = false
     var commandText = ""
     /// The control whose value field should open (= on the active control).
@@ -57,6 +44,31 @@ final class InspectorState {
     var editRequest: EditRequest?
     /// Bumped when Find lets go of the keyboard (Esc, Return): Develop takes it back.
     var keyboardReturned = 0
+}
+
+extension InspectorPages.Page {
+    var title: String {
+        switch self {
+        case .edited: String(localized: "Edited")
+        case .group(let g): g.title
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .edited: "circle.fill"
+        case .group(.light): "sun.max"
+        case .group(.tone): "circle.lefthalf.filled"
+        case .group(.color): "thermometer.medium"
+        case .group(.grade): "paintpalette"
+        case .group(.detail): "camera.aperture"
+        case .group(.geometry): "crop.rotate"
+        }
+    }
+
+    /// Stored in settings by name.
+    var key: String { title }
+    static func from(_ key: String) -> Self { all.first { $0.key == key } ?? .group(.light) }
 }
 
 // MARK: - The slider
@@ -320,7 +332,7 @@ struct MacInspector: View {
         VStack(spacing: 4) {
             ForEach(Array(InspectorState.Page.all.enumerated()), id: \.element) { i, p in
                 let selected = state.page == p && state.find.isEmpty
-                Button { state.find = ""; state.page = p } label: {
+                Button { state.show(p) } label: {
                     VStack(spacing: 2) {
                         Image(systemName: p.symbol).font(.system(size: p == .edited ? 9 : 14, weight: .medium))
                             .frame(height: 16)
@@ -355,6 +367,8 @@ struct MacInspector: View {
         case .edited:
             let n = session.history.changedControls(from: session.start).count
             return n == 0 ? String(localized: "nothing changed yet") : String(localized: "\(n) changes from the start")
+        case .geometry:
+            return String(localized: "C or ⌘6", comment: "The keys that open the Geometry tools")
         case .group(let g):
             return "⌘\((ToolGroup.allCases.firstIndex(of: g) ?? 0) + 1)"
         }

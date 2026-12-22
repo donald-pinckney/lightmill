@@ -409,7 +409,8 @@ struct LensPanel: View {
 
 /// Cropping and straightening. The crop itself is drawn on the photo (CropOverlay); here
 /// are quarter turns, flipping, the aspect ratio, and straightening: Straighten, Vertical
-/// and Horizontal share one dial, as in Photos.
+/// and Horizontal share one dial, as in Photos. Straighten can also be set by drawing a
+/// line on the photo (LevelOverlay), from the button beside its dial.
 struct CropPanel: View {
     let session: EditSession
     @State private var mode: StraightenMode = .angle
@@ -457,15 +458,9 @@ struct CropPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 RoundTool(symbol: "rotate.left", title: "Rotate") { session.rotateLeft() }
                 RoundTool(symbol: "arrow.left.and.right.righttriangle.left.righttriangle.right", title: "Flip") { session.flipHorizontally() }
-                // Draw along the horizon (or a wall) on the photo to straighten by it.
-                Button { withAnimation(.snappy(duration: 0.15)) { session.levelling.toggle() } } label: {
-                    RoundToolLabel(symbol: "ruler", title: "Level", active: session.levelling)
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("Then drag along a line on the photo that should be level")
                 Menu {
                     Picker("Aspect Ratio", selection: Binding(get: { session.cropAspect }, set: { session.setCropAspect($0) })) {
                         ForEach(CropAspect.allCases) { Text($0.title).tag($0) }
@@ -475,7 +470,7 @@ struct CropPanel: View {
                                    active: session.cropAspect != .free)
                 }
                 .menuStyle(.button).buttonStyle(.plain)
-                Spacer()
+                Spacer(minLength: 0)
                 // Everything on this tab back to where the photo started, offered whenever
                 // the tab's dot shows.
                 RoundTool(symbol: "arrow.counterclockwise", title: "Reset", disabled: !session.isCropTabChanged) {
@@ -485,7 +480,7 @@ struct CropPanel: View {
             HStack(spacing: 0) {
                 ForEach(StraightenMode.allCases) { m in
                     let changed = abs(value(m)) > 0.0001
-                    Button { withAnimation(.snappy(duration: 0.15)) { mode = m } } label: {
+                    Button { withAnimation(.snappy(duration: 0.15)) { mode = m; session.levelling = false } } label: {
                         VStack(spacing: 6) {
                             ZStack {
                                 Circle().fill(mode == m ? Theme.ink : Theme.raised)
@@ -507,10 +502,51 @@ struct CropPanel: View {
                     .accessibilityValue(format(m, value(m)))
                 }
             }
+            // One height for the dial and the drawing's instructions, so nothing moves.
+            Group {
+                if session.levelling { drawing } else { dial }
+            }
+            .frame(height: 60)
+        }
+        // Drawing (started here or from the palette) sets Straighten.
+        .onChange(of: session.levelling, initial: true) { _, on in if on { mode = .angle } }
+    }
+
+    var dial: some View {
+        HStack(spacing: 10) {
             RulerDial(value: dialValue, range: mode == .angle ? Float(-45)...Float(45) : Float(-50)...Float(50), defaultValue: 0,
                       tick: Float(mode == .angle ? 0.5 : 1), majorEvery: 10)
                 .frame(height: 52)
+            if mode == .angle {
+                RoundTool(symbol: "ruler", title: "Draw a Line") {
+                    withAnimation(.snappy(duration: 0.15)) { session.levelling = true }
+                }
+                .fixedSize()
+                .help("Straighten by drawing a line on the photo, along the horizon or a wall")
+                .accessibilityHint("Then drag along a line on the photo that should be level or upright")
+            }
         }
+    }
+
+    /// In place of the dial while a line is being drawn: what to do, and the way out.
+    var drawing: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Label("Draw a line on the photo", systemImage: "ruler")
+                    .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
+                Text("Drag along the horizon or a wall, then apply.")
+                    .font(.caption2).foregroundStyle(Theme.inkSecondary)
+            }
+            Spacer(minLength: 0)
+            Button("Cancel") { withAnimation(.snappy(duration: 0.15)) { session.levelling = false } }
+                .buttonStyle(.bordered).controlSize(.small)
+                #if os(macOS)
+                .help("Stop drawing (Esc)")
+                #endif
+        }
+        .padding(.horizontal, 10)
+        .frame(maxHeight: .infinity)
+        .background(Theme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
     }
 
     func format(_ m: StraightenMode, _ v: Float) -> String {
