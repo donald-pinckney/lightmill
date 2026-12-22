@@ -192,79 +192,62 @@ public final class LightmillStore {
         Table(name: "devices", keys: ["id"], values: ["name", "platform", "last_seen"]),
     ].map { ($0.name, $0) })
 
+    /// The version of a library this Lightmill writes, in the database's `user_version`.
+    /// Each version has a step in `upgrades` (Upgrades.swift) that makes it from the one
+    /// before.
     /// 1: first version. 2: keywords as objects (replacing `photo_tags`), albums, shoots,
     /// stacks, settings.
     public static let schemaVersion = 2
 
-    public init(path: String, device: String, now: @escaping () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }) throws {
-        db = try SQLiteDatabase(path: path, create: true)
+    /// The library was last used by a newer Lightmill (its version is above
+    /// `schemaVersion`). It can be read, but every write throws `StoreError.newerLibrary`:
+    /// this version may not understand what the newer one stores.
+    public var isReadOnly: Bool { db.writeRefusal != nil }
+
+    /// Opens a device's library, making it if there isn't one and upgrading an older one.
+    /// Throws `StoreError.upgradeFailed` if a step of the upgrade fails; the library is
+    /// then as it was before that step. A newer library opens read-only (`isReadOnly`).
+    public convenience init(path: String, device: String,
+                            now: @escaping () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }) throws {
+        try self.init(path: path, device: device, now: now, upgrades: Self.upgrades)
+    }
+
+    /// With other upgrade steps than this version's, for tests.
+    init(path: String, device: String, now: @escaping () -> Int64, upgrades: [Upgrade]) throws {
         clock = HLCClock(device: device, now: now)
         self.now = now
-        let from = try migrate()
-        // Never hand out a clock older than what's already stored.
-        for name in Self.tables.keys {
+        let newest = upgrades.last?.version ?? 0
+        db = try Self.openDatabase(path: path, newest: newest)
+        if try db.userVersion() > newest {
+            try db.refuseWrites(throwing: StoreError.newerLibrary)
+            return
+        }
+        // Never hand out a clock older than what's already stored. (Before upgrading:
+        // steps write rows too, and an old library doesn't have every table yet.)
+        for name in Self.tables.keys where try db.tableExists(name) {
             if let max = try db.query("SELECT MAX(clock) AS c FROM \(name)").first?["c"]?.string, let hlc = HLC(encoded: max) {
                 clock.observe(hlc)
             }
         }
-        if from == 1 { try convertTagsToKeywords() }
-        if from < Self.schemaVersion { try applyDeferred() }
+        try upgrade(with: upgrades)
     }
 
-    /// Brings the database up to `schemaVersion`. Returns the version it started at.
-    @discardableResult
-    func migrate() throws -> Int {
-        let version = Int(try db.query("PRAGMA user_version").first?["user_version"]?.int ?? 0)
-        guard version < Self.schemaVersion else { return version }
-        try db.transaction {
-            for t in Self.tables.values {
-                let cols = (t.keys + t.values).map { "\($0)" }.joined(separator: ", ")
-                try db.execute("""
-                    CREATE TABLE IF NOT EXISTS \(t.name) (\(cols), clock TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0,
-                    PRIMARY KEY (\(t.keys.joined(separator: ", "))))
-                    """)
-            }
-            try db.execute("""
-                CREATE INDEX IF NOT EXISTS photo_fields_value ON photo_fields (field, value);
-                CREATE INDEX IF NOT EXISTS photos_capture ON photos (capture_time);
-                CREATE INDEX IF NOT EXISTS photo_keywords_keyword ON photo_keywords (keyword_id);
-                CREATE INDEX IF NOT EXISTS album_photos_photo ON album_photos (photo_id);
-                CREATE INDEX IF NOT EXISTS keywords_parent ON keywords (parent_id);
-                CREATE INDEX IF NOT EXISTS albums_parent ON albums (parent_id);
-                CREATE INDEX IF NOT EXISTS export_jobs_status ON export_jobs (status);
-                CREATE TABLE IF NOT EXISTS sync_outbox (seq INTEGER PRIMARY KEY AUTOINCREMENT, change BLOB NOT NULL);
-                CREATE TABLE IF NOT EXISTS sync_state (key TEXT PRIMARY KEY, value);
-                CREATE TABLE IF NOT EXISTS local_history (photo_id TEXT PRIMARY KEY, history BLOB NOT NULL);
-                CREATE TABLE IF NOT EXISTS sync_deferred (seq INTEGER PRIMARY KEY AUTOINCREMENT, change BLOB NOT NULL);
-                PRAGMA user_version = \(Self.schemaVersion);
-                """)
+    /// A library newer than `newest` is opened so that this process can't write its file at
+    /// all, not even the housekeeping SQLite does by itself (moving a write-ahead log's
+    /// contents into the file on closing). So its version is read that way first.
+    private static func openDatabase(path: String, newest: Int) throws -> SQLiteDatabase {
+        func openIfNewer() -> SQLiteDatabase? {
+            guard let db = try? SQLiteDatabase(path: path, readOnly: true), let version = try? db.userVersion(),
+                  version > newest else { return nil }
+            return db
         }
-        return version
-    }
-
-    /// Version 1 kept tags as "a|b|c" strings per photo. They become keyword objects;
-    /// the old table is dropped.
-    func convertTagsToKeywords() throws {
-        guard try db.tableExists("photo_tags") else { return }
-        try withoutUndo {
-            for r in try db.query("SELECT photo_id, tag FROM photo_tags WHERE deleted = 0") {
-                guard let photo = r["photo_id"]?.string, let tag = r["tag"]?.string else { continue }
-                let path = Self.keywordPath(fromDarktableTag: tag)
-                guard !path.isEmpty else { continue }
-                try addKeyword(path: path, to: [photo])
-            }
-            try db.execute("DROP TABLE photo_tags")
-        }
-    }
-
-    /// Re-applies changes kept aside because this version didn't know their table or
-    /// columns. Those that still don't fit stay aside.
-    func applyDeferred() throws {
-        let rows = try db.query("SELECT seq, change FROM sync_deferred ORDER BY seq")
-        guard !rows.isEmpty else { return }
-        try db.execute("DELETE FROM sync_deferred")
-        let changes = rows.compactMap { try? decoder.decode(SyncChange.self, from: $0["change"]?.data ?? Data()) }
-        try apply(changes)
+        if let newer = openIfNewer() { return newer }
+        let db = try SQLiteDatabase(path: path, create: true)
+        // An app that crashed while writing leaves a journal, and nothing can read the file
+        // until SQLite has put back what the unfinished change replaced. Reading the
+        // version here did that, so a newer library can be opened as above now.
+        if try db.userVersion() > newest, let newer = openIfNewer() { return newer }
+        return db
     }
 
     /// Changes kept aside for a newer schema.
@@ -281,6 +264,13 @@ public final class LightmillStore {
     @discardableResult
     func upsert(_ c: SyncChange) throws -> Bool {
         guard let t = Self.tables[c.table] else { throw StoreError.unknownTable(c.table) }
+        return try upsert(c, into: t)
+    }
+
+    /// The same for a table with the columns given: an upgrade step's own, which may not be
+    /// today's.
+    @discardableResult
+    func upsert(_ c: SyncChange, into t: Table) throws -> Bool {
         guard Set(c.key.keys) == Set(t.keys) else { throw StoreError.badKey(c.table) }
         let unknown = Set(c.values.keys).subtracting(t.values)
         guard unknown.isEmpty else { throw StoreError.unknownColumns(c.table, unknown.sorted()) }
@@ -303,6 +293,10 @@ public final class LightmillStore {
         if let recording { try recording.noteBefore(table: table, key: key, store: self) }
         let change = SyncChange(table: table, key: key, values: values, clock: clock.tick().encoded, deleted: deleted)
         try upsert(change)
+        try queueForUpload(change)
+    }
+
+    func queueForUpload(_ change: SyncChange) throws {
         try db.query("INSERT INTO sync_outbox (change) VALUES (?)", [.blob(try encoder.encode(change))])
     }
 
@@ -662,6 +656,8 @@ public final class LightmillStore {
     /// cursor only advances after a page has been applied.
     @discardableResult
     public func sync(with transport: SyncTransport) async throws -> SyncReport {
+        // Before anything is pushed: the outbox may hold changes this version misreads.
+        if let refusal = db.writeRefusal { throw refusal }
         let outbox = try db.query("SELECT seq, change FROM sync_outbox ORDER BY seq")
         let changes = try outbox.map { try decoder.decode(SyncChange.self, from: $0["change"]?.data ?? Data()) }
         var rejectedCount = 0
@@ -700,7 +696,7 @@ public final class LightmillStore {
                     for v in t.values { values[v] = SyncValue(r[v]) }
                     let change = SyncChange(table: name, key: key, values: values, clock: r["clock"]?.string ?? "",
                                             deleted: (r["deleted"]?.int ?? 0) != 0)
-                    try db.query("INSERT INTO sync_outbox (change) VALUES (?)", [.blob(try encoder.encode(change))])
+                    try queueForUpload(change)
                 }
             }
         }
@@ -746,6 +742,10 @@ public enum StoreError: Error, Equatable, CustomStringConvertible {
     case duplicateName(String)
     case wouldCreateCycle
     case wrongKind(String)
+    /// The library was last used by a newer Lightmill, so this one doesn't change it.
+    case newerLibrary
+    /// The step from this version of the library to the next failed, and was undone.
+    case upgradeFailed(from: Int, reason: String)
 
     public var description: String {
         switch self {
@@ -756,6 +756,8 @@ public enum StoreError: Error, Equatable, CustomStringConvertible {
         case .duplicateName(let name): return localized("there's already one called \(name) there")
         case .wouldCreateCycle: return localized("can't move something inside itself")
         case .wrongKind(let what): return what
+        case .newerLibrary: return localized("this library was last used by a newer version of Lightmill")
+        case let .upgradeFailed(from, reason): return "upgrading the library from version \(from): \(reason)"
         }
     }
 }

@@ -248,7 +248,7 @@ struct EditorView: View {
         // that shows their titles (icons alone showed as blank rows). Five items fit an
         // iPhone, so the HDR preview switch lives in More.
         ToolbarItemGroup(placement: .topBarTrailing) {
-            markMenu
+            markMenu.disabled(library.isReadOnly)
             Button { session.undo() } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
                 .disabled(!session.canUndo).keyboardShortcut("z", modifiers: .command)
             Button { session.redo() } label: { Label("Redo", systemImage: "arrow.uturn.forward") }
@@ -270,6 +270,7 @@ struct EditorView: View {
                 Button(role: .destructive) { confirmingReset = true } label: {
                     Label("Reset All Edits…", systemImage: "arrow.counterclockwise")
                 }
+                .disabled(library.isReadOnly)
             } label: { Label("More", systemImage: "ellipsis.circle") }
         }
     }

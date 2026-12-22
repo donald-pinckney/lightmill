@@ -63,7 +63,7 @@ let package = Package(
         .executableTarget(name: "lightmill-cli", dependencies: ["LightmillCore", "LightmillGPU", "LightmillRaw", "LightmillApple"]),
         // What the tests share (synthetic raws); used only by the test targets.
         .target(name: "LightmillTestSupport", dependencies: ["LightmillCore"], swiftSettings: optimised),
-        .testTarget(name: "LightmillCoreTests", dependencies: ["LightmillCore", "CBZip2"]),
+        .testTarget(name: "LightmillCoreTests", dependencies: ["LightmillCore", "CBZip2"], resources: [.copy("Fixtures")]),
         .testTarget(name: "LightmillGPUTests", dependencies: ["LightmillGPU"]),
         .testTarget(name: "LightmillRawTests", dependencies: ["LightmillRaw", "CLibRaw", "LightmillTestSupport"]),
         .testTarget(name: "LightmillAppleTests", dependencies: ["LightmillApple", "LightmillGPU", "LightmillTestSupport"],

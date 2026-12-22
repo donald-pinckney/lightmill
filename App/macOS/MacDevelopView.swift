@@ -116,9 +116,12 @@ struct MacDevelopView: View {
                 Menu {
                     ForEach(Exporter.Format.allCases) { f in Button("Export \(f.rawValue)…") { export(f) } }
                     Divider()
-                    Button("Write darktable Sidecar") { session.saveNow(); library.exportDarktableSidecars(for: [session.photoID]) }
-                    Divider()
-                    Button("Reset All Edits", role: .destructive) { session.resetAll() }
+                    Group {
+                        Button("Write darktable Sidecar") { session.saveNow(); library.exportDarktableSidecars(for: [session.photoID]) }
+                        Divider()
+                        Button("Reset All Edits", role: .destructive) { session.resetAll() }
+                    }
+                    .disabled(library.isReadOnly)
                 } label: {
                     if exporting { ProgressView().controlSize(.small) } else { Label("Export", systemImage: "square.and.arrow.up") }
                 }
@@ -253,7 +256,7 @@ struct MacDevelopView: View {
         case "crop": startCropping()
         case "rotate": session.rotateLeft()
         case "flip": session.flipHorizontally()
-        case "level": startCropping(); session.levelling = true
+        case "level": if library.canChange() { startCropping(); session.levelling = true }
         case "undo": session.undo()
         case "redo": session.redo()
         case "next": move(1)
