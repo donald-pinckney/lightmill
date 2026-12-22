@@ -1,6 +1,6 @@
 // Decodes raws with LibRaw into what Lightmill's pipeline starts from: linear,
-// camera-reference white balance, stored orientation. For three-colour sensors the
-// pixels stay in the camera's RGB and unclipped, so Lightmill can rebuild clipped
+// camera-reference white balance, stored orientation. For three-colour and monochrome
+// sensors the pixels stay in the camera's RGB and unclipped, so Lightmill can rebuild clipped
 // highlights before converting to Rec.2020 (see lightmill_libraw.h).
 #include "../include/lightmill_libraw.h"
 #include "../LibRaw/libraw/libraw.h"
@@ -114,7 +114,9 @@ struct Decoder : LibRaw {
 // most, which showed as purple shadows (#3). Left in the pixels, the shared black is a
 // pedestal that keeps them above 0 until decode_into subtracts it, in floats.
 // After unpacking, before processing; the parts are the ones LibRaw's adjust_bl knows.
-unsigned take_black(libraw_colordata_t &c) {
+unsigned take_black(libraw_colordata_t &c, bool monochrome) {
+    // One channel: only the first level means anything.
+    if (monochrome) c.cblack[1] = c.cblack[2] = c.cblack[3] = c.cblack[0];
     unsigned taken = c.black;
     c.black = 0;
     // Per channel.
@@ -138,8 +140,10 @@ int decode_into(Decoder &raw, const ExifReader &exif, int opened, int half_size,
 
     libraw_output_params_t &p = raw.imgdata.params;
     // Three-colour sensors: the camera's RGB, unclipped (Lightmill converts and rebuilds
-    // highlights). Others (CMYG and the like): Rec.2020 from LibRaw, clipped.
-    const bool camera_space = raw.imgdata.idata.colors == 3;
+    // highlights). Monochrome ones: their one channel, which becomes all three below.
+    // Others (CMYG and the like): Rec.2020 from LibRaw, clipped.
+    const bool monochrome = raw.imgdata.idata.colors == 1;
+    const bool camera_space = raw.imgdata.idata.colors == 3 || monochrome;
     p.output_color = camera_space ? 0 : 8;
     p.output_bps = 16;
     p.gamm[0] = 1.0;         // linear
@@ -147,6 +151,9 @@ int decode_into(Decoder &raw, const ExifReader &exif, int opened, int half_size,
     p.no_auto_bright = 1;    // white level maps to 1.0, no automatic brightening
     p.use_camera_wb = 0;     // camera reference (daylight multipliers): Lightmill's own
     p.use_auto_wb = 0;       // white balance happens later, in color calibration
+    // One channel has no balance: white is 1, whatever multipliers the file or LibRaw's
+    // camera table has.
+    if (monochrome) std::fill(p.user_mul, p.user_mul + 4, 1.0f);
     p.user_flip = 0;         // keep the stored orientation; Lightmill rotates
     // Unclipped: white balance scaling leaves every channel below the converter's range
     // instead of clipping the scaled-up ones (Lightmill rebuilds them). Clip otherwise.
@@ -175,7 +182,7 @@ int decode_into(Decoder &raw, const ExifReader &exif, int opened, int half_size,
             if (c.linear_max[k] > c.black && (level == 0 || c.linear_max[k] < level)) level = c.linear_max[k];
         if (level > 0 && level < c.maximum) c.maximum = level;
     }
-    const unsigned pedestal = camera_space && raw.ordinary_black() ? take_black(raw.imgdata.rawdata.color) : 0;
+    const unsigned pedestal = camera_space && raw.ordinary_black() ? take_black(raw.imgdata.rawdata.color, monochrome) : 0;
     out->full_width = raw.imgdata.sizes.width;
     out->full_height = raw.imgdata.sizes.height;
     // Read before processing: with user_flip = 0, processing overwrites flip with 0.
@@ -187,7 +194,7 @@ int decode_into(Decoder &raw, const ExifReader &exif, int opened, int half_size,
     libraw_processed_image_t *img = raw.dcraw_make_mem_image(&err);
     if (!img) return fail(out, "image", err);
     std::unique_ptr<libraw_processed_image_t, void (*)(libraw_processed_image_t *)> guard(img, LibRaw::dcraw_clear_mem);
-    if (img->type != LIBRAW_IMAGE_BITMAP || img->colors != 3 || img->bits != 16) {
+    if (img->type != LIBRAW_IMAGE_BITMAP || img->colors != (monochrome ? 1 : 3) || img->bits != 16) {
         std::snprintf(out->error, sizeof out->error, "unexpected image layout");
         return -1;
     }
@@ -203,9 +210,10 @@ int decode_into(Decoder &raw, const ExifReader &exif, int opened, int half_size,
         for (int k = 0; k < 3; k++) { out->clip[k] = m[k]; if (m[k] < lowest) lowest = m[k]; }
         out->exposure = lowest > 0 ? 1.0f / lowest : 1.0f;
         // As LibRaw itself would for Rec.2020 output: its sRGB-to-Rec.2020 matrix after
-        // rgb_cam (camera to linear sRGB).
+        // rgb_cam (camera to linear sRGB). Gray is gray in any RGB: no matrix for it.
         for (int i = 0; i < 3; i++)
             for (int j = 0; j < 3; j++) {
+                if (monochrome) { out->camera_to_rec2020[i][j] = i == j ? 1.0f : 0.0f; continue; }
                 double v = 0;
                 for (int k = 0; k < 3; k++) v += LibRaw_constants::rec2020_rgb[i][k] * raw.imgdata.color.rgb_cam[k][j];
                 out->camera_to_rec2020[i][j] = float(v);
@@ -217,7 +225,13 @@ int decode_into(Decoder &raw, const ExifReader &exif, int opened, int half_size,
     const float baseline = raw.imgdata.color.dng_levels.baseline_exposure;
     if (raw.imgdata.idata.dng_version && baseline > -100 && baseline < 100) out->exposure *= std::exp2(baseline);
 
-    const size_t n = size_t(img->width) * img->height;
+    // LibRaw decodes at half size by gathering each 2 x 2 of a mosaic, and leaves a raw
+    // without one at full size. Average a monochrome raw's 2 x 2s here, so previews and
+    // proxies of it take a quarter of the memory too.
+    const int step = monochrome && half_size ? 2 : 1;
+    out->width = (img->width + step - 1) / step;
+    out->height = (img->height + step - 1) / step;
+    const size_t n = size_t(out->width) * out->height;
     out->pixels = static_cast<float *>(std::malloc(n * 4 * sizeof(float)));
     if (!out->pixels) return fail(out, "memory", LIBRAW_UNSUFFICIENT_MEMORY);
     const unsigned short *src = reinterpret_cast<const unsigned short *>(img->data);
@@ -230,12 +244,26 @@ int decode_into(Decoder &raw, const ExifReader &exif, int opened, int half_size,
         scale *= white / range;
         for (int k = 0; k < 3; k++) black[k] = raw.imgdata.color.pre_mul[k] * float(pedestal) / range;
     }
-    for (size_t i = 0; i < n; i++) {
-        for (int k = 0; k < 3; k++) out->pixels[4 * i + k] = src[3 * i + k] * scale - black[k];
-        out->pixels[4 * i + 3] = 1.0f;
+    if (monochrome) {
+        for (int y = 0; y < out->height; y++)
+            for (int x = 0; x < out->width; x++) {
+                unsigned sum = 0, count = 0;
+                for (int v = y * step; v < std::min((y + 1) * step, int(img->height)); v++)
+                    for (int u = x * step; u < std::min((x + 1) * step, int(img->width)); u++) {
+                        sum += src[size_t(v) * img->width + u];
+                        count++;
+                    }
+                const float gray = float(sum) / float(count) * scale - black[0];
+                float *to = out->pixels + 4 * (size_t(y) * out->width + x);
+                to[0] = to[1] = to[2] = gray;
+                to[3] = 1.0f;
+            }
+    } else {
+        for (size_t i = 0; i < n; i++) {
+            for (int k = 0; k < 3; k++) out->pixels[4 * i + k] = src[3 * i + k] * scale - black[k];
+            out->pixels[4 * i + 3] = 1.0f;
+        }
     }
-    out->width = img->width;
-    out->height = img->height;
 
     // As-shot white in camera RGB (lightmill_libraw_as_shot_camera), over all the sensor's
     // colours (four on CMYG sensors); rgb_cam takes it to

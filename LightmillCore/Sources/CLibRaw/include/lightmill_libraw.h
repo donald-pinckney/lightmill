@@ -23,6 +23,8 @@ typedef struct {
     /// (in Swift). Noise below black is kept as negative values, so a dark area averages
     /// to what the sensor recorded.
     ///
+    /// A monochrome sensor's one channel is all three, with an identity matrix.
+    ///
     /// When 0 (other sensors): already linear Rec.2020 with 1.0 = white, highlights
     /// clipped; `exposure` (a DNG's baseline exposure, else 1) still to be applied.
     float *pixels;
