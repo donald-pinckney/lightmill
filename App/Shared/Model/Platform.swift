@@ -3,8 +3,6 @@ import LightmillCore
 import UniformTypeIdentifiers
 #if canImport(UIKit)
 import UIKit
-#elseif canImport(AppKit)
-import AppKit
 #endif
 
 /// The few things that differ between iOS and macOS outside the views.
@@ -33,21 +31,6 @@ enum Platform {
         "Device"
         #endif
     }
-
-    /// How much brighter than SDR white this screen can show (EDR headroom), at most:
-    /// above 1 on HDR screens (XDR, OLED iPhones). 1 on SDR screens.
-    @MainActor static var hdrHeadroom: Float {
-        #if os(macOS)
-        Float(NSScreen.main?.maximumPotentialExtendedDynamicRangeColorComponentValue ?? 1)
-        #elseif os(iOS)
-        Float(UIScreen.main.potentialEDRHeadroom)
-        #else
-        1
-        #endif
-    }
-
-    /// Whether the screen can show HDR at all.
-    @MainActor static var supportsHDR: Bool { hdrHeadroom > 1.05 }
 
     /// Long-lived access to a user-chosen file. On macOS (sandboxed) this needs an
     /// app-scoped security bookmark; on iOS a plain bookmark from a security-scoped URL.

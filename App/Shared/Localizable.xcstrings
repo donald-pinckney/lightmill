@@ -819,16 +819,17 @@
       }
     },
     "Exporting the photos you chose" : {},
-    "Exports are SDR for now" : {},
     "Exports queued on your other devices, for photos whose originals are on this Mac, are saved here." : {},
     "Exposure" : {},
     "f/%@" : {
       "comment" : "An aperture"
     },
     "File" : {},
+    "Find" : {},
     "Find a keyword" : {},
     "Find a tool" : {},
     "Find a tool, module or action (⌘K)" : {},
+    "Find a Tool…" : {},
     "Find an action, album, shoot or keyword" : {},
     "Find an action, album, shoot or keyword (⌘K)" : {},
     "Find or create a keyword" : {},
@@ -856,8 +857,6 @@
     "has %@" : {
       "comment" : "The photo has the apply-mode tool's keyword, label, album…"
     },
-    "HDR" : {},
-    "HDR Preview" : {},
     "Hide" : {},
     "Hide password" : {},
     "Highlights" : {},
@@ -1434,7 +1433,6 @@
     "Show" : {},
     "Show %@ Tools" : {},
     "Show Edited" : {},
-    "Show highlights in HDR on this screen. Exports are SDR for now." : {},
     "Show Original in Finder" : {},
     "Show password" : {},
     "Show Stack" : {},

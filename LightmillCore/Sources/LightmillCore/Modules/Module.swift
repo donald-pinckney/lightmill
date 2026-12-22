@@ -26,10 +26,6 @@ public struct RenderContext: Sendable {
     /// region render Crop is off, so they can't tell from the buffer. Nil: the buffer is
     /// what they'd see in a whole render.
     public var wholeCroppedLongEdge: Float?
-    /// The brightest value the display can show, relative to SDR white (1). Above 1 on an
-    /// HDR (EDR) screen: tone mapping then lets highlights go up to it, while mid-grey stays
-    /// where it is. Exports use 1.
-    public var displayPeak: Float = 1
     /// The input is scene-referred: a raw, light as the sensor recorded it, which needs
     /// tone mapping to be seen. False for photos developed elsewhere (JPEG, HEIC, PNG,
     /// TIFF), which are display-referred already: an edit without tone mapping leaves them

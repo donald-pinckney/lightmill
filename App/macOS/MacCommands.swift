@@ -79,6 +79,11 @@ struct LightmillCommands: Commands {
                 .keyboardShortcut("a", modifiers: [.command, .option])
                 .disabled((actions?.selectedCount ?? 0) == 0)
         }
+        CommandGroup(replacing: .textEditing) {
+            Button(actions?.mode == .develop ? "Find a Tool…" : "Find") { actions?.find() }
+                .keyboardShortcut("f", modifiers: .command)
+                .disabled(actions == nil)
+        }
         CommandGroup(after: .saveItem) {
             Button("Sync Now") { actions?.syncNow() }.keyboardShortcut("s", modifiers: [.command, .option])
         }

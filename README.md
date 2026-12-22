@@ -38,8 +38,7 @@ On iPhone: the library, the editor's dial, and culling with a thumb.
   - sharpening;
   - lens correction (from lensfun's profiles);
   - crop, straighten and perspective.
-- GPU rendering on Metal, checked against a CPU reference implementation. HDR preview on
-  screens that show it.
+- GPU rendering on Metal, checked against a CPU reference implementation.
 - On the Mac, a keyboard-driven editor:
   - a command palette (⌘K) for tools and actions;
   - an "active control" you nudge with the arrow keys;

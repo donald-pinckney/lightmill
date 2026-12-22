@@ -11,14 +11,13 @@ import SwiftUI
 /// - Touch and hold (click and hold) shows the before view while held.
 /// - Zoomed in past the preview's resolution, it asks for the visible part at screen
 ///   resolution (`onDetail`), which is drawn over the preview: true zoom.
-/// - In HDR, the layer is extended-range linear Display P3, so highlights above SDR white
-///   show brighter on screens that can.
 struct MetalPreview {
     let surface: PreviewSurface
     /// Show the before develop instead of the edit.
     let showsBefore: Bool
     let maxZoom: Double
-    let hdr: Bool
+    /// Space around the photo at fit, in points; zoomed in, the photo covers it.
+    let margin: Double
     /// Set while the photo is held, for the before view.
     let pressing: Binding<Bool>?
     /// Asks for the visible region at screen resolution, or nil when the preview is enough.
@@ -37,7 +36,6 @@ protocol PreviewDrawing: AnyObject {
     var viewSize: SIMD2<Double> { get }
     /// Screen pixels per point.
     var screenScale: Double { get }
-    var hdr: Bool { get }
     var onDetail: ((EditSession.DetailRequest?) -> Void)? { get }
     /// The last detail request sent, so the same one isn't sent again.
     var sentDetail: EditSession.DetailRequest? { get set }
@@ -48,16 +46,9 @@ extension PreviewDrawing {
         metalLayer.device = surface.device
         metalLayer.framebufferOnly = true
         metalLayer.isOpaque = true
-        configureDynamicRange()
-    }
-
-    /// SDR: 8-bit Display P3, the same bytes an export holds. HDR: half-float linear
-    /// extended Display P3, where 1 is SDR white and the screen shows more up to its
-    /// headroom.
-    func configureDynamicRange() {
-        metalLayer.pixelFormat = hdr ? PreviewSurface.hdrFormat : PreviewSurface.sdrFormat
-        metalLayer.colorspace = CGColorSpace(name: hdr ? CGColorSpace.extendedLinearDisplayP3 : CGColorSpace.displayP3)
-        metalLayer.wantsExtendedDynamicRangeContent = hdr
+        // 8-bit Display P3: the same bytes an export holds.
+        metalLayer.pixelFormat = PreviewSurface.format
+        metalLayer.colorspace = CGColorSpace(name: CGColorSpace.displayP3)
     }
 
     func redraw() {
@@ -81,12 +72,21 @@ extension PreviewDrawing {
     /// Fit, or 3× about `point`.
     func toggleZoom(at point: SIMD2<Double>) {
         if viewport.zoom > 1 {
-            viewport = Viewport()
+            viewport.fit()
             redraw()
         } else {
             zoom(by: min(3, maxZoom), about: point)
         }
         checkDetail()
+    }
+
+    /// Applies the view's settings. Cropping (`maxZoom` 1) shows the photo at fit: any zoom
+    /// is dropped.
+    func fit(margin: Double, maxZoom: Double) {
+        let old = viewport
+        viewport.margin = margin
+        if maxZoom <= 1 { viewport.fit() }
+        if viewport != old { redraw() }
     }
 
     /// When the photo on screen has more pixels than the preview, asks for the visible
@@ -118,10 +118,8 @@ extension MetalPreview: UIViewRepresentable {
 
     func updateUIView(_ view: MetalPreviewView, context: Context) {
         view.maxZoom = maxZoom
-        // Cropping shows the photo at fit: drop any zoom.
-        if maxZoom <= 1 && view.viewport.zoom > 1 { view.viewport = Viewport(); view.redraw() }
+        view.fit(margin: margin, maxZoom: maxZoom)
         view.onDetail = onDetail
-        view.hdr = hdr
         if let pressing { view.onPressing = { pressing.wrappedValue = $0 } } else { view.onPressing = nil }
         view.slot = showsBefore ? .before : .edited
     }
@@ -137,9 +135,6 @@ final class MetalPreviewView: UIView, PreviewDrawing, UIGestureRecognizerDelegat
     var onPressing: ((Bool) -> Void)?
     var onDetail: ((EditSession.DetailRequest?) -> Void)?
     var sentDetail: EditSession.DetailRequest?
-    var hdr = false {
-        didSet { if hdr != oldValue { configureDynamicRange(); redraw() } }
-    }
     var slot: PreviewSurface.Slot = .edited {
         didSet { if slot != oldValue { redraw() } }
     }
@@ -149,7 +144,7 @@ final class MetalPreviewView: UIView, PreviewDrawing, UIGestureRecognizerDelegat
     init(surface: PreviewSurface) {
         self.surface = surface
         super.init(frame: .zero)
-        backgroundColor = UIColor(Theme.canvas)
+        backgroundColor = UIColor(Theme.surround)
         configureLayer()
         surface.onChange { [weak self] in
             self?.redraw()
@@ -236,10 +231,8 @@ extension MetalPreview: NSViewRepresentable {
 
     func updateNSView(_ view: MetalPreviewView, context: Context) {
         view.maxZoom = maxZoom
-        // Cropping shows the photo at fit: drop any zoom.
-        if maxZoom <= 1 && view.viewport.zoom > 1 { view.viewport = Viewport(); view.redraw() }
+        view.fit(margin: margin, maxZoom: maxZoom)
         view.onDetail = onDetail
-        view.hdr = hdr
         if let pressing { view.onPressing = { pressing.wrappedValue = $0 } } else { view.onPressing = nil }
         view.slot = showsBefore ? .before : .edited
     }
@@ -253,9 +246,6 @@ final class MetalPreviewView: NSView, PreviewDrawing {
     var onPressing: ((Bool) -> Void)?
     var onDetail: ((EditSession.DetailRequest?) -> Void)?
     var sentDetail: EditSession.DetailRequest?
-    var hdr = false {
-        didSet { if hdr != oldValue { configureDynamicRange(); redraw() } }
-    }
     var slot: PreviewSurface.Slot = .edited {
         didSet { if slot != oldValue { redraw() } }
     }
@@ -271,7 +261,7 @@ final class MetalPreviewView: NSView, PreviewDrawing {
         // Layer-hosting: the layer is set before wantsLayer.
         layer = metalLayer
         wantsLayer = true
-        metalLayer.backgroundColor = NSColor(Theme.canvas).cgColor
+        metalLayer.backgroundColor = NSColor(Theme.surround).cgColor
         configureLayer()
         surface.onChange { [weak self] in
             self?.redraw()

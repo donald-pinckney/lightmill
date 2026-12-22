@@ -97,16 +97,6 @@ public final class GPURenderer {
 
     public private(set) var lastStats = Stats()
 
-    /// How the screen wants its pixels.
-    public enum DisplayEncoding: Equatable, Sendable {
-        /// 8-bit RGBA, sRGB-encoded, clipped at white.
-        case sdr
-        /// Half-float RGBA, linear, up to `peak` times SDR white (EDR / HDR screens).
-        case extendedLinear(peak: Float)
-
-        public var bytesPerPixel: Int { self == .sdr ? 4 : 8 }
-    }
-
     /// An 8-bit RGBA image for the screen.
     public struct DisplayImage: Sendable {
         public var width: Int
@@ -138,7 +128,7 @@ public final class GPURenderer {
     public func renderDisplay(_ source: ImageBuffer, history: EditHistory, context: RenderContext = RenderContext(),
                               space: OutputEncoder.Space, sourceKey: String? = nil) throws -> DisplayImage {
         let (f, encoded, notes) = try encodeDisplay(source, history: history, context: context, space: space,
-                                                    encoding: .sdr, sourceKey: sourceKey)
+                                                    sourceKey: sourceKey)
         try backend.flush()
         return DisplayImage(width: f.width, height: f.height,
                             rgba: backend.readBytes(encoded, count: f.width * f.height * 4), notes: notes)
@@ -148,15 +138,15 @@ public final class GPURenderer {
     /// and hands them to `deliver` before the work is submitted. The editor queues a copy
     /// into the texture it draws from there, so nothing comes back to the CPU at all.
     ///
-    /// `deliver` gets the encoded buffer (`encoding.bytesPerPixel` a pixel) and its size.
+    /// `deliver` gets the encoded buffer (RGBA8, 4 bytes a pixel) and its size.
     /// When this returns, everything, including what `deliver` queued, has finished.
     @discardableResult
     public func renderDisplay(_ source: ImageBuffer, history: EditHistory, context: RenderContext = RenderContext(),
-                              space: OutputEncoder.Space, encoding: DisplayEncoding = .sdr, sourceKey: String? = nil,
+                              space: OutputEncoder.Space, sourceKey: String? = nil,
                               deliver: (_ encoded: GPUBuffer, _ width: Int, _ height: Int) throws -> Void)
         throws -> (width: Int, height: Int, notes: [RenderNote]) {
         let (f, encoded, notes) = try encodeDisplay(source, history: history, context: context, space: space,
-                                                    encoding: encoding, sourceKey: sourceKey)
+                                                    sourceKey: sourceKey)
         try deliver(encoded, f.width, f.height)
         try backend.flush()
         return (f.width, f.height, notes)
@@ -164,8 +154,7 @@ public final class GPURenderer {
 
     /// Queues the render and the 8-bit encoding, without submitting them.
     private func encodeDisplay(_ source: ImageBuffer, history: EditHistory, context: RenderContext,
-                               space: OutputEncoder.Space, encoding: DisplayEncoding,
-                               sourceKey: String?) throws -> (GPUFrame, GPUBuffer, [RenderNote]) {
+                               space: OutputEncoder.Space, sourceKey: String?) throws -> (GPUFrame, GPUBuffer, [RenderNote]) {
         let (location, notes) = try run(source, history: history, context: context, sourceKey: sourceKey)
         let f: GPUFrame
         switch location {
@@ -177,16 +166,9 @@ public final class GPURenderer {
             backend.write(image.pixels, to: f.image)
             lastStats.transfers += 1
         }
-        switch encoding {
-        case .sdr:
-            let encoded = try f.scratch("encoded", floatsPerPixel: 1)
-            try f.run(.encode8, [f.image, encoded], space.encodeParameters)
-            return (f, encoded, notes)
-        case .extendedLinear(let peak):
-            let encoded = try f.scratch("encoded.half", floatsPerPixel: 2)
-            try f.run(.encodeHalf, [f.image, encoded], space.encodeParameters + [max(peak, 1)])
-            return (f, encoded, notes)
-        }
+        let encoded = try f.scratch("encoded", floatsPerPixel: 1)
+        try f.run(.encode8, [f.image, encoded], space.encodeParameters)
+        return (f, encoded, notes)
     }
 
     private enum Location {

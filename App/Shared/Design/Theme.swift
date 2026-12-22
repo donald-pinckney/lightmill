@@ -16,6 +16,17 @@ enum Theme {
 
     /// The screen behind everything.
     static let canvas = Color(hex: 0x0C0C0D)
+    /// Around the photo in the editor, on every side: one flat gray with no tint, so the
+    /// photo's edges and brightness are judged against the same thing all round.
+    static let surround = Color(hex: surroundHex)
+    /// Its sRGB code, for the preview's Metal layer.
+    static let surroundHex: UInt32 = {
+        #if os(macOS)
+        0x262626
+        #else
+        0x0C0C0D   // the canvas: on iPhone the photo runs edge to edge
+        #endif
+    }()
     /// Panels and grouped content.
     static let surface = Color(hex: 0x161618)
     /// Fields and controls on a surface.
