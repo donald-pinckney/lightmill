@@ -270,9 +270,9 @@ final class Library {
         urls.map { url in
             Result {
                 try Platform.withAccess(to: url) { url in
-                    let info = try PhotoMetadata.read(url)
+                    let (info, identity) = try PhotoInfo.read(url, with: .apple)
                     return ReadFile(url: url, info: info, bookmark: try Platform.bookmark(for: url),
-                                    support: info.isRaw ? RawSupport.check(url) : nil)
+                                    support: info.isRaw ? RawSupport.check(url, identity: identity) : nil)
                 }
             }
         }
@@ -639,46 +639,6 @@ final class Library {
         cloud.scheduleSoon()
         toast = Toast(message: changed == 0 ? "Those photos already have that edit" : "Pasted the edit onto \(changed) photos",
                       undoable: false)
-    }
-}
-
-/// Reads what Lightmill records about a photo file, without decoding the image.
-enum PhotoMetadata {
-    struct NotAPhoto: LocalizedError {
-        let filename: String
-        var errorDescription: String? { String(localized: "\(filename) isn't a photo.") }
-    }
-
-    /// The photo's identity and metadata. Throws for a file that isn't a photo (a sidecar,
-    /// a document): raws are known by their type or extension, other photos by ImageIO
-    /// finding an image in them.
-    static func read(_ url: URL) throws -> PhotoInfo {
-        let source = CGImageSourceCreateWithURL(url as CFURL, nil)
-        let isRaw = (try? url.resourceValues(forKeys: [.contentTypeKey]).contentType)?.conforms(to: .rawImage) == true
-            || PhotoInfo.isRaw(filename: url.lastPathComponent)
-        guard isRaw || source.map({ CGImageSourceGetType($0) != nil && CGImageSourceGetCount($0) > 0 }) == true else {
-            throw NotAPhoto(filename: url.lastPathComponent)
-        }
-        let key = try PhotoKey.forFile(at: url)
-        let props = source.flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [CFString: Any] } ?? [:]
-        let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any] ?? [:]
-        let tiff = props[kCGImagePropertyTIFFDictionary] as? [CFString: Any] ?? [:]
-        let exifAux = props[kCGImagePropertyExifAuxDictionary] as? [CFString: Any] ?? [:]
-        var captureTime: Date?
-        if let s = exif[kCGImagePropertyExifDateTimeOriginal] as? String {
-            let f = DateFormatter()
-            f.dateFormat = "yyyy:MM:dd HH:mm:ss"
-            f.timeZone = TimeZone(identifier: "UTC")  // wall-clock time, as darktable stores it
-            captureTime = f.date(from: s)
-        }
-        return PhotoInfo(
-            key: key, filename: url.lastPathComponent, captureTime: captureTime,
-            maker: tiff[kCGImagePropertyTIFFMake] as? String, model: tiff[kCGImagePropertyTIFFModel] as? String,
-            lens: (exif[kCGImagePropertyExifLensModel] as? String) ?? (exifAux[kCGImagePropertyExifAuxLensModel] as? String),
-            width: (props[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue ?? 0,
-            height: (props[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue ?? 0,
-            exposureBias: (exif[kCGImagePropertyExifExposureBiasValue] as? NSNumber)?.doubleValue,
-            orientation: FlipModule.orientation(exif: (props[kCGImagePropertyOrientation] as? NSNumber)?.intValue ?? 1))
     }
 }
 

@@ -151,6 +151,16 @@ public enum LibRawDecoder {
         public var orientation: Int32
         /// The camera's exposure compensation, in EV (0 when the file has none).
         public var exposureBias: Float
+        /// Whether the file records one (0 EV included).
+        public var hasExposureBias: Bool
+        /// The EXIF's own Make and Model, as the file spells them; nil when absent.
+        /// (`identity` has LibRaw's normalized names.)
+        public var exifMake: String?
+        public var exifModel: String?
+        /// EXIF DateTimeOriginal as written ("2025:01:12 15:04:05"): wall-clock time.
+        public var dateTimeOriginal: String?
+        /// The lens, from the EXIF or maker notes; nil when unknown.
+        public var lens: String?
     }
 
     /// The same as `identify`, with the rest of what the headers say. Throws when LibRaw
@@ -161,8 +171,12 @@ public enum LibRawDecoder {
         guard rc == 0 else { throw Failure(description: string(out.error)) }
         let identity = RawIdentity(make: string(out.make), model: string(out.model), decoder: string(out.decoder),
                                    filters: out.filters, colors: Int(out.colors))
+        func text<T>(_ tuple: T) -> String? { let s = string(tuple); return s.isEmpty ? nil : s }
         return Headers(identity: identity, fullWidth: Int(out.full_width), fullHeight: Int(out.full_height),
-                       orientation: orientation(libRawFlip: Int(out.flip)), exposureBias: out.exposure_bias)
+                       orientation: orientation(libRawFlip: Int(out.flip)), exposureBias: out.exposure_bias,
+                       hasExposureBias: out.has_exposure_bias != 0,
+                       exifMake: text(out.exif_make), exifModel: text(out.exif_model),
+                       dateTimeOriginal: text(out.date_time_original), lens: text(out.lens))
     }
 
     /// The cameras LibRaw lists as supported, as it names them ("Canon EOS R5").

@@ -7,6 +7,7 @@
 #include "../LibRaw/libraw/libraw_internal.h"
 
 #include <cmath>
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -34,7 +35,25 @@ struct ExifReader {
     // and RW2's add bits above the tag); 0: not seen. The first of the best kind wins.
     int exposure_bias_found = 0;
 
+    // DateTimeOriginal (0x9003) as the file has it ("2025:01:12 15:04:05"): LibRaw keeps
+    // only a timestamp made with mktime, in this machine's time zone.
+    char date_time_original[32] = {0};
+    // Make and Model (0x010f, 0x0110) as the file spells them ("NIKON CORPORATION");
+    // LibRaw keeps its own normalized names.
+    char make[64] = {0}, model[64] = {0};
+    // LensModel (0xa434), as the EXIF has it.
+    char lens_model[128] = {0};
+
     void watch(LibRaw &raw) { raw.set_exifparser_handler(&ExifReader::callback, this); }
+
+    static void read_ascii(LibRaw_abstract_datastream *s, int len, char *dst, size_t n) {
+        if (dst[0] || len < 1) return;  // the first one wins
+        const size_t count = std::min(size_t(len), n - 1);
+        if (s->read(dst, 1, count) != int(count)) { dst[0] = 0; return; }
+        dst[count] = 0;
+        // Trailing spaces and padding, as cameras write them.
+        for (size_t i = std::strlen(dst); i > 0 && (dst[i - 1] == ' ' || dst[i - 1] == '\0'); i--) dst[i - 1] = 0;
+    }
 
     static int32_t read32(LibRaw_abstract_datastream *s, unsigned order) {
         unsigned char b[4];
@@ -46,6 +65,16 @@ struct ExifReader {
 
     static void callback(void *context, int tag, int type, int len, unsigned int order, void *stream, INT64) {
         auto *self = static_cast<ExifReader *>(context);
+        auto *stream_ = static_cast<LibRaw_abstract_datastream *>(stream);
+        if (type == 2) {
+            switch (tag & 0xffff) {
+            case 0x9003: read_ascii(stream_, len, self->date_time_original, sizeof self->date_time_original); return;
+            case 0x010f: read_ascii(stream_, len, self->make, sizeof self->make); return;
+            case 0x0110: read_ascii(stream_, len, self->model, sizeof self->model); return;
+            case 0xa434: read_ascii(stream_, len, self->lens_model, sizeof self->lens_model); return;
+            default: return;
+            }
+        }
         if ((tag & 0xffff) != 0x9204 || len < 1) return;
         const int kind = tag == 0x9204 ? 2 : 1;
         if (kind <= self->exposure_bias_found) return;
@@ -60,6 +89,13 @@ struct ExifReader {
         self->exposure_bias_found = kind;
     }
 };
+
+// The lens: the EXIF's LensModel, else what LibRaw found (maker notes too). The same for
+// identifying (what the library stores) and decoding (what Lens Correction looks up).
+const char *lens_name(const LibRaw &raw, const ExifReader &exif) {
+    if (exif.lens_model[0]) return exif.lens_model;
+    return raw.imgdata.lens.Lens[0] ? raw.imgdata.lens.Lens : raw.imgdata.lens.makernotes.Lens;
+}
 
 int decode_into(LibRaw &raw, const ExifReader &exif, int opened, int half_size, lightmill_raw_image *out) {
     if (opened != LIBRAW_SUCCESS) return fail(out, "open", opened);
@@ -200,7 +236,7 @@ int decode_into(LibRaw &raw, const ExifReader &exif, int opened, int half_size, 
 
     copy_string(out->make, sizeof out->make, raw.imgdata.idata.make);
     copy_string(out->model, sizeof out->model, raw.imgdata.idata.model);
-    copy_string(out->lens, sizeof out->lens, raw.imgdata.lens.Lens);
+    copy_string(out->lens, sizeof out->lens, lens_name(raw, exif));
     out->iso = raw.imgdata.other.iso_speed;
     out->shutter = raw.imgdata.other.shutter;
     out->aperture = raw.imgdata.other.aperture;
@@ -301,6 +337,11 @@ extern "C" int lightmill_libraw_identify(const char *path, lightmill_libraw_iden
     out->full_height = raw->imgdata.sizes.height;
     out->flip = raw->imgdata.sizes.flip;
     out->exposure_bias = exif.exposure_bias;
+    out->has_exposure_bias = exif.exposure_bias_found ? 1 : 0;
+    copy_string(out->exif_make, sizeof out->exif_make, exif.make);
+    copy_string(out->exif_model, sizeof out->exif_model, exif.model);
+    copy_string(out->date_time_original, sizeof out->date_time_original, exif.date_time_original);
+    copy_string(out->lens, sizeof out->lens, lens_name(*raw, exif));
     copy_string(out->make, sizeof out->make, raw->imgdata.idata.make);
     copy_string(out->model, sizeof out->model, raw->imgdata.idata.model);
     libraw_decoder_info_t info{};
