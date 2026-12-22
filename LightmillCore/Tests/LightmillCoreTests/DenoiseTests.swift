@@ -267,8 +267,8 @@ final class DenoiseTests: XCTestCase {
     }
 
     /// A dim, noisy forest with sunlit leaves: colour denoise must leave the shade's colour
-    /// where it was, and the leaves their colour. Smoothing U and V themselves (not U/Y and
-    /// V/Y) gave the dark shade the leaves' colour at full strength, a strong yellow for
+    /// where it was, and the leaves their colour. Smoothing U and V themselves (not over the
+    /// brightness) gave the dark shade the leaves' colour at full strength, a strong yellow for
     /// a pixel that dark (Canon R50 at ISO 6400, b* +12; #20): 0.11 of the shade's
     /// brightness here.
     func testShadeKeepsItsColourBesideBrightLeaves() {
@@ -308,5 +308,76 @@ final class DenoiseTests: XCTestCase {
         XCTAssertLessThan(shift, 0.03, "the shade's colour moved by \(shift) of its brightness")
         let kept = leafChroma / Float(leafCount) / length(uv(leaf))
         XCTAssertGreaterThan(kept, 0.9, "the leaves kept \(kept) of their colour")
+    }
+
+    /// Fine detail well above the noise is denoised against its own brightness, so it doesn't
+    /// take its neighbours' colour; near black, against a brightness without the noise.
+    func testColourIsRelativeToABrightnessThatIsntNoise() {
+        let w = 128, h = 96
+        let a: Float = 1e-4, b: Float = 1e-6   // σ 0.001 at black
+        var g = Gaussian(seed: 3)
+        var ramp = ImageBuffer(width: 384, height: 256)
+        for y in 0..<256 { for x in 0..<384 {
+            let v = 0.001 + 0.5 * Float(x) / 384
+            ramp.setRGB(x, y, SIMD3(repeating: v) + SIMD3(g.next(), g.next(), g.next()) * sqrtf(a * v + b))
+        } }
+        let noise = DenoiseModule.estimate(ramp).at(scale: 1)
+        func brightness(_ scene: (Int, Int) -> SIMD3<Float>) -> (own: [Float], used: [Float]) {
+            var img = ImageBuffer(width: w, height: h)
+            for y in 0..<h { for x in 0..<w { img.setRGB(x, y, scene(x, y)) } }
+            let o = DenoiseModule.opponent(img.pixels)
+            return ((0..<(w * h)).map { o[4 * $0] }, DenoiseModule.brightness(o, width: w, height: h, noise: noise))
+        }
+        let clean = brightness { x, y in SIMD3(repeating: 0.1 + 0.004 * Float((x + y) % 2)) }
+        for (own, used) in zip(clean.own, clean.used) { XCTAssertClose(used, own, tolerance: 1e-5) }
+        // The sensor's noise around a brightness below its σ.
+        let dark = brightness { _, _ in SIMD3(repeating: 0.0005) + SIMD3(g.next(), g.next(), g.next()) * sqrtf(b) }
+        func spread(_ v: [Float]) -> Float {
+            let mean = v.reduce(0, +) / Float(v.count)
+            return (v.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Float(v.count)).squareRoot()
+        }
+        XCTAssertLessThan(dark.own.min()!, 0)
+        XCTAssertGreaterThanOrEqual(dark.used.min()!, DenoiseModule.brightnessFloor(noise))
+        XCTAssertLessThan(spread(dark.used), 0.6 * spread(dark.own))
+    }
+
+    /// A neutral patch about as dark as its own noise stays neutral on average, with noise
+    /// as raws have it: from the sensor, then mixed by a camera matrix (so brightness and
+    /// colour noise are correlated). Dividing colour by each pixel's own noisy brightness
+    /// moved this patch's colour by 0.16 of its brightness (#47), and by 0.21 with the noise
+    /// below black kept, as the decoder keeps it. Both kinds: photos decoded by Apple's
+    /// decoder, and files whose camera cut it off, still have none below black.
+    func testNearBlackStaysNeutral() {
+        let w = 384, h = 256
+        let a: Float = 3e-3, b: Float = 1e-6
+        let camera = Mat3(rows: [[1.7, -0.55, -0.15], [-0.25, 1.55, -0.30], [0.05, -0.45, 1.40]])
+        for clipped in [false, true] {
+            var g = Gaussian(seed: 9)
+            func sensor(_ v: Float) -> SIMD3<Float> {
+                let n = SIMD3<Float>(g.next(), g.next(), g.next()) * sqrtf(a * v + b)
+                let s = SIMD3(repeating: v) + n
+                return camera * (clipped ? pointwiseMax(s, .zero) : s)
+            }
+            var img = ImageBuffer(width: w, height: h), ramp = img
+            for y in 0..<h { for x in 0..<w {
+                img.setRGB(x, y, sensor(0.01))
+                ramp.setRGB(x, y, sensor(0.001 + 0.5 * Float(x) / Float(w)))
+            } }
+            var out = img
+            var m = DenoiseModule(); m.luminance = 0; m.color = 0.5
+            m.process(&out, context: RenderContext().with { $0.noise = DenoiseModule.estimate(ramp) })
+            var before = SIMD3<Float>(), after = SIMD3<Float>()
+            var noiseBefore: Float = 0, noiseAfter: Float = 0   // R − B of a neutral patch
+            for y in 16..<(h - 16) { for x in 16..<(w - 16) {
+                let i = img.rgb(x, y), o = out.rgb(x, y)
+                before += i; after += o
+                noiseBefore += (i.x - i.z) * (i.x - i.z); noiseAfter += (o.x - o.z) * (o.x - o.z)
+            } }
+            // No colour speckle left against the dark, either.
+            XCTAssertLessThan((noiseAfter / noiseBefore).squareRoot(), 0.25, "colour noise left")
+            let d = (after - before) / before.sum() * 3   // as a share of the brightness
+            let tint = ((d.x - d.z) * (d.x - d.z) / 4 + ((d.x + d.z) / 2 - d.y) * ((d.x + d.z) / 2 - d.y)).squareRoot()
+            XCTAssertLessThan(tint, 0.08, "near-black tinted by \(tint) of its brightness, noise below black \(clipped ? "cut off" : "kept")")
+        }
     }
 }

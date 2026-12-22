@@ -167,28 +167,37 @@ extension SharpenModule: GPUModule {
 }
 
 extension DenoiseModule: GPUModule {
-    /// The same wavelet shrinkage as `process`, colour over brightness (see Kernels.slang).
-    /// The noise comes from the context: the decoder's, or measured by the renderer on the
-    /// CPU when there's none (measuring here would need the image back from the GPU).
+    /// The same wavelet shrinkage as `process`, colour over `brightness` (see
+    /// Kernels.slang). The noise comes from the context: the decoder's, or measured by the
+    /// renderer on the CPU when there's none (measuring here would need the image back from
+    /// the GPU).
     public func encode(on frame: GPUFrame, context: RenderContext) throws {
         guard isActive, frame.width > 1, frame.height > 1 else { return }
         guard let measured = context.noise else {
             throw GPUError("denoise needs the noise measured before the GPU runs it (RenderContext.noise)")
         }
-        let noise = measured.at(scale: context.scale)
+        let noise = measured.at(scale: context.scale), floor = Self.brightnessFloor(noise)
+        let total = Self.brightnessNoise(noise)
+        let brightness = [floor, total.a, total.b, Self.trusted.lowerBound, Self.trusted.upperBound]
         var c = try frame.scratch("dn.c0", floatsPerPixel: 4)
         var next = try frame.scratch("dn.c1", floatsPerPixel: 4)
         let tmp = try frame.scratch("dn.t", floatsPerPixel: 4)
         let acc = try frame.scratch("dn.acc", floatsPerPixel: 4)
-        try frame.run(.dnForward, [frame.image, c, acc], [Self.darkest])
-        for j in 0..<Self.levels {
-            let step = Float(1 << j)
-            try frame.run(.dnAtrousH, [c, tmp], [step])
-            try frame.run(.dnAtrousV, [tmp, next], [step])
-            let a = noise.a[j], b = noise.b[j], k = thresholds(level: j, scale: context.scale)
-            try frame.run(.dnShrink, [c, next, acc], [a.x, a.y, a.z, b.x, b.y, b.z, k.x, k.y, k.z, Self.darkest])
-            swap(&c, &next)
+        func levels(_ k: (Int) -> SIMD3<Float>) throws {
+            for j in 0..<Self.levels {
+                let step = Float(1 << j)
+                try frame.run(.dnAtrousH, [c, tmp], [step])
+                try frame.run(.dnAtrousV, [tmp, next], [step])
+                let a = noise.a[j], b = noise.b[j], k = k(j)
+                try frame.run(.dnShrink, [c, next, acc], [a.x, a.y, a.z, b.x, b.y, b.z, k.x, k.y, k.z] + brightness + [Self.darkBoost])
+                swap(&c, &next)
+            }
         }
+        try frame.run(.dnForward, [frame.image, c, acc])
+        try levels { _ in SIMD3(Self.brightnessK, 0, 0) }
+        try frame.run(.dnRelative, [frame.image, c, acc],
+                      brightness)
+        try levels { thresholds(level: $0, scale: context.scale) }
         try frame.run(.dnFinish, [frame.image, c, acc])
     }
 }

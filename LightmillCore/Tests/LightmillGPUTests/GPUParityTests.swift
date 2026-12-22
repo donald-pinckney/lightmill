@@ -103,6 +103,21 @@ final class GPUParityTests: XCTestCase {
         try compare(m, context: context.with { $0.scale = 0.3 }, input: noisy, tolerance: 1e-3)
     }
 
+    /// Where brightness is about 0, noise on both sides of it, as the raw decoder gives.
+    func testDenoiseAroundBlack() throws {
+        var noisy = ImageBuffer(width: 200, height: 150)
+        var state: UInt64 = 12
+        for i in noisy.pixels.indices where i % 4 != 3 {
+            state = state &* 6364136223846793005 &+ 1442695040888963407
+            noisy.pixels[i] = 0.02 * Float(i % 800) / 800 + (Float(state >> 40) / Float(1 << 24) - 0.5) * 0.04
+        }
+        let context = RenderContext().with { $0.noise = DenoiseModule.estimate(noisy) }
+        var m = DenoiseModule()
+        try compare(m, context: context, input: noisy, tolerance: 1e-3)
+        m.color = 1
+        try compare(m, context: context, input: noisy, tolerance: 1e-3)
+    }
+
     /// Through the renderer: it measures the noise itself, as the CPU pipeline does.
     func testDenoiseThroughRenderer() throws {
         var noisy = image(width: 200, height: 150)

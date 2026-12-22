@@ -582,15 +582,25 @@ KERNEL void sharpen_apply(uint3 id : SV_DispatchThreadID,
 }
 
 // ---------------------------------------------------------------------------------------
-// Denoise (DenoiseModule): à trous wavelet shrinkage in Y, U/Y, V/Y. dn_forward makes the
-// opponent image and starts the accumulator (keeping Y for the way back); per level, dn_atrous_h then dn_atrous_v blur
-// with the B3 kernel, taps `step` apart, and dn_shrink adds the garrote-shrunk detail
-// (fine − coarse) to the accumulator; dn_finish turns coarse + accumulated detail back
-// into RGB.
+// Denoise (DenoiseModule): à trous wavelet shrinkage in Y, U/g, V/g, g the brightness, with
+// its noise removed where it's mostly noise. Two passes over the levels: the first, from dn_forward, removes
+// brightness's noise; dn_relative makes g of it, divides colour by it and starts the
+// accumulator again (keeping g for the way back) for the second. Per level, dn_atrous_h
+// then dn_atrous_v blur with the B3 kernel, taps `step` apart, and dn_shrink adds the
+// garrote-shrunk detail (fine − coarse) to the accumulator; dn_finish turns coarse +
+// accumulated detail back into RGB.
 
 static const float DN_TAPS[5] = { 1.0 / 16.0, 4.0 / 16.0, 6.0 / 16.0, 4.0 / 16.0, 1.0 / 16.0 };
 
-/// c = (Y, U/y, V/y, 0) of image, y = max(Y, darkest); acc = (0, 0, 0, y). p: w, h, darkest
+/// How far a pixel's own brightness can be trusted, 0…1: a smooth step from `lo` to `hi` σ
+/// of its noise, σ² = a·y + b.
+float dnTrust(float y, float a, float b, float lo, float hi)
+{
+    float x = clamp((y / sqrt(a * y + b) - lo) / (hi - lo), 0.0, 1.0);
+    return x * x * (3.0 - 2.0 * x);
+}
+
+/// c = (Y, U, V, 0) of image; acc = 0.                                        p: w, h
 KERNEL void dn_forward(uint3 id : SV_DispatchThreadID,
                        uniform RWStructuredBuffer<float4> image,
                        uniform RWStructuredBuffer<float4> c,
@@ -599,9 +609,25 @@ KERNEL void dn_forward(uint3 id : SV_DispatchThreadID,
 {
     uint i; if (outside(id, p, i)) return;
     float3 v = image[i].xyz;
-    float Y = (v.x + v.y + v.z) / 3.0, y = max(Y, p[2]);
-    c[i] = float4(Y, (v.x - v.z) / 2.0 / y, ((v.x + v.z) / 2.0 - v.y) / y, 0.0);
-    acc[i] = float4(0.0, 0.0, 0.0, y);
+    c[i] = float4((v.x + v.y + v.z) / 3.0, (v.x - v.z) / 2.0, (v.x + v.z) / 2.0 - v.y, 0.0);
+    acc[i] = float4(0.0);
+}
+
+/// From the first pass's coarse + acc, g = Y with its noise removed, giving way to Y itself
+/// between `lo` and `hi` σ of its noise (σ² = a·g + b), at least `floor`: then
+/// c = (Y, U/g, V/g, 0) of image; acc = (0, 0, 0, g).     p: w, h, floor, a, b, lo, hi
+KERNEL void dn_relative(uint3 id : SV_DispatchThreadID,
+                        uniform RWStructuredBuffer<float4> image,
+                        uniform RWStructuredBuffer<float4> c,
+                        uniform RWStructuredBuffer<float4> acc,
+                        uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    float3 v = image[i].xyz;
+    float Y = (v.x + v.y + v.z) / 3.0, g = max(c[i].x + acc[i].x, p[2]);
+    g = max(g + dnTrust(g, p[3], p[4], p[5], p[6]) * (Y - g), p[2]);
+    c[i] = float4(Y, (v.x - v.z) / 2.0 / g, ((v.x + v.z) / 2.0 - v.y) / g, 0.0);
+    acc[i] = float4(0.0, 0.0, 0.0, g);
 }
 
 /// Horizontal B3 blur, taps `step` apart, edges clamped.                 p: w, h, step
@@ -632,7 +658,9 @@ KERNEL void dn_atrous_v(uint3 id : SV_DispatchThreadID,
 }
 
 /// acc.xyz += d·max(0, 1 − T²/d²) per channel, d = fine − coarse, T² = k²·(a·μ + b), μ
-/// the coarse Y; over max(μ, darkest)² for colour.  p: w, h, a (3), b (3), k (3), darkest
+/// the coarse Y; for colour over y², y = max(μ, floor), and up to boost² times that where
+/// y is mostly noise (dnTrust).
+///                    p: w, h, a (3), b (3), k (3), floor, brightness a, b, lo, hi, boost
 KERNEL void dn_shrink(uint3 id : SV_DispatchThreadID,
                       uniform RWStructuredBuffer<float4> fine,
                       uniform RWStructuredBuffer<float4> coarse,
@@ -645,7 +673,9 @@ KERNEL void dn_shrink(uint3 id : SV_DispatchThreadID,
     float3 d = f.xyz - c.xyz;
     float3 a = float3(p[2], p[3], p[4]), b = float3(p[5], p[6], p[7]), k = float3(p[8], p[9], p[10]);
     float y = max(mu, p[11]);
-    float3 t2 = k * k * (a * mu + b) / float3(1.0, y * y, y * y);
+    float more = p[16] + (1.0 - p[16]) * dnTrust(y, p[12], p[13], p[14], p[15]);
+    float colour = more * more / (y * y);
+    float3 t2 = k * k * (a * mu + b) * float3(1.0, colour, colour);
     float3 d2 = d * d;
     float3 kept = float3(d2.x > t2.x ? d.x * (1.0 - t2.x / d2.x) : 0.0,
                          d2.y > t2.y ? d.y * (1.0 - t2.y / d2.y) : 0.0,
@@ -653,7 +683,7 @@ KERNEL void dn_shrink(uint3 id : SV_DispatchThreadID,
     acc[i] = acc[i] + float4(kept, 0.0);
 }
 
-/// image.rgb = RGB of coarse + acc, colour times acc's y; alpha kept.         p: w, h
+/// image.rgb = RGB of coarse + acc, colour times acc's g; alpha kept.         p: w, h
 KERNEL void dn_finish(uint3 id : SV_DispatchThreadID,
                       uniform RWStructuredBuffer<float4> image,
                       uniform RWStructuredBuffer<float4> coarse,
