@@ -9,7 +9,9 @@ import XCTest
 final class RealRawTests: XCTestCase {
     func testDecodesRealCameraFiles() throws {
         guard let dir = ProcessInfo.processInfo.environment["LIGHTMILL_RAW_SAMPLES"] else { throw XCTSkip("set LIGHTMILL_RAW_SAMPLES") }
+        // Raws only: the samples folder also holds where they came from (SOURCE.txt).
         let files = try FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: dir), includingPropertiesForKeys: nil)
+            .filter { PhotoInfo.isRaw(filename: $0.lastPathComponent) }
         XCTAssertFalse(files.isEmpty)
         for file in files {
             let raw = try LibRawDecoder.decode(file: file, halfSize: true)
