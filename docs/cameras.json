@@ -3,13 +3,13 @@
  "libraw": "0.22.3",
  "issues": "https://github.com/donald-pinckney/lightmill/issues/",
  "counts": {
-  "works": 822,
+  "works": 824,
   "slight": 5,
   "partly": 18,
-  "no": 53,
+  "no": 51,
   "untested": 580
  },
- "supported": 827,
+ "supported": 829,
  "cameras": [
   {
    "make": "Adobe DNG Converter",
@@ -11299,18 +11299,18 @@
    "make": "Plustek",
    "model": "OpticFilm 8100",
    "names": [],
-   "status": "no",
-   "why": "Its raws come out wrong. That needs a fix in Lightmill.",
-   "issue": 18,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 1
   },
   {
    "make": "Plustek",
    "model": "OpticFilm 8200i SE",
    "names": [],
-   "status": "no",
-   "why": "Its raws come out wrong. That needs a fix in Lightmill.",
-   "issue": 18,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 1
   },
   {
