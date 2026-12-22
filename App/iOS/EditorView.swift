@@ -28,8 +28,6 @@ struct EditorView: View {
     @State private var focused: FocusedControl?
     /// The slider being dragged, and its value, shown over the photo.
     @State private var adjustingText: String?
-    /// Show highlights in HDR on screens that can.
-    @AppStorage("editor.hdr") private var hdr = true
 
     var body: some View {
         Group {
@@ -114,7 +112,6 @@ struct EditorView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .task { await session.load() }
-        .task(id: hdr) { session.hdr = hdr && Platform.supportsHDR }
         .onDisappear { session.saveNow() }
         .onChange(of: library.cloud.generation) { session.reloadFromStore() }
         .alert("Something went wrong", isPresented: Binding(get: { session.error != nil }, set: { if !$0 { session.error = nil } })) {
@@ -246,7 +243,7 @@ struct EditorView: View {
     var toolbar: some ToolbarContent {
         // Every item has a title: when the bar is too narrow, iOS folds items into a menu
         // that shows their titles (icons alone showed as blank rows). Five items fit an
-        // iPhone, so the HDR preview switch lives in More.
+        // iPhone; the rest live in More.
         ToolbarItemGroup(placement: .topBarTrailing) {
             markMenu.disabled(library.isReadOnly)
             Button { session.undo() } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
@@ -254,19 +251,14 @@ struct EditorView: View {
             Button { session.redo() } label: { Label("Redo", systemImage: "arrow.uturn.forward") }
                 .disabled(!session.canRedo).keyboardShortcut("z", modifiers: [.command, .shift])
             Menu {
-                Section(session.hdrPeak != nil ? "Exports are SDR for now" : "") {
-                    ForEach(Exporter.Format.allCases) { format in
-                        Button("Export \(format.rawValue)") { export(format) }
-                    }
+                ForEach(Exporter.Format.allCases) { format in
+                    Button("Export \(format.rawValue)") { export(format) }
                 }
             } label: {
                 if exporting { ProgressView() } else { Label("Export", systemImage: "square.and.arrow.up") }
             }
             Menu {
                 Button { showingInfo = true } label: { Label("Info", systemImage: "info.circle") }
-                if Platform.supportsHDR {
-                    Toggle(isOn: $hdr) { Label("HDR Preview", systemImage: "sun.max") }
-                }
                 Button(role: .destructive) { confirmingReset = true } label: {
                     Label("Reset All Edits…", systemImage: "arrow.counterclockwise")
                 }

@@ -22,8 +22,6 @@ struct MacDevelopView: View {
     @State private var showingOriginal = false
     @State private var pressing = false
     @State private var exporting = false
-    /// Show highlights in HDR on screens that can.
-    @AppStorage("editor.hdr") private var hdr = true
     /// The keyboard: Develop's keys work once it has it. Taken on opening, after the
     /// palette closes, and when a slider becomes the active control.
     @FocusState private var keyboard: Bool
@@ -86,7 +84,6 @@ struct MacDevelopView: View {
             return .handled
         }
         .onKeyPress("/") { guard !TextEntry.active else { return .ignored }; inspector.openCommandBar(); return .handled }
-        .task(id: hdr) { session.hdr = hdr && Platform.supportsHDR }
         .onKeyPress("\\") { guard !TextEntry.active else { return .ignored }; showingOriginal.toggle(); return .handled }
         .toolbar {
             ToolbarItemGroup {
@@ -96,10 +93,6 @@ struct MacDevelopView: View {
                     .disabled(!session.canRedo).keyboardShortcut("z", modifiers: [.command, .shift])
                 Toggle(isOn: $showingOriginal) { Label("Before", systemImage: "square.split.2x1") }
                     .help("Show the default develop (\\)")
-                if Platform.supportsHDR {
-                    Toggle(isOn: $hdr) { Label("HDR", systemImage: "sun.max") }
-                        .help("Show highlights in HDR on this screen. Exports are SDR for now.")
-                }
                 Menu {
                     ForEach(Exporter.Format.allCases) { f in Button("Export \(f.rawValue)…") { export(f) } }
                     Divider()
@@ -200,7 +193,6 @@ struct MacDevelopView: View {
             actions.append(CommandAction(id: "aspect.\(aspect)", title: String(localized: "Crop \(aspect.title)"),
                                          aliases: ["aspect \(aspect.title)", aspect.title.lowercased()]))
         }
-        if Platform.supportsHDR { actions.append(CommandAction(id: "hdr", title: String(localized: "HDR Preview"), aliases: ["hdr"])) }
         for f in Exporter.Format.allCases {
             actions.append(CommandAction(id: "export." + f.rawValue, title: String(localized: "Export \(f.rawValue)…"), aliases: ["export", "save"]))
         }
@@ -241,7 +233,6 @@ struct MacDevelopView: View {
         case "copyEdit": session.saveNow(); library.copyEdit(from: session.photoID)
         case "pasteEdit": if let source = library.copiedEdit?.history { session.paste(source) }
         case "sidecar": session.saveNow(); library.exportDarktableSidecars(for: [session.photoID])
-        case "hdr": hdr.toggle()
         default:
             if id.hasPrefix("export."), let f = Exporter.Format.allCases.first(where: { "export." + $0.rawValue == id }) {
                 export(f)

@@ -33,8 +33,8 @@ public struct SigmoidModule: EditModule {
     public var blueInset: Float = 0, blueRotation: Float = 0
     public var purity: Float = 0
     public var basePrimaries: Int32 = 0
-    /// "Follow output peak" (v4): on an HDR display, white goes to the display's peak.
-    /// Lightmill's HDR preview always does this.
+    /// "Follow output peak" (v4): on an HDR display, white goes to the display's peak. Kept
+    /// with the photo's settings; it changes nothing on SDR, which is all Lightmill renders.
     public var whiteTargetFromOutput = true
 
     public init() {}
@@ -51,9 +51,8 @@ public struct SigmoidModule: EditModule {
         greenInset = try r.f32(); greenRotation = try r.f32()
         blueInset = try r.f32(); blueRotation = try r.f32()
         purity = try r.f32(); basePrimaries = try r.i32()
-        // v3 is v4 without the last field. It had no HDR output to follow; reading it as
-        // "follow" lets imported edits use an HDR display as Lightmill's own edits do, and
-        // changes nothing on SDR.
+        // v3 is v4 without the last field. It had no HDR output to follow; it's read as
+        // "follow", as Lightmill's own edits are. That changes nothing on SDR.
         whiteTargetFromOutput = version == 4 ? try r.bool() : true
         try r.finish()
     }
@@ -197,16 +196,8 @@ public struct SigmoidModule: EditModule {
         Curve(contrast: contrast, skew: skew, whiteTarget: displayWhiteTarget, blackTarget: displayBlackTarget)
     }
 
-    /// The curve for a display whose peak is `context.displayPeak`: the white target is
-    /// raised by it, and the curve still maps mid-grey to itself, so an HDR screen gets
-    /// brighter highlights, not a brighter picture.
-    public func curve(_ context: RenderContext) -> Curve {
-        Curve(contrast: contrast, skew: skew, whiteTarget: displayWhiteTarget * max(context.displayPeak, 1),
-              blackTarget: displayBlackTarget)
-    }
-
     public func process(_ image: inout ImageBuffer, context: RenderContext) {
-        let curve = self.curve(context)
+        let curve = self.curve
         if colorProcessing == ColorProcessing.rgbRatio.rawValue {
             image.mapRGB { rgb in
                 let v = pointwiseMax(rgb, .zero)

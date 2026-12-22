@@ -365,31 +365,6 @@ KERNEL void encode8(uint3 id : SV_DispatchThreadID,
     encoded[i] = r | (g << 8) | (b << 16) | (255u << 24);
 }
 
-/// The HDR preview's last step: Rec.2020 → the display space, still linear, with
-/// out-of-gamut colours pulled toward their luminance and values capped at the display's
-/// peak (p[14], relative to SDR white), packed as half floats (RGBA, 8 bytes a pixel) for
-/// an extended-range layer. Mirrors OutputEncoder.extendedLinear.
-///                                    p: w, h, matrix (9, row-major), luminance (3), peak
-KERNEL void encode_half(uint3 id : SV_DispatchThreadID,
-                       uniform RWStructuredBuffer<float4> image,
-                       uniform RWStructuredBuffer<uint2> encoded,
-                       uniform StructuredBuffer<float> p)
-{
-    uint i; if (outside(id, p, i)) return;
-    float3 c = image[i].xyz;
-    float3 v = float3(p[2] * c.x + p[3] * c.y + p[4] * c.z,
-                      p[5] * c.x + p[6] * c.y + p[7] * c.z,
-                      p[8] * c.x + p[9] * c.y + p[10] * c.z);
-    float y = max(p[11] * v.x + p[12] * v.y + p[13] * v.z, 0.0);
-    float lo = min(v.x, min(v.y, v.z));
-    if (lo < 0.0) {
-        float t = y / max(y - lo, 1e-9);
-        v = float3(y) + (v - float3(y)) * t;
-    }
-    v = clamp(v, float3(0.0), float3(p[14]));
-    encoded[i] = uint2(f32tof16(v.x) | (f32tof16(v.y) << 16), f32tof16(v.z) | (f32tof16(1.0) << 16));
-}
-
 // ---------------------------------------------------------------------------------------
 // Local contrast: a fast local Laplacian filter on lightness. Mirrors LocalContrastModule
 // (LightmillCore). Pyramid levels are single-channel buffers of their own sizes; p[0], p[1]

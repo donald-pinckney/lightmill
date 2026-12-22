@@ -99,14 +99,14 @@ public final class MetalBackend: GPUBackend {
     /// too, so a draw and a later render into the same texture run in the order submitted.
     public var commandQueue: MTLCommandQueue { queue }
 
-    /// Queues a copy of packed pixels (`width` × `height`, `bytesPerPixel` each: 4 for
-    /// RGBA8, 8 for half-float RGBA) from `buffer` into `texture`, behind the work already
-    /// queued, then fills the texture's mipmaps so a downscaled draw stays smooth.
-    public func copy(_ buffer: GPUBuffer, width: Int, height: Int, bytesPerPixel: Int = 4, to texture: MTLTexture) throws {
+    /// Queues a copy of packed RGBA8 pixels (`width` × `height`) from `buffer` into
+    /// `texture`, behind the work already queued, then fills the texture's mipmaps so a
+    /// downscaled draw stays smooth.
+    public func copy(_ buffer: GPUBuffer, width: Int, height: Int, to texture: MTLTexture) throws {
         if commandBuffer == nil { commandBuffer = queue.makeCommandBuffer() }
         guard let cb = commandBuffer, let blit = cb.makeBlitCommandEncoder() else { throw GPUError("could not encode a copy") }
-        blit.copy(from: (buffer as! Buffer).buffer, sourceOffset: 0, sourceBytesPerRow: width * bytesPerPixel,
-                  sourceBytesPerImage: width * height * bytesPerPixel, sourceSize: MTLSize(width: width, height: height, depth: 1),
+        blit.copy(from: (buffer as! Buffer).buffer, sourceOffset: 0, sourceBytesPerRow: width * 4,
+                  sourceBytesPerImage: width * height * 4, sourceSize: MTLSize(width: width, height: height, depth: 1),
                   to: texture, destinationSlice: 0, destinationLevel: 0, destinationOrigin: MTLOrigin(x: 0, y: 0, z: 0))
         if texture.mipmapLevelCount > 1 { blit.generateMipmaps(for: texture) }
         blit.endEncoding()

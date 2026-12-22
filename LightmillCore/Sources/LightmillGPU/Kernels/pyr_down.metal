@@ -3,7 +3,7 @@
 #include <metal_texture>
 using namespace metal;
 
-#line 402 "Shaders/Kernels.slang"
+#line 377 "Shaders/Kernels.slang"
 constant array<float, int(5)> LC_TAPS_0 = { { 0.0625f, 0.25f, 0.375f, 0.25f, 0.0625f } };
 
 #line 16
@@ -45,7 +45,7 @@ bool outside_0(uint3 id_0, float device* p_0, uint thread* i_0)
 }
 
 
-#line 444
+#line 419
 struct KernelContext_0
 {
     float device* entryPointParams_src_0;
@@ -54,112 +54,112 @@ struct KernelContext_0
 };
 
 
-#line 444
+#line 419
 [[kernel]] void pyr_down(uint3 id_1 [[thread_position_in_grid]], float device* entryPointParams_src_1 [[buffer(0)]], float device* entryPointParams_dst_1 [[buffer(1)]], float device* entryPointParams_p_1 [[buffer(2)]])
 {
 
-#line 444
+#line 419
     thread KernelContext_0 kernelContext_0;
 
-#line 444
+#line 419
     (&kernelContext_0)->entryPointParams_src_0 = entryPointParams_src_1;
 
-#line 444
+#line 419
     (&kernelContext_0)->entryPointParams_dst_0 = entryPointParams_dst_1;
 
-#line 444
+#line 419
     (&kernelContext_0)->entryPointParams_p_0 = entryPointParams_p_1;
 
-#line 449
+#line 424
     thread uint i_1;
 
-#line 449
+#line 424
     bool _S4 = outside_0(id_1, entryPointParams_p_1, &i_1);
 
-#line 449
+#line 424
     if(_S4)
     {
 
-#line 449
+#line 424
         return;
     }
 
-#line 450
+#line 425
     int _S5 = int((&kernelContext_0)->entryPointParams_p_0[int(2)]);
 
-#line 450
+#line 425
     int _S6 = int((&kernelContext_0)->entryPointParams_p_0[int(3)]);
     int _S7 = int(id_1.x) * int(2);
 
-#line 451
+#line 426
     int _S8 = int(id_1.y) * int(2);
 
-#line 451
+#line 426
     int ty_0 = int(-2);
 
-#line 451
+#line 426
     float v_0 = 0.0f;
 
     for(;;)
     {
 
-#line 453
+#line 428
         if(ty_0 <= int(2))
         {
         }
         else
         {
 
-#line 453
+#line 428
             break;
         }
 
-#line 454
+#line 429
         int _S9 = clamp(_S8 + ty_0, int(0), _S6 - int(1));
 
-#line 454
+#line 429
         int tx_0 = int(-2);
 
-#line 454
+#line 429
         float row_0 = 0.0f;
 
         for(;;)
         {
 
-#line 456
+#line 431
             if(tx_0 <= int(2))
             {
             }
             else
             {
 
-#line 456
+#line 431
                 break;
             }
 
-#line 456
+#line 431
             float row_1 = row_0 + LC_TAPS_0[tx_0 + int(2)] * *((&kernelContext_0)->entryPointParams_src_0+uint(_S9 * _S5 + clamp(_S7 + tx_0, int(0), _S5 - int(1))));
 
-#line 456
+#line 431
             tx_0 = tx_0 + int(1);
 
-#line 456
+#line 431
             row_0 = row_1;
 
-#line 456
+#line 431
         }
         float v_1 = v_0 + LC_TAPS_0[ty_0 + int(2)] * row_0;
 
-#line 453
+#line 428
         ty_0 = ty_0 + int(1);
 
-#line 453
+#line 428
         v_0 = v_1;
 
-#line 453
+#line 428
     }
 
-#line 459
+#line 434
     *((&kernelContext_0)->entryPointParams_dst_0+i_1) = v_0;
     return;
 }

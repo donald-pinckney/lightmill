@@ -103,7 +103,7 @@ struct PhotoCanvas: View {
                 ZStack {
                     if let surface = session.surface, session.hasPreview {
                         MetalPreview(surface: surface, showsBefore: showingOriginal && session.hasOriginal,
-                                     maxZoom: maxZoom, margin: Self.margin, hdr: session.hdrPeak != nil, pressing: pressing,
+                                     maxZoom: maxZoom, margin: Self.margin, pressing: pressing,
                                      onDetail: { session.requestDetail($0) })
                     } else if let image = showingOriginal ? session.original : session.preview {
                         ZoomableImage(image: image, maxScale: CGFloat(maxZoom))

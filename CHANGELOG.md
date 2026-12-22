@@ -14,6 +14,7 @@ has a theme: one line naming what matters most in it.
 - Tone's faders and Grade's color wheels can be adjusted from the keyboard themselves, and each wheel shows its hue and strength. The copies of them as sliders are gone.
 - On the Mac, clicking one of Tone's faders selects it without moving it, and dragging moves it from where it was instead of jumping to the pointer. A drag now moves one fader, not every one it crosses.
 - On the Mac, the Delete key resets the active control in Develop, as it says it does.
+- The HDR preview is gone for now, on the Mac and the iPhone: it changed the whole photo, not only its highlights, and exports are SDR. The photo on screen now always looks as it will export.
 - On the Mac, Develop hides the library's sidebar, search field and buttons to give the photo the room, and the window's title is the photo's name. The sidebar comes back in the Library, and stays in Develop if you open it there.
 - On the Mac, ⌘F goes to the Library's search field, and in Develop it finds a tool.
 - On the Mac, the photo in Develop has an even margin around it, in one neutral gray on every side. Zoomed in, it still fills the whole area.
