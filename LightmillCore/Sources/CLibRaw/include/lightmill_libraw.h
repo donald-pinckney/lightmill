@@ -20,7 +20,8 @@ typedef struct {
     /// where channel c saturates at `clip[c]`; `camera_to_rec2020` times `exposure`
     /// takes it to Lightmill's raw stage (Rec.2020, 1.0 = the first channel to saturate,
     /// times a DNG's baseline exposure). Highlight reconstruction happens between the two
-    /// (in Swift).
+    /// (in Swift). Noise below black is kept as negative values, so a dark area averages
+    /// to what the sensor recorded.
     ///
     /// When 0 (other sensors): already linear Rec.2020 with 1.0 = white, highlights
     /// clipped; `exposure` (a DNG's baseline exposure, else 1) still to be applied.

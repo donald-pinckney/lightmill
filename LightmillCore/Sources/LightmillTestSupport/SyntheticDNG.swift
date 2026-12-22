@@ -3,11 +3,16 @@ import LightmillCore
 
 /// Writes small, valid DNG files with known contents, so decoding can be checked against
 /// the truth. The "camera" has linear-sRGB sensitivities (ColorMatrix1 = XYZ→sRGB, D65),
-/// an RGGB Bayer pattern, 14-bit values and no black level. Shared by the test targets.
+/// an RGGB Bayer pattern, 14-bit values and no black level unless given one. Shared by the test targets.
 public struct SyntheticDNG {
     public var width = 128
     public var height = 96
     public var whiteLevel: UInt32 = 16383
+    /// The value the sensor gives without light: one, or a square pattern of them repeated
+    /// over the sensor (4: 2 × 2, 36: 6 × 6 as Fujifilm's). The scene goes from there to white.
+    public var blackLevel: [UInt32] = [0]
+    /// Noise added to each photosite, in raw values (its argument: a running index).
+    public var noise: ((Int) -> Double)?
     public var orientation: UInt16 = 1
     /// White balance the camera recorded, as the neutral's camera RGB (G = 1).
     public var asShotNeutral: SIMD3<Double> = SIMD3(1, 1, 1)
@@ -38,11 +43,14 @@ public struct SyntheticDNG {
     public func data() -> Data {
         // Bayer mosaic, RGGB.
         var raw = [UInt16](repeating: 0, count: width * height)
+        let repeats = Int(Double(blackLevel.count).squareRoot())
         for y in 0..<height {
             for x in 0..<width {
                 let c = scene(x, y) * sensitivity
                 let channel = (y % 2 == 0) ? (x % 2 == 0 ? c.x : c.y) : (x % 2 == 0 ? c.y : c.z)
-                raw[y * width + x] = UInt16(max(0, min(Double(whiteLevel), (channel * Double(whiteLevel)).rounded())))
+                let black = Double(blackLevel[(y % repeats) * repeats + x % repeats])
+                let value = black + channel * (Double(whiteLevel) - black) + (noise?(y * width + x) ?? 0)
+                raw[y * width + x] = UInt16(max(0, min(Double(whiteLevel), value.rounded())))
             }
         }
         let big = bigEndian
@@ -62,7 +70,7 @@ public struct SyntheticDNG {
             (273, .long([0])), (274, .short([orientation])), (277, .short([1])), (278, .long([UInt32(height)])),
             (279, .long([UInt32(pixelBytes.count)])), (284, .short([1])), (33421, .short([2, 2])), (33422, .byte([0, 1, 1, 2])),
             (50706, .byte([1, 4, 0, 0])), (50707, .byte([1, 1, 0, 0])), (50708, .ascii("Lightmill Test Camera")),
-            (50714, .long([0])), (50717, .long([whiteLevel])), (50721, .srational(colorMatrix)),
+            (50713, .short([UInt16(repeats), UInt16(repeats)])), (50714, .long(blackLevel)), (50717, .long([whiteLevel])), (50721, .srational(colorMatrix)),
             (50728, .rational(neutral)), (50778, .short([21])),
         ]
         if let baselineExposure {

@@ -85,7 +85,9 @@ public struct Proxy: Equatable, Sendable {
     ///   automatic exposure matches darktable's (it was 0.13–0.15 EV brighter).
     /// - 6: 2026-12-22. Raws: the exposure compensation read by LibRaw's shim, not ImageIO,
     ///   which read every +2/3 EV as +1/2 (#73).
-    public static let decoderRevision = 6
+    /// - 7: 2026-12-22. Raws: noise below black kept, not cut to 0, which tinted noisy
+    ///   shadows purple (#3).
+    public static let decoderRevision = 7
     public static let fileName = "proxy512.scpx"
     /// The format of a proxy with linear pixels (`ProxyInfo.format`).
     public static let format = "scpx1"

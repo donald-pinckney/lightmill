@@ -97,7 +97,42 @@ const char *lens_name(const LibRaw &raw, const ExifReader &exif) {
     return raw.imgdata.lens.Lens[0] ? raw.imgdata.lens.Lens : raw.imgdata.lens.makernotes.Lens;
 }
 
-int decode_into(LibRaw &raw, const ExifReader &exif, int opened, int half_size, lightmill_raw_image *out) {
+// LibRaw, saying whether it leaves this raw's black level to its general code (some
+// formats subtract it their own way).
+struct Decoder : LibRaw {
+    bool ordinary_black() {
+        if (is_phaseone_compressed() || imgdata.idata.is_foveon) return false;
+        libraw_decoder_info_t info{};
+        return get_decoder_info(&info) == LIBRAW_SUCCESS && info.decoder_name
+            && std::strcmp(info.decoder_name, "canon_600_load_raw()") != 0;
+    }
+};
+
+// Takes the part of the black level that every pixel shares out of LibRaw's settings and
+// returns it. LibRaw cuts whatever is below black to 0, but noise goes below black as
+// often as above: without its lower half dark areas come out too bright, in red and blue
+// most, which showed as purple shadows (#3). Left in the pixels, the shared black is a
+// pedestal that keeps them above 0 until decode_into subtracts it, in floats.
+// After unpacking, before processing; the parts are the ones LibRaw's adjust_bl knows.
+unsigned take_black(libraw_colordata_t &c) {
+    unsigned taken = c.black;
+    c.black = 0;
+    // Per channel.
+    const unsigned channel = *std::min_element(c.cblack, c.cblack + 4);
+    for (int k = 0; k < 4; k++) c.cblack[k] -= channel;
+    taken += channel;
+    // A pattern repeated over the sensor (Fujifilm's is 6 × 6).
+    const size_t cells = size_t(c.cblack[4]) * c.cblack[5];
+    if (cells > 0 && cells <= LIBRAW_CBLACK_SIZE - 6) {
+        unsigned *cell = c.cblack + 6;
+        const unsigned shared = *std::min_element(cell, cell + cells);
+        for (size_t k = 0; k < cells; k++) cell[k] -= shared;
+        taken += shared;
+    }
+    return taken;
+}
+
+int decode_into(Decoder &raw, const ExifReader &exif, int opened, int half_size, lightmill_raw_image *out) {
     if (opened != LIBRAW_SUCCESS) return fail(out, "open", opened);
     out->exposure_bias = exif.exposure_bias;
 
@@ -140,6 +175,7 @@ int decode_into(LibRaw &raw, const ExifReader &exif, int opened, int half_size, 
             if (c.linear_max[k] > c.black && (level == 0 || c.linear_max[k] < level)) level = c.linear_max[k];
         if (level > 0 && level < c.maximum) c.maximum = level;
     }
+    const unsigned pedestal = camera_space && raw.ordinary_black() ? take_black(raw.imgdata.rawdata.color) : 0;
     out->full_width = raw.imgdata.sizes.width;
     out->full_height = raw.imgdata.sizes.height;
     // Read before processing: with user_flip = 0, processing overwrites flip with 0.
@@ -185,10 +221,17 @@ int decode_into(LibRaw &raw, const ExifReader &exif, int opened, int half_size, 
     out->pixels = static_cast<float *>(std::malloc(n * 4 * sizeof(float)));
     if (!out->pixels) return fail(out, "memory", LIBRAW_UNSUFFICIENT_MEMORY);
     const unsigned short *src = reinterpret_cast<const unsigned short *>(img->data);
+    // LibRaw scaled channel c so that `maximum` (white, with the pedestal still under it)
+    // is at pre_mul[c]; without the pedestal, white is there and black at 0.
+    float scale = 1.0f / 65535.0f, black[3] = {0, 0, 0};
+    const float white = float(raw.imgdata.color.maximum);
+    if (pedestal > 0 && white > float(pedestal)) {
+        const float range = white - float(pedestal);
+        scale *= white / range;
+        for (int k = 0; k < 3; k++) black[k] = raw.imgdata.color.pre_mul[k] * float(pedestal) / range;
+    }
     for (size_t i = 0; i < n; i++) {
-        out->pixels[4 * i] = src[3 * i] / 65535.0f;
-        out->pixels[4 * i + 1] = src[3 * i + 1] / 65535.0f;
-        out->pixels[4 * i + 2] = src[3 * i + 2] / 65535.0f;
+        for (int k = 0; k < 3; k++) out->pixels[4 * i + k] = src[3 * i + k] * scale - black[k];
         out->pixels[4 * i + 3] = 1.0f;
     }
     out->width = img->width;
@@ -253,7 +296,7 @@ extern "C" void lightmill_libraw_as_shot_camera(const float daylight[4], const f
 
 extern "C" int lightmill_libraw_decode_file(const char *path, int half_size, lightmill_raw_image *out) {
     std::memset(out, 0, sizeof *out);
-    auto raw = std::make_unique<LibRaw>();
+    auto raw = std::make_unique<Decoder>();
     ExifReader exif;
     exif.watch(*raw);
     return decode_into(*raw, exif, raw->open_file(path), half_size, out);
@@ -261,7 +304,7 @@ extern "C" int lightmill_libraw_decode_file(const char *path, int half_size, lig
 
 extern "C" int lightmill_libraw_decode_buffer(const void *data, size_t size, int half_size, lightmill_raw_image *out) {
     std::memset(out, 0, sizeof *out);
-    auto raw = std::make_unique<LibRaw>();
+    auto raw = std::make_unique<Decoder>();
     ExifReader exif;
     exif.watch(*raw);
     return decode_into(*raw, exif, raw->open_buffer(data, size), half_size, out);
