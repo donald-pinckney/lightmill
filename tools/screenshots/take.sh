@@ -12,7 +12,8 @@
 #    library and open the screen (App/Shared/Model/DebugLaunch.swift). When the app logs
 #    "launch arguments applied", this captures it.
 #    - Mac: the app's window, which needs Screen Recording permission for the terminal.
-#      The window appears on screen for a few seconds per scene.
+#      The window appears on screen for a few seconds per scene. (tools/mac-app.sh, which
+#      tools/show.sh uses too; that one opens any photo, page or tool.)
 #    - iPhone: the simulator's screen, with a clean status bar.
 # 4. Frames the captures as devices (frame.py) into docs/screenshots/.
 set -euo pipefail
@@ -25,6 +26,7 @@ samples="$HOME/Pictures/Lightmill CC0 Samples"
 work="${LIGHTMILL_SCREENSHOTS_WORK:-$(mktemp -d)}"
 raw="$work/raw"; mkdir -p "$samples" "$raw"
 echo "Working in $work"
+. tools/mac-app.sh
 
 # 1. Samples.
 python3 - "$samples" <<'PY'
@@ -63,50 +65,22 @@ scene_args() {
   esac
 }
 
-# Waits until the app (on the Mac, or with `simctl spawn` in front) logs that its scene
-# is ready, after `since`.
-wait_ready() {
-  local since="$1"; shift
-  for _ in $(seq 1 120); do
-    if "$@" log show --start "$since" --style compact \
-         --predicate 'subsystem == "app.lightmill" AND eventMessage CONTAINS "launch arguments applied"' 2>/dev/null \
-         | grep -q "launch arguments applied"; then return 0; fi
-    sleep 3
-  done
-  echo "The scene never became ready." >&2; return 1
-}
-
 # 2–3. Mac.
 if [ $want_mac = 1 ]; then
-  # A locked screen draws every window as inactive (grey traffic lights and selections).
-  if ioreg -n Root -d1 -a | plutil -extract IOConsoleUsers.0.CGSSessionScreenIsLocked raw -o - - 2>/dev/null | grep -q true; then
-    echo "The screen is locked: unlock the Mac, then run this again." >&2; exit 1
-  fi
-  xcodebuild -project Lightmill.xcodeproj -scheme LightmillMac -configuration Debug -derivedDataPath "$work/mac" \
-    build 2>&1 | grep -E "error:|BUILD" || true
+  check_unlocked
+  build_mac "$work/mac"
   app="$work/mac/Build/Products/Debug/Lightmill.app"
-  swiftc -O tools/screenshots/window-id.swift -o "$work/window-id"
   for scene in library develop palette culling; do
-    since="$(date '+%Y-%m-%d %H:%M:%S')"
     IFS='|' read -r -a extra <<< "$(scene_args "$scene")"
-    open -n "$app" --args "${base[@]}" "${extra[@]}"
-    sleep 3
-    pid=$(pgrep -nf "$app/Contents/MacOS/Lightmill")
-    # Launched from a shell, the app starts without a window; reopening it makes one.
-    open "$app"
+    launch_mac "$app" "${base[@]}" "${extra[@]}"
     wait_ready "$since"
-    # Bring it in front, so its window is the active one, and check that it is.
-    open "$app"; sleep 1
-    if ! lsappinfo info -only bundleid "$(lsappinfo front)" | grep -q app.lightmill.editor; then
-      echo "Lightmill isn't the active app, so its window would look inactive." >&2; kill "$pid"; exit 1
-    fi
-    window=$("$work/window-id" "$pid")
-    screencapture -l "$window" -o -x "$raw/mac-$scene.png"
+    capture_mac "$app" "$work/mac" "$raw/mac-$scene.png" || { kill "$pid"; exit 1; }
     echo "Captured mac-$scene"
     kill "$pid"
     sleep 2
   done
-  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$app" || true
+  forget_mac "$app"
+  pid=""
 fi
 
 # 2–3. iPhone, in the simulator.

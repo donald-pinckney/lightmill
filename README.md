@@ -81,6 +81,11 @@ Choose your team under Signing & Capabilities, or put
 `DEVELOPMENT_TEAM = <your team id>` in `Config/Signing.local.xcconfig` (not committed).
 The schemes are **LightmillMac** and **Lightmill** (iPhone and iPad).
 
+To look at one screen of the Mac app without clicking through to it, `tools/show.sh <photo>
+[page or tool]` builds the app and opens it in Develop on that photo, with a throwaway
+library; with `--save` it saves a picture of the window instead. `tools/show.sh --help` lists
+the rest.
+
 The engine is a Swift package that also builds and tests on Linux:
 
 ```sh
@@ -108,7 +113,7 @@ compiled outputs are committed; `LightmillCore/Shaders/build.sh` rebuilds them w
   - raw decoding with LibRaw;
   - `lightmill-cli`, a command-line renderer and library inspector.
 - `App/`: the apps, in SwiftUI (`Shared/`, `iOS/`, `macOS/`).
-- `tools/`: test, release and comparison scripts.
+- `tools/`: scripts to test, compare, release and look at the app.
 
 ## License
 

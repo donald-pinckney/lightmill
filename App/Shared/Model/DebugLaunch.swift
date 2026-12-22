@@ -7,6 +7,7 @@ import LightmillCore
 /// They combine; each is optional:
 ///
 ///     -LightmillUITest -LightmillUITestPhotos <folder>       import copies of these photos
+///                                                      (or of one: a photo's path)
 ///     -LightmillAlbum "Sample Raws"                       put them in a new album, opened
 ///     -LightmillAlbumOrder "IMG_0003, IMG_0001"           these first, in this order (the
 ///                                                      rest follow by file name)
@@ -17,11 +18,19 @@ import LightmillCore
 ///                                                      without its extension)
 ///     -LightmillOpenEditor Grade                          edit it, at this tool group
 ///     -LightmillFocus Saturation                          bring a control forward (its
-///                                                      title or id)
-///     -LightmillCommand "sat"                             open the Mac's command palette
+///                                                      title, id or another name for it,
+///                                                      or its module's)
+///     -LightmillBefore                                    Mac: show the photo before its edit
+///     -LightmillZoom 100                                  Mac: zoom into the photo's middle, in
+///                                                      percent: at 100, a pixel of the
+///                                                      photo is a pixel of the screen
+///     -LightmillCommand "sat"                             open the Mac's command palette (in
+///                                                      Develop, the search in its panel)
 ///
-/// When everything is applied and has had time to render, the app logs "launch arguments
-/// applied" (subsystem app.lightmill), for a script to wait on.
+/// `tools/show.sh` opens one photo on the Mac with these. What can't be done (no such photo
+/// or control) is logged as an error that starts with the argument's name. When everything
+/// is applied and has had time to render, the app logs "launch arguments applied"
+/// (subsystem app.lightmill), for a script to wait on.
 enum DebugLaunch {
     static var album: String? { LocalData.argument("-LightmillAlbum") }
     static var albumOrder: [String] {
@@ -29,6 +38,9 @@ enum DebugLaunch {
     }
     static var open: String? { LocalData.argument("-LightmillOpen") }
     static var command: String? { LocalData.argument("-LightmillCommand") }
+    static var before: Bool { LocalData.uiTesting && ProcessInfo.processInfo.arguments.contains("-LightmillBefore") }
+    /// Percent.
+    static var zoom: Double? { LocalData.argument("-LightmillZoom").flatMap(Double.init) }
 
     /// "stem: control=value; …"
     static var edits: [(stem: String, control: EditControl, value: Float)] {
@@ -60,10 +72,28 @@ enum DebugLaunch {
         return (decisions, done)
     }
 
-    /// The control -LightmillFocus names, by id or title.
+    /// The control -LightmillFocus names.
     static var focusControl: EditControl? {
         guard let name = LocalData.debugFocus else { return nil }
-        return EditControls.control(name) ?? EditControls.all.first { $0.title.caseInsensitiveCompare(name) == .orderedSame }
+        let found = control(named: name)
+        if found == nil { Log.library.error("-LightmillFocus: no tool is called \(name, privacy: .public)") }
+        return found
+    }
+
+    /// A control by its id or title, else by another name for it, else the first one of the
+    /// module with that name ("Tone Equalizer").
+    static func control(named name: String) -> EditControl? {
+        let names: [(EditControl) -> [String]] = [
+            { [$0.id, $0.title] },
+            { $0.aliases },
+            { [$0.moduleName] + (EditControls.moduleAliases[$0.operation] ?? []) },
+        ]
+        for names in names {
+            if let found = EditControls.all.first(where: { names($0).contains { $0.caseInsensitiveCompare(name) == .orderedSame } }) {
+                return found
+            }
+        }
+        return nil
     }
 
     /// Whether the library is arranged by these arguments (rather than the editor simply
@@ -87,18 +117,14 @@ enum DebugLaunch {
 }
 
 extension Library {
-    /// Waits for the UI test's photos to be imported with their proxies, then applies the
-    /// album, edits and culling the launch arguments ask for. Nil if there's nothing to
-    /// arrange, or the photos didn't arrive in time.
+    /// Waits for the proxies of the UI test's photos (imported as the library opened), then
+    /// applies the album, edits and culling the launch arguments ask for. Nil if there's
+    /// nothing to arrange.
     @MainActor
     func arrangeForDebugLaunch() async -> DebugLaunch.Arranged? {
         guard DebugLaunch.arranges else { return nil }
-        let images: Set<String> = ["jpg", "jpeg", "heic", "png", "tif", "tiff"]
-        let expected = LocalData.uiTestPhotos.filter {
-            PhotoInfo.isRaw(filename: $0.lastPathComponent) || images.contains($0.pathExtension.lowercased())
-        }.count
         for _ in 0..<600 {
-            if photos.count >= expected, importsPending == 0, photos.allSatisfy({ proxies.has($0.id) }) { break }
+            if importsPending == 0, photos.allSatisfy({ proxies.has($0.id) }) { break }
             try? await Task.sleep(for: .milliseconds(500))
         }
         func id(_ stem: String) -> String? {
@@ -129,7 +155,11 @@ extension Library {
         }
         refresh()
         if albumID == nil { ordered = photos.map(\.id) }
-        let arranged = DebugLaunch.Arranged(albumID: albumID, photoIDs: ordered, open: DebugLaunch.open.flatMap(id), cull: cull)
+        let open = DebugLaunch.open.flatMap(id)
+        if let name = DebugLaunch.open, open == nil {
+            Log.library.error("-LightmillOpen: no photo named \(name, privacy: .public) was imported")
+        }
+        let arranged = DebugLaunch.Arranged(albumID: albumID, photoIDs: ordered, open: open, cull: cull)
         DebugLaunch.arranged = arranged
         return arranged
     }
@@ -142,4 +172,52 @@ extension Library {
         Log.library.notice("launch arguments applied")
     }
 }
+
+#if os(macOS)
+import AppKit
+
+extension DebugLaunch {
+    /// The first photo Develop opened has loaded, and shows what the arguments ask for.
+    @MainActor private static var developed = false
+
+    /// Applies what waits for the photo: the zoom and the before view. Only to the first one
+    /// opened, so moving to another photo afterwards starts as it always does.
+    @MainActor
+    static func photoLoaded(_ session: EditSession, showBefore: () -> Void) async {
+        guard LocalData.uiTesting, !developed else { return }
+        if let zoom { await self.zoom(to: zoom, session) }
+        if before { showBefore() }
+        developed = true
+    }
+
+    /// Waits until `photoLoaded` is done (or a photo that doesn't load has had long enough).
+    @MainActor
+    static func waitForPhoto() async {
+        for _ in 0..<480 where !developed { try? await Task.sleep(for: .milliseconds(250)) }
+    }
+
+    /// Zooms into the middle of the photo as a pinch would (so between fit and the view's
+    /// most), then waits for that part to be rendered from the original.
+    @MainActor
+    private static func zoom(to percent: Double, _ session: EditSession) async {
+        func preview(in view: NSView?) -> MetalPreviewView? {
+            (view as? MetalPreviewView) ?? view?.subviews.lazy.compactMap(preview).first
+        }
+        for _ in 0..<40 {
+            if let view = NSApp.windows.lazy.compactMap({ preview(in: $0.contentView) }).first,
+               let image = view.imageSize, let full = session.fullShownWidth, view.viewSize.x > 0 {
+                let now = view.viewport.displayedSize(image, in: view.viewSize).x * view.screenScale
+                view.zoom(by: full * percent / 100 / now, about: view.viewSize / 2)
+                view.checkDetail()
+                for _ in 0..<240 where view.sentDetail != nil && view.surface.imageSize(.detail) == nil {
+                    try? await Task.sleep(for: .milliseconds(250))
+                }
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        Log.library.error("-LightmillZoom: the photo never appeared")
+    }
+}
+#endif
 #endif
