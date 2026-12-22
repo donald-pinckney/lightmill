@@ -5,8 +5,9 @@
 #
 #   tools/linux/test.sh [--clean] [swift test arguments…]
 #
-# --clean starts from an empty build folder: incremental builds in the volume have gone
-# stale after C headers or struct layouts changed, and tests then crash.
+# The build starts over when a C header changed since the last run (on any branch: they
+# share the volume), as SwiftPM doesn't rebuild the Swift code that uses it and the tests
+# then crash. --clean starts it over anyway.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 image=lightmill-linux-test
@@ -16,5 +17,12 @@ if [ "$(docker image inspect -f '{{index .Config.Labels "dockerfile"}}' "$image"
 fi
 clean=0
 if [ "${1:-}" = "--clean" ]; then clean=1; shift; fi
-docker run --rm -v "$PWD/LightmillCore":/src -v lightmill-linux-build:/build -w /src -e CLEAN=$clean "$image" \
-  bash -c 'if [ "$CLEAN" = 1 ]; then rm -rf /build/*-unknown-linux-gnu; fi; swift test --scratch-path /build "$@"' -- "$@"
+headers=$(find LightmillCore/Sources -type f \( -name '*.h' -o -name '*.hpp' -o -name 'module.modulemap' \) -print0 \
+  | LC_ALL=C sort -z | xargs -0 shasum | shasum | cut -c1-12)
+docker run --rm -v "$PWD/LightmillCore":/src -v lightmill-linux-build:/build -w /src \
+  -e CLEAN=$clean -e HEADERS="$headers" "$image" bash -c '
+    if [ "$CLEAN" = 1 ] || [ "$(cat /build/headers 2>/dev/null)" != "$HEADERS" ]; then
+      echo "Building from scratch."
+      rm -rf /build/*-unknown-linux-gnu; echo "$HEADERS" >/build/headers
+    fi
+    swift test --scratch-path /build "$@"' -- "$@"
