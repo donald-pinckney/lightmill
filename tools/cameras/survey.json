@@ -14,7 +14,6 @@
   "16": "Its raws come out much too dark.",
   "18": "Its raws can't be opened yet: they have a single color channel, and Lightmill expects three.",
   "22": "Its raws come out with a red cast.",
-  "3": "Raws shot at the very highest ISOs get a purple cast in the shadows.",
   "42": "Its smaller lossless raw sizes come out with a band along the edge: LibRaw reads their size wrong. That waits for LibRaw's next release."
  },
  "issues": {
@@ -28,7 +27,6 @@
   "Leica M Monochrom": 18,
   "Leica M Monochrom (Typ 246)": 18,
   "Nikon E5700": 10,
-  "Nikon Z fc": 3,
   "Panasonic DMC-GM1S": 14,
   "Panasonic DMC-LX7": 13,
   "Pentax K-3 Mark III Monochrome": 18,
@@ -1318,11 +1316,6 @@
    "reason": "the camera's JPEG has a look of its own (brighter and more saturated)",
    "verdict": "supported"
   },
-  "18cbb59cb9ab9deaad835080b3e9dc41d61e50fed9c24f9fe6891673b1e21d2c": {
-   "camera": "Nikon Z fc — 12bit compressed ((6)) (3:2)",
-   "reason": "a purple cast in the shadows at ISO 204,800",
-   "verdict": "lightmill"
-  },
   "2bfdade72439017a60a47aad1e5bbcb1aca36f2be7a21e94a4257a678fb6f4da": {
    "camera": "Olympus E-10 — 16bit (4:3)",
    "reason": "darktable's render, the only reference, is washed out; LibRaw's agrees with Lightmill's",
@@ -1392,11 +1385,6 @@
    "camera": "Panasonic DC-GH5M2 — 16:9",
    "reason": "the camera's JPEG has a look of its own (brighter and more saturated)",
    "verdict": "supported"
-  },
-  "8ff63bbe2a55aa682112662674b302e50a650a671a3022c68f787672961a0683": {
-   "camera": "Nikon Z fc — 14bit compressed ((10)) (3:2)",
-   "reason": "a purple cast in the shadows at ISO 204,800",
-   "verdict": "lightmill"
   },
   "9811ddfb5a893be286fc9c750272d672716811bb0ca601a78b71e205135263ff": {
    "camera": "Samsung SM-G930F — 16bit (4:3)",
@@ -14767,10 +14755,10 @@
   },
   "18cbb59cb9ab9deaad835080b3e9dc41d61e50fed9c24f9fe6891673b1e21d2c": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:40:34+00:00",
+   "checked": "2026-12-22T03:26:56+00:00",
    "darktable": {
     "aspect": 0.002,
-    "cast": 10.7,
+    "cast": 10.6,
     "edge": 1.9,
     "ok": true,
     "problems": [],
@@ -14780,7 +14768,6 @@
    },
    "file": "Nikon - Z fc - 12bit compressed ((6)) (3:2).NEF",
    "id": 8563,
-   "identified": "2026-12-15T04:34:18+00:00",
    "identity": {
     "decoder": "packed_load_raw()",
     "layout": "mosaic",
@@ -14805,29 +14792,27 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 13.4,
+    "cast": 3.4,
     "decoder": "LibRaw",
-    "edge": 2.1,
+    "edge": 1.5,
     "ok": true,
-    "problems": [
-     "color cast"
-    ],
-    "saturation": 0.68,
-    "structure": 0.915,
+    "problems": [],
+    "saturation": 0.65,
+    "structure": 0.916,
     "vs_darktable": {
      "aspect": 0.002,
-     "cast": 3.8,
-     "edge": 0.6,
+     "cast": 5.2,
+     "edge": 3.7,
      "problems": [],
-     "saturation": 0.97,
+     "saturation": 0.67,
      "structure": 0.993
     }
    },
    "make": "Nikon",
    "mode": "12bit compressed ((6)) (3:2)",
    "model": "Z fc",
-   "platform": "Linux",
-   "reason": "the camera's JPEG has a look of its own: LibRaw's and darktable's renders agree with Lightmill's",
+   "platform": "Darwin",
+   "reason": "",
    "reference": "camera",
    "sha256": "18cbb59cb9ab9deaad835080b3e9dc41d61e50fed9c24f9fe6891673b1e21d2c",
    "verdict": "supported"
@@ -28971,7 +28956,7 @@
   },
   "38fc458f2f74d0cfa04afd0ce513b40797080079f0786bedbfc55c39cc28d7d8": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T17:04:51+00:00",
+   "checked": "2026-12-22T03:27:01+00:00",
    "darktable": {
     "aspect": 0.0,
     "cast": 14.0,
@@ -29009,27 +28994,28 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 9.3,
+    "cast": 5.0,
     "decoder": "LibRaw",
-    "edge": 3.9,
+    "edge": 6.3,
     "ok": true,
     "problems": [],
-    "saturation": 0.62,
-    "slight": true,
+    "saturation": 0.75,
     "structure": 0.999,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 2.5,
-     "edge": 2.3,
-     "problems": [],
-     "saturation": 0.84,
+     "cast": 16.6,
+     "edge": 1.7,
+     "problems": [
+      "color cast"
+     ],
+     "saturation": 0.89,
      "structure": 0.998
     }
    },
    "make": "Canon",
    "mode": "CRAW (3:2)",
    "model": "EOS R50",
-   "platform": "Linux",
+   "platform": "Darwin",
    "reason": "",
    "reference": "camera",
    "sha256": "38fc458f2f74d0cfa04afd0ce513b40797080079f0786bedbfc55c39cc28d7d8",
@@ -38580,7 +38566,7 @@
   },
   "4d9b49e6eb8a9e055b10be67f580a9c42538132e3a6e808d2fd08826c644827e": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T14:06:46+00:00",
+   "checked": "2026-12-22T03:27:05+00:00",
    "darktable": {
     "aspect": 0.002,
     "cast": 6.7,
@@ -38592,7 +38578,6 @@
    },
    "file": "Nikon - D5600 - 14bit 14bit compressed (Lossy (type 2)) (3:2).NEF",
    "id": 2260,
-   "identified": "2026-12-15T04:35:07+00:00",
    "identity": {
     "decoder": "nikon_load_raw()",
     "layout": "mosaic",
@@ -38616,26 +38601,28 @@
    },
    "lightmill": {
     "aspect": 0.002,
-    "cast": 5.5,
+    "cast": 1.5,
     "decoder": "LibRaw",
-    "edge": 1.6,
+    "edge": 1.3,
     "ok": true,
     "problems": [],
     "saturation": null,
-    "structure": 0.992,
+    "structure": 0.993,
     "vs_darktable": {
      "aspect": 0.0,
-     "cast": 2.0,
-     "edge": 0.2,
-     "problems": [],
-     "saturation": 0.81,
-     "structure": 0.995
+     "cast": 3.5,
+     "edge": 2.0,
+     "problems": [
+      "washed out"
+     ],
+     "saturation": 0.41,
+     "structure": 0.996
     }
    },
    "make": "Nikon",
    "mode": "14bit 14bit compressed (Lossy (type 2)) (3:2)",
    "model": "D5600",
-   "platform": "Linux",
+   "platform": "Darwin",
    "reason": "",
    "reference": "camera",
    "sha256": "4d9b49e6eb8a9e055b10be67f580a9c42538132e3a6e808d2fd08826c644827e",
@@ -65407,11 +65394,11 @@
   },
   "8ff63bbe2a55aa682112662674b302e50a650a671a3022c68f787672961a0683": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:40:27+00:00",
+   "checked": "2026-12-22T03:26:56+00:00",
    "darktable": {
     "aspect": 0.002,
     "cast": 10.1,
-    "edge": 1.1,
+    "edge": 1.2,
     "ok": true,
     "problems": [],
     "saturation": 0.77,
@@ -65420,7 +65407,6 @@
    },
    "file": "Nikon - Z fc - 14bit compressed ((10)) (3:2).NEF",
    "id": 8566,
-   "identified": "2026-12-15T04:37:20+00:00",
    "identity": {
     "decoder": "nikon_14bit_load_raw()",
     "layout": "mosaic",
@@ -65445,29 +65431,27 @@
    },
    "lightmill": {
     "aspect": 0.0,
-    "cast": 13.2,
+    "cast": 3.3,
     "decoder": "LibRaw",
-    "edge": 2.3,
+    "edge": 1.5,
     "ok": true,
-    "problems": [
-     "color cast"
-    ],
-    "saturation": 0.76,
-    "structure": 0.917,
+    "problems": [],
+    "saturation": 0.68,
+    "structure": 0.918,
     "vs_darktable": {
      "aspect": 0.002,
-     "cast": 3.8,
-     "edge": 1.0,
+     "cast": 4.8,
+     "edge": 3.2,
      "problems": [],
-     "saturation": 0.98,
+     "saturation": 0.76,
      "structure": 0.993
     }
    },
    "make": "Nikon",
    "mode": "14bit compressed ((10)) (3:2)",
    "model": "Z fc",
-   "platform": "Linux",
-   "reason": "the camera's JPEG has a look of its own: LibRaw's and darktable's renders agree with Lightmill's",
+   "platform": "Darwin",
+   "reason": "",
    "reference": "camera",
    "sha256": "8ff63bbe2a55aa682112662674b302e50a650a671a3022c68f787672961a0683",
    "verdict": "supported"
@@ -112613,7 +112597,7 @@
    "darktable": "darktable 5.6.0",
    "exiftool": "13.55",
    "libraw": "0.22.3",
-   "lightmill": "8c031c8"
+   "lightmill": "6b839ee"
   },
   "Linux": {
    "darktable": "darktable 5.6.0",
