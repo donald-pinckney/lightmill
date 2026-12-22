@@ -39,6 +39,10 @@ public enum CameraSupport {
         /// Lightmill can't develop it yet (LibRaw can't decode it, or decodes it wrong), so
         /// it isn't imported.
         case cantDevelop
+        /// LibRaw decodes it wrong, but Apple's decoder develops it (the survey checked):
+        /// where there's a fallback decoder (Apple platforms), the route skips LibRaw for it
+        /// (`PhotoDecoding`); where there isn't, it can't be developed.
+        case worksWithFallback
     }
 
     /// One broken mode (or, with no decoder or layout, every raw from the camera).

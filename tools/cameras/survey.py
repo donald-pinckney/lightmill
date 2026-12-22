@@ -304,7 +304,12 @@ def check(raw, work, cameras, keep=None):
                 entry["libraw"] = {"ok": False, "error": "an empty image"}
         else:
             entry["libraw"]["error"] = failure(text, code)
-        code, text = run(["develop", path, base + ".lightmill.png", "--preview", str(SIZE), "--max", str(SIZE)])
+        entry["identity"] = identify(path)
+        # A raw LibRaw opens is judged on LibRaw's develop, whatever the camera table says
+        # (on a Mac the route sends cameras LibRaw gets wrong to Apple's decoder); one it
+        # can't open goes by the route (on a Mac, Apple's decoder; on Linux, nothing).
+        forced = ["--decoder", "libraw"] if "decoder" in entry["identity"] else []
+        code, text = run(["develop", path, base + ".lightmill.png", "--preview", str(SIZE), "--max", str(SIZE)] + forced)
         entry["lightmill"] = {"ok": code == 0}
         if code == 0:
             decoder = re.search(r"with (.+?) in \d+ ms", text)
@@ -315,7 +320,17 @@ def check(raw, work, cameras, keep=None):
         else:
             entry["lightmill"]["error"] = failure(text, code)
         entry["darktable"] = darktable(path, base + ".darktable.jpg", work)
-        entry["identity"] = identify(path)
+        entry["camera_jpeg"] = jpeg is not None
+        judge(entry, base)
+        # LibRaw gets it wrong: on a Mac, would Apple's decoder develop it (#71)?
+        if entry["verdict"] == "libraw" and platform.system() == "Darwin":
+            code, text = run(["develop", path, base + ".fallback.png", "--preview", str(SIZE), "--max", str(SIZE),
+                              "--decoder", "coreimage"])
+            entry["fallback"] = {"ok": code == 0, "decoder": "Core Image"}
+            if code == 0 and not shrink(base + ".fallback.png"):
+                entry["fallback"] = {"ok": False, "decoder": "Core Image", "error": "an empty image"}
+            elif code != 0:
+                entry["fallback"]["error"] = failure(text, code)
     finally:
         if downloaded and keep:
             os.makedirs(keep, exist_ok=True)
@@ -324,7 +339,6 @@ def check(raw, work, cameras, keep=None):
             os.replace(path, os.path.join(keep, name))
         elif downloaded:
             os.remove(path)
-    entry["camera_jpeg"] = jpeg is not None
     judge(entry, base)
     return entry
 
@@ -402,7 +416,7 @@ def judge(entry, base):
         reference, entry["reference"] = base + ".darktable.jpg", "darktable"
     else:
         reference, entry["reference"] = None, None
-    for which in ("libraw", "lightmill", "darktable"):
+    for which in ("libraw", "lightmill", "fallback", "darktable"):
         if which not in entry:
             continue
         for k in ("aspect", "structure", "cast", "saturation", "edge", "problems", "note", "slight"):
@@ -411,7 +425,9 @@ def judge(entry, base):
             entry[which].update(compare(f"{base}.{which}.jpg", reference))
     # darktable's render has no camera crop, so a different shape from it is wrong
     # (non-square pixels not stretched, say).
-    for which in ("libraw", "lightmill"):
+    for which in ("libraw", "lightmill", "fallback"):
+        if which not in entry:
+            continue
         m = entry[which]
         if entry["reference"] == "darktable" and m.get("note") and "shape" not in m.get("problems", []):
             m["problems"] = m.get("problems", []) + ["shape"]
@@ -459,6 +475,24 @@ def libraw_lists(raw, cameras):
 
 
 def verdict(e):
+    """libraw_verdict, then Apple's decoder as the fallback: a raw LibRaw gets wrong that
+    Apple's decoder develops well (checked on a Mac) is supported, by the fallback. Records
+    why a raw is developed by Apple's decoder, if it is (`fallback_reason`): LibRaw can't
+    open it, or gets it wrong. The survey keeps count of those, to bring them down."""
+    v, reason = libraw_verdict(e)
+    fb = e.get("fallback")
+    e.pop("fallback_reason", None)
+    if v == "libraw" and fb and fb.get("ok") and e.get("reference") and not fb.get("problems"):
+        e["fallback_reason"] = "libraw-wrong"
+        return "supported", f"developed by Apple's decoder: LibRaw gets it wrong ({reason})"
+    if v == "libraw" and fb and fb.get("ok") and fb.get("problems"):
+        reason += f"; Apple's decoder: {', '.join(fb['problems'])}"
+    if v == "supported" and e.get("lightmill", {}).get("decoder") == "Core Image":
+        e["fallback_reason"] = "libraw-cant-open"
+    return v, reason
+
+
+def libraw_verdict(e):
     """supported; lightmill (Lightmill's problem); libraw (LibRaw's); unreadable (LibRaw
     can't open it); or unchecked (nothing to compare with). With the reason. When
     Lightmill's render matches darktable's and both differ from the camera's JPEG the same
@@ -563,7 +597,8 @@ def main():
     ap.add_argument("--jobs", type=int, default=2)
     ap.add_argument("--limit", type=int, help="check at most this many (for trying it out)")
     ap.add_argument("--samples", action="store_true", help="only the raws already in the samples folder")
-    ap.add_argument("--only-verdict", help="only raws whose verdict so far is this (to check them again elsewhere)")
+    ap.add_argument("--only-verdict", help="only raws whose verdict so far is one of these, separated by commas"
+                    " (to check them again elsewhere: a Mac, for Apple's decoder)")
     ap.add_argument("--shard", help="K/N: only every Nth raw, from the Kth (to split the work between machines)")
     ap.add_argument("--doc", action="store_true")
     ap.add_argument("--rejudge", action="store_true", help="compare the kept renders again (after changing the limits)")
@@ -575,6 +610,7 @@ def main():
     ap.add_argument("--work", default=os.path.expanduser("~/Library/Caches/Lightmill/camera-survey"))
     a = ap.parse_args()
     results = load()
+    before = apple_decoded(results)
     if a.merge or a.import_dir:
         parts = list(a.merge or [])
         if a.import_dir:
@@ -604,6 +640,7 @@ def main():
                 judge(entry, os.path.join(a.work, "renders", entry["sha256"][:16]))
         save(results)
         write_doc(results)
+        report_apple_decoded(before, apple_decoded(results))
         return
     if a.doc:
         if os.path.exists(CLI):
@@ -624,7 +661,8 @@ def main():
     raws = [r for r in repository() if r["cc0"]]
     results["available"] = {"raws": len(raws), "cameras": len({(r["make"], r["model"]) for r in raws})}
     if a.only_verdict:
-        raws = [r for r in raws if results["raws"].get(r["sha256"], {}).get("verdict") == a.only_verdict]
+        wanted = set(a.only_verdict.split(","))
+        raws = [r for r in raws if results["raws"].get(r["sha256"], {}).get("verdict") in wanted]
         a.redo = True
     if a.shard:
         k, n = (int(x) for x in a.shard.split("/"))
@@ -702,6 +740,20 @@ def main():
                 save(results)
     save(results)
     write_doc(results)
+    report_apple_decoded(before, apple_decoded(results))
+
+
+def report_apple_decoded(before, after):
+    """Says how many camera modes Apple's decoder develops, and which are new: the aim is
+    fewer over time."""
+    print(f"\nApple's decoder: {apple_decoded_line(after)} (was {len(before)} modes).", flush=True)
+    added = sorted(set(after) - set(before))
+    if added:
+        print("  NEW, up from the last results:", flush=True)
+        for make, model, mode in added:
+            print(f"    {make} {model} — {mode}: {FALLBACK_REASONS[after[(make, model, mode)]]}", flush=True)
+    for make, model, mode in sorted(set(before) - set(after)):
+        print(f"  no longer needed: {make} {model} — {mode}", flush=True)
 
 
 def merge(results, other):
@@ -868,6 +920,7 @@ def camera_summary(results):
         model = model_name(make, e["model"])
         cam = cameras.setdefault((make, norm(model)), {"make": make, "model": model, "raws": [], "keys": set()})
         cam["raws"].append(decided(e, overrides)[0])
+        cam["apple"] = cam.get("apple", False) or fallback_reason(e, overrides) is not None
         cam["keys"].add(f"{e['make']} {e['model']}")
         cam.setdefault("slight", False)
         if e["verdict"] == "supported" and e["sha256"] not in overrides and e.get("lightmill", {}).get("slight"):
@@ -922,8 +975,13 @@ def camera_summary(results):
             if len(n) > 2 and norm(n) != norm(cam["model"]) and norm(n) not in map(norm, names) \
                     and ("+" in n) == ("+" in cam["model"]):
                 names.append(n)
+        if cam["apple"] and status in ("works", "slight", "partly"):
+            why.append("On Macs, iPhones and iPads, Apple's raw decoder develops it: LibRaw, which Lightmill reads raws with,"
+                       " can't yet.")
         out.append({"make": make, "model": cam["model"], "names": names, "status": status,
                     "why": " ".join(dict.fromkeys(why)), "issue": issue, "raws": len(vs)})
+        if cam["apple"]:
+            out[-1]["apple_decoder"] = True   # the site can say so
     for i, (make, model, aliases) in enumerate(listed):
         if i not in matched:
             out.append({"make": make, "model": model, "names": aliases, "status": "untested",
@@ -972,7 +1030,8 @@ def camera_table(results):
     """The modes import treats differently (CameraSupport): for each camera, as LibRaw names
     it, the raws grouped by decoder and layout. A group whose every raw failed is listed: as
     can't develop when LibRaw can't decode it or decodes it wrong (or Lightmill can't open
-    it), as a known problem when it's Lightmill's and has an issue. A group with any raw
+    it), as works with Apple's decoder when every raw of it is one LibRaw gets wrong and
+    Apple's decoder develops, as a known problem when it's Lightmill's and has an issue. A group with any raw
     that works is left out, so one odd raw (an extreme ISO) never keeps a mode out. When
     every raw of a camera LibRaw doesn't list can't be developed, the whole camera is."""
     overrides, issues, notes = results.get("overrides", {}), results.get("issues", {}), results.get("issue_notes", {})
@@ -982,7 +1041,9 @@ def camera_table(results):
         if e.get("verdict") == "error" or "decoder" not in identity:
             continue  # LibRaw can't open it: import asks Apple's decoder instead
         verdict, _ = decided(e, overrides)
-        if verdict in ("supported", "unchecked", "doubtful"):
+        if verdict == "supported" and e.get("fallback_reason") == "libraw-wrong" and e["sha256"] not in overrides:
+            kind = "fallback"   # LibRaw gets it wrong; Apple's decoder develops it
+        elif verdict in ("supported", "unchecked", "doubtful"):
             kind = "works"
         elif verdict == "lightmill" and (e.get("lightmill") or {}).get("ok"):
             kind = "works" if issues.get(f"{e['make']} {e['model']}") in SHOT_ISSUES else "problem"
@@ -999,6 +1060,9 @@ def camera_table(results):
         if all(k == "cant" for _, k, _ in raws) and not any(e.get("in_libraw_list") for e, _, _ in raws):
             entries.append((cam["make"], cam["model"], None, None, ("cant",)))
             continue
+        if all(k == "fallback" for _, k, _ in raws):
+            entries.append((cam["make"], cam["model"], None, None, ("fallback",)))
+            continue
         modes = {}
         for e, k, mode in raws:
             modes.setdefault(mode, []).append((e, k))
@@ -1007,6 +1071,13 @@ def camera_table(results):
             if "works" in kinds:
                 continue
             if kinds == {"cant"}:
+                entries.append((cam["make"], cam["model"], decoder, layout, ("cant",)))
+                continue
+            if kinds == {"fallback"}:
+                entries.append((cam["make"], cam["model"], decoder, layout, ("fallback",)))
+                continue
+            if kinds <= {"cant", "fallback"}:
+                # Apple's decoder develops some of them, not all: not one to rely on.
                 entries.append((cam["make"], cam["model"], decoder, layout, ("cant",)))
                 continue
             found = [issues.get(f"{e['make']} {e['model']}") for e, k in group if k == "problem"]
@@ -1029,11 +1100,48 @@ def write_table(results):
             args.append(f"layout: {q(layout)}")
         if verdict[0] == "cant":
             args.append(".cantDevelop")
+        elif verdict[0] == "fallback":
+            args.append(".worksWithFallback")
         else:
             args.append(f".knownProblem(note: {q(verdict[1])}, issue: {verdict[2] if verdict[2] else 'nil'})")
         lines.append(f"        .init({', '.join(args)}),")
     lines += ["    ]", "}", ""]
     open(TABLE, "w").write("\n".join(lines))
+
+
+FALLBACK_REASONS = {"libraw-cant-open": "LibRaw can't open it", "libraw-wrong": "LibRaw gets it wrong"}
+
+
+def fallback_reason(e, overrides=None):
+    """Why Apple's decoder develops this raw, when it does: "libraw-cant-open" or
+    "libraw-wrong" (None when LibRaw does, or nothing does). Results from before the field
+    was recorded say it by their decoder."""
+    if decided(e, overrides or {})[0] != "supported":
+        return None
+    if e.get("fallback_reason"):
+        return e["fallback_reason"]
+    return "libraw-cant-open" if (e.get("lightmill") or {}).get("decoder") == "Core Image" else None
+
+
+def apple_decoded(results):
+    """The camera modes Apple's decoder develops, as {(make, model, mode): reason}: the
+    count the survey keeps, to bring down over time (#71)."""
+    overrides = results.get("overrides", {})
+    out = {}
+    for e in results["raws"].values():
+        if e.get("verdict") == "error":
+            continue
+        reason = fallback_reason(e, overrides)
+        if reason:
+            out[(make_name(e["make"]), model_name(make_name(e["make"]), e["model"]), e["mode"])] = reason
+    return out
+
+
+def apple_decoded_line(found):
+    cameras = {(make, model) for make, model, _ in found}
+    by = {r: sum(1 for v in found.values() if v == r) for r in FALLBACK_REASONS}
+    return (f"{len(cameras)} cameras ({len(found)} modes) develop with Apple's decoder: {by['libraw-cant-open']}"
+            f" because LibRaw can't open them, {by['libraw-wrong']} because LibRaw decodes them wrong")
 
 
 def write_doc(results):
@@ -1046,6 +1154,7 @@ def write_doc(results):
             e["overridden"] = e["sha256"] in overrides
             raws.append(e)
     issues = results.get("issues", {})
+    apple = apple_decoded(results)
     cameras = {}
     for e in raws:
         make = make_name(e["make"])
@@ -1070,8 +1179,11 @@ def write_doc(results):
             notes.append("decodes; nothing to compare with (no JPEG of the camera's, and darktable can't read it)")
         if any(e["verdict"] == "supported" and e.get("lightmill", {}).get("slight") for e in es):
             notes.append("colors slightly off from the camera's JPEG")
-        if any(e.get("lightmill", {}).get("decoder") == "Core Image" for e in es if e["verdict"] == "supported"):
+        reasons = {fallback_reason(e) for e in es} - {None}
+        if "libraw-cant-open" in reasons:
             notes.append("read by Apple's decoder: LibRaw can't")
+        if "libraw-wrong" in reasons:
+            notes.append("developed by Apple's decoder: LibRaw gets it wrong")
         issue = next((issues[f"{e['make']} {e['model']}"] for e in es if f"{e['make']} {e['model']}" in issues), None)
         if issue:
             notes.append(f"[#{issue}](https://github.com/donald-pinckney/lightmill/issues/{issue})")
@@ -1106,8 +1218,11 @@ def write_doc(results):
         "camera works. When a camera doesn't work, LibRaw's own development says whose problem",
         "it is: LibRaw's (it doesn't know the camera, or decodes it wrong) or Lightmill's.",
         "",
-        "Raws LibRaw can't open were checked again on a Mac, where Lightmill falls back to",
-        "Apple's raw decoder, as the apps do. Generated by `tools/cameras/survey.py`.",
+        "Raws LibRaw can't open, or decodes wrong, were checked again on a Mac, where Lightmill",
+        "falls back to Apple's raw decoder, as the apps do (on Macs, iPhones and iPads; not",
+        "elsewhere). Apple's decoder can develop a raw differently from one system version to",
+        "the next, so the aim is to need it less over time: the cameras it develops are listed",
+        "at the end. Generated by `tools/cameras/survey.py`.",
         "",
     ] + progress + [
         f"- **Works:** {counts['Yes']} cameras",
@@ -1115,10 +1230,17 @@ def write_doc(results):
         f"- **Doesn't work:** {counts['No']} ({fault['libraw']} LibRaw's problem, {fault['lightmill']} Lightmill's,"
         f" {fault['unreadable']} that LibRaw can't open)",
         f"- **Decodes, but not compared** (no JPEG of the camera's, and darktable can't read it): {counts['Not compared']}",
+        f"- **Developed by Apple's decoder:** {apple_decoded_line(apple)} ([the list](#developed-by-apples-decoder))",
         "",
     ]
     for make, make_rows in rows.items():
         lines += [f"## {make}", "", "| Camera | Raws | Works | Problems |", "|---|---|---|---|"] + make_rows + [""]
+    lines += ["## Developed by Apple's decoder", "",
+              "The camera modes that work only because Lightmill falls back to Apple's raw decoder, and why.",
+              "Each LibRaw upgrade checks them again with LibRaw.", "",
+              "| Camera | Mode | Why |", "|---|---|---|"]
+    lines += [f"| {make} {model} | {mode} | {FALLBACK_REASONS[reason]} |" for (make, model, mode), reason in sorted(apple.items())]
+    lines.append("")
     open(os.path.join(ROOT, "docs", "cameras.md"), "w").write("\n".join(lines))
     with open(os.path.join(ROOT, "docs", "cameras.json"), "w") as f:
         json.dump(camera_summary(results), f, indent=1, ensure_ascii=False)

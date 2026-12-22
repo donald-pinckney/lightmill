@@ -128,8 +128,10 @@ public struct PhotoDecoders: Sendable {
 ///
 /// A raw (by its extension, as `PhotoInfo.isRaw` decides its develop) goes to the raw
 /// decoders, anything else to the image decoders. The first decoder that reads the file
-/// wins, and its output is returned as it is: a later decoder is only asked when the earlier
-/// ones couldn't read the file.
+/// wins, and its output is returned as it is. A later decoder is only asked when the earlier
+/// ones couldn't read the file, or when the camera table says the first raw decoder
+/// (LibRaw) decodes this camera's raws wrong and a later one develops them
+/// (`CameraSupport.Verdict.worksWithFallback`).
 public enum PhotoDecoding {
     /// No decoder could read the file. Shown to people as the last decoder's error (the
     /// most general one, Apple's on a Mac); described with every decoder's, for tools.
@@ -162,16 +164,24 @@ public enum PhotoDecoding {
     }
 
     /// The decoders that may read `url`, in order.
-    public static func candidates(for url: URL, in decoders: PhotoDecoders) -> [any PhotoDecoder] {
-        PhotoInfo.isRaw(filename: url.lastPathComponent) ? decoders.raw : decoders.image
+    public static func candidates(for url: URL, in decoders: PhotoDecoders,
+                                  table: [CameraSupport.Entry] = CameraSupport.table) -> [any PhotoDecoder] {
+        guard PhotoInfo.isRaw(filename: url.lastPathComponent) else { return decoders.image }
+        // A camera the first decoder gets wrong goes to the fallback, when there is one.
+        if decoders.raw.count > 1, let raw = try? decoders.raw[0].identify(url).raw,
+           CameraSupport.verdict(for: raw, in: table) == .worksWithFallback {
+            return Array(decoders.raw.dropFirst())
+        }
+        return decoders.raw
     }
 
     /// What `url` is, from the decoder `decode` would use (the first that can read it), so
     /// a photo's stored metadata and its render come from the same decoder.
-    public static func identify(_ url: URL, with decoders: PhotoDecoders) throws -> PhotoIdentity {
+    public static func identify(_ url: URL, with decoders: PhotoDecoders,
+                                table: [CameraSupport.Entry] = CameraSupport.table) throws -> PhotoIdentity {
         guard FileManager.default.fileExists(atPath: url.path) else { throw Missing(filename: url.lastPathComponent) }
         var failures: [(decoder: DecoderKind, error: any Error)] = []
-        for decoder in candidates(for: url, in: decoders) {
+        for decoder in candidates(for: url, in: decoders, table: table) {
             do {
                 var identity = try decoder.identify(url)
                 identity.decoder = decoder.kind
@@ -184,10 +194,11 @@ public enum PhotoDecoding {
     }
 
     public static func decode(_ url: URL, _ request: DecodeRequest = DecodeRequest(),
-                              with decoders: PhotoDecoders) throws -> DecodedPhoto {
+                              with decoders: PhotoDecoders,
+                              table: [CameraSupport.Entry] = CameraSupport.table) throws -> DecodedPhoto {
         guard FileManager.default.fileExists(atPath: url.path) else { throw Missing(filename: url.lastPathComponent) }
         var failures: [(decoder: DecoderKind, error: any Error)] = []
-        for decoder in candidates(for: url, in: decoders) {
+        for decoder in candidates(for: url, in: decoders, table: table) {
             do {
                 var photo = try decoder.decode(url, request)
                 photo.decoder = decoder.kind

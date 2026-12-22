@@ -35,6 +35,7 @@ func usage() -> Never {
           --16                  write 16 bits per channel
           --gpu                 render on the GPU
           --clip-highlights     clip a raw's blown highlights instead of rebuilding them
+          --decoder <name>      only this decoder (libraw, coreimage, imageio), whatever the route picks
           --lens-db <folder>    lensfun's database (its XML files), for Lens Correction
       lightmill-cli libraw <raw> <out.png> [--half]       LibRaw's own development of a raw (camera white
                                                         balance, its colour matrix, sRGB, upright), to tell
@@ -200,6 +201,7 @@ case "identify":
             switch CameraSupport.verdict(for: id) {
             case .works: line["import"] = "works"
             case .cantDevelop: line["import"] = "can't develop"
+            case .worksWithFallback: line["import"] = "works with Apple's decoder"
             case .knownProblem(_, let issue): line["import"] = "known problem"; line["issue"] = issue
             }
         } catch {
@@ -344,6 +346,15 @@ case "develop":
     #endif
     if args.contains("--clip-highlights") {
         decoders.raw = decoders.raw.map { $0.kind == .libRaw ? LibRawPhotoDecoder(reconstructHighlights: false) : $0 }
+    }
+    // One decoder only, whatever the route would pick (the camera survey checks LibRaw's
+    // and Apple's renders of the same raw).
+    if let only = option("--decoder") {
+        let kinds: [String: DecoderKind] = ["libraw": .libRaw, "coreimage": .coreImage, "imageio": .imageIO]
+        guard let kind = kinds[only.lowercased()] else { fail("--decoder: \(only) (libraw, coreimage or imageio)") }
+        decoders.raw = decoders.raw.filter { $0.kind == kind }
+        decoders.image = decoders.image.filter { $0.kind == kind }
+        if decoders.raw.isEmpty && decoders.image.isEmpty { fail("--decoder: \(only) isn't available on this platform") }
     }
     let decoded = try PhotoDecoding.decode(url, DecodeRequest(maxEdge: option("--preview").flatMap(Int.init)), with: decoders)
     let (source, context) = (decoded.image, decoded.context)

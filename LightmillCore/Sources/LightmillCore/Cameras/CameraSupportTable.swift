@@ -4,14 +4,15 @@
 extension CameraSupport {
     public static let table: [Entry] = [
         .init("Canon", "EOS D30", decoder: "canon_load_raw()", layout: "mosaic", .knownProblem(note: "Raws from this camera come out with a strong yellow cast in this version. A fix is coming.", issue: 11)),
-        .init("Canon", "EOS R6 Mark III", .cantDevelop),
+        .init("Canon", "EOS R6 Mark III", decoder: "crxLoadRaw()", layout: "mosaic", .cantDevelop),
         .init("Canon", "PowerShot G1", decoder: "canon_load_raw()", layout: "mosaic", .knownProblem(note: "Raws from this camera come out with a strong color cast in this version: the camera's sensor has four colors, not three. A fix is coming.", issue: 10)),
         .init("Canon", "PowerShot G6", decoder: "canon_load_raw()", layout: "mosaic", .knownProblem(note: "Raws from this camera come out with a strong color cast in this version: the camera's sensor has four colors, not three. A fix is coming.", issue: 10)),
         .init("Canon", "PowerShot S100V", decoder: "lossless_jpeg_load_raw()", layout: "mosaic", .knownProblem(note: "Raws from this camera come out with a strong color cast in this version: the camera's sensor has four colors, not three. A fix is coming.", issue: 10)),
         .init("Canon", "PowerShot V1", .cantDevelop),
         .init("Fujifilm", "GFX100RF", .cantDevelop),
         .init("Fujifilm", "S5Pro", decoder: "unpacked_load_raw()", layout: "mosaic", .knownProblem(note: "Raws from this camera come out hazy and too bright in this version. A fix is coming.", issue: 15)),
-        .init("Fujifilm", "X-E5", .cantDevelop),
+        .init("Fujifilm", "X-E5", decoder: "fuji_compressed_load_raw()", layout: "mosaic", .cantDevelop),
+        .init("Fujifilm", "X-E5", decoder: "unpacked_load_raw()", layout: "mosaic", .cantDevelop),
         .init("GoPro", "FUSION", .cantDevelop),
         .init("GoPro", "HERO10 Black", .cantDevelop),
         .init("GoPro", "HERO11 Black", .cantDevelop),
