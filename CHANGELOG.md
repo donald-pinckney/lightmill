@@ -16,6 +16,8 @@ has a theme: one line naming what matters most in it.
 - On the Mac, typing a temperature with a comma, such as 5,600, sets that temperature instead of 2000 K.
 - A library last used by a newer version of Lightmill opens for viewing and exporting only, with a line saying so, so an older version can't damage it.
 - If the library can't be opened or upgraded, Lightmill says so in its window instead of quitting.
+- The Tone Equalizer's faders no longer cover its on/off button and menu, or the labels below them.
+- Color Grading's wheels show the color they add: dragging the puck to green makes the tint green, where the wheels used to be drawn upside down and gave blue. Existing edits look the same.
 
 ## 0.1.0-alpha.3 (2026-12-22): More cameras and truer colors
 

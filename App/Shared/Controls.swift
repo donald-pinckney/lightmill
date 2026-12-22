@@ -1,4 +1,6 @@
 import SwiftUI
+import LightmillApple
+import LightmillCore
 #if os(macOS)
 import AppKit
 #endif
@@ -151,30 +153,34 @@ struct LightmillSlider: View {
 }
 
 /// The tone equalizer's nine zones as vertical faders. Drag across several faders in one
-/// stroke to paint a curve; double-tap a fader to zero it.
+/// stroke to paint a curve; double-tap a fader to zero it. It fills the height it's given,
+/// thumbs and labels included.
 struct ZoneEqualizer: View {
     @Binding var gains: [Float]
     var range: ClosedRange<Float> = -2...2
     let labels: [String]
 
+    private static let labelHeight: CGFloat = 14, labelGap: CGFloat = 4
+
     var body: some View {
         GeometryReader { geo in
             let n = gains.count
             let colW = geo.size.width / CGFloat(n)
-            let h = geo.size.height - 22
+            let h = max(geo.size.height - Self.labelHeight - Self.labelGap, 0)
+            let track = FaderTrack(height: h, thumb: 22, range: range)
             ZStack(alignment: .topLeading) {
                 // Zero line.
-                Rectangle().fill(.secondary.opacity(0.4)).frame(height: 1).offset(y: h / 2)
+                Rectangle().fill(.secondary.opacity(0.4)).frame(height: 1).offset(y: track.position(of: 0) - 0.5)
                 ForEach(0..<n, id: \.self) { i in
-                    let v = CGFloat((gains[i] - range.lowerBound) / (range.upperBound - range.lowerBound))
-                    VStack(spacing: 4) {
-                        ZStack(alignment: .bottom) {
+                    VStack(spacing: Self.labelGap) {
+                        ZStack(alignment: .top) {
                             RoundedRectangle(cornerRadius: 4).fill(Color.secondary.opacity(0.15))
-                            Circle().fill(.white).shadow(radius: 1.5).frame(width: 22, height: 22)
-                                .offset(y: -(v * h) + 11)
+                            Circle().fill(.white).shadow(radius: 1.5).frame(width: track.thumb, height: track.thumb)
+                                .offset(y: track.position(of: gains[i]) - track.thumb / 2)
                         }
                         .frame(height: h)
                         Text(labels[i]).font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(1)
+                            .frame(height: Self.labelHeight)
                     }
                     .frame(width: colW - 6)
                     .offset(x: CGFloat(i) * colW + 3)
@@ -184,44 +190,42 @@ struct ZoneEqualizer: View {
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { g in
                 let i = min(max(Int(g.location.x / colW), 0), n - 1)
-                let t = Float(1 - min(max(g.location.y / h, 0), 1))
-                let v = range.lowerBound + t * (range.upperBound - range.lowerBound)
-                gains[i] = (v * 20).rounded() / 20  // 0.05 EV steps
+                gains[i] = (track.value(at: g.location.y) * 20).rounded() / 20  // 0.05 EV steps
             })
         }
-        .frame(height: 220)
     }
 }
 
 /// A colour wheel for grading: the puck's angle is the hue, its distance from the centre
-/// the strength. Double-tap to clear.
+/// the strength, and the colour under it the one it adds (`GradingWheel`). Double-tap to
+/// clear.
 struct ColorWheel: View {
     let title: LocalizedStringResource
     @Binding var hue: Float      // degrees
     @Binding var chroma: Float   // 0…maxChroma
     var maxChroma: Float = 0.5
 
+    private static let drawing = try? PhotoWriter.cgImage(GradingWheel.image(size: 256), space: .sRGB)
+
     var body: some View {
         VStack(spacing: 6) {
             GeometryReader { geo in
                 let r = min(geo.size.width, geo.size.height) / 2
                 let c = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
-                let a = CGFloat(hue) * .pi / 180
-                let d = CGFloat(chroma / maxChroma) * r
+                let puck = GradingWheel.point(hue: hue, strength: chroma / maxChroma)
                 ZStack {
-                    Circle().fill(AngularGradient(colors: [.red, .yellow, .green, .cyan, .blue, .purple, .red], center: .center))
-                        .opacity(0.8)
-                    Circle().fill(RadialGradient(colors: [.gray, .gray.opacity(0)], center: .center, startRadius: 0, endRadius: r))
-                    Circle().stroke(.white, lineWidth: 2).frame(width: 20, height: 20)
-                        .position(x: c.x + cos(a) * d, y: c.y - sin(a) * d)
+                    if let drawing = Self.drawing {
+                        Image(decorative: drawing, scale: 1).resizable()
+                            .frame(width: 2 * r, height: 2 * r).clipShape(Circle())
+                    }
+                    Circle().stroke(.white, lineWidth: 2).shadow(radius: 1).frame(width: 20, height: 20)
+                        .position(x: c.x + CGFloat(puck.x) * r, y: c.y + CGFloat(puck.y) * r)
                 }
                 .contentShape(Circle())
                 .gesture(DragGesture(minimumDistance: 0).onChanged { g in
-                    let dx = g.location.x - c.x, dy = c.y - g.location.y
-                    var deg = Float(atan2(dy, dx) * 180 / .pi)
-                    if deg < 0 { deg += 360 }
-                    hue = deg
-                    chroma = Float(min(hypot(dx, dy) / r, 1)) * maxChroma
+                    let tint = GradingWheel.tint(at: SIMD2(Float((g.location.x - c.x) / r), Float((g.location.y - c.y) / r)))
+                    hue = tint.hue
+                    chroma = tint.strength * maxChroma
                 })
                 .onTapGesture(count: 2) { chroma = 0 }
             }
