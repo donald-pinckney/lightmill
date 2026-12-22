@@ -66,8 +66,13 @@ final class Library {
         return cache
     }()
     var deviceID: String { store.deviceID }
+    /// A newer Lightmill has used this library, so it can be looked at but not changed.
+    /// Every view that changes something is off then, and the store refuses whatever still
+    /// gets to it.
+    var isReadOnly: Bool { store.isReadOnly }
 
-    init() {
+    /// Throws if the library can't be opened or upgraded.
+    init() throws {
         // JPEG and HEIC proxies for photos developed elsewhere (ProxyEncoding).
         if ProxyCodec.images == nil { ProxyCodec.images = ImageIOProxyImages() }
         renderer = RenderService(backend: metal ?? GPUBackends.makeDefault())
@@ -80,9 +85,18 @@ final class Library {
         do {
             store = try LightmillStore(path: support.appendingPathComponent("lightmill.db").path, device: device)
         } catch {
-            fatalError("Lightmill can't open its database: \(error)")
+            Log.library.error("couldn't open the library: \(String(describing: error), privacy: .public)")
+            throw error
         }
-        cloud = CloudServices.make(store: store, proxies: proxies)
+        // Syncing writes to the library, and pushes what's in it.
+        cloud = store.isReadOnly ? LocalOnlyCloud() : CloudServices.make(store: store, proxies: proxies)
+        // A newer version's library is only looked at: none of what follows happens to it.
+        guard !store.isReadOnly else {
+            Log.library.info("the library is from a newer version: opened read-only")
+            refresh()
+            loadLensProfiles()
+            return
+        }
         try? store.registerDevice(name: Platform.deviceName, platform: Platform.name)
         // Photos in the trash for more than 30 days go for good.
         if let expired = try? store.expiredTrash() { deleteOwnedOriginals(expired) }
@@ -148,11 +162,27 @@ final class Library {
         editsRevision += 1
     }
 
-    /// Runs a change to the store, reports failures, refreshes the views and schedules a sync.
-    func attempt(_ what: LocalizedStringResource, _ body: () throws -> Void) {
-        do { try body() } catch { lastError = String(localized: "\(String(localized: what)): \(String(describing: error))", comment: "What failed, and the error") }
+    /// Whether the library can be changed. If it can't, says why.
+    func canChange() -> Bool {
+        guard isReadOnly else { return true }
+        toast = Toast(message: "This library needs a newer version of Lightmill to be changed.", undoable: false, warning: true)
+        return false
+    }
+
+    /// Runs a change to the store, reports failures, refreshes the views and schedules a
+    /// sync. Returns whether it was made. In a library that can't be changed it doesn't
+    /// run at all: some changes delete files too.
+    @discardableResult
+    func attempt(_ what: LocalizedStringResource, _ body: () throws -> Void) -> Bool {
+        guard canChange() else { return false }
+        var made = true
+        do { try body() } catch {
+            made = false
+            lastError = String(localized: "\(String(localized: what)): \(String(describing: error))", comment: "What failed, and the error")
+        }
         refresh()
         cloud.scheduleSoon()
+        return made
     }
 
     // MARK: Importing
@@ -248,7 +278,7 @@ final class Library {
     /// main thread, with "Importing…" showing meanwhile; reading 860 raws on it froze the
     /// Mac app for 10 s (the Mac session, 2026-12-10).
     func importFilesInBackground(_ urls: [URL]) async {
-        guard !urls.isEmpty else { return }
+        guard !urls.isEmpty, canChange() else { return }
         importsPending += urls.count
         let read = await Task.detached(priority: .userInitiated) { Self.read(urls) }.value
         _ = record(read, from: urls)
@@ -360,6 +390,7 @@ final class Library {
     /// Adds a file the app holds itself (e.g. copied out of the Photos library). With
     /// `move`, the file is moved in rather than copied (it's the app's own temporary copy).
     func importOwnedCopy(_ url: URL, move: Bool = false) {
+        guard canChange() else { return }
         let originals = LocalData.ownedOriginals
         // Never replace a file already here: two cameras (or two years) can both make an
         // IMG_0001.
@@ -449,8 +480,8 @@ final class Library {
         // Just imported, no proxy made yet: show the file's own embedded preview at once
         // (HEICs and raws carry one; reading it takes milliseconds) rather than decoding the
         // whole original. It isn't cached; when the proxy is ready the rendered thumbnail
-        // replaces it (`makeProxy`).
-        if (try? store.proxy(Proxy.kind, for: id)) == nil, let local = originalURL(for: id) {
+        // replaces it (`makeProxy`). In a library that can't be changed none is made.
+        if !isReadOnly, (try? store.proxy(Proxy.kind, for: id)) == nil, let local = originalURL(for: id) {
             queueProxy(for: id, bookmark: nil)
             if let quick = await embeddedPreview(local) {
                 provisionalThumbnails.insert(id)
@@ -497,7 +528,7 @@ final class Library {
     /// Makes, caches and records a photo's proxy from its original. The upload happens
     /// with the next sync.
     func makeProxy(for id: String, bookmark: Data? = nil) async {
-        guard let url = bookmark.flatMap({ try? Platform.resolve(bookmark: $0) }) ?? originalURL(for: id) else { return }
+        guard !isReadOnly, let url = bookmark.flatMap({ try? Platform.resolve(bookmark: $0) }) ?? originalURL(for: id) else { return }
         do {
             let (proxy, data, encoding) = try await DecodeQueue.run(.background) { try ProxyCache.make(fromOriginal: url) }
             proxies.save(data, for: id)
@@ -629,7 +660,7 @@ final class Library {
     /// Paste Edit onto photos not open in Develop (there it goes through the session, so
     /// its undo covers it). The look comes over; framing and the lens stay each photo's.
     func pasteEdit(to ids: [String]) {
-        guard let source = copiedEdit?.history else { return }
+        guard let source = copiedEdit?.history, canChange() else { return }
         var changed = 0
         for id in ids where id != copiedEdit?.photoID {
             let before = edit(for: id)

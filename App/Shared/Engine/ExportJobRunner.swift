@@ -28,7 +28,7 @@ final class ExportJobRunner {
 
     /// Runs every job this device can do, one at a time.
     func runPending() async {
-        guard running == nil, let jobs = try? library.store.exportJobsRunnableHere() else { return }
+        guard running == nil, !library.isReadOnly, let jobs = try? library.store.exportJobsRunnableHere() else { return }
         for job in jobs {
             guard let original = library.originalURL(for: job.photoID),
                   let photo = library.photos.first(where: { $0.id == job.photoID }) else { continue }

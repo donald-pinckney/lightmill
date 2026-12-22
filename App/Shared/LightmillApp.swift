@@ -5,7 +5,8 @@ import UIKit
 
 @main
 struct LightmillApp: App {
-    @State private var library = Library()
+    /// The library, or why it couldn't be opened.
+    @State private var opened = Result { try Library() }
     #if os(macOS)
     @State private var updates = AppUpdates()
     #endif
@@ -19,21 +20,34 @@ struct LightmillApp: App {
     var body: some Scene {
         #if os(macOS)
         WindowGroup {
-            withLibrary(MacRootView().frame(minWidth: 900, minHeight: 600))
+            withLibrary { MacRootView() }
+                .frame(minWidth: 900, minHeight: 600)
                 .environment(updates)
                 .task { if !LocalData.uiTesting { await updates.start() } }
         }
         .defaultSize(width: 1400, height: 900)
         .commands { LightmillCommands() }
-        Settings { MacSettings().environment(library).environment(updates).preferredColorScheme(.dark).tint(Theme.accent) }
+        Settings {
+            if case .success(let library) = opened {
+                MacSettings().environment(library).environment(updates).preferredColorScheme(.dark).tint(Theme.accent)
+            }
+        }
         #else
         WindowGroup {
-            withLibrary(LibraryView())
+            withLibrary { LibraryView() }
         }
         #endif
     }
 
-    func withLibrary(_ content: some View) -> some View {
+    @ViewBuilder
+    func withLibrary(@ViewBuilder _ content: () -> some View) -> some View {
+        switch opened {
+        case .success(let library): window(content(), library)
+        case .failure(let error): LibraryProblemView(error: error).preferredColorScheme(.dark).tint(Theme.accent)
+        }
+    }
+
+    func window(_ content: some View, _ library: Library) -> some View {
         content
             .environment(library)
             .preferredColorScheme(.dark)

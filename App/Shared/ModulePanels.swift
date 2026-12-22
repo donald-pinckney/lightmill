@@ -31,6 +31,7 @@ enum ToolTab: String, CaseIterable, Identifiable {
 }
 
 struct ToolPanel: View {
+    @Environment(Library.self) private var library
     let tab: ToolTab
     @Bindable var session: EditSession
 
@@ -47,6 +48,7 @@ struct ToolPanel: View {
                 }
             }
             .padding(.horizontal, 18).padding(.vertical, 14)
+            .editControls(library)
         }
         .scrollIndicators(.hidden)
     }

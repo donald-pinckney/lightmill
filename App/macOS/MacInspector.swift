@@ -281,6 +281,7 @@ struct MacInspector: View {
                 ScrollViewReader { scroller in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 8) { page }
+                            .editControls(library)
                             .padding(.horizontal, 12).padding(.bottom, 16)
                     }
                     .onChange(of: state.active) { _, id in

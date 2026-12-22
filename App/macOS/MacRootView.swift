@@ -60,6 +60,8 @@ struct LightmillActions {
     /// Nil unless 2–6 photos are selected.
     var compare: (() -> Void)?
     var applyMode: () -> Void
+    /// False in a library from a newer version: whatever changes it is off.
+    var canChange: Bool
     /// In Develop: show an inspector page (⌘0 Edited, ⌘1…⌘6 the groups).
     var showInspectorPage: ((InspectorState.Page) -> Void)?
     /// In Develop: to the Geometry page, where the photo is cropped, or back from it.
@@ -128,7 +130,7 @@ struct MacRootView: View {
             OrganiserSidebar(scope: $scope) { syncSection; updateSection }
                 .navigationSplitViewColumnWidth(min: 200, ideal: 230)
         } detail: {
-            detail.environment(inspector)
+            detail.newerLibraryNotice(library).environment(inspector)
         }
         .navigationTitle(mode == .cull ? String(localized: "Culling \(current.title(library))") : current.title(library))
         .navigationSubtitle(subtitle)
@@ -269,6 +271,7 @@ struct MacRootView: View {
                         Spacer()
                         Button("Start Culling") { startCull() }
                             .buttonStyle(.borderedProminent)
+                            .disabled(library.isReadOnly)
                             .help("⇧⌘C")
                     }
                     .padding(.horizontal, 16).padding(.vertical, 10)
@@ -282,7 +285,7 @@ struct MacRootView: View {
                                    selection: $selection, focus: $focus,
                                    applyHits: applyTool == nil ? nil : applyHits,
                                    applyMark: applyTool.map(library.mark),
-                                   reorderAlbum: current.isManualAlbum(library) ? current.albumID : nil,
+                                   reorderAlbum: current.isManualAlbum(library) && !library.isReadOnly ? current.albumID : nil,
                                    open: open,
                                    apply: { id in if let t = applyTool { library.apply(t, to: [id]) } }) { photo, ids in
                         MacPhotoMenu(photo: photo, ids: ids, scope: current, sheet: $sheet,
@@ -320,10 +323,13 @@ struct MacRootView: View {
             if current == .allPhotos && library.photos.isEmpty && search.isEmpty {
                 EmptyState(title: "Start your library",
                            message: "Drag raw files or folders here, or import them. Your originals stay where they are.") {
-                    Button { importing = true } label: { Label("Import Photos…", systemImage: "folder") }
-                        .buttonStyle(LightmillButtonStyle(.primary))
-                    Button("Open a darktable Library…") { sheet = .darktable }
-                        .buttonStyle(LightmillButtonStyle(.secondary))
+                    Group {
+                        Button { importing = true } label: { Label("Import Photos…", systemImage: "folder") }
+                            .buttonStyle(LightmillButtonStyle(.primary))
+                        Button("Open a darktable Library…") { sheet = .darktable }
+                            .buttonStyle(LightmillButtonStyle(.secondary))
+                    }
+                    .disabled(library.isReadOnly)
                 }
                 .dropDestination(for: URL.self) { urls, _ in library.importFolders(urls); return true }
             } else if !search.isEmpty {
@@ -390,6 +396,7 @@ struct MacRootView: View {
             } else {
                 Button { startCull() } label: { Label("Cull", systemImage: "rectangle.stack.badge.play") }
                     .help("Cull the selected photos, or the unmarked ones here, one at a time (⇧⌘C)")
+                    .disabled(library.isReadOnly)
             }
             Button { startCompare() } label: { Label("Compare", systemImage: "rectangle.split.2x1") }
                 .help("Compare the selected photos side by side (⌥⌘C)")
@@ -400,6 +407,7 @@ struct MacRootView: View {
                 Label("Apply", systemImage: applyTool == nil ? "hand.tap" : "hand.tap.fill")
             }
             .help("Apply mode: pick a keyword, label, rating or album, then click photos to toggle it")
+            .disabled(library.isReadOnly)
         }
     }
 
@@ -496,6 +504,7 @@ struct MacRootView: View {
             cullsSelection: selection.count >= 2,
             compare: canCompare ? { startCompare() } : nil,
             applyMode: { sheet = .applyTool },
+            canChange: !library.isReadOnly,
             showInspectorPage: mode == .develop ? { inspector.show($0) } : nil,
             crop: mode == .develop ? { inspector.toggleCropping() } : nil,
             copyEdit: ids.count == 1 ? {
@@ -578,6 +587,9 @@ struct MacRootView: View {
     }
 
     func performLibrary(_ id: String) {
+        // Actions that only look, or export: the rest say why they can't run.
+        let looks = ["develop", "selectAll", "selectNone", "syncNow", "compare", "export", "info", "copyEdit"]
+        guard looks.contains(id) || id.hasPrefix("go.") || library.canChange() else { return }
         let a = actions, ids = targets
         switch id {
         case "develop": a.showDevelop()
@@ -732,7 +744,14 @@ struct MacPhotoMenu: View {
     let showStack: (String) -> Void
 
     var body: some View {
-        if scope == .trash {
+        if library.isReadOnly {
+            // Only what looks at the photo.
+            Button("Develop") { develop() }
+            if let stack = photo.stackID { Button("Show Stack") { showStack(stack) } }
+            if let url = library.originalURL(for: photo.id) {
+                Button("Show Original in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+            }
+        } else if scope == .trash {
             Button("Put Back") { library.restore(ids) }
             Button("Delete Now", role: .destructive) { library.deleteNow(ids) }
         } else {

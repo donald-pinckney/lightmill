@@ -7,6 +7,8 @@ struct LightmillCommands: Commands {
     @FocusedValue(\.lightmillActions) private var actions
 
     var inLibrary: Bool { actions?.mode == .library }
+    /// The library is from a newer version, so everything that changes it is off.
+    var locked: Bool { actions?.canChange == false }
 
     /// Whether a text field has the keyboard (its field editor is the first responder).
     static var typing: Bool { TextEntry.active }
@@ -23,24 +25,29 @@ struct LightmillCommands: Commands {
                 .disabled(actions?.redoName == nil || actions?.mode == .develop)
         }
         CommandGroup(replacing: .newItem) {
-            // As in Photos: with photos selected, the new album starts with them.
-            Button((actions?.selectedCount ?? 0) > 0 ? "New Album with Selection…" : "New Album…") { actions?.newAlbum(.album) }
-                .keyboardShortcut("n", modifiers: .command)
-            Button("New Smart Album…") { actions?.newAlbum(.smart) }.keyboardShortcut("n", modifiers: [.command, .option])
-            Button("New Folder…") { actions?.newAlbum(.folder) }.keyboardShortcut("n", modifiers: [.command, .shift])
-            Button("Save Search as Smart Album…") { actions?.saveSearch?() }.disabled(actions?.saveSearch == nil)
+            Group {
+                // As in Photos: with photos selected, the new album starts with them.
+                Button((actions?.selectedCount ?? 0) > 0 ? "New Album with Selection…" : "New Album…") { actions?.newAlbum(.album) }
+                    .keyboardShortcut("n", modifiers: .command)
+                Button("New Smart Album…") { actions?.newAlbum(.smart) }.keyboardShortcut("n", modifiers: [.command, .option])
+                Button("New Folder…") { actions?.newAlbum(.folder) }.keyboardShortcut("n", modifiers: [.command, .shift])
+                Button("Save Search as Smart Album…") { actions?.saveSearch?() }.disabled(actions?.saveSearch == nil)
+            }
+            .disabled(locked)
         }
         CommandGroup(after: .newItem) {
             Divider()
             Button("Import Photos…") { actions?.importPhotos() }
                 .keyboardShortcut("i", modifiers: [.command, .shift])
+                .disabled(locked)
             Button("Import darktable Library…") { actions?.importDarktable() }
+                .disabled(locked)
             Divider()
             Button("Export Selected…") { actions?.exportSelected() }
                 .keyboardShortcut("e", modifiers: [.command, .shift])
                 .disabled(actions?.hasSelection != true)
             Button("Write darktable Sidecars for Selected") { actions?.writeSidecars() }
-                .disabled(actions?.hasSelection != true)
+                .disabled(actions?.hasSelection != true || locked)
         }
         // Edit's clipboard items, re-made so they can mean photos: in a text field Copy,
         // Paste and Select All work on the text, as always; elsewhere Copy and Paste copy
@@ -83,9 +90,11 @@ struct LightmillCommands: Commands {
             Divider()
             Button(actions?.cullsSelection == true ? "Cull Selected Photos" : "Cull Unmarked Photos") { actions?.cull() }
                 .keyboardShortcut("c", modifiers: [.command, .shift])
+                .disabled(locked)
             Button("Compare Selected Photos") { actions?.compare?() }.keyboardShortcut("c", modifiers: [.command, .option])
                 .disabled(actions?.compare == nil)
             Button("Apply Mode…") { actions?.applyMode() }.keyboardShortcut("a", modifiers: [.command, .shift])
+                .disabled(locked)
             Divider()
             // Develop's tool groups, as Lightroom's ⌘1–⌘7 open its panels.
             Button("Edited Tools") { actions?.showInspectorPage?(.edited) }
@@ -104,35 +113,36 @@ struct LightmillCommands: Commands {
         CommandMenu("Photo") {
             Button("Add to Album…") { actions?.addToAlbum() }
                 .keyboardShortcut("b", modifiers: [.command, .shift])
-                .disabled(actions?.hasSelection != true)
+                .disabled(actions?.hasSelection != true || locked)
             Button(actions?.targetName.map { "Add to “\($0)”   B" } ?? "Add to Last Album   B") { actions?.addToTarget?() }
-                .disabled(actions?.addToTarget == nil || actions?.hasSelection != true)
+                .disabled(actions?.addToTarget == nil || actions?.hasSelection != true || locked)
             // ⌘C and ⌘V do these when no text field has the keyboard.
             Button("Copy Edit   ⌘C") { actions?.copyEdit?() }
                 .disabled(actions?.copyEdit == nil)
             Button("Paste Edit   ⌘V") { actions?.pasteEdit?() }
-                .disabled(actions?.pasteEdit == nil)
+                .disabled(actions?.pasteEdit == nil || locked)
             Divider()
             // ⌘K is the command palette, as in most apps now.
             Button("Keywords…") { actions?.keywords() }
                 .keyboardShortcut("k", modifiers: [.command, .shift])
-                .disabled(actions?.hasSelection != true)
+                .disabled(actions?.hasSelection != true || locked)
             Button("Info…") { actions?.info?() }
                 .keyboardShortcut("i", modifiers: .command)
                 .disabled(actions?.info == nil)
             Divider()
             Button("Stack") { actions?.stack() }
                 .keyboardShortcut("g", modifiers: .command)
-                .disabled(actions?.hasSelection != true || !inLibrary)
+                .disabled(actions?.hasSelection != true || !inLibrary || locked)
             Button("Unstack") { actions?.unstack?() }
                 .keyboardShortcut("g", modifiers: [.command, .shift])
-                .disabled(actions?.unstack == nil)
+                .disabled(actions?.unstack == nil || locked)
             Divider()
             Button(actions?.inTrash == true ? LocalizedStringKey("Delete Now…") : LocalizedStringKey("Move to Trash")) { actions?.trash() }
                 .keyboardShortcut(.delete, modifiers: .command)
-                .disabled(actions?.hasSelection != true || !inLibrary)
+                .disabled(actions?.hasSelection != true || !inLibrary || locked)
             Button("Empty Trash…") { actions?.emptyTrash() }
                 .keyboardShortcut(.delete, modifiers: [.command, .shift])
+                .disabled(locked)
             Divider()
             Text("Rate: 0–5   Reject: X   Un-reject: U")
             Text("Color labels: 6 red, 7 yellow, 8 green, 9 blue")
