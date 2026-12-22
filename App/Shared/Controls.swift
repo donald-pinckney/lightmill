@@ -1,4 +1,6 @@
 import SwiftUI
+import LightmillApple
+import LightmillCore
 #if os(macOS)
 import AppKit
 #endif
@@ -194,34 +196,35 @@ struct ZoneEqualizer: View {
 }
 
 /// A colour wheel for grading: the puck's angle is the hue, its distance from the centre
-/// the strength. Double-tap to clear.
+/// the strength, and the colour under it the one it adds (`GradingWheel`). Double-tap to
+/// clear.
 struct ColorWheel: View {
     let title: LocalizedStringResource
     @Binding var hue: Float      // degrees
     @Binding var chroma: Float   // 0…maxChroma
     var maxChroma: Float = 0.5
 
+    private static let drawing = try? PhotoWriter.cgImage(GradingWheel.image(size: 256), space: .sRGB)
+
     var body: some View {
         VStack(spacing: 6) {
             GeometryReader { geo in
                 let r = min(geo.size.width, geo.size.height) / 2
                 let c = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
-                let a = CGFloat(hue) * .pi / 180
-                let d = CGFloat(chroma / maxChroma) * r
+                let puck = GradingWheel.point(hue: hue, strength: chroma / maxChroma)
                 ZStack {
-                    Circle().fill(AngularGradient(colors: [.red, .yellow, .green, .cyan, .blue, .purple, .red], center: .center))
-                        .opacity(0.8)
-                    Circle().fill(RadialGradient(colors: [.gray, .gray.opacity(0)], center: .center, startRadius: 0, endRadius: r))
-                    Circle().stroke(.white, lineWidth: 2).frame(width: 20, height: 20)
-                        .position(x: c.x + cos(a) * d, y: c.y - sin(a) * d)
+                    if let drawing = Self.drawing {
+                        Image(decorative: drawing, scale: 1).resizable()
+                            .frame(width: 2 * r, height: 2 * r).clipShape(Circle())
+                    }
+                    Circle().stroke(.white, lineWidth: 2).shadow(radius: 1).frame(width: 20, height: 20)
+                        .position(x: c.x + CGFloat(puck.x) * r, y: c.y + CGFloat(puck.y) * r)
                 }
                 .contentShape(Circle())
                 .gesture(DragGesture(minimumDistance: 0).onChanged { g in
-                    let dx = g.location.x - c.x, dy = c.y - g.location.y
-                    var deg = Float(atan2(dy, dx) * 180 / .pi)
-                    if deg < 0 { deg += 360 }
-                    hue = deg
-                    chroma = Float(min(hypot(dx, dy) / r, 1)) * maxChroma
+                    let tint = GradingWheel.tint(at: SIMD2(Float((g.location.x - c.x) / r), Float((g.location.y - c.y) / r)))
+                    hue = tint.hue
+                    chroma = tint.strength * maxChroma
                 })
                 .onTapGesture(count: 2) { chroma = 0 }
             }
