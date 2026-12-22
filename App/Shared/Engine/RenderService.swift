@@ -51,7 +51,7 @@ actor RenderService {
 
     /// The cut-out source for the last detail layout, so moving a slider while zoomed in
     /// doesn't cut it out of the full-resolution photo again.
-    private var detailSource: (key: String, layout: RegionRender.Layout, image: ImageBuffer)?
+    private var detailSource: (key: String, layout: RegionRender.Layout, cutOut: RegionRender.CutOut)?
 
     /// Renders the visible part of the photo from the full-resolution original into the
     /// surface's detail slot ("true zoom"): `region` of the finished photo, at `scale`
@@ -68,28 +68,29 @@ actor RenderService {
             surface.clear(.detail)
             return
         }
-        let image: ImageBuffer
+        let cutOut: RegionRender.CutOut
         if let cached = detailSource, cached.key == sourceID, cached.layout == layout {
-            image = cached.image
+            cutOut = cached.cutOut
         } else {
-            image = RegionRender.cutOut(full, layout)
-            detailSource = (sourceID, layout, image)
+            cutOut = RegionRender.cutOut(full, layout)
+            detailSource = (sourceID, layout, cutOut)
         }
-        let prepared = RegionRender.prepare(cutOut: image, layout: layout, history: history, context: context)
+        let prepared = RegionRender.prepare(cutOut: cutOut, layout: layout, history: history, context: context)
         // Keyed by the layout too, so the cut-out stays on the GPU while sliders move.
-        _ = try renderToSurface(prepared.image, history: prepared.history, context: prepared.context,
+        _ = try renderToSurface(prepared.image, warp: prepared.warp, history: prepared.history, context: prepared.context,
                                 sourceKey: "\(sourceID)|\(layout.hashValue)", surface: surface, slot: .detail,
                                 region: prepared.region, inner: prepared.inner)
     }
 
-    private func renderToSurface(_ image: ImageBuffer, history: EditHistory, context: RenderContext, sourceKey: String?,
+    private func renderToSurface(_ image: ImageBuffer, warp: PixelWarp? = nil, history: EditHistory,
+                                 context: RenderContext, sourceKey: String?,
                                  surface: PreviewSurface, slot: PreviewSurface.Slot,
                                  region: NormalizedRect, inner: NormalizedRect) throws -> [RenderNote] {
         guard let gpu, let metal = gpu.backend as? MetalBackend else {
             throw PhotoFileError(errorDescription: String(localized: "The preview needs Metal."))
         }
         var target: MTLTexture?
-        let result = try gpu.renderDisplay(image, history: history, context: context, space: .displayP3,
+        let result = try gpu.renderDisplay(image, warp: warp, history: history, context: context, space: .displayP3,
                                            sourceKey: sourceKey) { encoded, width, height in
             let texture = try surface.nextTexture(width: width, height: height)
             try metal.copy(encoded, width: width, height: height, to: texture)

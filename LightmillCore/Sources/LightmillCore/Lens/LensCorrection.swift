@@ -131,8 +131,13 @@ public struct LensCorrection: Sendable, Hashable {
 
     // MARK: Pixels
 
-    /// Where the photo's centre and the models' unit radii are for an image this size.
+    /// Where the photo's centre and the models' unit radii are for an image this size, and
+    /// the models' coefficients as plain values (reading them from arrays counts references,
+    /// which every core would do to the same ones for every pixel).
     public struct Frame: Sendable {
+        var distortion: (Double, Double, Double, Double, Double)?
+        var red, blue: SIMD3<Double>?
+        var vignetting: SIMD3<Double>?
         public var cx, cy: Double
         /// Radius 1 for distortion and TCA, and for vignetting, in pixels.
         public var distortionUnit, vignettingUnit: Double
@@ -145,7 +150,10 @@ public struct LensCorrection: Sendable, Hashable {
         let halfDiagonal = hypot(Double(w - 1), Double(h - 1)) / 2
         let crops = cameraCrop / max(calibrationCrop, 1e-6)
         let shortHalf = Double(min(w, h)) / 2
-        return Frame(cx: Double(w - 1) / 2 + centerX * shortHalf, cy: Double(h - 1) / 2 + centerY * shortHalf,
+        return Frame(distortion: distortion.map { ($0[0], $0[1], $0[2], $0[3], $0[4]) },
+                     red: tca.map { SIMD3($0.red[0], $0.red[1], $0.red[2]) }, blue: tca.map { SIMD3($0.blue[0], $0.blue[1], $0.blue[2]) },
+                     vignetting: vignetting.map { SIMD3($0[0], $0[1], $0[2]) },
+                     cx: Double(w - 1) / 2 + centerX * shortHalf, cy: Double(h - 1) / 2 + centerY * shortHalf,
                      distortionUnit: halfDiagonal / hypot(aspectRatio, 1) * crops,
                      vignettingUnit: halfDiagonal * crops, scale: scale > 0 ? scale : 1)
     }
@@ -194,21 +202,21 @@ public struct LensCorrection: Sendable, Hashable {
     public func sample(x: Double, y: Double, frame f: Frame, distortion useDistortion: Bool = true,
                        tca useTCA: Bool = true, vignetting useVignetting: Bool = true) -> WarpSample {
         var dx = (x - f.cx) / f.scale, dy = (y - f.cy) / f.scale
-        if useDistortion, let d = distortion {
-            let r = hypot(dx, dy) / f.distortionUnit
-            let k = d[0] + r * (d[1] + r * (d[2] + r * (d[3] + r * d[4])))
+        if useDistortion, let d = f.distortion {
+            let r = (dx * dx + dy * dy).squareRoot() / f.distortionUnit
+            let k = d.0 + r * (d.1 + r * (d.2 + r * (d.3 + r * d.4)))
             dx *= k; dy *= k
         }
         let green = (x: f.cx + dx, y: f.cy + dy)
         var red = green, blue = green
-        if useTCA, let t = tca {
-            let r = hypot(dx, dy) / f.distortionUnit
-            let kr = t.red[0] + r * (t.red[1] + r * t.red[2]), kb = t.blue[0] + r * (t.blue[1] + r * t.blue[2])
+        if useTCA, let red3 = f.red, let blue3 = f.blue {
+            let r = (dx * dx + dy * dy).squareRoot() / f.distortionUnit
+            let kr = red3[0] + r * (red3[1] + r * red3[2]), kb = blue3[0] + r * (blue3[1] + r * blue3[2])
             red = (f.cx + dx * kr, f.cy + dy * kr)
             blue = (f.cx + dx * kb, f.cy + dy * kb)
         }
         var gain: Float = 1
-        if useVignetting, let k = vignetting {
+        if useVignetting, let k = f.vignetting {
             let r2 = (dx * dx + dy * dy) / (f.vignettingUnit * f.vignettingUnit)
             let falloff = 1 + r2 * (k[0] + r2 * (k[1] + r2 * k[2]))
             gain = Float(1 / max(falloff, 0.05))

@@ -155,15 +155,21 @@ final class DenoiseTests: XCTestCase {
         }
     }
 
-    func testPipelineRunsItAfterOrientation() {
+    /// As in darktable's order: on the photo as decoded, so nothing that moves its pixels or
+    /// changes its light makes it run again.
+    func testPipelineRunsItBeforeTheGeometry() {
         var h = EditHistory.sceneReferredDefaults()
         h.update(DenoiseModule())
+        var turned = RotatePerspectiveModule()
+        turned.rotation = 2
+        h.update(turned)
         let plan = Pipeline.plan(h)
         XCTAssertFalse(plan.notes.contains { $0.instance.operation == DenoiseModule.operation })
-        let ops = plan.steps.map(\.instance.operation)
-        let d = try? XCTUnwrap(ops.firstIndex(of: DenoiseModule.operation))
-        XCTAssertEqual(ops.first, FlipModule.operation, "orientation first, then denoise (darktable has them the other way)")
-        XCTAssertEqual(d, 1)
+        XCTAssertEqual(plan.steps.prefix(3).map(\.instance.operation),
+                       [DenoiseModule.operation, RotatePerspectiveModule.operation, FlipModule.operation])
+        XCTAssertEqual(plan.leading, 1)
+        h.setEnabled(false, for: ModuleInstanceID(operation: DenoiseModule.operation))
+        XCTAssertEqual(Pipeline.plan(h).leading, 0)
     }
 
     /// Shrinking a photo averages its noise: the profile measured at full size, carried to

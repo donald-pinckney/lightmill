@@ -26,8 +26,11 @@ public struct NormalizedRect: Equatable, Hashable, Sendable {
 /// past its preview's resolution ("true zoom").
 public struct PreparedRegion: Sendable {
     /// The source pixels needed (in the decoder's orientation), with a margin for filters,
-    /// resampled to the render scale.
+    /// resampled to the render scale and not yet warped.
     public var image: ImageBuffer
+    /// What makes the region's rectangle of `image`, when the edit warps: the renderers run
+    /// it (their `warp` parameter) where the edit's own warps would be.
+    public var warp: PixelWarp?
     /// The edit, with Crop switched off: the region is already inside the crop.
     public var history: EditHistory
     /// The context, with the scale and the whole photo's size for spatial modules.
@@ -43,12 +46,13 @@ public struct PreparedRegion: Sendable {
 /// The region is given in the finished photo (after orientation and crop). It's mapped
 /// back through Crop and Orientation, widened by how far spatial modules look (the tone
 /// equalizer's guided filter), then through the warps (Rotate & Perspective) to the
-/// source. That part of the full-resolution source is cut out, resampled to the requested
-/// scale and warped, so the edit then runs on a plain rectangle with Crop and the warps
-/// off; the spatial modules size their filters from the whole photo
+/// source, and widened there by Denoise's reach, which runs before them. That part of the
+/// full-resolution source is cut out and resampled to the requested scale. The edit then
+/// runs with Crop and the warps off, and one warp (`PreparedRegion.warp`) that makes a plain
+/// rectangle; the spatial modules size their filters from the whole photo
 /// (`wholeImageLongEdge`).
 ///
-/// Relies on Lightmill's pipe order: the warps first, then Orientation, Crop after the
+/// Relies on Lightmill's pipe order: Denoise, the warps, Orientation, Crop after the
 /// spatial modules, and only per-pixel modules after Crop. A spatial module after Crop
 /// would need its reach added after the crop as well.
 public enum RegionRender {
@@ -63,8 +67,14 @@ public enum RegionRender {
 
     /// Output pixel of the last warp → where each channel comes from in the source.
     static func chain(_ warps: [WarpStep]) -> @Sendable (Double, Double) -> WarpSample {
-        let maps = warps.reversed().map { $0.map() }
-        return { x, y in maps.reduce(WarpSample((x, y))) { $1($0) } }
+        // One closure around the other rather than a list of them: going through a list
+        // counts references, which every core would do to the same ones for every pixel.
+        let map = warps.reversed().map { $0.map() }.reduce(nil as (@Sendable (WarpSample) -> WarpSample)?) { inner, next in
+            guard let inner else { return next }
+            return { next(inner($0)) }
+        }
+        guard let map else { return { x, y in WarpSample((x, y)) } }
+        return { x, y in map(WarpSample((x, y))) }
     }
 
     struct Geometry {
@@ -80,7 +90,8 @@ public enum RegionRender {
         /// The crop in oriented pixels: x0, y0, x1, y1.
         var crop: (x0: Int, y0: Int, x1: Int, y1: Int)
         var cropInstance: ModuleInstanceID?
-        var reach: Int
+        /// How far the filters look after the warps, and before them (Denoise).
+        var reach: Int, sourceReach: Int
         /// The region's oriented origin snaps to multiples of this, so pyramid filters
         /// (local contrast) sample the same grid as in a whole render.
         var alignment: Int
@@ -109,23 +120,20 @@ public enum RegionRender {
         var crop = (x0: 0, y0: 0, x1: ow, y1: oh)
         var cropInstance: ModuleInstanceID?
         if let step = plan.steps.first(where: { $0.module is CropModule }), let c = step.module as? CropModule {
-            // The same rounding as CropModule.process.
-            let W = Float(ow), H = Float(oh)
-            let x0 = clamp(Int((c.left * W).rounded()), 0, ow - 1)
-            let y0 = clamp(Int((c.top * H).rounded()), 0, oh - 1)
-            let x1 = clamp(Int((c.right * W).rounded()), x0 + 1, ow)
-            let y1 = clamp(Int((c.bottom * H).rounded()), y0 + 1, oh)
-            crop = (x0, y0, x1, y1)
+            crop = c.bounds(width: ow, height: oh)
             cropInstance = step.instance
         }
         let longEdge = Float(max(ow, oh))
-        let reach = plan.steps.reduce(0) { $0 + $1.module.reach(longEdge: longEdge) }
+        func reach(_ steps: ArraySlice<PipelineStep>) -> Int { steps.reduce(0) { $0 + $1.module.reach(longEdge: longEdge) } }
+        // Without warps the two are one margin.
+        let split = warps.isEmpty ? 0 : plan.leading
         // Local contrast runs after Crop: its grid starts at the crop's corner, and its
         // depth comes from the cropped photo.
         let alignment = plan.steps.contains { $0.module is LocalContrastModule }
             ? 1 << (LocalContrastModule.levels(longEdge: Float(max(crop.x1 - crop.x0, crop.y1 - crop.y0))) - 1) : 1
         return Geometry(warps: warps, warped: (ww, wh), orientation: orientation, oriented: (ow, oh), crop: crop,
-                        cropInstance: cropInstance, reach: reach, alignment: alignment)
+                        cropInstance: cropInstance, reach: reach(plan.steps[split...]), sourceReach: reach(plan.steps[..<split]),
+                        alignment: alignment)
     }
 
     /// The finished photo's size for a source of this size: after orientation and crop.
@@ -193,7 +201,7 @@ public enum RegionRender {
         if g.flipY { ry = (g.warped.h - ry.1, g.warped.h - ry.0) }
 
         // Then back through the warps: the source pixels the rectangle samples, plus the
-        // interpolation filter's reach.
+        // reach of the interpolation and of the filters before the warps.
         var sx = rx, sy = ry
         if !g.warps.isEmpty {
             var x0 = Double.infinity, y0 = Double.infinity, x1 = -Double.infinity, y1 = -Double.infinity
@@ -209,7 +217,7 @@ public enum RegionRender {
                     }
                 }
             }
-            let margin = 3
+            let margin = 3 + g.sourceReach
             sx = (clamp(Int(x0.rounded(.down)) - margin, 0, sourceWidth - 1), clamp(Int(x1.rounded(.up)) + margin + 1, 1, sourceWidth))
             sy = (clamp(Int(y0.rounded(.down)) - margin, 0, sourceHeight - 1), clamp(Int(y1.rounded(.up)) + margin + 1, 1, sourceHeight))
             if sx.1 <= sx.0 { sx.1 = min(sx.0 + 1, sourceWidth) }
@@ -235,23 +243,30 @@ public enum RegionRender {
                       region: r, cropInstance: g.cropInstance, regionCrop: regionCrop)
     }
 
-    /// The source pixels a layout needs, cut out, resampled and warped.
-    public static func cutOut(_ source: ImageBuffer, _ layout: Layout) -> ImageBuffer {
-        finish(source.cropped(x: layout.sourceX, y: layout.sourceY, width: layout.sourceWidth, height: layout.sourceHeight), layout)
+    /// The source pixels a layout needs, resampled, and the warp that makes the region's
+    /// rectangle of them, if any.
+    public struct CutOut: Sendable {
+        public var image: ImageBuffer
+        public var warp: PixelWarp?
+        /// The rectangle's width once warped.
+        var width: Int { warp?.width ?? image.width }
+    }
+
+    public static func cutOut(_ source: ImageBuffer, _ layout: Layout) -> CutOut {
+        resample(source.cropped(x: layout.sourceX, y: layout.sourceY, width: layout.sourceWidth, height: layout.sourceHeight), layout)
     }
 
     /// The same, from a compactly held source (the editor keeps its full-resolution
     /// original this way): only the cut-out comes back as floats.
-    public static func cutOut(_ source: CompactImage, _ layout: Layout) -> ImageBuffer {
-        finish(source.cropped(x: layout.sourceX, y: layout.sourceY, width: layout.sourceWidth, height: layout.sourceHeight), layout)
+    public static func cutOut(_ source: CompactImage, _ layout: Layout) -> CutOut {
+        resample(source.cropped(x: layout.sourceX, y: layout.sourceY, width: layout.sourceWidth, height: layout.sourceHeight), layout)
     }
 
-    /// Resamples a cut-out to the layout's scale and, if anything warps, warps it into the
-    /// region's rectangle.
-    static func finish(_ cut: ImageBuffer, _ layout: Layout) -> ImageBuffer {
+    /// Resamples a cut-out to the layout's scale.
+    static func resample(_ cut: ImageBuffer, _ layout: Layout) -> CutOut {
         let regionLong = max(layout.regionWidth, layout.regionHeight)
         guard !layout.warps.isEmpty else {
-            return layout.renderedLongEdge < regionLong ? cut.resampled(maxEdge: layout.renderedLongEdge) : cut
+            return CutOut(image: layout.renderedLongEdge < regionLong ? cut.resampled(maxEdge: layout.renderedLongEdge) : cut)
         }
         // Scale the source first (area-averaged, as unwarped regions are), then sample it
         // through the warps at that scale.
@@ -263,18 +278,18 @@ public enum RegionRender {
         let kx = Double(layout.regionWidth) / Double(ow), ky = Double(layout.regionHeight) / Double(oh)
         let toSource = chain(layout.warps), rx = Double(layout.regionX), ry = Double(layout.regionY)
         let cx = Double(layout.sourceX), cy = Double(layout.sourceY)
-        return scaled.warped(width: ow, height: oh) { x, y in
+        return CutOut(image: scaled, warp: PixelWarp(width: ow, height: oh) { x, y in
             // Output pixel → full-resolution warped coordinates → source → scaled cut-out.
             let s = toSource(rx + (x + 0.5) * kx - 0.5, ry + (y + 0.5) * ky - 0.5)
             func local(_ p: (x: Double, y: Double)) -> (x: Double, y: Double) { ((p.x - cx + 0.5) * sx - 0.5, (p.y - cy + 0.5) * sy - 0.5) }
             return WarpSample(red: local(s.red), green: local(s.green), blue: local(s.blue), gain: s.gain)
-        }
+        })
     }
 
     /// Prepares an already cut-out region for the current edit.
-    public static func prepare(cutOut image: ImageBuffer, layout: Layout, history: EditHistory,
+    public static func prepare(cutOut: CutOut, layout: Layout, history: EditHistory,
                                context: RenderContext) -> PreparedRegion {
-        let actual = Double(image.width) / Double(layout.regionWidth)
+        let actual = Double(cutOut.width) / Double(layout.regionWidth)
         var context = context
         context.scale *= Float(actual)
         context.wholeImageLongEdge = Float(Double(layout.wholeLongEdge) * actual)
@@ -291,9 +306,9 @@ public enum RegionRender {
                 history.setEnabled(false, for: crop)
             }
         }
-        // The cut-out is already warped.
+        // The cut-out's own warp does their work.
         for w in layout.warps { history.setEnabled(false, for: w.instance) }
-        return PreparedRegion(image: image, history: history, context: context, inner: layout.inner, region: layout.region)
+        return PreparedRegion(image: cutOut.image, warp: cutOut.warp, history: history, context: context, inner: layout.inner, region: layout.region)
     }
 
     /// Prepares `region` of the finished photo for rendering at `scale` output pixels per

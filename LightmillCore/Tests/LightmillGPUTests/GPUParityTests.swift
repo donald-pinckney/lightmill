@@ -233,9 +233,8 @@ final class GPUParityTests: XCTestCase {
         let cpu = Pipeline.render(src, history: h, context: ctx)
         assertMatches(gpu.image, cpu.image, tolerance: 5e-4)
         XCTAssertEqual(gpu.notes, cpu.notes)
-        // flip runs on the CPU before upload; everything else stays on the GPU (denoise
-        // included: it's planned after orientation).
-        XCTAssertEqual(renderer.lastStats.cpuSteps, 1)
+        // Everything runs on the GPU (this photo isn't turned, so orientation does nothing).
+        XCTAssertEqual(renderer.lastStats.cpuSteps, 0)
         XCTAssertEqual(renderer.lastStats.gpuSteps, 6, "denoise, exposure, calibration, sharpening, sigmoid, tone equalizer")
         XCTAssertEqual(renderer.lastStats.transfers, 2)
     }
@@ -244,8 +243,13 @@ final class GPUParityTests: XCTestCase {
         var h = EditHistory()
         var e = ExposureModule(); e.exposure = 0.5
         h.update(e)
+        // A crop blended with the photo as it was: too odd to have a kernel for.
+        var w = BlobWriter()
+        w.u32(1); w.i32(0); w.u32(0x18); w.f32(0); w.f32(35)
         var crop = CropModule(); crop.left = 0.1; crop.right = 0.8; crop.top = 0.2
-        h.update(crop)
+        var blended = crop.historyItem()
+        blended.blendParams = w.data
+        h.record(blended)
         var cb = ColorBalanceRGBModule(); cb.vibrance = 0.3
         h.update(cb)
         h.update(SigmoidModule())
@@ -253,7 +257,7 @@ final class GPUParityTests: XCTestCase {
         let gpu = try renderer.render(src, history: h)
         let cpu = Pipeline.render(src, history: h)
         assertMatches(gpu.image, cpu.image)
-        // Crop has no kernel: up, down for the crop, up again, down at the end.
+        // Up for exposure, down for the blend, up again, down at the end.
         XCTAssertEqual(renderer.lastStats.cpuSteps, 1)
         XCTAssertEqual(renderer.lastStats.transfers, 4)
     }

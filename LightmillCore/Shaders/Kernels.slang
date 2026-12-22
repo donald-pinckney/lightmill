@@ -715,3 +715,86 @@ KERNEL void ceq_apply(uint3 id : SV_DispatchThreadID,
     float3 l = mul3(p, CE_M2_INV, lab2);
     image[i] = float4(mul3(p, CE_FROM_LMS, l * l * l), px.w);
 }
+
+// ---------------------------------------------------------------------------------------
+// Geometry: from one image into another, whose sizes can differ (p's w and h are dst's).
+
+/// Whole pixels moved (PixelMove): dst(x, y) = src(origin + x · right + y · down).
+///                     p: w, h, src width, origin x, y, right x, y, down x, y
+KERNEL void move4(uint3 id : SV_DispatchThreadID,
+                  uniform RWStructuredBuffer<float4> src,
+                  uniform RWStructuredBuffer<float4> dst,
+                  uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    int x = int(id.x), y = int(id.y);
+    int sx = int(p[3]) + x * int(p[5]) + y * int(p[7]);
+    int sy = int(p[4]) + x * int(p[6]) + y * int(p[8]);
+    dst[i] = src[sy * int(p[2]) + sx];
+}
+
+/// Catmull–Rom weights for a fractional offset (ImageBuffer.cubicWeights).
+float4 cubicWeights(float t)
+{
+    float t2 = t * t, t3 = t2 * t;
+    return float4(-0.5 * t3 + t2 - 0.5 * t, 1.5 * t3 - 2.5 * t2 + 1.0, -1.5 * t3 + 2.0 * t2 + 0.5 * t, 0.5 * t3 - 0.5 * t2);
+}
+
+/// src at `at` + `offset` (ImageBuffer.sampleBicubic): bicubic, kept within the four
+/// nearest pixels' range, and 0 more than `edge` past the image.
+float4 sampleBicubic(RWStructuredBuffer<float4> src, int w, int h, float edge, int2 at, float2 offset)
+{
+    float2 whole = floor(offset);
+    float2 t = offset - whole;
+    int2 k = at + int2(whole);
+    if (float(k.x) + t.x <= -edge || float(k.y) + t.y <= -edge
+        || float(k.x - (w - 1)) + t.x >= edge || float(k.y - (h - 1)) + t.y >= edge) return float4(0.0);
+    float4 wx = cubicWeights(t.x), wy = cubicWeights(t.y);
+    float4 acc = float4(0.0), lo = float4(0.0), hi = float4(0.0);
+    for (int j = 0; j < 4; j++) {
+        int row = clamp(k.y - 1 + j, 0, h - 1) * w;
+        for (int i = 0; i < 4; i++) {
+            float4 v = src[row + clamp(k.x - 1 + i, 0, w - 1)];
+            acc += wx[i] * wy[j] * v;
+            if ((i == 1 || i == 2) && (j == 1 || j == 2)) {
+                bool first = i == 1 && j == 1;
+                lo = first ? v : min(lo, v);
+                hi = first ? v : max(hi, v);
+            }
+        }
+    }
+    return min(max(acc, lo), hi);
+}
+
+/// Every dst pixel looked up in src, where the grid (WarpGrid) says, times its gain.
+///                     p: w, h, src width, src height, grid spacing, grid columns, edge,
+///                        whether red and blue come from elsewhere than green
+KERNEL void warp(uint3 id : SV_DispatchThreadID,
+                 uniform RWStructuredBuffer<float4> src,
+                 uniform RWStructuredBuffer<float4> grid,
+                 uniform RWStructuredBuffer<float4> dst,
+                 uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    int w = int(p[2]), h = int(p[3]), spacing = int(p[4]), columns = int(p[5]);
+    int2 at = int2(int(id.x), int(id.y));
+    int2 cell = at / spacing;
+    float4 wx = cubicWeights(float(at.x - cell.x * spacing) / float(spacing));
+    float4 wy = cubicWeights(float(at.y - cell.y * spacing) / float(spacing));
+    bool split = p[7] != 0.0;
+    float4 green = float4(0.0), others = float4(0.0);
+    for (int b = 0; b < 4; b++) {
+        for (int a = 0; a < 4; a++) {
+            int node = 2 * ((cell.y + b) * columns + cell.x + a);
+            float k = wx[a] * wy[b];
+            green += k * grid[node];
+            if (split) others += k * grid[node + 1];
+        }
+    }
+    float4 v = sampleBicubic(src, w, h, p[6], at, green.xy);
+    if (split) {
+        v.x = sampleBicubic(src, w, h, p[6], at, green.xy + others.xy).x;
+        v.z = sampleBicubic(src, w, h, p[6], at, green.xy + others.zw).z;
+    }
+    dst[i] = float4(v.xyz * green.z, v.w);
+}

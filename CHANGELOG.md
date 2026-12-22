@@ -9,6 +9,8 @@ has a theme: one line naming what matters most in it.
 
 ## Unreleased
 
+- Straighten, Vertical and Horizontal follow the dial in real time, with Lens Correction on too, and photos that are straightened or lens-corrected export several times faster.
+- Sliders respond faster on raws: noise reduction isn't worked out again for every step. It now comes before Lens Correction and straightening, as in darktable, which changes photos that have them very slightly.
 - On the Mac, Find a tool and the command palette are one search, at the bottom of Develop's panel: ⌘K, / or a click opens it there, over the tools instead of over the photo. Each tool it finds is a slider you can adjust in the list.
 - The active control's name, value and keys show at the bottom of Develop's panel instead of over the photo.
 - Tone's faders and Grade's color wheels can be adjusted from the keyboard themselves, and each wheel shows its hue and strength. The copies of them as sliders are gone.

@@ -43,6 +43,18 @@ public struct PipelineStep: @unchecked Sendable {
 public struct PipelinePlan: Sendable {
     public var steps: [PipelineStep]
     public var notes: [RenderNote]
+
+    /// Whether the render needs `RenderContext.noise`.
+    public var measuresNoise: Bool { steps.contains { ($0.module as? DenoiseModule)?.isActive == true } }
+
+    /// How many steps, up to and including Denoise, come before the photo's geometry. They
+    /// see the photo as decoded, whatever is straightened, cropped or adjusted after them.
+    /// Denoise takes most of a render's time on the GPU, so the GPU renderer keeps what they
+    /// make while later steps change.
+    public var leading: Int {
+        let geometry = steps.firstIndex { $0.module is FlipModule || $0.module is CropModule || $0.module is WarpChain || $0.module is any WarpModule }
+        return steps[..<(geometry ?? steps.count)].lastIndex { $0.module is DenoiseModule }.map { $0 + 1 } ?? 0
+    }
 }
 
 /// Runs an edit's modules over a decoded, scene-referred image.
@@ -142,7 +154,7 @@ public enum Pipeline {
             }
         }
         steps = balancingAsShotForBlueMapping(steps, pipe: pipe)
-        return PipelinePlan(steps: WarpChain.merged(denoisingAfterGeometry(steps)), notes: notes)
+        return PipelinePlan(steps: WarpChain.merged(steps), notes: notes)
     }
 
     /// darktable's input profile has a "blue mapping" option (on in 19 of the user's 1,002
@@ -171,36 +183,18 @@ public enum Pipeline {
         return item.params.subdata(in: 524..<528).withUnsafeBytes { $0.loadUnaligned(as: Int32.self) } != 0
     }
 
-    /// Denoise moved after the orientation and lens / perspective warps that follow it in
-    /// darktable's order. Orientation commutes with it exactly (the filter is the same in
-    /// every direction); the warps resample, which changes noise little at the scales they
-    /// work at. It lets the editor keep the oriented photo on the GPU and denoise there,
-    /// instead of denoising, fetching the image back to orient it and sending it again.
-    static func denoisingAfterGeometry(_ steps: [PipelineStep]) -> [PipelineStep] {
-        var steps = steps
-        func isGeometry(_ m: any EditModule) -> Bool { m is FlipModule || m is any WarpModule }
-        var i = 0
-        while i < steps.count {
-            if steps[i].module is DenoiseModule {
-                var j = i + 1
-                while j < steps.count, isGeometry(steps[j].module) { j += 1 }
-                if j > i + 1 {
-                    let d = steps.remove(at: i)
-                    steps.insert(d, at: j - 1)
-                    i = j
-                    continue
-                }
-            }
-            i += 1
-        }
-        return steps
-    }
-
     /// Renders on the CPU. This is the reference implementation.
-    public static func render(_ source: ImageBuffer, history: EditHistory, context: RenderContext = RenderContext()) -> RenderResult {
+    ///
+    /// - Parameter warp: a region's (`PreparedRegion.warp`), in place of the edit's own warps.
+    public static func render(_ source: ImageBuffer, warp: PixelWarp? = nil, history: EditHistory,
+                              context: RenderContext = RenderContext()) -> RenderResult {
         let plan = plan(history, sceneReferred: context.sceneReferred, camera: context.camera)
+        var context = context
+        if context.noise == nil, plan.measuresNoise { context.noise = DenoiseModule.estimate(source, scale: context.scale) }
         var image = source
-        for step in plan.steps { run(step, on: &image, context: context) }
+        for step in plan.steps[..<plan.leading] { run(step, on: &image, context: context) }
+        if let warp { image = image.warped(warp) }
+        for step in plan.steps[plan.leading...] { run(step, on: &image, context: context) }
         return RenderResult(image: image, notes: plan.notes)
     }
 
