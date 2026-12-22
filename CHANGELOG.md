@@ -9,6 +9,9 @@ has a theme: one line naming what matters most in it.
 
 ## Unreleased
 
+
+## 0.1.0-alpha.4 (2026-12-23): Improved and snappier Develop UI
+
 - Opening Geometry while zoomed in no longer leaves an old, zoomed-in piece of the photo over the whole one.
 - Straighten, Vertical and Horizontal follow the dial in real time, with Lens Correction on too, and photos that are straightened or lens-corrected export several times faster.
 - Sliders respond faster on raws: noise reduction isn't worked out again for every step. It now comes before Lens Correction and straightening, as in darktable, which changes photos that have them very slightly.
