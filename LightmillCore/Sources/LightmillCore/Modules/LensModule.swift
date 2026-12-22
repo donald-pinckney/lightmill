@@ -55,7 +55,8 @@ public struct LensModule: WarpModule, Hashable {
         guard let lens = db.lens(named: info.lens, camera: cam, focal: Double(info.focalLength)) else { return nil }
         camera = cam?.model ?? info.model
         self.lens = lens.model
-        cropFactor = Float(cam?.cropFactor ?? 1)
+        // A camera the database doesn't know: most likely the size its lens was measured on.
+        cropFactor = Float(cam?.cropFactor ?? lens.cropFactor)
         focalLength = info.focalLength
         aperture = info.aperture
     }
@@ -75,11 +76,12 @@ public struct LensModule: WarpModule, Hashable {
     public func forPhoto(_ info: CameraInfo, database db: LensDatabase) -> LensModule {
         var m = self
         let cam = db.camera(maker: info.make, model: info.model)
+        let lens = db.lens(named: info.lens, camera: cam, focal: Double(info.focalLength))
         m.camera = cam?.model ?? info.model
-        m.cropFactor = Float(cam?.cropFactor ?? 1)
+        m.cropFactor = Float(cam?.cropFactor ?? lens?.cropFactor ?? 1)
         m.focalLength = info.focalLength
         m.aperture = info.aperture
-        m.lens = db.lens(named: info.lens, camera: cam, focal: Double(info.focalLength))?.model ?? ""
+        m.lens = lens?.model ?? ""
         // darktable fits the zoom to this lens too (measured: its renders fill the frame
         // where the stored scale would leave edges empty).
         m.fitsFrame = true

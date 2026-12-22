@@ -9,6 +9,8 @@ has a theme: one line naming what matters most in it.
 
 ## Unreleased
 
+- Raws that don't name their lens now show its focal lengths and apertures ("18-140mm f/3.5-5.6"), and Lens Correction finds more lenses: Nikon DSLR lenses that can only be one lens, the fixed lenses of compact cameras such as the Sony RX100 series, and some Panasonic Lumix lenses.
+- Lens Correction is no longer the wrong strength on Nikon cameras with a DX (APS-C) sensor.
 
 ## 0.1.0-alpha.3 (2026-12-22): More cameras and truer colors
 

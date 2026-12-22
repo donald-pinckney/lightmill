@@ -96,7 +96,7 @@ final class Library {
         for url in testPhotos { importOwnedCopy(url); importsPending -= 1 }
     }
 
-    /// Proxies made by an older decoder (`Proxy.decoderRevision`) no longer match their
+    /// Proxies made by an older decoder (`ProxyMetadata.isOutdated`) no longer match their
     /// originals: before 2026-11-25, raws decoded 0.2–0.5 EV too dark and JPEG/HEIC warm.
     /// Remake those whose original is on this device. Each new proxy is recorded with a
     /// new hash, so sync uploads it in place of the old one and other devices download it.
@@ -107,7 +107,7 @@ final class Library {
         let outdated = await Task.detached(priority: .utility) {
             here.filter { id in
                 guard let data = proxies.data(id), let metadata = try? ProxyCodec.metadata(data) else { return false }
-                return metadata.madeWithDecoderRevision < Proxy.decoderRevision
+                return metadata.isOutdated
             }
         }.value
         guard !outdated.isEmpty else { return }
