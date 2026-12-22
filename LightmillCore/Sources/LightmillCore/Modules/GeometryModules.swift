@@ -53,6 +53,17 @@ public struct FlipModule: EditModule {
         return FlipModule(orientation: o ^ ((o & Self.swapXY) != 0 ? Self.flipY : Self.flipX))
     }
 
+    /// Where the pixels go, or nil when they stay.
+    public func move(inputWidth iw: Int, inputHeight ih: Int, context: RenderContext) -> PixelMove? {
+        let o = effective(context)
+        guard o > 0 else { return nil }
+        let swap = (o & Self.swapXY) != 0, fx = (o & Self.flipX) != 0, fy = (o & Self.flipY) != 0
+        let sx = fx ? -1 : 1, sy = fy ? -1 : 1
+        return PixelMove(width: swap ? ih : iw, height: swap ? iw : ih,
+                         origin: (fx ? iw - 1 : 0, fy ? ih - 1 : 0),
+                         right: swap ? (0, sy) : (sx, 0), down: swap ? (sx, 0) : (0, sy))
+    }
+
     public func process(_ image: inout ImageBuffer, context: RenderContext) {
         let o = effective(context)
         guard o > 0 else { return }
@@ -118,12 +129,25 @@ public struct CropModule: EditModule {
         return w.data
     }
 
+    /// The crop's pixels in an image of this size.
+    func bounds(width: Int, height: Int) -> (x0: Int, y0: Int, x1: Int, y1: Int) {
+        let W = Float(width), H = Float(height)
+        let x0 = clamp(Int((left * W).rounded()), 0, width - 1)
+        let y0 = clamp(Int((top * H).rounded()), 0, height - 1)
+        let x1 = clamp(Int((right * W).rounded()), x0 + 1, width)
+        let y1 = clamp(Int((bottom * H).rounded()), y0 + 1, height)
+        return (x0, y0, x1, y1)
+    }
+
+    /// Which pixels are kept, or nil when they all are.
+    public func move(inputWidth w: Int, inputHeight h: Int) -> PixelMove? {
+        let (x0, y0, x1, y1) = bounds(width: w, height: h)
+        guard x0 > 0 || y0 > 0 || x1 < w || y1 < h else { return nil }
+        return PixelMove(width: x1 - x0, height: y1 - y0, origin: (x0, y0), right: (1, 0), down: (0, 1))
+    }
+
     public func process(_ image: inout ImageBuffer, context: RenderContext) {
-        let W = Float(image.width), H = Float(image.height)
-        let x0 = clamp(Int((left * W).rounded()), 0, image.width - 1)
-        let y0 = clamp(Int((top * H).rounded()), 0, image.height - 1)
-        let x1 = clamp(Int((right * W).rounded()), x0 + 1, image.width)
-        let y1 = clamp(Int((bottom * H).rounded()), y0 + 1, image.height)
+        let (x0, y0, x1, y1) = bounds(width: image.width, height: image.height)
         guard x0 > 0 || y0 > 0 || x1 < image.width || y1 < image.height else { return }
         let ow = x1 - x0, oh = y1 - y0
         var out = [Float](repeating: 0, count: ow * oh * 4)

@@ -1,21 +1,28 @@
 import Foundation
 
-/// A 3×3 projective transform of 2D points, row-major.
+/// A 3×3 projective transform of 2D points, row-major. Held as plain values, not an array:
+/// an array's reference count, touched by every core for every pixel, made warping several
+/// times slower.
 public struct Homography: Equatable, Sendable {
-    public var m: [Double]
+    private var x, y, w: SIMD3<Double>
+    public var m: [Double] { [x[0], x[1], x[2], y[0], y[1], y[2], w[0], w[1], w[2]] }
 
-    public init(_ m: [Double]) { precondition(m.count == 9); self.m = m }
+    public init(_ m: [Double]) {
+        precondition(m.count == 9)
+        x = SIMD3(m[0], m[1], m[2]); y = SIMD3(m[3], m[4], m[5]); w = SIMD3(m[6], m[7], m[8])
+    }
     public static let identity = Homography([1, 0, 0, 0, 1, 0, 0, 0, 1])
 
     public static func * (a: Homography, b: Homography) -> Homography {
         var r = [Double](repeating: 0, count: 9)
-        for i in 0..<3 { for j in 0..<3 { for k in 0..<3 { r[3 * i + j] += a.m[3 * i + k] * b.m[3 * k + j] } } }
+        let a = a.m, b = b.m
+        for i in 0..<3 { for j in 0..<3 { for k in 0..<3 { r[3 * i + j] += a[3 * i + k] * b[3 * k + j] } } }
         return Homography(r)
     }
 
-    public func apply(_ x: Double, _ y: Double) -> (x: Double, y: Double) {
-        let w = m[6] * x + m[7] * y + m[8]
-        return ((m[0] * x + m[1] * y + m[2]) / w, (m[3] * x + m[4] * y + m[5]) / w)
+    public func apply(_ px: Double, _ py: Double) -> (x: Double, y: Double) {
+        let d = w[0] * px + w[1] * py + w[2]
+        return ((x[0] * px + x[1] * py + x[2]) / d, (y[0] * px + y[1] * py + y[2]) / d)
     }
 
     public var inverse: Homography {
@@ -93,8 +100,7 @@ public struct WarpChain: EditModule {
         throw ModuleDecodeError.unsupportedVersion(operation: Self.operation, found: version, supported: Self.version)
     }
     /// Not darktable's (there's no such module); the parts' settings, and the lens profile
-    /// each lens part found, so anything that compares blobs (the GPU renderer's cache of
-    /// the steps before its first GPU module) sees every change.
+    /// each lens part found, so anything that compares blobs sees every change.
     public func darktableBlob() -> Data {
         var d = Data()
         for p in parts {
@@ -139,13 +145,17 @@ public struct WarpChain: EditModule {
     }
 
     public func process(_ image: inout ImageBuffer, context: RenderContext) {
+        image = image.warped(Self.pixelWarp(parts, inputWidth: image.width, inputHeight: image.height))
+    }
+
+    static func pixelWarp(_ parts: [Part], inputWidth: Int, inputHeight: Int) -> PixelWarp {
         var steps: [RegionRender.WarpStep] = []
-        var w = image.width, h = image.height
+        var w = inputWidth, h = inputHeight
         for p in parts {
             steps.append(RegionRender.WarpStep(warp: p.warp, inputWidth: w, inputHeight: h, instance: p.instance))
             (w, h) = p.warp.outputSize(inputWidth: w, inputHeight: h)
         }
-        image = image.warped(width: w, height: h, sample: RegionRender.chain(steps))
+        return PixelWarp(width: w, height: h, sample: RegionRender.chain(steps))
     }
 }
 
@@ -375,6 +385,8 @@ public struct RotatePerspectiveModule: WarpModule, Hashable {
 }
 
 public extension ImageBuffer {
+    func warped(_ warp: PixelWarp) -> ImageBuffer { warped(width: warp.width, height: warp.height, sample: warp.sample) }
+
     /// A new image of `width`×`height` whose pixel (x, y) takes each channel from where
     /// `sample(x, y)` says (index coordinates), times its gain, with Catmull–Rom bicubic
     /// interpolation. Points outside the image are transparent black.
@@ -442,13 +454,18 @@ public extension ImageBuffer {
         return (-0.5 * t3 + t2 - 0.5 * t, 1.5 * t3 - 2.5 * t2 + 1, -1.5 * t3 + 2 * t2 + 0.5 * t, 0.5 * t3 - 0.5 * t2)
     }
 
-    /// Samples at (x, y); outside the image (by more than half a pixel) gives 0. Edge
+    /// How far past the photo's edge pixels still count as inside: half a pixel, and a
+    /// little more, so a warp made to end exactly on the edge (a crop, Lens Correction's
+    /// zoom) doesn't leave black pixels there by a rounding error, on the CPU or the GPU.
+    static var warpEdge: Double { 0.51 }
+
+    /// Samples at (x, y); outside the image (by more than `warpEdge`) gives 0. Edge
     /// pixels repeat for the filter's outer taps, and the result is kept within its four
     /// nearest neighbours' range so bicubic overshoot can't make new extremes.
     @inline(__always)
     static func sampleBicubic(_ s: UnsafePointer<Float>, _ w: Int, _ h: Int, _ x: Double, _ y: Double,
                               into q: UnsafeMutablePointer<Float>) {
-        guard x > -0.5, y > -0.5, x < Double(w) - 0.5, y < Double(h) - 0.5 else {
+        guard x > -warpEdge, y > -warpEdge, x < Double(w - 1) + warpEdge, y < Double(h - 1) + warpEdge else {
             q[0] = 0; q[1] = 0; q[2] = 0; q[3] = 0; return
         }
         let fx = x.rounded(.down), fy = y.rounded(.down)

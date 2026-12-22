@@ -38,6 +38,24 @@ final class DisplayRenderTests: XCTestCase {
         return h
     }
 
+    /// Straightened by the dial (cropped to the photo) on a photo of `image()`'s size.
+    func straightened(_ degrees: Float) -> EditHistory {
+        var h = edit(exposure: 0.4)
+        var m = RotatePerspectiveModule()
+        m.rotation = degrees
+        h.update(m.autoCropped(width: 64, height: 40))
+        return h
+    }
+
+    /// A render that fails half-way leaves nothing behind for the next one with its key.
+    func testAFailedRenderIsForgotten() throws {
+        struct Failure: Error {}
+        let src = image(), h = straightened(3)
+        XCTAssertThrowsError(try renderer.renderDisplay(src, history: h, space: .sRGB, sourceKey: "p") { _, _, _ in throw Failure() })
+        assertMatchesCPU(try renderer.renderDisplay(src, history: h, space: .sRGB, sourceKey: "p"), src, h, space: .sRGB)
+        XCTAssertFalse(renderer.lastStats.reusedSource)
+    }
+
     /// Within one code value of the CPU's encoding of the CPU render, for every pixel.
     func assertMatchesCPU(_ display: GPURenderer.DisplayImage, _ source: ImageBuffer, _ history: EditHistory,
                           space: OutputEncoder.Space, file: StaticString = #filePath, line: UInt = #line) {
@@ -73,12 +91,27 @@ final class DisplayRenderTests: XCTestCase {
             assertMatchesCPU(out, src, h, space: .displayP3)
         }
 
-        // Rotating changes the CPU steps before the GPU ones, so the source goes up again.
-        let rotated = edit(exposure: 0.4, orientation: 6)
-        let out = try renderer.renderDisplay(src, history: rotated, space: .displayP3, sourceKey: "photo@64")
+        // Neither does turning, straightening or cropping it, a dial's step at a time.
+        for (i, h) in [edit(exposure: 0.4, orientation: 6), straightened(1), straightened(1.5), straightened(9)].enumerated() {
+            let out = try renderer.renderDisplay(src, history: h, space: .displayP3, sourceKey: "photo@64")
+            XCTAssertTrue(renderer.lastStats.reusedSource)
+            XCTAssertEqual(renderer.lastStats.transfers, 0)
+            XCTAssertEqual(renderer.lastStats.cpuSteps, 0)
+            if i == 0 { XCTAssertEqual(out.width, 40) }
+            assertMatchesCPU(out, src, h, space: .displayP3)
+        }
+
+        // The photo is kept denoised, so other denoise settings start from it again.
+        var denoised = edit(exposure: 0.4)
+        var d = DenoiseModule()
+        d.color = 0.9
+        denoised.update(d)
+        let out = try renderer.renderDisplay(src, history: denoised, space: .displayP3, sourceKey: "photo@64")
         XCTAssertFalse(renderer.lastStats.reusedSource)
-        XCTAssertEqual(out.width, 40)
-        assertMatchesCPU(out, src, rotated, space: .displayP3)
+        assertMatchesCPU(out, src, denoised, space: .displayP3)
+        denoised.setEnabled(false, for: ModuleInstanceID(operation: DenoiseModule.operation))
+        assertMatchesCPU(try renderer.renderDisplay(src, history: denoised, space: .displayP3, sourceKey: "photo@64"),
+                         src, denoised, space: .displayP3)
 
         // A different photo (or size) under another key is never mixed up with this one.
         let other = image(width: 64, height: 40).resampled(maxEdge: 32)

@@ -61,7 +61,7 @@ final class RegionRenderTests: XCTestCase {
                                     width: Double(pixels.w) / Double(whole.width), height: Double(pixels.h) / Double(whole.height))
         let prepared = try XCTUnwrap(RegionRender.prepare(source: src, history: history, context: context,
                                                           region: region, scale: 1), file: file, line: line)
-        let part = Pipeline.render(prepared.image, history: prepared.history, context: prepared.context).image
+        let part = Pipeline.render(prepared.image, warp: prepared.warp, history: prepared.history, context: prepared.context).image
         let ox = Int((prepared.inner.x * Double(part.width)).rounded())
         let oy = Int((prepared.inner.y * Double(part.height)).rounded())
         XCTAssertEqual(Int((prepared.inner.width * Double(part.width)).rounded()), pixels.w, file: file, line: line)
@@ -151,7 +151,7 @@ final class RegionRenderTests: XCTestCase {
                                                           region: region, scale: 0.5))
         XCTAssertEqual(prepared.context.scale, 0.5, accuracy: 0.02)
         XCTAssertEqual(prepared.context.wholeImageLongEdge ?? 0, 150, accuracy: 3)
-        let part = Pipeline.render(prepared.image, history: prepared.history, context: prepared.context).image
+        let part = Pipeline.render(prepared.image, warp: prepared.warp, history: prepared.history, context: prepared.context).image
         let half = Pipeline.render(src.resampled(maxEdge: 150), history: history,
                                    context: RenderContext(scale: 0.5).with { $0.noise = noise }).image
 

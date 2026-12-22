@@ -1,33 +1,54 @@
 import Foundation
 import LightmillCore
 
-/// The image and scratch buffers for one render size, kept between renders so dragging a
-/// slider doesn't reallocate.
+/// The image being rendered and its scratch buffers, kept between renders so dragging a
+/// slider doesn't reallocate. A frame has room for `capacity` pixels and holds images of
+/// any size up to that: straightening changes the picture's size with every step.
 public final class GPUFrame {
     public let backend: GPUBackend
-    public let width: Int
-    public let height: Int
+    public private(set) var width: Int
+    public private(set) var height: Int
+    let capacity: Int
     /// The image, float4 per pixel.
-    public let image: GPUBuffer
+    public private(set) var image: GPUBuffer
     private var scratch: [String: GPUBuffer] = [:]
-    /// What the "source" scratch buffer holds, for `GPURenderer.renderDisplay`.
-    var cachedSource: SourceKey?
-    /// The noise measured from it, when the edit denoises and the context had none.
-    var cachedNoise: NoiseProfile?
+    /// Free between a module's kernels: modules use it for whole images in between, and
+    /// geometry (which can't run in place) swaps it with `image`.
+    static let swap = "swap"
 
     init(backend: GPUBackend, width: Int, height: Int) throws {
         self.backend = backend
         self.width = width
         self.height = height
-        image = try backend.makeBuffer(byteCount: width * height * 16)
+        // Rounded up, so a picture growing a little doesn't need new buffers every time.
+        let step = 1 << 18
+        capacity = (width * height + step - 1) / step * step
+        image = try backend.makeBuffer(byteCount: capacity * 16)
+    }
+
+    /// Makes the frame hold an image of another size (within `capacity`). What's in its
+    /// buffers doesn't mean anything afterwards.
+    func resize(width: Int, height: Int) {
+        precondition(width * height <= capacity, "larger than the frame")
+        self.width = width
+        self.height = height
+    }
+
+    /// Puts what `image` holds aside as the input of a pass that writes the next image, of
+    /// another size perhaps, into `image`.
+    func beginMove(toWidth w: Int, height h: Int) throws -> GPUBuffer {
+        let input = image
+        image = try scratch(Self.swap, floats: max(w * h, capacity) * 4)
+        scratch[Self.swap] = input
+        width = w
+        height = h
+        return input
     }
 
     /// A named scratch buffer of `floatsPerPixel` floats per pixel, created on first use.
     public func scratch(_ name: String, floatsPerPixel: Int) throws -> GPUBuffer {
-        if let b = scratch[name] { return b }
-        let b = try backend.makeBuffer(byteCount: width * height * floatsPerPixel * 4)
-        scratch[name] = b
-        return b
+        if let b = scratch[name], b.byteCount >= width * height * floatsPerPixel * 4 { return b }
+        return try scratch(name, floats: max(capacity, width * height) * floatsPerPixel)
     }
 
     /// A named scratch buffer of `floats` floats (for buffers not the frame's size, such
@@ -61,23 +82,50 @@ public protocol GPUModule {
 /// image moved across only when the location changes, so a run of GPU modules stays
 /// on the GPU.
 ///
+/// Geometry (Orientation, Crop, Lens Correction, Rotate & Perspective) runs on the GPU too,
+/// from one image into another (`PipelineStep.geometry`). The maps themselves come from the
+/// CPU's code, as a coarse grid (`WarpGrid`).
+///
 /// For the editor's live preview, `renderDisplay` adds two things:
-/// - the source image stays on the GPU between renders (keyed by the caller), so a slider
-///   drag doesn't upload the photo again for every frame;
+/// - the source image stays on the GPU between renders (keyed by the caller), denoised, so
+///   dragging a slider or the Straighten dial doesn't upload the photo and denoise it again
+///   for every frame;
 /// - the output is encoded to 8-bit on the GPU, so 4 bytes a pixel come back instead of 16,
 ///   and the CPU does no per-pixel work.
 public final class GPURenderer {
     public let backend: GPUBackend
-    /// Frames for the last three sizes rendered: the editor alternates between a quick
-    /// screen-size preview while dragging and a sharper one after, plus the zoomed-in
-    /// detail.
+    /// The last frames used, latest first. One serves every size up to its own, down to a
+    /// quarter of it (the editor alternates between a quick screen-size preview while
+    /// dragging, a sharper one after, and the zoomed-in detail); a much smaller picture,
+    /// like a thumbnail, gets its own.
     private var frames: [GPUFrame] = []
+    /// The last sources rendered with a key, latest first: the editor's quick and sharp
+    /// previews, and the zoomed-in detail.
+    private var sources: [Source] = []
+    /// The source the render under way is making.
+    private var made: Source?
 
     public init(backend: GPUBackend) { self.backend = backend }
 
+    /// A photo kept on the GPU, after the edit's leading steps (Denoise).
+    final class Source {
+        let key: String
+        let leading: [StepSignature]
+        let buffer: GPUBuffer
+        let width, height: Int
+        let noise: NoiseProfile?
+
+        init(key: String, leading: [StepSignature], buffer: GPUBuffer, width: Int, height: Int, noise: NoiseProfile?) {
+            self.key = key; self.leading = leading; self.buffer = buffer
+            self.width = width; self.height = height; self.noise = noise
+        }
+    }
+
     func frame(width: Int, height: Int) throws -> GPUFrame {
-        if let i = frames.firstIndex(where: { $0.width == width && $0.height == height }) {
+        let n = width * height
+        if let i = frames.firstIndex(where: { $0.capacity >= n && $0.capacity <= max(4 * n, 1 << 18) }) {
             let f = frames.remove(at: i)
+            f.resize(width: width, height: height)
             frames.insert(f, at: 0)
             return f
         }
@@ -87,11 +135,41 @@ public final class GPURenderer {
         return f
     }
 
+    /// The source kept by a render with the same key and leading steps, if there is one.
+    private func kept(_ key: String, _ leading: [StepSignature], width: Int, height: Int) -> Source? {
+        guard let i = sources.firstIndex(where: { $0.key == key && $0.leading == leading && $0.width == width && $0.height == height })
+        else { return nil }
+        let s = sources.remove(at: i)
+        sources.insert(s, at: 0)
+        return s
+    }
+
+    /// A buffer for a new source with this key: a dropped one's if it fits.
+    private func bufferForSource(_ key: String, byteCount: Int) throws -> GPUBuffer {
+        var dropped: GPUBuffer?
+        if let i = sources.firstIndex(where: { $0.key == key }) {
+            dropped = sources.remove(at: i).buffer
+        } else if sources.count >= 3 {
+            dropped = sources.removeLast().buffer
+        }
+        if let dropped, dropped.byteCount >= byteCount, dropped.byteCount <= 4 * byteCount { return dropped }
+        return try backend.makeBuffer(byteCount: byteCount)
+    }
+
+    /// Waits for the render. Only then is a source it made there for the next one: a render
+    /// that failed may never have made it.
+    private func finish() throws {
+        try backend.flush()
+        if let made { sources.insert(made, at: 0) }
+        made = nil
+    }
+
     public struct Stats: Sendable {
         public var gpuSteps = 0
         public var cpuSteps = 0
         public var transfers = 0
-        /// The source was already on the GPU from an earlier render with the same key.
+        /// The source, leading steps done, was already on the GPU from an earlier render with
+        /// the same key.
         public var reusedSource = false
     }
 
@@ -107,12 +185,12 @@ public final class GPURenderer {
     }
 
     public func render(_ source: ImageBuffer, history: EditHistory, context: RenderContext = RenderContext()) throws -> RenderResult {
-        let (location, notes) = try run(source, history: history, context: context, sourceKey: nil)
+        let (location, notes) = try run(source, warp: nil, history: history, context: context, sourceKey: nil)
         switch location {
         case .cpu(let image):
             return RenderResult(image: image, notes: notes)
         case .gpu(let f):
-            try backend.flush()
+            try finish()
             lastStats.transfers += 1
             return RenderResult(image: ImageBuffer(width: f.width, height: f.height,
                                                    pixels: backend.read(f.image, count: f.width * f.height * 4)),
@@ -122,14 +200,17 @@ public final class GPURenderer {
 
     /// Renders for the screen: the edit, then 8-bit encoding into `space`, on the GPU.
     ///
-    /// - Parameter sourceKey: names `source` (for example the photo and preview size). When
-    ///   it and the steps before the first GPU module match an earlier render, the image
-    ///   already on the GPU is used instead of uploading `source` again.
-    public func renderDisplay(_ source: ImageBuffer, history: EditHistory, context: RenderContext = RenderContext(),
+    /// - Parameters:
+    ///   - warp: a region's (`PreparedRegion.warp`), in place of the edit's own warps.
+    ///   - sourceKey: names `source` (for example the photo and preview size). When an
+    ///     earlier render had the same one, the image already on the GPU is used instead of
+    ///     uploading `source` again, so it must change whenever the photo or its size does.
+    public func renderDisplay(_ source: ImageBuffer, warp: PixelWarp? = nil, history: EditHistory,
+                              context: RenderContext = RenderContext(),
                               space: OutputEncoder.Space, sourceKey: String? = nil) throws -> DisplayImage {
-        let (f, encoded, notes) = try encodeDisplay(source, history: history, context: context, space: space,
+        let (f, encoded, notes) = try encodeDisplay(source, warp: warp, history: history, context: context, space: space,
                                                     sourceKey: sourceKey)
-        try backend.flush()
+        try finish()
         return DisplayImage(width: f.width, height: f.height,
                             rgba: backend.readBytes(encoded, count: f.width * f.height * 4), notes: notes)
     }
@@ -141,21 +222,23 @@ public final class GPURenderer {
     /// `deliver` gets the encoded buffer (RGBA8, 4 bytes a pixel) and its size.
     /// When this returns, everything, including what `deliver` queued, has finished.
     @discardableResult
-    public func renderDisplay(_ source: ImageBuffer, history: EditHistory, context: RenderContext = RenderContext(),
+    public func renderDisplay(_ source: ImageBuffer, warp: PixelWarp? = nil, history: EditHistory,
+                              context: RenderContext = RenderContext(),
                               space: OutputEncoder.Space, sourceKey: String? = nil,
                               deliver: (_ encoded: GPUBuffer, _ width: Int, _ height: Int) throws -> Void)
         throws -> (width: Int, height: Int, notes: [RenderNote]) {
-        let (f, encoded, notes) = try encodeDisplay(source, history: history, context: context, space: space,
+        let (f, encoded, notes) = try encodeDisplay(source, warp: warp, history: history, context: context, space: space,
                                                     sourceKey: sourceKey)
         try deliver(encoded, f.width, f.height)
-        try backend.flush()
+        try finish()
         return (f.width, f.height, notes)
     }
 
     /// Queues the render and the 8-bit encoding, without submitting them.
-    private func encodeDisplay(_ source: ImageBuffer, history: EditHistory, context: RenderContext,
-                               space: OutputEncoder.Space, sourceKey: String?) throws -> (GPUFrame, GPUBuffer, [RenderNote]) {
-        let (location, notes) = try run(source, history: history, context: context, sourceKey: sourceKey)
+    private func encodeDisplay(_ source: ImageBuffer, warp: PixelWarp?, history: EditHistory, context: RenderContext,
+                               space: OutputEncoder.Space,
+                               sourceKey: String?) throws -> (GPUFrame, GPUBuffer, [RenderNote]) {
+        let (location, notes) = try run(source, warp: warp, history: history, context: context, sourceKey: sourceKey)
         let f: GPUFrame
         switch location {
         case .gpu(let frame):
@@ -177,76 +260,147 @@ public final class GPURenderer {
     }
 
     /// Runs the plan and leaves the result wherever the last step put it.
-    private func run(_ source: ImageBuffer, history: EditHistory, context: RenderContext,
+    private func run(_ source: ImageBuffer, warp: PixelWarp?, history: EditHistory, context: RenderContext,
                      sourceKey: String?) throws -> (Location, [RenderNote]) {
         let plan = Pipeline.plan(history, sceneReferred: context.sceneReferred, camera: context.camera)
-        // Denoise needs the photo's noise. The decoder's measurement normally comes in the
-        // context; without one it's measured on the CPU from the image denoise receives,
-        // once per cached source while a slider is dragged.
-        var context = context
-        let measuresNoise = context.noise == nil && plan.steps.contains { ($0.module as? DenoiseModule)?.isActive == true }
-        var stats = Stats()
-        var cpuImage: ImageBuffer? = source
-        var gpu: GPUFrame?
-        var start = 0
+        let leading = plan.steps[..<plan.leading]
+        // Whatever a render that failed left behind mustn't run into this one.
+        made = nil
+        try? backend.flush()
+        var job = Job(renderer: self, at: .cpu(source), context: context)
 
         if let sourceKey {
-            // The steps before the first GPU module (orientation, typically) run on the
-            // CPU once; their output is what stays on the GPU.
-            let firstGPU = plan.steps.firstIndex { $0.module is GPUModule } ?? plan.steps.count
-            let key = SourceKey(key: sourceKey, prefix: plan.steps[..<firstGPU].map(StepSignature.init))
-            if let f = frames.first(where: { $0.cachedSource == key }) {
-                try f.run(.copy4, [try f.scratch("source", floatsPerPixel: 4), f.image])
-                stats.reusedSource = true
-                gpu = f
-                if measuresNoise { context.noise = f.cachedNoise }
+            // What an export of the whole photo needed isn't kept while editing goes on.
+            frames.removeAll { $0.capacity > 8 * max(source.width * source.height, 1 << 18) }
+            let signature = leading.map(StepSignature.init)
+            if let s = kept(sourceKey, signature, width: source.width, height: source.height) {
+                job.stats.reusedSource = true
+                if context.noise == nil { job.context.noise = s.noise }
+                job.at = .kept(s)
             } else {
-                var image = source
-                for step in plan.steps[..<firstGPU] {
-                    Pipeline.run(step, on: &image, context: context)
-                    stats.cpuSteps += 1
+                let bytes = source.width * source.height * 16
+                let buffer = try bufferForSource(sourceKey, byteCount: bytes)
+                if leading.isEmpty {
+                    backend.write(source.pixels, to: buffer)
+                    job.stats.transfers += 1
+                } else {
+                    if context.noise == nil, plan.measuresNoise { job.context.noise = DenoiseModule.estimate(source, scale: context.scale) }
+                    for step in leading { try job.run(step) }
+                    let f = try job.toGPU()
+                    try f.run(.copy4, [f.image, buffer])
                 }
-                if measuresNoise { context.noise = DenoiseModule.estimate(image, scale: context.scale) }
-                let f = try frame(width: image.width, height: image.height)
-                let stored = try f.scratch("source", floatsPerPixel: 4)
-                backend.write(image.pixels, to: stored)
-                try f.run(.copy4, [stored, f.image])
-                f.cachedSource = key
-                f.cachedNoise = context.noise
-                stats.transfers += 1
-                gpu = f
+                let s = Source(key: sourceKey, leading: signature, buffer: buffer, width: source.width, height: source.height,
+                               noise: job.context.noise)
+                made = s
+                job.at = .kept(s)
             }
-            cpuImage = nil
-            start = firstGPU
+        }
+        // Denoise needs the photo's noise. The decoder's measurement normally comes in the
+        // context; without one it's measured here, once per source kept.
+        if job.context.noise == nil, plan.measuresNoise { job.context.noise = DenoiseModule.estimate(source, scale: context.scale) }
+        if sourceKey == nil { for step in leading { try job.run(step) } }
+        if let warp { try job.move(.warp(warp)) }
+        for step in plan.steps[plan.leading...] { try job.run(step) }
+
+        if case .kept = job.at { _ = try job.toGPU() }
+        lastStats = job.stats
+        if case .cpu(let image) = job.at { return (.cpu(image), plan.notes) }
+        return (.gpu(try job.toGPU()), plan.notes)
+    }
+
+    /// A render under way: where the image is, and the steps that move it on.
+    private struct Job {
+        enum Place {
+            case cpu(ImageBuffer)
+            case kept(Source)
+            case gpu(GPUFrame)
         }
 
-        func toGPU() throws -> GPUFrame {
-            if let gpu { return gpu }
-            let img = cpuImage!
-            let f = try frame(width: img.width, height: img.height)
-            backend.write(img.pixels, to: f.image)
-            cpuImage = nil
-            gpu = f
-            stats.transfers += 1
+        let renderer: GPURenderer
+        var at: Place
+        var context: RenderContext
+        var stats = Stats()
+        var backend: GPUBackend { renderer.backend }
+
+        var size: (width: Int, height: Int) {
+            switch at {
+            case .cpu(let image): (image.width, image.height)
+            case .kept(let s): (s.width, s.height)
+            case .gpu(let f): (f.width, f.height)
+            }
+        }
+
+        mutating func toGPU() throws -> GPUFrame {
+            if case .gpu(let f) = at { return f }
+            let f = try renderer.frame(width: size.width, height: size.height)
+            switch at {
+            case .cpu(let image):
+                backend.write(image.pixels, to: f.image)
+                stats.transfers += 1
+            case .kept(let s): try f.run(.copy4, [s.buffer, f.image])
+            case .gpu: break
+            }
+            at = .gpu(f)
             return f
         }
 
-        func toCPU() throws -> ImageBuffer {
-            if let cpuImage { return cpuImage }
-            let f = gpu!
+        mutating func toCPU() throws -> ImageBuffer {
+            let buffer: GPUBuffer
+            switch at {
+            case .cpu(let image): return image
+            case .kept(let s): buffer = s.buffer
+            case .gpu(let f): buffer = f.image
+            }
             try backend.flush()
-            let img = ImageBuffer(width: f.width, height: f.height, pixels: backend.read(f.image, count: f.width * f.height * 4))
-            gpu = nil
-            cpuImage = img
             stats.transfers += 1
-            return img
+            let (w, h) = size
+            return ImageBuffer(width: w, height: h, pixels: backend.read(buffer, count: w * h * 4))
         }
 
-        for step in plan.steps[start...] {
-            if measuresNoise, context.noise == nil, step.module is DenoiseModule {
-                context.noise = DenoiseModule.estimate(try toCPU(), scale: context.scale)
+        /// Runs geometry, from wherever the image is into a frame.
+        mutating func move(_ geometry: PixelGeometry) throws {
+            let from = size, to: (width: Int, height: Int)
+            switch geometry {
+            case .nothing: return
+            case .move(let m): to = (m.width, m.height)
+            case .warp(let w): to = (w.width, w.height)
             }
-            if let module = step.module as? GPUModule {
+            let f: GPUFrame, input: GPUBuffer
+            switch at {
+            case .gpu(let current):
+                f = current
+                input = try f.beginMove(toWidth: to.width, height: to.height)
+            case .kept(let s):
+                f = try renderer.frame(width: to.width, height: to.height)
+                input = s.buffer
+            case .cpu(let image):
+                f = try renderer.frame(width: to.width, height: to.height)
+                input = try f.scratch(GPUFrame.swap, floats: image.pixels.count)
+                backend.write(image.pixels, to: input)
+                stats.transfers += 1
+            }
+            switch geometry {
+            case .nothing: break
+            case .move(let m):
+                try f.run(.move4, [input, f.image],
+                          [from.width, m.origin.x, m.origin.y, m.right.x, m.right.y, m.down.x, m.down.y].map(Float.init))
+            case .warp(let w):
+                let grid = WarpGrid(w)
+                // A buffer of its own: an edit can have two warps with other steps in between.
+                let nodes = try backend.makeBuffer(byteCount: grid.values.count * 4)
+                backend.write(grid.values, to: nodes)
+                try f.run(.warp, [input, nodes, f.image],
+                          [Float(from.width), Float(from.height), Float(grid.spacing), Float(grid.columns),
+                           Float(ImageBuffer.warpEdge), grid.splitsColors ? 1 : 0])
+            }
+            at = .gpu(f)
+            stats.gpuSteps += 1
+        }
+
+        mutating func run(_ step: PipelineStep) throws {
+            if let geometry = step.geometry(inputWidth: size.width, inputHeight: size.height, context: context) {
+                try move(geometry)
+            } else if let module = step.module as? GPUModule {
                 let f = try toGPU()
                 if let opacity = step.opacity {
                     let before = try f.scratch("before", floatsPerPixel: 4)
@@ -258,24 +412,16 @@ public final class GPURenderer {
                 }
                 stats.gpuSteps += 1
             } else {
-                var img = try toCPU()
-                Pipeline.run(step, on: &img, context: context)
-                cpuImage = img
+                var image = try toCPU()
+                Pipeline.run(step, on: &image, context: context)
+                at = .cpu(image)
                 stats.cpuSteps += 1
             }
         }
-        lastStats = stats
-        if let gpu { return (.gpu(gpu), plan.notes) }
-        return (.cpu(cpuImage!), plan.notes)
     }
 }
 
-/// What's on a frame's "source" buffer: which image, after which CPU steps.
-struct SourceKey: Equatable {
-    let key: String
-    let prefix: [StepSignature]
-}
-
+/// A step and its settings, for telling whether a kept source still fits the edit.
 struct StepSignature: Equatable {
     let instance: ModuleInstanceID
     let params: Data

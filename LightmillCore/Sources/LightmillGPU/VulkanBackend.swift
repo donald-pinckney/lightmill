@@ -63,7 +63,8 @@ public final class VulkanBackend: GPUBackend {
     private var pipelines: [GPUKernel: Pipeline] = [:]
     private var commandBuffer: VkCommandBuffer?
     private var dispatchesInBatch = 0
-    /// Parameter buffers for queued work, released after `flush`.
+    /// The buffers queued work uses, released after `flush`: like Metal's command buffers,
+    /// so a caller can let go of a buffer as soon as it has queued the work.
     private var inFlight: [Buffer] = []
 
     static let maxSetsPerBatch: UInt32 = 1024
@@ -347,7 +348,6 @@ public final class VulkanBackend: GPUBackend {
         let p = try pipeline(kernel)
         let paramBuffer = try makeVulkanBuffer(byteCount: params.count * 4)
         write(params, to: paramBuffer)
-        inFlight.append(paramBuffer)
 
         var set: VkDescriptorSet?
         var setLayout: VkDescriptorSetLayout? = p.setLayout
@@ -362,6 +362,7 @@ public final class VulkanBackend: GPUBackend {
         guard arc == VK_SUCCESS, let set else { throw GPUError("vkAllocateDescriptorSets failed (\(arc.rawValue))") }
 
         let all = buffers.map { $0 as! Buffer } + [paramBuffer]
+        inFlight += all
         let infos = all.map { VkDescriptorBufferInfo(buffer: $0.buffer, offset: 0, range: VkDeviceSize(VK_WHOLE_SIZE)) }
         infos.withUnsafeBufferPointer { ip in
             let writes = (0..<all.count).map { i -> VkWriteDescriptorSet in

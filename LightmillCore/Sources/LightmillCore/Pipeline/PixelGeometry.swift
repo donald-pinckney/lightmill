@@ -1,0 +1,116 @@
+import Foundation
+
+/// What a step does to where pixels are, worked out for one image size: how the GPU
+/// renderer runs Orientation, Crop, Lens Correction and Rotate & Perspective.
+public enum PixelGeometry: Sendable {
+    /// Everything stays where it is.
+    case nothing
+    case move(PixelMove)
+    case warp(PixelWarp)
+}
+
+public extension PipelineStep {
+    /// This step's geometry on an image of this size; nil when the step isn't (only)
+    /// geometry: any other module, or one blended with its input.
+    func geometry(inputWidth w: Int, inputHeight h: Int, context: RenderContext) -> PixelGeometry? {
+        guard opacity == nil else { return nil }
+        switch module {
+        case let m as FlipModule:
+            return m.move(inputWidth: w, inputHeight: h, context: context).map(PixelGeometry.move) ?? .nothing
+        case let m as CropModule:
+            return m.move(inputWidth: w, inputHeight: h).map(PixelGeometry.move) ?? .nothing
+        case let m as WarpChain:
+            return .warp(WarpChain.pixelWarp(m.parts, inputWidth: w, inputHeight: h))
+        case is any WarpModule:
+            guard let warp = WarpChain.warp(self) else { return .nothing }
+            return .warp(WarpChain.pixelWarp([WarpChain.Part(warp: warp, instance: instance)], inputWidth: w, inputHeight: h))
+        default:
+            return nil
+        }
+    }
+}
+
+/// Whole pixels moved: a flip, a quarter turn or a crop. Output (x, y) is the input's pixel
+/// at `origin + x · right + y · down`.
+public struct PixelMove: Sendable {
+    public var width, height: Int
+    public var origin, right, down: (x: Int, y: Int)
+}
+
+/// An image made by looking every output pixel up somewhere in the input, in between its
+/// pixels (`ImageBuffer.warped`).
+public struct PixelWarp: Sendable {
+    public var width, height: Int
+    /// Output pixel (index coordinates) → where its channels come from.
+    public var sample: @Sendable (Double, Double) -> WarpSample
+
+    public init(width: Int, height: Int, sample: @escaping @Sendable (Double, Double) -> WarpSample) {
+        self.width = width; self.height = height; self.sample = sample
+    }
+}
+
+/// A warp worked out at a grid of points, for the GPU to fill in between them.
+///
+/// Lens and perspective maps are smooth, so cubic interpolation from a grid is within a
+/// few thousandths of a pixel of working each one out (WarpGridTests). That leaves one
+/// definition of every warp, the CPU's, in double precision; the GPU has only floats,
+/// which hold a position in a large photo to a thousandth of a pixel at best. For the same
+/// reason a node holds how far away its source is, not where.
+public struct WarpGrid: Sendable {
+    /// Pixels between nodes: 16, or less so a small image still has at least 128 across. (A
+    /// warp bends as much over a small image as over a large one, in fewer pixels.)
+    public let spacing: Int
+    /// Floats per node: green's offset from the output pixel (x, y), the gain, unused, then
+    /// red's and blue's offsets from green's.
+    public static let floatsPerNode = 8
+
+    /// The nodes start one before the image's corner and end past its far edges, so every
+    /// pixel has the four around it in each direction that the interpolation reads.
+    public let columns, rows: Int
+    public let values: [Float]
+    /// Red and blue come from somewhere else than green (lateral chromatic aberration).
+    public let splitsColors: Bool
+
+    public init(_ warp: PixelWarp) {
+        var g = 16
+        while g > 1, max(warp.width, warp.height) < 128 * g { g /= 2 }
+        let columns = (warp.width - 1) / g + 4, rows = (warp.height - 1) / g + 4
+        var values = [Float](repeating: 0, count: columns * rows * Self.floatsPerNode)
+        values.withUnsafeMutableBufferPointer { out in
+            let base = out.baseAddress!
+            Parallel.forChunks(count: rows, minChunk: 4) { range in
+                for j in range {
+                    for i in 0..<columns {
+                        let x = Double((i - 1) * g), y = Double((j - 1) * g)
+                        let s = warp.sample(x, y)
+                        let v = base + (j * columns + i) * Self.floatsPerNode
+                        v[0] = Float(s.green.x - x); v[1] = Float(s.green.y - y); v[2] = s.gain
+                        v[4] = Float(s.red.x - s.green.x); v[5] = Float(s.red.y - s.green.y)
+                        v[6] = Float(s.blue.x - s.green.x); v[7] = Float(s.blue.y - s.green.y)
+                    }
+                }
+            }
+        }
+        spacing = g; self.columns = columns; self.rows = rows; self.values = values
+        splitsColors = stride(from: 0, to: values.count, by: Self.floatsPerNode).contains { i in
+            values[i + 4] != 0 || values[i + 5] != 0 || values[i + 6] != 0 || values[i + 7] != 0
+        }
+    }
+
+    /// The map as the GPU's `warp` kernel works it out, for one output pixel.
+    public func sample(_ x: Int, _ y: Int) -> WarpSample {
+        let g = spacing
+        func weights(_ t: Double) -> [Double] { let w = ImageBuffer.cubicWeights(t); return [w.0, w.1, w.2, w.3] }
+        let wx = weights(Double(x % g) / Double(g)), wy = weights(Double(y % g) / Double(g))
+        var v = [Double](repeating: 0, count: Self.floatsPerNode)
+        for j in 0..<4 {
+            for i in 0..<4 {
+                let node = ((y / g + j) * columns + x / g + i) * Self.floatsPerNode
+                for k in 0..<Self.floatsPerNode { v[k] += wx[i] * wy[j] * Double(values[node + k]) }
+            }
+        }
+        let green = (x: Double(x) + v[0], y: Double(y) + v[1])
+        return WarpSample(red: (green.x + v[4], green.y + v[5]), green: green, blue: (green.x + v[6], green.y + v[7]),
+                          gain: Float(v[2]))
+    }
+}
