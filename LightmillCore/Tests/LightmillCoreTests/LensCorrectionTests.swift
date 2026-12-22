@@ -147,7 +147,7 @@ final class LensCorrectionTests: XCTestCase {
     func testFindsALensByItsWordsAndRange() throws {
         let db = try describedLenses()
         let photo = CameraInfo(make: "Panorama", model: "GM1S", lens: "LUMO G VARIO 12-32/F3.5-5.6", focalLength: 12, aperture: 3.5)
-        let module = try XCTUnwrap(LensModule(camera: photo, database: db))
+        let module = try XCTUnwrap(LensModule(camera: photo, width: 1500, height: 1000, database: db))
         XCTAssertEqual(module.lens, "Lumo G Vario 12-32mm f/3.5-5.6 Asph.")
         XCTAssertEqual(module.cropFactor, 2)
         XCTAssertNotNil(module.correction(in: db))
@@ -160,13 +160,14 @@ final class LensCorrectionTests: XCTestCase {
         let db = try describedLenses()
         for name in ["", "24-200mm f/2.8-4.5", "28mm f/2"] {
             let photo = CameraInfo(make: "Compacta", model: "C-1", lens: name, focalLength: 28.5, aperture: 4.5)
-            let module = try XCTUnwrap(LensModule(camera: photo, database: db), name)
+            let module = try XCTUnwrap(LensModule(camera: photo, width: 1500, height: 1000, database: db), name)
             XCTAssertEqual(module.lens, "C-1 & compatibles", "without the converter")
             XCTAssertEqual(module.cropFactor, 2.7)
             XCTAssertNotNil(module.correction(in: db))
         }
         func module(_ model: String, _ focal: Float) -> LensModule? {
-            LensModule(camera: CameraInfo(make: "Compacta", model: model, lens: "", focalLength: focal, aperture: 4), database: db)
+            LensModule(camera: CameraInfo(make: "Compacta", model: model, lens: "", focalLength: focal, aperture: 4),
+                       width: 1500, height: 1000, database: db)
         }
         XCTAssertNil(module("C-1", 2), "a focal length the lens doesn't have: a phone's other camera")
         XCTAssertNil(module("C-1", 0), "no focal length")
@@ -274,11 +275,81 @@ final class LensCorrectionTests: XCTestCase {
         XCTAssertEqual(barrel.autoScale(width: w, height: h), 1)
     }
 
+    /// Turning Lens Correction on zooms just enough to fill the frame (#116), and stores
+    /// the zoom: pincushion, whose corrected corners come inward; barrel, whose corners go
+    /// outward and need none; and "moustache", which is widest between the two.
+    func testTurningItOnFillsTheFrame() throws {
+        func lens(_ name: String, _ k1: Double, _ k2: Double) -> String {
+            "<lens><maker>Testco</maker><model>\(name) 35mm F2</model><mount>Test M</mount><cropfactor>1.5</cropfactor><calibration>"
+                + "<distortion model=\"poly5\" focal=\"35\" k1=\"\(k1)\" k2=\"\(k2)\"/>"
+                + "<tca model=\"linear\" focal=\"35\" kr=\"1.0008\" kb=\"0.9995\"/></calibration></lens>"
+        }
+        let xml = "<lensdatabase version=\"2\"><camera><maker>Testco</maker><model>One</model><mount>Test M</mount><cropfactor>1.5</cropfactor></camera>"
+            + lens("Pincushion", 0.03, 0) + lens("Barrel", -0.03, 0) + lens("Moustache", 0.05, -0.02) + "</lensdatabase>"
+        let db = try LensDatabase(xml: [Data(xml.utf8)])
+        LensProfiles.shared.database = db
+        defer { LensProfiles.shared.database = nil }
+        /// Edge samples (a channel of a pixel) that come from outside the photo.
+        func empty(_ m: LensModule, _ w: Int, _ h: Int) -> Int {
+            var image = ImageBuffer(width: w, height: h)
+            image.mapRGB { _ in SIMD3(repeating: 1) }
+            m.process(&image, context: RenderContext())
+            let edge = (0..<w).flatMap { [($0, 0), ($0, h - 1)] } + (0..<h).flatMap { [(0, $0), (w - 1, $0)] }
+            return edge.reduce(0) { n, p in let v = image.rgb(p.0, p.1); return n + [v.x, v.y, v.z].filter { $0 < 0.5 }.count }
+        }
+        for (name, zooms) in [("Pincushion", true), ("Barrel", false), ("Moustache", true)] {
+            for (w, h) in [(1500, 1000), (1000, 1500)] {
+                let what = "\(name) \(w)×\(h)"
+                let photo = CameraInfo(make: "Testco", model: "One", lens: "\(name) 35mm F2", focalLength: 35, aperture: 4)
+                let m = try XCTUnwrap(LensModule(camera: photo, width: w, height: h, database: db), what)
+                // As it's stored, in a sidecar or the library.
+                let stored = try LensModule(darktable: m.darktableBlob(), version: LensModule.version)
+                XCTAssertEqual(stored.scale, m.scale, what)
+                XCTAssertEqual(empty(stored, w, h), 0, what)
+                XCTAssertEqual(empty(stored, w / 10, h / 10), 0, "\(what), a preview")
+                var less = stored
+                less.scale *= 0.998
+                if zooms {
+                    XCTAssertGreaterThan(m.scale, 1.01, what)
+                    XCTAssertGreaterThan(empty(less, w, h), 0, "\(what): no more zoom than needed")
+                } else {
+                    XCTAssertEqual(m.scale, 1, what)
+                }
+            }
+        }
+    }
+
+    /// Switching a correction off or on keeps the frame filled, without losing a zoom that
+    /// was chosen; nothing but that changes a stored zoom.
+    func testSwitchingCorrectionsKeepsTheFrameFilled() {
+        let xml = "<lensdatabase version=\"2\"><lens><maker>Testco</maker><model>Pincushion 35mm F2</model><mount>Test M</mount>"
+            + "<cropfactor>1</cropfactor><calibration><distortion model=\"poly5\" focal=\"35\" k1=\"0.03\" k2=\"0\"/></calibration></lens></lensdatabase>"
+        guard let db = try? LensDatabase(xml: [Data(xml.utf8)]),
+              let all = LensModule(camera: CameraInfo(make: "", model: "", lens: "Pincushion 35mm F2", focalLength: 35, aperture: 4),
+                                   width: 1500, height: 1000, database: db) else { return XCTFail("no profile") }
+        func correcting(_ m: LensModule, _ corrections: Int32) -> Float {
+            m.correcting(corrections, width: 1500, height: 1000, database: db).scale
+        }
+        XCTAssertGreaterThan(all.scale, 1.05)
+        let undistorted = all.correcting(3, width: 1500, height: 1000, database: db)
+        XCTAssertEqual(undistorted.scale, 1, "nothing to fill without distortion")
+        XCTAssertEqual(undistorted.corrections, 3)
+        XCTAssertEqual(correcting(undistorted, 7), all.scale)
+        var chosen = all
+        chosen.scale = 1.5
+        XCTAssertEqual(correcting(chosen, 3), 1.5)
+        chosen.scale = 0.9
+        XCTAssertEqual(correcting(chosen, 3), 0.9)
+        chosen.scale = all.scale * 1.002
+        XCTAssertEqual(correcting(chosen, 3), 1, "darktable's automatic scale")
+    }
+
     /// A flat grey shot through the lens's vignetting comes out flat again.
     func testFlatFieldComesOutFlat() throws {
         let db = try database()
         var m = try XCTUnwrap(LensModule(camera: CameraInfo(make: "Testco", model: "Testco Mirrorless 1",
-                                                            lens: "TM20-60mm F4 Zoom", focalLength: 20, aperture: 4), database: db))
+                                                            lens: "TM20-60mm F4 Zoom", focalLength: 20, aperture: 4),
+                                              width: 120, height: 80, database: db))
         m.corrections = 2   // vignetting only
         XCTAssertEqual(m.lens, "Testco TM 20-60mm F4 Zoom")
         XCTAssertEqual(m.cropFactor, 1.5)

@@ -142,7 +142,7 @@ final class EditSession {
             return parts.joined(separator: " · ")
         }
         guard let info = cameraInfo else { return String(localized: "Reading the photo…") }
-        if let db = LensProfiles.shared.database, LensModule(camera: info, database: db) == nil {
+        if let db = LensProfiles.shared.database, let decoded, LensModule(photo: decoded, database: db) == nil {
             return info.lens.isEmpty ? String(localized: "This photo doesn't say which lens took it") : String(localized: "No profile for \(info.lens)")
         }
         return info.lens.isEmpty ? String(localized: "Corrects the lens's distortion and shading") : info.lens
@@ -157,10 +157,23 @@ final class EditSession {
                 if await library.ensureLensProfiles() { render() }
                 return
             }
-            guard let info = cameraInfo, await library.ensureLensProfiles(), let db = LensProfiles.shared.database,
-                  let m = LensModule(camera: info, database: db) else { return }
+            guard cameraInfo != nil, await library.ensureLensProfiles(), let db = LensProfiles.shared.database,
+                  let decoded, let m = LensModule(photo: decoded, database: db) else { return }
             update(m)
         }
+    }
+
+    /// Turns one of Lens Correction's corrections (a bit of `LensModule.corrections`) on or
+    /// off, and keeps the photo filling the frame.
+    func setLensCorrection(_ bit: Int32, on: Bool) {
+        var m = settings(LensModule.self)
+        let corrections = on ? m.corrections | bit : m.corrections & ~bit
+        if let decoded {
+            m = m.correcting(corrections, width: decoded.fullWidth, height: decoded.fullHeight)
+        } else {
+            m.corrections = corrections
+        }
+        update(m)
     }
 
     /// The photo's orientation as shown (the Orientation module's, or the file's).

@@ -99,7 +99,8 @@ final class RegionRenderTests: XCTestCase {
         LensProfiles.shared.database = db
         defer { LensProfiles.shared.database = nil }
         var lens = try XCTUnwrap(LensModule(camera: CameraInfo(make: "Testco", model: "Testco Mirrorless 1",
-                                                               lens: "Testco TM 20-60mm F4 Zoom", focalLength: 24, aperture: 5), database: db))
+                                                               lens: "Testco TM 20-60mm F4 Zoom", focalLength: 24, aperture: 5),
+                                              width: 150, height: 100, database: db))
         lens.scale = 1.05
         try assertRegionMatchesWhole(orientation: 0, crop: nil, pixels: (20, 15, 60, 40), lens: lens, tolerance: 1e-3)
         var m = RotatePerspectiveModule()
