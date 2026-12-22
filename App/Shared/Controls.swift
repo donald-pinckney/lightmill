@@ -159,6 +159,8 @@ struct ZoneEqualizer: View {
     @Binding var gains: [Float]
     var range: ClosedRange<Float> = -2...2
     let labels: [String]
+    /// A click or tap on a fader, without a drag.
+    var clicked: (Int) -> Void = { _ in }
 
     private static let labelHeight: CGFloat = 14, labelGap: CGFloat = 4
 
@@ -191,6 +193,8 @@ struct ZoneEqualizer: View {
             .gesture(DragGesture(minimumDistance: 0).onChanged { g in
                 let i = min(max(Int(g.location.x / colW), 0), n - 1)
                 gains[i] = (track.value(at: g.location.y) * 20).rounded() / 20  // 0.05 EV steps
+            }.onEnded { g in
+                if hypot(g.translation.width, g.translation.height) < 3 { clicked(min(max(Int(g.location.x / colW), 0), n - 1)) }
             })
         }
     }
@@ -204,6 +208,8 @@ struct ColorWheel: View {
     @Binding var hue: Float      // degrees
     @Binding var chroma: Float   // 0…maxChroma
     var maxChroma: Float = 0.5
+    /// A click or tap on the wheel, without a drag.
+    var clicked: () -> Void = {}
 
     private static let drawing = try? PhotoWriter.cgImage(GradingWheel.image(size: 256), space: .sRGB)
 
@@ -226,6 +232,8 @@ struct ColorWheel: View {
                     let tint = GradingWheel.tint(at: SIMD2(Float((g.location.x - c.x) / r), Float((g.location.y - c.y) / r)))
                     hue = tint.hue
                     chroma = tint.strength * maxChroma
+                }.onEnded { g in
+                    if hypot(g.translation.width, g.translation.height) < 3 { clicked() }
                 })
                 .onTapGesture(count: 2) { chroma = 0 }
             }

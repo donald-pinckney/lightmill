@@ -95,6 +95,8 @@ public struct EditControl: Identifiable {
     public let words: ((Float) -> String)?
     /// Only on raws (scene-referred edits): denoise and lens corrections.
     public let rawOnly: Bool
+    /// Its range is a circle (a wheel's hue): a step past one end comes in at the other.
+    var wraps = false
     /// How far two values can be apart and still be the same setting (see `differs`).
     var tolerance: Float = 1e-6
     let read: (EditHistory, RenderContext) -> Float
@@ -110,6 +112,13 @@ public struct EditControl: Identifiable {
         let nice: [Float] = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500]
         let shown = nice.first { $0 >= raw } ?? raw
         return shown / abs(display.scale)
+    }
+
+    /// The value a keyboard step of `delta` from `value` goes to.
+    public func stepped(_ value: Float, by delta: Float) -> Float {
+        let v = value + delta, low = range.lowerBound, span = range.upperBound - low
+        guard wraps else { return min(max(v, low), range.upperBound) }
+        return v - ((v - low) / span).rounded(.down) * span
     }
 
     /// The value in an edit of the photo `context` describes: white balance's As Shot is a
@@ -202,16 +211,17 @@ public enum EditControls {
 
     // Built in parts, with types spelled out: as one expression, Swift on Linux couldn't
     // type-check it in time.
-    static let zones: [EditControl] = (0..<9).map { (i: Int) -> EditControl in
+    public static let zones: [EditControl] = (0..<9).map { (i: Int) -> EditControl in
         let names: [String] = zoneAliases[i]
         let aliases: [String] = names.map { "zone " + $0 } + names
         return EditControl.field(ToneEqualizerModule.self, \.gains[i], localized("Zone \(zoneNames[i])"), id: "zone\(i)", group: .tone,
                                  range: -2...2, display: .ev, aliases: aliases)
     }
 
-    static let tone: [EditControl] = zones + toneRest
+    static let tone: [EditControl] = zones + mask + localContrast
 
-    static let toneRest: [EditControl] = [
+    /// The Tone Equalizer's Mask group.
+    public static let mask: [EditControl] = [
         .field(ToneEqualizerModule.self, \.blending, localized("Mask smoothing"), id: "blending", group: .tone, range: 1...30, default: 5,
                display: ValueDisplay(decimals: 0, unit: "%", signed: false)),
         .field(ToneEqualizerModule.self, \.feathering, localized("Edge detection"), id: "feathering", group: .tone, range: 0.1...10, default: 1,
@@ -220,6 +230,9 @@ public enum EditControls {
                display: ValueDisplay(decimals: 1, unit: "EV")),
         .field(ToneEqualizerModule.self, \.contrastBoost, localized("Mask contrast"), id: "contrastBoost", group: .tone, range: -2...2,
                display: ValueDisplay(decimals: 1, unit: "EV")),
+    ]
+
+    static let localContrast: [EditControl] = [
         .field(LocalContrastModule.self, \.detail, localized("Detail"), id: "detail", group: .tone, range: -0.5...2, default: 0.25,
                display: .percent, aliases: ["local contrast", "clarity", "texture"]),
     ]
@@ -287,19 +300,34 @@ public enum EditControls {
 
     // MARK: Grade
 
-    static let grade: [EditControl] = {
+    /// One of Color Grading's wheels: around it is the hue, out from the middle the strength.
+    public struct Wheel {
+        public let hue: EditControl, strength: EditControl
+    }
+
+    public static let shadowsWheel = wheel(\.shadows, localized("Shadows"), "shadows")
+    public static let midtonesWheel = wheel(\.midtones, localized("Midtones"), "midtones")
+    public static let highlightsWheel = wheel(\.highlights, localized("Highlights"), "highlights")
+
+    static func wheel(_ key: WritableKeyPath<ColorBalanceRGBModule, ColorBalanceRGBModule.Wheel>, _ name: String, _ id: String) -> Wheel {
+        typealias G = ColorBalanceRGBModule
+        var hue = EditControl.field(G.self, key.appending(path: \.hue), localized("\(name) hue"), id: id + "Hue", group: .grade, range: 0...360,
+                                    display: ValueDisplay(decimals: 0, unit: "°", signed: false), aliases: [name.lowercased() + " tint"])
+        hue.wraps = true
+        // 0…0.5 reads 0…100 %.
+        let strength = EditControl.field(G.self, key.appending(path: \.chroma), localized("\(name) strength"), id: id + "Chroma", group: .grade,
+                                         range: 0...0.5, display: ValueDisplay(scale: 200, decimals: 0, unit: "%", signed: false),
+                                         aliases: [name.lowercased() + " chroma"])
+        return Wheel(hue: hue, strength: strength)
+    }
+
+    static let grade: [EditControl] = [shadowsWheel, midtonesWheel, highlightsWheel].flatMap { [$0.hue, $0.strength] } + gradeSliders
+
+    /// Color Grading's sliders, under the wheels.
+    public static let gradeSliders: [EditControl] = {
         typealias G = ColorBalanceRGBModule
         let pct = ValueDisplay.percent
-        let wheelHue = ValueDisplay(decimals: 0, unit: "°", signed: false)
-        let strength = ValueDisplay(scale: 200, decimals: 0, unit: "%", signed: false)   // 0…0.5 reads 0…100 %
-        func wheel(_ key: WritableKeyPath<G, G.Wheel>, _ name: String, _ id: String) -> [EditControl] {
-            [.field(G.self, key.appending(path: \.hue), localized("\(name) hue"), id: id + "Hue", group: .grade, range: 0...360,
-                    display: wheelHue, aliases: [name.lowercased() + " tint"]),
-             .field(G.self, key.appending(path: \.chroma), localized("\(name) strength"), id: id + "Chroma", group: .grade, range: 0...0.5,
-                    display: strength, aliases: [name.lowercased() + " chroma"])]
-        }
-        return wheel(\.shadows, localized("Shadows"), "shadows") + wheel(\.midtones, localized("Midtones"), "midtones")
-            + wheel(\.highlights, localized("Highlights"), "highlights") + [
+        return [
             .field(G.self, \.vibrance, localized("Vibrance"), id: "vibrance", group: .grade, range: -1...1, display: pct, aliases: ["vib"]),
             .field(G.self, \.chroma.global, localized("Chroma"), id: "chroma", group: .grade, range: -1...1, display: pct),
             .field(G.self, \.saturation.global, localized("Saturation"), id: "saturation", group: .grade, range: -1...1, display: pct,

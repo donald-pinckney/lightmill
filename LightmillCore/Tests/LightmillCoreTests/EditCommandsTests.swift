@@ -52,6 +52,43 @@ final class EditCommandsTests: XCTestCase {
         XCTAssertEqual(CommandPalette.score("xyz", ["Exposure"]), 0)
     }
 
+    /// Every fader and wheel the panel draws is in the search, with its value.
+    func testZonesAndWheelsAreFound() {
+        let wheels = [EditControls.shadowsWheel, EditControls.midtonesWheel, EditControls.highlightsWheel]
+        XCTAssertEqual(EditControls.zones.count, 9)
+        for c in EditControls.zones + wheels.flatMap({ [$0.hue, $0.strength] }) {
+            XCTAssertEqual(best(c.title)?.command, .focus(control: c.id), c.title)
+            XCTAssertEqual(best(c.title)?.value, c.format(c.value(in: start, context: context)), c.title)
+        }
+    }
+
+    /// "sat" is every saturation and nothing else: "Reset All Edits" and "Sharpen threshold"
+    /// have its letters too, in order.
+    func testScatteredLettersOnlyWhenNoWordMatches() {
+        let titles = palette.suggestions(for: "sat", edit: (start, context), limit: 20).map(\.title)
+        XCTAssertEqual(titles.first, "Saturation")
+        XCTAssertEqual(titles.count, 11, "the grade's three and the mixer's eight")
+        XCTAssertTrue(titles.allSatisfy { $0.localizedCaseInsensitiveContains("saturation") }, "\(titles)")
+        XCTAssertEqual(best("bsat")?.title, "Blue saturation", "no word starts so")
+    }
+
+    /// The best match is beside the field wherever the field is, and the arrow keys move
+    /// the way they point.
+    func testResultsReadAwayFromTheField() {
+        let ranked = palette.suggestions(for: "sat", edit: (start, context), limit: 3)
+        let panel = CommandResults(ranked, field: .below), library = CommandResults(ranked, field: .above)
+        XCTAssertEqual(ranked.first?.title, "Saturation")
+        XCTAssertEqual(panel.rows.map(\.rank), [2, 1, 0])
+        XCTAssertEqual(panel.rows.last?.suggestion, ranked[0])
+        XCTAssertEqual(library.rows.map(\.rank), [0, 1, 2])
+        XCTAssertEqual(panel.rank(from: 0, moving: .up), 1)
+        XCTAssertEqual(panel.rank(from: 0, moving: .down), 0, "the field is below")
+        XCTAssertEqual(panel.rank(from: 2, moving: .up), 2)
+        XCTAssertEqual(library.rank(from: 0, moving: .down), 1)
+        XCTAssertEqual(library.rank(from: 0, moving: .up), 0)
+        XCTAssertEqual(CommandResults([], field: .below).rank(from: 0, moving: .up), 0)
+    }
+
     func testModulesAndActions() throws {
         let rows = palette.suggestions(for: "grade", edit: (start, context)).map(\.title)
         XCTAssertTrue(rows.contains("Reset Color Grading"), "\(rows)")
@@ -87,6 +124,16 @@ final class EditCommandsTests: XCTestCase {
         // A module the edit doesn't have yet is added when switched on.
         h.apply([.switchModule(operation: LocalContrastModule.operation, on: true)], start: start, context: context)
         XCTAssertTrue(h.isEnabled(ModuleInstanceID(operation: LocalContrastModule.operation, multiPriority: 0)))
+    }
+
+    /// A wheel's hue goes round; everything else stops at its ends.
+    func testStepping() {
+        let hue = EditControls.midtonesWheel.hue
+        XCTAssertEqual(hue.stepped(358, by: 5), 3, accuracy: 1e-3)
+        XCTAssertEqual(hue.stepped(2, by: -5), 357, accuracy: 1e-3)
+        XCTAssertEqual(hue.stepped(100, by: 5), 105, accuracy: 1e-3)
+        XCTAssertEqual(EditControls.exposure.stepped(3.95, by: 0.1), 4)
+        XCTAssertEqual(EditControls.midtonesWheel.strength.stepped(0, by: -0.1), 0)
     }
 
     func testSteps() {
