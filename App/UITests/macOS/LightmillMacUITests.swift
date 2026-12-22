@@ -124,8 +124,8 @@ final class LightmillMacUITests: XCTestCase {
         XCTAssertTrue(exposure.waitForExistence(timeout: 20))
         let start = exposure.value as? String
         app.typeKey("k", modifierFlags: .command)
-        let palette = app.textFields.matching(NSPredicate(format: "placeholderValue == 'Find a tool, module or action'")).firstMatch
-        XCTAssertTrue(palette.waitForExistence(timeout: 5), "⌘K opens the palette")
+        let palette = app.textFields.matching(NSPredicate(format: "placeholderValue == 'Find a tool'")).firstMatch
+        XCTAssertTrue(palette.waitForExistence(timeout: 5), "⌘K opens the search in the panel")
         palette.typeText("exp")
         sleep(1)
         shot("07 Mac palette")
@@ -147,11 +147,15 @@ final class LightmillMacUITests: XCTestCase {
         XCTAssertTrue(slider("Light temperature").waitForExistence(timeout: 5))
         shot("10 Mac color tools")
 
-        // Find filters every tool by name.
-        let find = app.textFields.matching(NSPredicate(format: "placeholderValue == 'Find a tool'")).firstMatch
-        find.click()
-        find.typeText("sat")
-        XCTAssertTrue(slider("Saturation").waitForExistence(timeout: 5))
+        // / opens the same search, and its results are the tools' own sliders.
+        app.typeKey("/", modifierFlags: [])
+        XCTAssertTrue(palette.waitForExistence(timeout: 5), "/ opens the search")
+        palette.typeText("vib")
+        let vibrance = slider("Vibrance")
+        XCTAssertTrue(vibrance.waitForExistence(timeout: 5))
+        let unchanged = vibrance.value as? String
+        app.typeKey(.rightArrow, modifierFlags: [])
+        XCTAssertNotEqual(vibrance.value as? String, unchanged, "→ adjusts the chosen result")
         shot("11 Mac find")
     }
 
