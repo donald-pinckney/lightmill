@@ -48,6 +48,23 @@ public struct ValueDisplay: Sendable, Equatable {
         return unit.isEmpty ? s : (unit == "%" || unit == "°" ? s + unit : s + " " + unit)
     }
 
+    /// The value for a field to type in: `parse` reads it back as the same setting.
+    public func typed(_ stored: Float, locale: Locale = .current) -> String {
+        shown(stored).formatted(.number.precision(.fractionLength(0...3)).grouping(.never).locale(locale))
+    }
+
+    /// The stored value for what someone typed, or nil if it isn't a number. A comma or a
+    /// point between thousands is one in the person's number format ("5,360" is 5360 in
+    /// American English); any other is the decimal point, whichever they used.
+    public func parse(_ text: String, locale: Locale = .current) -> Float? {
+        var t = text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "−", with: "-")
+        let group = locale.decimalSeparator == "," ? "." : ","
+        if t.range(of: "^[+-]?[1-9][0-9]{0,2}([\(group)][0-9]{3})+(?![0-9\(group)])", options: .regularExpression) != nil {
+            t = t.replacingOccurrences(of: group, with: "")
+        }
+        return Float(t.replacingOccurrences(of: ",", with: ".")).map(stored)
+    }
+
     public static let ev = ValueDisplay(unit: "EV")
     public static let percent = ValueDisplay(scale: 100, decimals: 0, unit: "%")
     public static let plain = ValueDisplay(decimals: 2, signed: false)
