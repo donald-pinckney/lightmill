@@ -18,7 +18,7 @@ public enum GPUKernel: String, CaseIterable, Sendable {
     case lcAccumulate = "lc_accumulate", lcApply = "lc_apply"
     case gaussH = "gauss_h", gaussV = "gauss_v", sharpenApply = "sharpen_apply"
     case dnForward = "dn_forward", dnAtrousH = "dn_atrous_h", dnAtrousV = "dn_atrous_v"
-    case dnShrink = "dn_shrink", dnFinish = "dn_finish"
+    case dnRelative = "dn_relative", dnShrink = "dn_shrink", dnFinish = "dn_finish"
     case ceqApply = "ceq_apply"
 
     public var bufferCount: Int {
@@ -26,7 +26,7 @@ public enum GPUKernel: String, CaseIterable, Sendable {
         case .exposure, .matrix3, .sigmoid, .teqAB, .colorbalance: return 2
         case .copy4, .mix4, .boxH, .boxV, .teqRefine, .teqApply, .encode8, .encodeHalf: return 3
         case .lcLightness, .pyrDown, .lcRemap, .gaussH, .gaussV, .dnAtrousH, .dnAtrousV, .ceqApply: return 3
-        case .teqMask, .pyrUp, .lcApply, .sharpenApply, .dnForward, .dnShrink, .dnFinish: return 4
+        case .teqMask, .pyrUp, .lcApply, .sharpenApply, .dnForward, .dnRelative, .dnShrink, .dnFinish: return 4
         case .lcAccumulate: return 5
         }
     }

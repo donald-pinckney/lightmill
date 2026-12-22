@@ -115,10 +115,13 @@ public struct NoiseProfile: Sendable, Equatable, Codable {
 ///
 /// - The image is split into brightness and two colour-difference channels
 ///   (Y = (R+G+B)/3, U = (R−B)/2, V = (R+B)/2 − G). Colour is denoised relative to
-///   brightness, as U/Y and V/Y (a pixel's colour, whatever its brightness). Smoothing U
-///   and V themselves gave dark pixels the colour of bright neighbours at full strength,
-///   which is a lot of colour for a dark pixel: in a dim forest with sunlit leaves (Canon
-///   R50, ISO 6400) the shade turned yellow (b* +12, #20). Each is decomposed by the
+///   brightness, as U/G and V/G (a pixel's colour, whatever its brightness). G is Y, or
+///   Y with its noise removed where it's dark enough to be mostly noise (`brightness`):
+///   noise Y shares with U and V moves their ratio's mean, which tinted near-black (#47).
+///   Smoothing U and V themselves gave dark pixels the colour of bright neighbours at full
+///   strength, which is a lot of colour for a dark pixel: in a dim forest with sunlit
+///   leaves (Canon R50, ISO 6400) the shade turned yellow (b* +12, #20). Each is
+///   decomposed by the
 ///   "à trous" B3-spline wavelet transform (Starck, Murtagh & Bijaoui, *Image Processing
 ///   and Data Analysis: The Multiscale Approach*, 1998): five levels of detail, each the
 ///   difference between successive blurs with the kernel [1 4 6 4 1]/16 dilated by 2^j.
@@ -158,9 +161,21 @@ public struct DenoiseModule: EditModule {
     public var darktable = Fields()
 
     public static let levels = 5
-    /// Colour is denoised as if no pixel were darker than this (1: white), so U/Y stays
-    /// finite where Y is about 0.
-    public static let darkest: Float = 1e-4
+    /// Colour is denoised as if no pixel were darker than this (1: white), however clean
+    /// the photo, so U/G stays finite where the brightness is about 0.
+    static let darkest: Float = 1e-4
+    /// How much of the brightness's noise is removed before colour is divided by it, in
+    /// multiples of its σ, as a threshold.
+    public static let brightnessK: Float = 1.5
+    /// Where colour is divided by a pixel's own brightness, in σ of that brightness's
+    /// noise: not at all below the first, wholly above the second. Lower ones tint
+    /// near-black again (#47); higher ones, or never, give fine detail its neighbours'
+    /// colour at low ISO (Panasonic G100D at ISO 200).
+    public static let trusted: ClosedRange<Float> = 3...5
+    /// How much stronger colour's threshold is where brightness is mostly noise (below
+    /// `trusted`): colour detail can't be told from noise there, and what's left of the
+    /// noise shows as speckle against the dark.
+    public static let darkBoost: Float = 2
     /// Strength at 1 for luminance and colour (multiples of the noise's σ).
     static let maxLuminanceK: Float = 1.2
     static let maxColorK: Float = 5.6
@@ -276,28 +291,32 @@ public struct DenoiseModule: EditModule {
     /// The à trous transform's reach: 2·2^j for each level.
     public static var transformReach: Int { (0..<levels).reduce(0) { $0 + 2 << $1 } }
 
-    public func reach(longEdge: Float) -> Int { isActive ? Self.transformReach : 0 }
+    /// Twice the transform's: colour within its reach is over a brightness that has its own.
+    public func reach(longEdge: Float) -> Int { isActive ? 2 * Self.transformReach : 0 }
 
     public func process(_ image: inout ImageBuffer, context: RenderContext) {
         guard isActive, image.width > 1, image.height > 1 else { return }
         let noise = (context.noise ?? Self.estimate(image, scale: context.scale)).at(scale: context.scale)
         let w = image.width, h = image.height, n = w * h
-        // Y, U/y, V/y, with y = max(Y, darkest) kept in acc's fourth float for the way back.
+        // Y, U/g, V/g, with g the brightness colour is relative to, kept in acc's fourth
+        // float for the way back.
         var c = Self.opponent(image.pixels)
+        let floor = Self.brightnessFloor(noise)
+        let g = Self.brightness(c, width: w, height: h, noise: noise)
         var acc = [Float](repeating: 0, count: n * 4)
         c.withUnsafeMutableBufferPointer { cp in
             acc.withUnsafeMutableBufferPointer { ap in
                 Parallel.forChunks(count: n) { range in
                     for i in range {
-                        let y = max(cp[4 * i], Self.darkest)
-                        cp[4 * i + 1] /= y; cp[4 * i + 2] /= y; ap[4 * i + 3] = y
+                        cp[4 * i + 1] /= g[i]; cp[4 * i + 2] /= g[i]; ap[4 * i + 3] = g[i]
                     }
                 }
             }
         }
         for j in 0..<Self.levels {
             let coarse = Self.atrous(c, width: w, height: h, step: 1 << j)
-            Self.shrink(fine: c, coarse: coarse, into: &acc, noise: noise, level: j, k: thresholds(level: j, scale: context.scale))
+            Self.shrink(fine: c, coarse: coarse, into: &acc, noise: noise, level: j,
+                        k: thresholds(level: j, scale: context.scale), floor: floor)
             c = coarse
         }
         image.pixels.withUnsafeMutableBufferPointer { px in
@@ -315,6 +334,58 @@ public struct DenoiseModule: EditModule {
                 }
             }
         }
+    }
+
+    /// A pixel's whole brightness noise, over all levels: σ² = a·Y + b.
+    public static func brightnessNoise(_ noise: NoiseProfile) -> (a: Float, b: Float) {
+        (noise.a.reduce(0) { $0 + $1.x }, max(noise.b.reduce(0) { $0 + $1.x }, 1e-12))
+    }
+
+    /// How far a pixel's own brightness can be trusted at brightness `y`, 0…1: `trusted`,
+    /// as a smooth step.
+    @inline(__always) static func trust(_ y: Float, _ noise: (a: Float, b: Float)) -> Float {
+        let t = (y / (noise.a * y + noise.b).squareRoot() - trusted.lowerBound) / (trusted.upperBound - trusted.lowerBound)
+        let x = min(max(t, 0), 1)
+        return x * x * (3 - 2 * x)
+    }
+
+    /// The least brightness colour is divided by: where brightness equals its own noise's σ
+    /// (y² = a·y + b). Below that a pixel's brightness says nothing, and dividing by it
+    /// blows colour noise up.
+    public static func brightnessFloor(_ noise: NoiseProfile) -> Float {
+        let (a, b) = brightnessNoise(noise)
+        return max((a + (a * a + 4 * b).squareRoot()) / 2, darkest)
+    }
+
+    /// The brightness colour is denoised relative to, at least `brightnessFloor`. Where Y is
+    /// well above its noise, Y itself, so fine detail keeps its own colour; where it isn't,
+    /// Y with its noise removed (the same wavelets and shrinkage), which doesn't share the
+    /// colour's noise. `trusted` says where one gives way to the other.
+    static func brightness(_ opponent: [Float], width w: Int, height h: Int, noise: NoiseProfile) -> [Float] {
+        let n = w * h, floor = brightnessFloor(noise), total = brightnessNoise(noise)
+        var c = opponent
+        var acc = [Float](repeating: 0, count: n * 4)
+        for j in 0..<levels {
+            let coarse = atrous(c, width: w, height: h, step: 1 << j)
+            shrink(fine: c, coarse: coarse, into: &acc, noise: noise, level: j, k: SIMD3(brightnessK, 0, 0), floor: floor)
+            c = coarse
+        }
+        var out = [Float](repeating: 0, count: n)
+        out.withUnsafeMutableBufferPointer { o in
+            opponent.withUnsafeBufferPointer { px in
+                c.withUnsafeBufferPointer { cp in
+                    acc.withUnsafeBufferPointer { ap in
+                        Parallel.forChunks(count: n) { range in
+                            for i in range {
+                                let g = max(cp[4 * i] + ap[4 * i], floor)
+                                o[i] = max(g + trust(g, total) * (px[4 * i] - g), floor)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return out
     }
 
     /// RGB(A) → Y, U, V (and alpha 0), four floats a pixel.
@@ -382,21 +453,24 @@ public struct DenoiseModule: EditModule {
         return out
     }
 
-    /// acc += the garrote-shrunk detail (fine − coarse) of each channel. Colour is U/Y and
-    /// V/Y, so its noise is the profile's over Y² (in variance).
-    static func shrink(fine: [Float], coarse: [Float], into acc: inout [Float], noise: NoiseProfile, level j: Int, k: SIMD3<Float>) {
+    /// acc += the garrote-shrunk detail (fine − coarse) of each channel. Colour is over a
+    /// brightness of at least `floor`, so its noise is the profile's over that squared (in
+    /// variance); its threshold grows to `darkBoost` times where brightness is mostly noise.
+    static func shrink(fine: [Float], coarse: [Float], into acc: inout [Float], noise: NoiseProfile, level j: Int, k: SIMD3<Float>, floor: Float) {
         let n = fine.count / 4
         let a = noise.a[j], b = noise.b[j]
         let k2 = k * k
+        let total = brightnessNoise(noise)
         fine.withUnsafeBufferPointer { f in
             coarse.withUnsafeBufferPointer { c in
                 acc.withUnsafeMutableBufferPointer { o in
                     Parallel.forChunks(count: n) { range in
                         for i in range {
-                            let mu = max(c[4 * i], 0), y = max(mu, darkest)
+                            let mu = max(c[4 * i], 0), y = max(mu, floor)
+                            let more = darkBoost + (1 - darkBoost) * trust(y, total), more2 = more * more
                             for ch in 0..<3 {
                                 let d = f[4 * i + ch] - c[4 * i + ch]
-                                let t2 = k2[ch] * (a[ch] * mu + b[ch]) / (ch == 0 ? 1 : y * y)
+                                let t2 = k2[ch] * (a[ch] * mu + b[ch]) * (ch == 0 ? 1 : more2 / (y * y))
                                 let d2 = d * d
                                 if d2 > t2 { o[4 * i + ch] += d * (1 - t2 / d2) }
                             }
