@@ -12,7 +12,6 @@
   "14": "Its raws come out with a yellow-green cast.",
   "15": "Its raws come out hazy and too bright.",
   "16": "Its raws come out much too dark.",
-  "18": "Its raws can't be opened yet: they have a single color channel, and Lightmill expects three.",
   "22": "Its raws come out with a red cast.",
   "42": "Its smaller lossless raw sizes come out with a band along the edge: LibRaw reads their size wrong. That waits for LibRaw's next release."
  },
@@ -24,12 +23,9 @@
   "Canon PowerShot S100V": 10,
   "Fujifilm FinePix S5Pro": 15,
   "Kodak EOS DCS 3": 22,
-  "Leica M Monochrom": 18,
-  "Leica M Monochrom (Typ 246)": 18,
   "Nikon E5700": 10,
   "Panasonic DMC-GM1S": 14,
   "Panasonic DMC-LX7": 13,
-  "Pentax K-3 Mark III Monochrome": 18,
   "Plustek OpticFilm 8100": 18,
   "Plustek OpticFilm 8200i SE": 18,
   "Samsung Galaxy S21 Ultra": 16,
@@ -12318,13 +12314,12 @@
   },
   "149d5b3fbd5cd40d51c1f56d5e392a81870d129e047a6c8a596447590e7a0e4f": {
    "camera_jpeg": false,
-   "checked": "2026-12-18T14:17:43+00:00",
+   "checked": "2026-12-22T04:10:31+00:00",
    "darktable": {
     "ok": true
    },
    "file": "Leica - M Monochrom - 16bit (3:2).DNG",
    "id": 974,
-   "identified": "2026-12-15T04:34:48+00:00",
    "identity": {
     "decoder": "packed_dng_load_raw()",
     "layout": "mono",
@@ -12347,17 +12342,23 @@
     "structure": 0.996
    },
    "lightmill": {
-    "error": "unexpected image layout",
-    "ok": false
+    "aspect": 0.002,
+    "cast": 0.0,
+    "decoder": "LibRaw",
+    "edge": 0.0,
+    "ok": true,
+    "problems": [],
+    "saturation": null,
+    "structure": 0.996
    },
    "make": "Leica",
    "mode": "16bit (3:2)",
    "model": "M Monochrom",
-   "platform": "Linux",
-   "reason": "Lightmill can't open it, though LibRaw can (unexpected image layout)",
+   "platform": "Darwin",
+   "reason": " (compared with darktable's render: the raw has no JPEG of its own)",
    "reference": "darktable",
    "sha256": "149d5b3fbd5cd40d51c1f56d5e392a81870d129e047a6c8a596447590e7a0e4f",
-   "verdict": "lightmill"
+   "verdict": "supported"
   },
   "14ad44ee2f18aae56746a25e4c69b7bc35e91b9fc5efae8e1cfa763f622895f8": {
    "camera_jpeg": true,
@@ -16002,7 +16003,7 @@
   },
   "1afc1071451a3a3737c29ae319e1411551b6893d0e6a34db29903318266b0066": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:44:17+00:00",
+   "checked": "2026-12-22T04:10:20+00:00",
    "darktable": {
     "aspect": 0.001,
     "cast": 0.0,
@@ -16014,7 +16015,6 @@
    },
    "file": "Pentax - K-3 Mark III Monochrome - 14bit (3:2).DNG",
    "id": 7081,
-   "identified": "2026-12-15T04:34:56+00:00",
    "identity": {
     "decoder": "lossless_dng_load_raw()",
     "layout": "mono",
@@ -16037,17 +16037,31 @@
     "structure": 0.985
    },
    "lightmill": {
-    "error": "unexpected image layout",
-    "ok": false
+    "aspect": 0.003,
+    "cast": 0.0,
+    "decoder": "LibRaw",
+    "edge": 0.0,
+    "ok": true,
+    "problems": [],
+    "saturation": null,
+    "structure": 0.985,
+    "vs_darktable": {
+     "aspect": 0.002,
+     "cast": 0.0,
+     "edge": 0.0,
+     "problems": [],
+     "saturation": null,
+     "structure": 0.988
+    }
    },
    "make": "Pentax",
    "mode": "14bit (3:2)",
    "model": "K-3 Mark III Monochrome",
-   "platform": "Linux",
-   "reason": "Lightmill can't open it, though LibRaw can (unexpected image layout)",
+   "platform": "Darwin",
+   "reason": "",
    "reference": "camera",
    "sha256": "1afc1071451a3a3737c29ae319e1411551b6893d0e6a34db29903318266b0066",
-   "verdict": "lightmill"
+   "verdict": "supported"
   },
   "1b0892df5ba5fa418e945f0519d490aeecaaf7e74860a08b5dc47e3e9976a288": {
    "camera_jpeg": true,
@@ -23808,7 +23822,7 @@
   },
   "2d47df9825d1f0fa14321b589f2934678b19dcb28d74210b86bf8a0efc7d514a": {
    "camera_jpeg": true,
-   "checked": "2026-12-18T13:46:34+00:00",
+   "checked": "2026-12-22T04:10:20+00:00",
    "darktable": {
     "aspect": 0.002,
     "cast": 0.0,
@@ -23820,7 +23834,6 @@
    },
    "file": "Pentax - K-3 Mark III Monochrome - 14bit (3:2).PEF",
    "id": 7082,
-   "identified": "2026-12-15T04:35:24+00:00",
    "identity": {
     "decoder": "pentax_load_raw()",
     "layout": "mono",
@@ -23843,17 +23856,31 @@
     "structure": 0.987
    },
    "lightmill": {
-    "error": "unexpected image layout",
-    "ok": false
+    "aspect": 0.004,
+    "cast": 0.0,
+    "decoder": "LibRaw",
+    "edge": 0.0,
+    "ok": true,
+    "problems": [],
+    "saturation": null,
+    "structure": 0.986,
+    "vs_darktable": {
+     "aspect": 0.002,
+     "cast": 0.0,
+     "edge": -0.0,
+     "problems": [],
+     "saturation": null,
+     "structure": 0.996
+    }
    },
    "make": "Pentax",
    "mode": "14bit (3:2)",
    "model": "K-3 Mark III Monochrome",
-   "platform": "Linux",
-   "reason": "Lightmill can't open it, though LibRaw can (unexpected image layout)",
+   "platform": "Darwin",
+   "reason": "",
    "reference": "camera",
    "sha256": "2d47df9825d1f0fa14321b589f2934678b19dcb28d74210b86bf8a0efc7d514a",
-   "verdict": "lightmill"
+   "verdict": "supported"
   },
   "2d8698d8ed91db8904f26a623a9989e3326f4216093b15a52650ec7c7b5705ca": {
    "camera_jpeg": true,
@@ -31911,13 +31938,12 @@
   },
   "3fb74d1fc402daaa48a9c3f1d6279d7e85fb58dfdaf816f036927d49ab228977": {
    "camera_jpeg": false,
-   "checked": "2026-12-18T14:14:58+00:00",
+   "checked": "2026-12-22T04:10:26+00:00",
    "darktable": {
     "ok": true
    },
    "file": "Leica - M Monochrom (Typ 246) - 12bit (3:2).DNG",
    "id": 1087,
-   "identified": "2026-12-15T04:34:51+00:00",
    "identity": {
     "decoder": "lossless_dng_load_raw()",
     "layout": "mono",
@@ -31940,17 +31966,23 @@
     "structure": 0.996
    },
    "lightmill": {
-    "error": "unexpected image layout",
-    "ok": false
+    "aspect": 0.002,
+    "cast": 0.0,
+    "decoder": "LibRaw",
+    "edge": 0.0,
+    "ok": true,
+    "problems": [],
+    "saturation": null,
+    "structure": 0.996
    },
    "make": "Leica",
    "mode": "12bit (3:2)",
    "model": "M Monochrom (Typ 246)",
-   "platform": "Linux",
-   "reason": "Lightmill can't open it, though LibRaw can (unexpected image layout)",
+   "platform": "Darwin",
+   "reason": " (compared with darktable's render: the raw has no JPEG of its own)",
    "reference": "darktable",
    "sha256": "3fb74d1fc402daaa48a9c3f1d6279d7e85fb58dfdaf816f036927d49ab228977",
-   "verdict": "lightmill"
+   "verdict": "supported"
   },
   "3fc12bc3f6320cfab456111d7805b446e329fdd1907680be55e2e163e5e084bd": {
    "camera_jpeg": false,
@@ -112597,7 +112629,7 @@
    "darktable": "darktable 5.6.0",
    "exiftool": "13.55",
    "libraw": "0.22.3",
-   "lightmill": "6b839ee"
+   "lightmill": "a275acb"
   },
   "Linux": {
    "darktable": "darktable 5.6.0",

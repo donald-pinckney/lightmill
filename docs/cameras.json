@@ -3,13 +3,13 @@
  "libraw": "0.22.3",
  "issues": "https://github.com/donald-pinckney/lightmill/issues/",
  "counts": {
-  "works": 819,
+  "works": 822,
   "slight": 5,
   "partly": 18,
-  "no": 56,
+  "no": 53,
   "untested": 580
  },
- "supported": 824,
+ "supported": 827,
  "cameras": [
   {
    "make": "Adobe DNG Converter",
@@ -6393,18 +6393,18 @@
    "make": "Leica",
    "model": "M Monochrom",
    "names": [],
-   "status": "no",
-   "why": "Its raws can't be opened yet: they have a single color channel, and Lightmill expects three.",
-   "issue": 18,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 1
   },
   {
    "make": "Leica",
    "model": "M Monochrom (Typ 246)",
    "names": [],
-   "status": "no",
-   "why": "Its raws can't be opened yet: they have a single color channel, and Lightmill expects three.",
-   "issue": 18,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 1
   },
   {
@@ -10687,9 +10687,9 @@
    "make": "Pentax",
    "model": "K-3 Mark III Monochrome",
    "names": [],
-   "status": "no",
-   "why": "Its raws can't be opened yet: they have a single color channel, and Lightmill expects three.",
-   "issue": 18,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 2
   },
   {
@@ -11300,7 +11300,7 @@
    "model": "OpticFilm 8100",
    "names": [],
    "status": "no",
-   "why": "Its raws can't be opened yet: they have a single color channel, and Lightmill expects three.",
+   "why": "Its raws come out wrong. That needs a fix in Lightmill.",
    "issue": 18,
    "raws": 1
   },
@@ -11309,7 +11309,7 @@
    "model": "OpticFilm 8200i SE",
    "names": [],
    "status": "no",
-   "why": "Its raws can't be opened yet: they have a single color channel, and Lightmill expects three.",
+   "why": "Its raws come out wrong. That needs a fix in Lightmill.",
    "issue": 18,
    "raws": 1
   },
