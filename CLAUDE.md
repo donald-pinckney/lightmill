@@ -79,8 +79,8 @@
   80 characters, naming the two or three things in it people will care about most
   ("More cameras and truer colors"), not a slogan and nothing the release doesn't have.
   When a release is being prepared, Claude suggests two or three from what's under
-  Unreleased and the maintainer picks. It's a `Theme:` line in `CHANGELOG.md`, put there
-  by `tools/changelog.py release <version> "<theme>"`, and goes into the GitHub release's
+  Unreleased and the maintainer picks. It ends the version's heading in `CHANGELOG.md`, put
+  there by `tools/changelog.py release <version> "<theme>"`, and goes into the GitHub release's
   title and the website's changelog. CI refuses a release without one.
 - **Every pull request that changes the apps says what it means for the website**, on its
   own line in the description: `Site: none`, or `Site:` and what the page should say. A
