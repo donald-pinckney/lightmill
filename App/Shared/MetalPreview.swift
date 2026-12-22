@@ -18,6 +18,8 @@ struct MetalPreview {
     /// Show the before develop instead of the edit.
     let showsBefore: Bool
     let maxZoom: Double
+    /// Space around the photo at fit, in points; zoomed in, the photo covers it.
+    let margin: Double
     let hdr: Bool
     /// Set while the photo is held, for the before view.
     let pressing: Binding<Bool>?
@@ -81,12 +83,21 @@ extension PreviewDrawing {
     /// Fit, or 3× about `point`.
     func toggleZoom(at point: SIMD2<Double>) {
         if viewport.zoom > 1 {
-            viewport = Viewport()
+            viewport.fit()
             redraw()
         } else {
             zoom(by: min(3, maxZoom), about: point)
         }
         checkDetail()
+    }
+
+    /// Applies the view's settings. Cropping (`maxZoom` 1) shows the photo at fit: any zoom
+    /// is dropped.
+    func fit(margin: Double, maxZoom: Double) {
+        let old = viewport
+        viewport.margin = margin
+        if maxZoom <= 1 { viewport.fit() }
+        if viewport != old { redraw() }
     }
 
     /// When the photo on screen has more pixels than the preview, asks for the visible
@@ -118,8 +129,7 @@ extension MetalPreview: UIViewRepresentable {
 
     func updateUIView(_ view: MetalPreviewView, context: Context) {
         view.maxZoom = maxZoom
-        // Cropping shows the photo at fit: drop any zoom.
-        if maxZoom <= 1 && view.viewport.zoom > 1 { view.viewport = Viewport(); view.redraw() }
+        view.fit(margin: margin, maxZoom: maxZoom)
         view.onDetail = onDetail
         view.hdr = hdr
         if let pressing { view.onPressing = { pressing.wrappedValue = $0 } } else { view.onPressing = nil }
@@ -149,7 +159,7 @@ final class MetalPreviewView: UIView, PreviewDrawing, UIGestureRecognizerDelegat
     init(surface: PreviewSurface) {
         self.surface = surface
         super.init(frame: .zero)
-        backgroundColor = UIColor(Theme.canvas)
+        backgroundColor = UIColor(Theme.surround)
         configureLayer()
         surface.onChange { [weak self] in
             self?.redraw()
@@ -236,8 +246,7 @@ extension MetalPreview: NSViewRepresentable {
 
     func updateNSView(_ view: MetalPreviewView, context: Context) {
         view.maxZoom = maxZoom
-        // Cropping shows the photo at fit: drop any zoom.
-        if maxZoom <= 1 && view.viewport.zoom > 1 { view.viewport = Viewport(); view.redraw() }
+        view.fit(margin: margin, maxZoom: maxZoom)
         view.onDetail = onDetail
         view.hdr = hdr
         if let pressing { view.onPressing = { pressing.wrappedValue = $0 } } else { view.onPressing = nil }
@@ -271,7 +280,7 @@ final class MetalPreviewView: NSView, PreviewDrawing {
         // Layer-hosting: the layer is set before wantsLayer.
         layer = metalLayer
         wantsLayer = true
-        metalLayer.backgroundColor = NSColor(Theme.canvas).cgColor
+        metalLayer.backgroundColor = NSColor(Theme.surround).cgColor
         configureLayer()
         surface.onChange { [weak self] in
             self?.redraw()

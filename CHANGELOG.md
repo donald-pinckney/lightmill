@@ -9,6 +9,7 @@ has a theme: one line naming what matters most in it.
 
 ## Unreleased
 
+- On the Mac, the photo in Develop has an even margin around it, in one neutral gray on every side. Zoomed in, it still fills the whole area.
 - On the Mac, opening Geometry shows the crop's frame on the photo, to drag and move. C goes to Geometry and back, and the toolbar's Crop button is gone.
 - Straighten a photo by drawing a line on it with Draw a Line, beside the Straighten dial. It replaces Level, which did nothing on the Mac unless Crop was on.
 - White Balance has a Tint slider, from green to magenta, under the light's temperature.
