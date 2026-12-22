@@ -2,7 +2,8 @@ name: Triage
 
 # Every new issue waits for triage, however it was filed (a form, the command line, the
 # API): it gets "needs triage" until the maintainer has given it a priority (CLAUDE.md,
-# "Triage"). Seconds, no checkout.
+# "Triage"). Not plans: they're written for work the maintainer already chose, and the
+# maintainer reviews them. Seconds, no checkout.
 on:
   issues:
     types: [opened, reopened]
@@ -13,6 +14,7 @@ permissions:
 jobs:
   label:
     name: Needs triage
+    if: ${{ !contains(github.event.issue.labels.*.name, 'plan') }}
     runs-on: ubuntu-latest
     steps:
       - env:

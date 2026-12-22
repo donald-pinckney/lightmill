@@ -109,7 +109,7 @@
   out a step says `Fixes #N` for its plan issue, and the issue is updated if the plan
   changes on the way.
 - **Triage: Claude recommends, the maintainer decides** (the maintainer, 2026-12-15).
-  Every new issue gets `needs triage` (the Triage workflow adds it). Claude may set the
+  Every new issue but a plan gets `needs triage` (the Triage workflow adds it). Claude may set the
   facts on its own: one `area: …` label, `needs repro` (can't be fixed until it's
   reproduced), `upstream` (waits for LibRaw's or another project's release). A camera
   survey finding whose cause isn't known yet gets `survey finding` instead of an area:
