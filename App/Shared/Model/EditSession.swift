@@ -57,8 +57,9 @@ final class EditSession {
     private var decoded: DecodedPhoto?
     /// `decoded`, downscaled to `interactiveEdge` (or `decoded` itself when it's small).
     private var interactive: DecodedPhoto?
-    /// Bumped whenever the decoded image changes, so the GPU never reuses a stale one.
-    private var sourceGeneration = 0
+    /// New whenever the decoded image changes, and for every session, so the GPU never
+    /// reuses a stale one.
+    private var sourceID = UUID()
     private var renderTask: Task<Void, Never>?
     private var settleTask: Task<Void, Never>?
     private var saveTask: Task<Void, Never>?
@@ -73,13 +74,23 @@ final class EditSession {
         var photoWidthOnScreen: Double
     }
 
-    private var detailRequest: DetailRequest?
+    /// What the view last asked for, and what's rendered for it (nothing while cropping).
+    private var asked: DetailRequest?
+    private var detailRequest: DetailRequest? { cropEditing ? nil : asked }
     /// What the detail on screen was rendered from, to skip rendering it again.
     private struct DetailKey: Equatable {
-        var request: DetailRequest
+        var piece: PreviewSurface.Slots.Piece
         var history: EditHistory
     }
     private var lastDetail: DetailKey?
+    /// What the last render of the whole photo was asked for, to skip asking again when a
+    /// change doesn't show (the crop's frame moving).
+    private struct Shown: Equatable {
+        var steps: [HistoryItem]
+        var order: ModuleOrder
+        var lensProfiles: Int
+    }
+    private var lastShown: Shown?
     private var detailTask: Task<Void, Never>?
     private var pendingDetail = false
     /// The original at full resolution, loaded the first time the view zooms in past the
@@ -323,7 +334,7 @@ final class EditSession {
         didSet {
             guard cropEditing != oldValue else { return }
             if cropEditing, library.isReadOnly { cropEditing = false; return }
-            if cropEditing { requestDetail(nil) } else { levelling = false }
+            if !cropEditing { levelling = false }
             render()
         }
     }
@@ -346,7 +357,7 @@ final class EditSession {
         let history = shownHistory, renderer = library.renderer
         Task {
             let image = try? await renderer.renderImage(source, history: history).0
-            if self.levelling { self.levelImage = image }
+            if self.levelling, self.shownHistory == history { self.levelImage = image }
         }
     }
 
@@ -548,7 +559,8 @@ final class EditSession {
         }.value
         decoded = photo
         interactive = small
-        sourceGeneration += 1
+        sourceID = UUID()
+        lastShown = nil
     }
 
     /// The "before" view: the photo's default develop (for a raw, not the raw data).
@@ -558,7 +570,7 @@ final class EditSession {
         before.update(history.settings(FlipModule.self) ?? FlipModule())
         do {
             if let surface {
-                _ = try await library.renderer.renderToSurface(decoded, history: before, sourceKey: nil,
+                _ = try await library.renderer.renderToSurface(decoded, id: photoID, history: before, sourceKey: nil,
                                                                surface: surface, slot: .before)
                 surfaceHasOriginal = true
             } else {
@@ -572,16 +584,20 @@ final class EditSession {
 
     /// Renders the preview after a change: the live, screen-size preview now, and the
     /// sharp one once changes stop for a moment. Zoomed in past the preview, the live
-    /// render is the zoomed-in detail itself (it's screen-sized too).
+    /// render is the zoomed-in detail itself (it's screen-sized too), unless the photo's
+    /// shape changed: then the whole photo comes first, and the detail once it's settled.
     func render() {
         guard decoded != nil else { return }
-        if detailRequest != nil && full != nil {
-            renderDetail()
-        } else {
-            surface?.clear(.detail)
-            lastDetail = nil
-            request(.interactive)
-        }
+        let edit = shownHistory
+        let now = Shown(steps: edit.pipe.filter { $0.enabled || $0.operation != CropModule.operation }, order: edit.order,
+                        lensProfiles: LensProfiles.shared.revision)
+        let zoomedIn = detailRequest != nil && full != nil && surface?.subject == shownSubject
+        if !zoomedIn { dropDetail() }
+        // Moving the crop's frame, or opening Geometry on a photo that isn't cropped: the
+        // picture is the same.
+        guard now != lastShown else { return renderDetail() }
+        lastShown = now
+        if zoomedIn { renderDetail() } else { request(.interactive) }
         settleTask?.cancel()
         settleTask = Task { [weak self] in
             try? await Task.sleep(for: Self.settleDelay)
@@ -596,15 +612,14 @@ final class EditSession {
         if renderTask != nil { pendingRender = quality; return }
         guard let source = quality == .full ? decoded : (interactive ?? decoded) else { return }
         // Same key while the same image is rendered, so it stays on the GPU between frames.
-        // Lens profiles change what the first (CPU) steps make, so they're part of the key.
-        let key = "\(photoID)#\(sourceGeneration)-\(LensProfiles.shared.revision)-\(quality == .full ? "full" : "live")"
+        let key = "\(sourceID)-\(quality == .full ? "full" : "live")"
         let history = self.shownHistory
         let renderer = library.renderer
         let surface = self.surface
         renderTask = Task {
             do {
                 if let surface {
-                    self.notes = try await renderer.renderToSurface(source, history: history, sourceKey: key,
+                    self.notes = try await renderer.renderToSurface(source, id: self.photoID, history: history, sourceKey: key,
                                                                     surface: surface, slot: .edited)
                     self.surfaceHasPreview = true
                     if quality == .full { self.renderDetail() }
@@ -615,6 +630,7 @@ final class EditSession {
                 }
             } catch {
                 self.error = error.localizedDescription
+                self.lastShown = nil
                 Log.editor.error("\(String(describing: error), privacy: .public)")
             }
             self.renderTask = nil
@@ -630,16 +646,20 @@ final class EditSession {
     /// Called by the view as it zooms and pans: the region it needs at screen resolution,
     /// or nil when the preview is sharp enough.
     func requestDetail(_ request: DetailRequest?) {
-        // Cropping shows the whole photo at fit; no zoomed-in detail.
-        let request = cropEditing ? nil : request
-        guard request != detailRequest else { return }
-        detailRequest = request
-        if request == nil {
-            lastDetail = nil
-            surface?.clear(.detail)
-        } else {
-            renderDetail()
-        }
+        guard request != asked else { return }
+        asked = request
+        if detailRequest == nil { dropDetail() } else { renderDetail() }
+    }
+
+    /// Takes the detail away, and any on its way (`PreviewSlots`).
+    private func dropDetail() {
+        lastDetail = nil
+        surface?.want(nil)
+    }
+
+    /// What the preview shows, for matching a detail to it.
+    private var shownSubject: PreviewSurface.Slots.Subject {
+        PreviewSurface.Slots.Subject(photo: photoID, shape: RegionRender.shape(shownHistory, context: context))
     }
 
     /// Renders the requested region from the full-resolution original, decoding it first
@@ -647,7 +667,10 @@ final class EditSession {
     private func renderDetail() {
         guard let surface, let request = detailRequest else { return }
         guard let full else { return loadFullResolution() }
-        let key = DetailKey(request: request, history: history)
+        let piece = PreviewSurface.Slots.Piece(subject: shownSubject, region: request.region,
+                                               photoWidthOnScreen: request.photoWidthOnScreen)
+        surface.want(piece)
+        let key = DetailKey(piece: piece, history: history)
         guard key != lastDetail else { return }
         if detailTask != nil { pendingDetail = true; return }
 
@@ -656,13 +679,14 @@ final class EditSession {
         let image = full.image, context = full.context
         // Output pixels per original pixel; at most 1 (beyond that the GPU magnifies).
         let scale = min(1, request.photoWidthOnScreen / Double(max(output.width, 1)))
-        let renderer = library.renderer, sourceID = "\(photoID)#full"
+        let renderer = library.renderer, original = "\(sourceID)-original"
         detailTask = Task {
             do {
-                try await renderer.renderDetail(image, context: context, sourceID: sourceID, history: key.history,
-                                                region: request.region, scale: scale, surface: surface)
-                self.lastDetail = key
+                try await renderer.renderDetail(image, context: context, sourceID: original, history: key.history,
+                                                piece: piece, scale: scale, surface: surface)
+                if surface.wanted == piece { self.lastDetail = key }
             } catch {
+                self.dropDetail()
                 self.error = error.localizedDescription
                 Log.editor.error("\(String(describing: error), privacy: .public)")
             }

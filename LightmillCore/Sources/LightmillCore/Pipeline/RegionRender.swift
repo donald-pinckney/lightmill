@@ -143,6 +143,29 @@ public enum RegionRender {
         return (g.crop.x1 - g.crop.x0, g.crop.y1 - g.crop.y0)
     }
 
+    /// An edit's geometry: the warps, the orientation and the crop, at any size. Two renders
+    /// of a photo with the same shape have the same things in the same places.
+    public struct Shape: Hashable, Sendable {
+        var warps: [AnyWarp] = []
+        var orientation: Int32 = 0
+        var crop: [Float] = []
+    }
+
+    public static func shape(_ history: EditHistory, context: RenderContext) -> Shape {
+        var shape = Shape()
+        for step in Pipeline.plan(history, sceneReferred: context.sceneReferred, camera: context.camera).steps {
+            switch step.module {
+            case let chain as WarpChain: shape.warps += chain.parts.map(\.warp)
+            case let flip as FlipModule: shape.orientation = max(flip.effective(context), 0)
+            case let crop as CropModule: shape.crop = [crop.left, crop.top, crop.right, crop.bottom]
+            default: if let warp = WarpChain.warp(step) { shape.warps.append(warp) }
+            }
+        }
+        // The same as no crop.
+        if shape.crop == [0, 0, 1, 1] { shape.crop = [] }
+        return shape
+    }
+
     /// Where a region comes from and how it's scaled: everything about it that doesn't
     /// depend on the edit's settings (only on orientation, crop and filter reach). A
     /// caller can keep the cut-out source for a layout and reuse it while sliders move.
