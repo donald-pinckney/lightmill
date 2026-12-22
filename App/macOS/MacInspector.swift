@@ -116,7 +116,7 @@ struct MacSlider: View {
                 HStack(spacing: 6) {
                     Text(control.title).font(.system(size: 12)).foregroundStyle(Theme.ink).lineLimit(1)
                     Spacer(minLength: 4)
-                    Button { typed = control.display.shown(v).formatted(.number.precision(.fractionLength(0...3))); typing = true } label: {
+                    Button { typed = control.display.typed(v); typing = true } label: {
                         Text(control.format(v)).font(.system(size: 12).monospacedDigit())
                             .foregroundStyle(changed ? Theme.accent : Theme.inkSecondary).lineLimit(1)
                     }
@@ -126,9 +126,7 @@ struct MacSlider: View {
                         TextField(control.title, text: $typed)
                             .textFieldStyle(.roundedBorder).frame(width: 150).padding()
                             .onSubmit {
-                                if let n = Float(typed.replacingOccurrences(of: ",", with: ".").replacingOccurrences(of: "−", with: "-")) {
-                                    session.set(control, control.display.stored(n))
-                                }
+                                if let n = control.display.parse(typed) { session.set(control, n) }
                                 typing = false
                             }
                     }
@@ -167,7 +165,7 @@ struct MacSlider: View {
         .onChange(of: state.typing) { _, id in
             guard id == control.id else { return }
             state.typing = nil
-            typed = control.display.shown(value).formatted(.number.precision(.fractionLength(0...3)))
+            typed = control.display.typed(value)
             typing = true
         }
         .onDisappear {

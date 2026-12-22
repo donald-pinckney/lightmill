@@ -253,4 +253,21 @@ final class WhiteBalanceTests: XCTestCase {
         temperature.set(9000, in: &h, context: context)
         XCTAssertEqual(read(h, context).0, 9000, accuracy: 0.1)
     }
+
+    // MARK: Typing
+
+    func testTypedValues() {
+        let us = Locale(identifier: "en_US"), german = Locale(identifier: "de_DE")
+        let k = temperature.display, plain = ValueDisplay.ev
+        XCTAssertEqual(k.typed(5359.7, locale: us), "5359.7")
+        for locale in [us, german] { XCTAssertEqual(k.parse(k.typed(5359.7, locale: locale), locale: locale) ?? 0, 5359.7, accuracy: 0.01) }
+        XCTAssertEqual(k.parse("5,360", locale: us), 5360)
+        XCTAssertEqual(k.parse("5.360", locale: german), 5360)
+        XCTAssertEqual(k.parse("5,360.5", locale: us), 5360.5)
+        XCTAssertEqual(plain.parse("0,7", locale: us), 0.7)
+        XCTAssertEqual(plain.parse("0,700", locale: us), 0.7)
+        XCTAssertEqual(plain.parse("−1.25", locale: us), -1.25)
+        XCTAssertEqual(plain.parse("1.250", locale: us), 1.25)
+        XCTAssertNil(k.parse("warm", locale: us))
+    }
 }

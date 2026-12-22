@@ -15,6 +15,7 @@ has a theme: one line naming what matters most in it.
 - Color Grading's wheels show the color they add: dragging the puck to green makes the tint green, where the wheels used to be drawn upside down and gave blue. Existing edits look the same.
 - White Balance has a Tint slider, from green to magenta, under the light's temperature.
 - White Balance shows the light's real temperature: As Shot reads what the camera recorded instead of always 5003 K, and setting the same numbers gives the same picture. Photos you've already edited look the same, but their temperature reads differently.
+- On the Mac, typing a temperature with a comma, such as 5,600, sets that temperature instead of 2000 K.
 
 ## 0.1.0-alpha.3 (2026-12-22): More cameras and truer colors
 
