@@ -1021,9 +1021,9 @@ def develop_note(issue, notes):
     return f"{what} in this version{colon}{why}. A fix is coming."
 
 
-# Problems of some shots rather than of a mode (the highest ISOs, #3; fringes where
-# highlights meet the sky, #13): never noted on every photo from the camera.
-SHOT_ISSUES = {3, 13}
+# Problems of some shots rather than of a mode (fringes where highlights meet the sky,
+# #13): never noted on every photo from the camera.
+SHOT_ISSUES = {13}
 
 
 def camera_table(results):

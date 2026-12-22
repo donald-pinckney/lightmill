@@ -3,13 +3,13 @@
  "libraw": "0.22.3",
  "issues": "https://github.com/donald-pinckney/lightmill/issues/",
  "counts": {
-  "works": 817,
-  "slight": 6,
-  "partly": 19,
+  "works": 819,
+  "slight": 5,
+  "partly": 18,
   "no": 56,
   "untested": 580
  },
- "supported": 823,
+ "supported": 824,
  "cameras": [
   {
    "make": "Adobe DNG Converter",
@@ -1505,9 +1505,9 @@
    "make": "Canon",
    "model": "EOS R50",
    "names": [],
-   "status": "slight",
-   "why": "Colors come out slightly different from the camera's own.",
-   "issue": 20,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 4
   },
   {
@@ -8258,9 +8258,9 @@
    "make": "Nikon",
    "model": "Z fc",
    "names": [],
-   "status": "partly",
-   "why": "Raws shot at the very highest ISOs get a purple cast in the shadows.",
-   "issue": 3,
+   "status": "works",
+   "why": "",
+   "issue": null,
    "raws": 6
   },
   {
