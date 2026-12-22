@@ -98,7 +98,6 @@ struct MacLibraryGrid<MenuContent: View>: View {
             .onKeyPress(.upArrow) { move(-columnsGuess); return .handled }
             .onKeyPress(.downArrow) { move(columnsGuess); return .handled }
             .onKeyPress("b") { library.addToTargetAlbum(targets); return .handled }
-            .onKeyPress(.delete) { if !targets.isEmpty { library.trash(targets) }; return .handled }
             .dropDestination(for: URL.self) { urls, _ in
                 library.importFolders(urls)
                 return true
