@@ -4,6 +4,7 @@ import XCTest
 /// The control catalog and the command palette.
 final class EditCommandsTests: XCTestCase {
     let start = EditHistory.sceneReferredDefaults()
+    let context = RenderContext(asShotIlluminant: Chromaticity.daylight(kelvin: 5500))
     let actions = [
         CommandAction(id: "crop.4:5", title: "Crop 4:5", aliases: ["aspect 4:5"]),
         CommandAction(id: "rate.3", title: "Rate 3 Stars", aliases: ["3 stars"]),
@@ -14,34 +15,36 @@ final class EditCommandsTests: XCTestCase {
     var palette: CommandPalette { CommandPalette(actions: actions) }
 
     func best(_ text: String, _ history: EditHistory? = nil) -> CommandSuggestion? {
-        palette.suggestions(for: text, history: history ?? start).first
+        palette.suggestions(for: text, edit: (history ?? start, context)).first
     }
 
     func testControlIDsAreUnique() {
         let ids = EditControls.all.map(\.id)
         XCTAssertEqual(Set(ids).count, ids.count)
-        XCTAssertEqual(EditControls.exposure.value(in: start), 0.7, accuracy: 1e-6)
+        XCTAssertEqual(EditControls.exposure.value(in: start, context: context), 0.7, accuracy: 1e-6)
     }
 
     func testShownUnits() throws {
         var h = start
         let sat = try XCTUnwrap(EditControls.control("colorbalancergb.saturation"))
-        sat.set(-0.2, in: &h)
-        XCTAssertEqual(sat.format(sat.value(in: h)), "−20%")
+        sat.set(-0.2, in: &h, context: context)
+        XCTAssertEqual(sat.format(sat.value(in: h, context: context)), "−20%")
         let blue = try XCTUnwrap(EditControls.control("colorequal.saturation5"))
         XCTAssertEqual(blue.format(1.2), "+20%", "the mixer's 1 is no change")
         XCTAssertEqual(blue.display.stored(20), 1.2, accuracy: 1e-6)
-        EditControls.temperature.set(3400, in: &h)
-        let cal = try XCTUnwrap(h.settings(ColorCalibrationModule.self))
-        XCTAssertEqual(cal.illuminant, ColorCalibrationModule.Illuminant.blackBody.rawValue, "warm light follows the black body")
-        EditControls.exposure.set(99, in: &h)
-        XCTAssertEqual(EditControls.exposure.value(in: h), 4, accuracy: 1e-6, "held to the range")
+        EditControls.exposure.set(99, in: &h, context: context)
+        XCTAssertEqual(EditControls.exposure.value(in: h, context: context), 4, accuracy: 1e-6, "held to the range")
     }
 
     func testNamesMatchFuzzily() {
         XCTAssertEqual(best("exp")?.title, "Exposure", "Exposure before Mask exposure and Export")
         XCTAssertEqual(best("exp")?.value, "+0.70 EV")
         XCTAssertEqual(best("wb")?.title, "Light temperature")
+        XCTAssertEqual(best("wb")?.value, EditControls.temperature.format(5502), "the light the camera recorded")
+        XCTAssertEqual(best("tint")?.title, "Tint", "before the color wheels' tints")
+        for cast in ["green", "magenta"] {
+            XCTAssertTrue(palette.suggestions(for: cast, edit: (start, context)).contains { $0.title == "Tint" }, cast)
+        }
         XCTAssertEqual(best("bsat")?.title, "Blue saturation")
         XCTAssertEqual(best("blue sat")?.title, "Blue saturation")
         XCTAssertEqual(best("vib")?.title, "Vibrance")
@@ -50,10 +53,10 @@ final class EditCommandsTests: XCTestCase {
     }
 
     func testModulesAndActions() throws {
-        let rows = palette.suggestions(for: "grade", history: start).map(\.title)
+        let rows = palette.suggestions(for: "grade", edit: (start, context)).map(\.title)
         XCTAssertTrue(rows.contains("Reset Color Grading"), "\(rows)")
         XCTAssertTrue(rows.contains("Turn Color Grading On"), "it isn't in a new edit")
-        XCTAssertTrue(palette.suggestions(for: "denoise", history: start).map(\.title).contains("Turn Denoise Off"))
+        XCTAssertTrue(palette.suggestions(for: "denoise", edit: (start, context)).map(\.title).contains("Turn Denoise Off"))
         XCTAssertEqual(best("crop 4")?.command, .action(id: "crop.4:5"))
         XCTAssertEqual(best("3 st")?.command, .action(id: "rate.3"))
         XCTAssertEqual(best("next")?.command, .action(id: "next"))
@@ -66,23 +69,23 @@ final class EditCommandsTests: XCTestCase {
 
     func testResetsAndSwitches() throws {
         var h = start
-        EditControls.exposure.set(2, in: &h)
+        EditControls.exposure.set(2, in: &h, context: context)
         let vib = try XCTUnwrap(EditControls.control("colorbalancergb.vibrance"))
-        vib.set(0.3, in: &h)
-        XCTAssertEqual(Set(h.changedControls(from: start).map(\.title)), ["Exposure", "Vibrance"])
+        vib.set(0.3, in: &h, context: context)
+        XCTAssertEqual(Set(h.changedControls(from: start, context: context).map(\.title)), ["Exposure", "Vibrance"])
 
-        h.apply([.reset(control: EditControls.exposure.id)], start: start)
-        XCTAssertEqual(EditControls.exposure.value(in: h), 0.7, accuracy: 1e-6, "back to the photo's start, not 0")
-        h.apply([.resetModule(operation: ColorBalanceRGBModule.operation)], start: start)
-        XCTAssertEqual(h.changedControls(from: start).count, 0)
+        h.apply([.reset(control: EditControls.exposure.id)], start: start, context: context)
+        XCTAssertEqual(EditControls.exposure.value(in: h, context: context), 0.7, accuracy: 1e-6, "back to the photo's start, not 0")
+        h.apply([.resetModule(operation: ColorBalanceRGBModule.operation)], start: start, context: context)
+        XCTAssertEqual(h.changedControls(from: start, context: context).count, 0)
 
         let denoise = ModuleInstanceID(operation: DenoiseModule.operation, multiPriority: 0)
-        h.apply([.switchModule(operation: DenoiseModule.operation, on: false)], start: start)
+        h.apply([.switchModule(operation: DenoiseModule.operation, on: false)], start: start, context: context)
         XCTAssertFalse(h.isEnabled(denoise))
-        h.apply([.switchModule(operation: DenoiseModule.operation, on: nil)], start: start)
+        h.apply([.switchModule(operation: DenoiseModule.operation, on: nil)], start: start, context: context)
         XCTAssertTrue(h.isEnabled(denoise))
         // A module the edit doesn't have yet is added when switched on.
-        h.apply([.switchModule(operation: LocalContrastModule.operation, on: true)], start: start)
+        h.apply([.switchModule(operation: LocalContrastModule.operation, on: true)], start: start, context: context)
         XCTAssertTrue(h.isEnabled(ModuleInstanceID(operation: LocalContrastModule.operation, multiPriority: 0)))
     }
 
@@ -99,7 +102,7 @@ final class PasteEditTests: XCTestCase {
     func testPastingAnEdit() throws {
         let start = EditHistory.sceneReferredDefaults()
         var source = start
-        EditControls.exposure.set(1.5, in: &source)
+        EditControls.exposure.set(1.5, in: &source, context: RenderContext())
         var grade = ColorBalanceRGBModule(); grade.vibrance = 0.3
         source.update(grade)
         var crop = CropModule(); crop.left = 0.1
@@ -112,7 +115,7 @@ final class PasteEditTests: XCTestCase {
         target.update(local)
 
         let pasted = target.pasting(source)
-        XCTAssertEqual(EditControls.exposure.value(in: pasted), 1.5, accuracy: 1e-6)
+        XCTAssertEqual(EditControls.exposure.value(in: pasted, context: RenderContext()), 1.5, accuracy: 1e-6)
         XCTAssertEqual(pasted.settings(ColorBalanceRGBModule.self)?.vibrance ?? 0, 0.3, accuracy: 1e-6)
         XCTAssertEqual(pasted.settings(CropModule.self)?.top ?? 0, 0.2, accuracy: 1e-6, "its own crop")
         XCTAssertEqual(pasted.settings(CropModule.self)?.left ?? 1, 0, accuracy: 1e-6)

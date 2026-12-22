@@ -376,8 +376,9 @@ case "develop":
         guard parts.count == 2, let control = EditControls.control(parts[0]), let value = Float(parts[1]) else {
             fail("--set: \(setting) (expected id=value, with an id from EditControls)")
         }
-        control.set(value, in: &history)
+        control.set(value, in: &history, context: context)
     }
+    print("  light: " + [EditControls.temperature, EditControls.tint].map { "\($0.title.lowercased()) \($0.format($0.value(in: history, context: context)))" }.joined(separator: ", "))
     for item in history.pipe where item.operation == ExposureModule.operation && item.enabled {
         if let e = try? ExposureModule(darktable: item.params, version: item.moduleVersion), e.mode == 1 {
             print(String(format: "  automatic exposure %+.3f EV (the raw's %.2fth percentile at %.2f EV)",
