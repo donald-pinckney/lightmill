@@ -153,30 +153,34 @@ struct LightmillSlider: View {
 }
 
 /// The tone equalizer's nine zones as vertical faders. Drag across several faders in one
-/// stroke to paint a curve; double-tap a fader to zero it.
+/// stroke to paint a curve; double-tap a fader to zero it. It fills the height it's given,
+/// thumbs and labels included.
 struct ZoneEqualizer: View {
     @Binding var gains: [Float]
     var range: ClosedRange<Float> = -2...2
     let labels: [String]
 
+    private static let labelHeight: CGFloat = 14, labelGap: CGFloat = 4
+
     var body: some View {
         GeometryReader { geo in
             let n = gains.count
             let colW = geo.size.width / CGFloat(n)
-            let h = geo.size.height - 22
+            let h = max(geo.size.height - Self.labelHeight - Self.labelGap, 0)
+            let track = FaderTrack(height: h, thumb: 22, range: range)
             ZStack(alignment: .topLeading) {
                 // Zero line.
-                Rectangle().fill(.secondary.opacity(0.4)).frame(height: 1).offset(y: h / 2)
+                Rectangle().fill(.secondary.opacity(0.4)).frame(height: 1).offset(y: track.position(of: 0) - 0.5)
                 ForEach(0..<n, id: \.self) { i in
-                    let v = CGFloat((gains[i] - range.lowerBound) / (range.upperBound - range.lowerBound))
-                    VStack(spacing: 4) {
-                        ZStack(alignment: .bottom) {
+                    VStack(spacing: Self.labelGap) {
+                        ZStack(alignment: .top) {
                             RoundedRectangle(cornerRadius: 4).fill(Color.secondary.opacity(0.15))
-                            Circle().fill(.white).shadow(radius: 1.5).frame(width: 22, height: 22)
-                                .offset(y: -(v * h) + 11)
+                            Circle().fill(.white).shadow(radius: 1.5).frame(width: track.thumb, height: track.thumb)
+                                .offset(y: track.position(of: gains[i]) - track.thumb / 2)
                         }
                         .frame(height: h)
                         Text(labels[i]).font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(1)
+                            .frame(height: Self.labelHeight)
                     }
                     .frame(width: colW - 6)
                     .offset(x: CGFloat(i) * colW + 3)
@@ -186,12 +190,9 @@ struct ZoneEqualizer: View {
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { g in
                 let i = min(max(Int(g.location.x / colW), 0), n - 1)
-                let t = Float(1 - min(max(g.location.y / h, 0), 1))
-                let v = range.lowerBound + t * (range.upperBound - range.lowerBound)
-                gains[i] = (v * 20).rounded() / 20  // 0.05 EV steps
+                gains[i] = (track.value(at: g.location.y) * 20).rounded() / 20  // 0.05 EV steps
             })
         }
-        .frame(height: 220)
     }
 }
 

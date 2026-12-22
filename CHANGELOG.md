@@ -11,6 +11,7 @@ has a theme: one line naming what matters most in it.
 
 - On the Mac, opening Geometry shows the crop's frame on the photo, to drag and move. C goes to Geometry and back, and the toolbar's Crop button is gone.
 - Straighten a photo by drawing a line on it with Draw a Line, beside the Straighten dial. It replaces Level, which did nothing on the Mac unless Crop was on.
+- The Tone Equalizer's faders no longer cover its on/off button and menu, or the labels below them.
 - Color Grading's wheels show the color they add: dragging the puck to green makes the tint green, where the wheels used to be drawn upside down and gave blue. Existing edits look the same.
 
 ## 0.1.0-alpha.3 (2026-12-22): More cameras and truer colors
