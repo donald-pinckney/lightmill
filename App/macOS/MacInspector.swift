@@ -92,7 +92,7 @@ struct MacSlider: View {
         let v = value
         let active = state.active == control.id
         let origin = session.startValue(control)
-        let changed = abs(v - origin) > 1e-6
+        let changed = v != origin
         GeometryReader { geo in
             let w = geo.size.width
             let a = position(origin) * w, b = position(v) * w
@@ -140,7 +140,7 @@ struct MacSlider: View {
                 // One gesture, reading the click count, so a single click isn't held back
                 // waiting to see if it's a double one.
                 if NSApp.currentEvent?.clickCount ?? 1 >= 2 {
-                    session.set(control, session.startValue(control))
+                    session.reset(control)
                 } else {
                     state.active = control.id
                 }
@@ -347,13 +347,13 @@ struct MacInspector: View {
     }
 
     func groupChanged(_ g: ToolGroup) -> Bool {
-        !session.history.changedControls(from: session.start, controls: EditControls.controls(in: g)).isEmpty
+        !session.changedControls(in: g).isEmpty
     }
 
     var pageCaption: String {
         switch state.page {
         case .edited:
-            let n = session.history.changedControls(from: session.start).count
+            let n = session.changedControls().count
             return n == 0 ? String(localized: "nothing changed yet") : String(localized: "\(n) changes from the start")
         case .group(let g):
             return "⌘\((ToolGroup.allCases.firstIndex(of: g) ?? 0) + 1)"
@@ -410,7 +410,7 @@ struct MacInspector: View {
     }
 
     var editedPage: some View {
-        let changed = session.history.changedControls(from: session.start)
+        let changed = session.changedControls()
         let byModule = Dictionary(grouping: changed, by: \.operation)
         let order = changed.map(\.operation).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
         return VStack(alignment: .leading, spacing: 8) {
@@ -471,7 +471,7 @@ struct MacInspector: View {
         let cal = controls(.color, ColorCalibrationModule.operation)
         return VStack(alignment: .leading, spacing: 8) {
             MacModule(operation: ColorCalibrationModule.operation, title: String(localized: "White Balance"), session: session, controls: cal) {
-                let asShot = session.settings(ColorCalibrationModule.self).illuminant == ColorCalibrationModule.Illuminant.asShot.rawValue
+                let asShot = session.settings(ColorCalibrationModule.self).isAsShot
                 Button {
                     var m = session.settings(ColorCalibrationModule.self)
                     m.illuminant = ColorCalibrationModule.Illuminant.asShot.rawValue
@@ -561,7 +561,7 @@ struct MacColorMixer: View {
         .onChange(of: state.active) { _, id in
             if let id, id.hasPrefix(ColorEqualizerModule.operation + "."), let n = Int(String(id.last ?? "0")) { node = n }
         }
-        .onAppear { state.visibleControls = [EditControls.temperature.id] + mine.map(\.id) }
-        .onChange(of: node) { state.visibleControls = [EditControls.temperature.id] + mine.map(\.id) }
+        .onAppear { state.visibleControls = [EditControls.temperature.id, EditControls.tint.id] + mine.map(\.id) }
+        .onChange(of: node) { state.visibleControls = [EditControls.temperature.id, EditControls.tint.id] + mine.map(\.id) }
     }
 }

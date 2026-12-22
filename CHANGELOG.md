@@ -9,6 +9,9 @@ has a theme: one line naming what matters most in it.
 
 ## Unreleased
 
+- White Balance has a Tint slider, from green to magenta, under the light's temperature.
+- White Balance shows the light's real temperature: As Shot reads what the camera recorded instead of always 5003 K, and setting the same numbers gives the same picture. Photos you've already edited look the same, but their temperature reads differently.
+
 
 ## 0.1.0-alpha.3 (2026-12-22): More cameras and truer colors
 

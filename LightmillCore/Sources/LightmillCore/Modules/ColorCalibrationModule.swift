@@ -128,6 +128,33 @@ public struct ColorCalibrationModule: EditModule {
         }
     }
 
+    /// The light this module corrects for, as people set it: its real temperature and tint,
+    /// whichever way it's stored. Where the module changes nothing (no adaptation, or
+    /// darktable's "same as pipeline"), that's D65, which a photo's decode takes as white.
+    public func whiteBalance(context: RenderContext) -> WhiteBalance {
+        guard adaptation != Adaptation.none.rawValue, let stored = illuminantXY(context: context), stored.y > 0 else {
+            return WhiteBalance(xy: RGBSpace.d65)
+        }
+        switch Illuminant(rawValue: illuminant) {
+        case .asShot, .fromWhiteBalance: return WhiteBalance(xy: context.asShotIlluminant ?? RGBSpace.d65)
+        default: return WhiteBalance(xy: Self.physical(stored))
+        }
+    }
+
+    /// Corrects for a light by its temperature and tint. It's stored as x/y in darktable's
+    /// frame, its "custom" illuminant: darktable's daylight and black body temperatures
+    /// have no tint, and mean other lights than their kelvins say (see `matrix`).
+    public mutating func setWhiteBalance(_ light: WhiteBalance) {
+        let stored = Self.shifted(light.xy, backwards: false)
+        x = Float(stored.x); y = Float(stored.y)
+        illuminant = Illuminant.custom.rawValue
+        // darktable's "none (bypass)" ignores the light.
+        if adaptation == Adaptation.none.rawValue { adaptation = Adaptation.cat16.rawValue }
+    }
+
+    /// Corrects for whatever light the camera recorded, on any photo.
+    public var isAsShot: Bool { illuminant == Illuminant.asShot.rawValue }
+
     static let bradford = Mat3(rows: [
         [0.8951, 0.2664, -0.1614],
         [-0.7502, 1.7135, 0.0367],
@@ -153,6 +180,30 @@ public struct ColorCalibrationModule: EditModule {
         let sum = Double(v.x + v.y + v.z)
         return SIMD2(Double(v.x) / sum, Double(v.y) / sum)
     }
+
+    /// The physical chromaticity of a light stored in darktable's frame: `darktableFrame`
+    /// undone.
+    static func physical(_ stored: SIMD2<Double>) -> SIMD2<Double> { shifted(stored, backwards: true) }
+
+    /// `darktableFrame`, either way, in double precision: a temperature read back from
+    /// what's stored should be the one that was set.
+    static func shifted(_ xy: SIMD2<Double>, backwards: Bool) -> SIMD2<Double> {
+        let v = SIMD3(xy.x / xy.y, 1, (1 - xy.x - xy.y) / xy.y)
+        let a = SIMD3<Double>(toPipelineWhite.r0), b = SIMD3<Double>(toPipelineWhite.r1), c = SIMD3<Double>(toPipelineWhite.r2)
+        var out: SIMD3<Double>
+        if backwards {
+            func cross(_ p: SIMD3<Double>, _ q: SIMD3<Double>) -> SIMD3<Double> {
+                SIMD3(p.y * q.z - p.z * q.y, p.z * q.x - p.x * q.z, p.x * q.y - p.y * q.x)
+            }
+            out = cross(b, c) * v.x + cross(c, a) * v.y + cross(a, b) * v.z   // times the determinant, which cancels
+        } else {
+            out = SIMD3((a * v).sum(), (b * v).sum(), (c * v).sum())
+        }
+        out /= out.sum()
+        return SIMD2(out.x, out.y)
+    }
+
+    static let toPipelineWhite = bradfordAdaptation(from: Chromaticity.xyToXYZ(RGBSpace.d65), to: pipelineWhite)
 
     /// The full RGB→RGB matrix this module applies (adaptation, then mixer), in the
     /// working space.

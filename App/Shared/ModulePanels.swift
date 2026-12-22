@@ -184,26 +184,12 @@ struct TonePanel: View {
 struct ColorPanel: View {
     let session: EditSession
 
-    var kelvin: Binding<Float> {
-        Binding(
-            get: {
-                let m = session.settings(ColorCalibrationModule.self)
-                return m.illuminant == ColorCalibrationModule.Illuminant.asShot.rawValue ? 5003 : m.temperature
-            },
-            set: { k in
-                // Daylight is only defined from 4000 K up; warmer light follows the
-                // black-body locus (tungsten, candles), as darktable does.
-                var m = session.settings(ColorCalibrationModule.self)
-                m.illuminant = (k < 4000 ? ColorCalibrationModule.Illuminant.blackBody : .daylight).rawValue
-                m.temperature = k
-                session.update(m)
-            }
-        )
+    func value(_ control: EditControl) -> Binding<Float> {
+        Binding(get: { session.value(control) },
+                set: { $0 == session.startValue(control) ? session.reset(control) : session.set(control, $0) })
     }
 
-    var isAsShot: Bool {
-        session.settings(ColorCalibrationModule.self).illuminant == ColorCalibrationModule.Illuminant.asShot.rawValue
-    }
+    var isAsShot: Bool { session.settings(ColorCalibrationModule.self).isAsShot }
 
     var body: some View {
         ModuleSection(type: ColorCalibrationModule.self, session: session, subtitle: "The color of the light in the scene") {
@@ -219,9 +205,11 @@ struct ColorPanel: View {
                 .fixedSize()
                 Spacer()
             }
-            LightmillSlider(title: "Light temperature", value: kelvin, range: 2000...12000, defaultValue: 5003,
-                         format: { Formats.kelvin($0) },
+            LightmillSlider(title: "Light temperature", value: value(EditControls.temperature), range: EditControls.temperature.range,
+                         defaultValue: session.startValue(EditControls.temperature), format: { Formats.kelvin($0) },
                          track: [.orange, .white, .cyan])
+            LightmillSlider(title: "Tint", value: value(EditControls.tint), range: EditControls.tint.range,
+                         defaultValue: session.startValue(EditControls.tint), format: EditControls.tint.format)
         }
         ColorMixerSection(session: session)
     }
