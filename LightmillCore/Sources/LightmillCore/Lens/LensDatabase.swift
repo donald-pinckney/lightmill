@@ -51,7 +51,14 @@ public struct LensProfile: Sendable, Hashable {
         guard let r = s.range(of: #"(\d+(\.\d+)?)(-(\d+(\.\d+)?))?\s*mm"#, options: .regularExpression) else { return nil }
         let nums = s[r].split(whereSeparator: { !"0123456789.".contains($0) }).compactMap { Double($0) }
         guard let lo = nums.first else { return nil }
-        return lo...(nums.count > 1 ? nums[1] : lo)
+        return lo...max(lo, nums.count > 1 ? nums[1] : lo)
+    }
+
+    /// The focal lengths the calibrations cover, if any.
+    var calibratedFocalRange: ClosedRange<Double>? {
+        let focals = distortion.map(\.focal) + tca.map(\.focal) + vignetting.map(\.focal)
+        guard let lo = focals.min(), let hi = focals.max() else { return nil }
+        return lo...hi
     }
 }
 
@@ -61,6 +68,10 @@ public struct CameraProfile: Sendable, Hashable {
     public var model: String
     public var mount: String
     public var cropFactor: Double
+
+    /// A camera with a fixed lens: lensfun gives each such lens a mount of its own, named
+    /// from a small letter ("sonyRX100VI").
+    var hasFixedLens: Bool { mount.first?.isLowercase ?? false }
 }
 
 /// lensfun's database, parsed.
@@ -160,33 +171,45 @@ public struct LensDatabase: Sendable {
         return cameras.first { $0.model.lowercased() == m && (mk.isEmpty || $0.maker.lowercased() == mk) }
             ?? cameras.first { $0.model.lowercased() == withMaker && (mk.isEmpty || $0.maker.lowercased() == mk) }
             ?? cameras.first { $0.model.lowercased() == m }
+            // A maker named otherwise in the database ("Nikon Corporation"), with the short
+            // name in the model ("Nikon D5300").
+            ?? cameras.first { $0.model.lowercased() == withMaker }
     }
 
-    /// The mounts a camera's lenses can have: its own and those it's compatible with.
+    /// The mounts a camera's lenses can have: its own and those it's compatible with. Not
+    /// what those are compatible with in turn: nearly every mount takes "Generic" lenses,
+    /// and that is listed as taking every mount's.
     func mounts(for camera: CameraProfile) -> Set<String> {
-        var out: Set<String> = [camera.mount]
-        var queue = [camera.mount]
-        while let m = queue.popLast() {
-            for c in compatible[m] ?? [] where out.insert(c).inserted { queue.append(c) }
-        }
-        return out
+        Set([camera.mount] + (compatible[camera.mount] ?? []))
     }
 
     /// A lens by name: lensfun's own model name exactly (what darktable stores), or the
     /// name a camera writes in EXIF, matched by its words and numbers ("RF-S18-45mm
     /// F4.5-6.3 IS STM" finds "Canon RF-S 18-45mm F4.5-6.3 IS STM"). With a camera, only
     /// lenses that fit it are considered; with a focal length, only lenses that reach it.
+    ///
+    /// A camera with a fixed lens finds that lens whatever the name says. A name that
+    /// doesn't have all of the database's words is matched by its focal lengths and
+    /// apertures (`lens(described:)`). Nil when it could be more than one lens.
     public func lens(named name: String, camera: CameraProfile? = nil, focal: Double? = nil) -> LensProfile? {
+        let mounts = camera.map(self.mounts(for:))
         let fits: (LensProfile) -> Bool = { lens in
-            guard let camera else { return true }
-            let ok = self.mounts(for: camera)
-            return lens.mounts.isEmpty || lens.mounts.contains(where: ok.contains)
+            guard let mounts else { return true }
+            return lens.mounts.isEmpty || lens.mounts.contains(where: mounts.contains)
         }
+        let description = LensDescription(name)
         let lower = name.lowercased()
-        if let exact = lenses.first(where: { $0.model.lowercased() == lower && fits($0) })
+        // A photo's "35mm f/2" isn't the one lens the database happens to call just that;
+        // a stored name (looked up without a focal length) is.
+        let isName = focal == nil || !(description?.isBare ?? false)
+        if isName, let exact = lenses.first(where: { $0.model.lowercased() == lower && fits($0) })
             ?? lenses.first(where: { $0.model.lowercased() == lower }) {
             return exact
         }
+        if let camera, camera.hasFixedLens { return fixedLens(of: camera, focal: focal) }
+        // Only focal lengths and apertures: any word match would be with a lens that
+        // happens to have a bare name too.
+        if let description, description.isBare { return lens(described: description, camera: camera, focal: focal, fits: fits) }
         let want = Self.tokens(name)
         guard !want.isEmpty else { return nil }
         var best: (score: Double, lens: LensProfile)?
@@ -199,7 +222,60 @@ public struct LensDatabase: Sendable {
             let score = Double(have.count) / Double(want.count)
             if score > (best?.score ?? 0) { best = (score, lens) }
         }
-        return best?.lens
+        return best?.lens ?? description.flatMap { lens(described: $0, camera: camera, focal: focal, fits: fits) }
+    }
+
+    /// The lens of a camera that has only one, if the photo's focal length is one it's
+    /// calibrated for. That's asked because a phone has several cameras under one name.
+    private func fixedLens(of camera: CameraProfile, focal: Double?) -> LensProfile? {
+        guard let focal, focal > 0 else { return nil }
+        let own = lenses.filter { $0.mounts.contains(camera.mount) }
+        // The lens as the camera has it: the others are with a converter, or close up
+        // ("X100 & compatibles, with TCL-X100").
+        let plain = own.filter { !$0.model.contains(",") }
+        guard let lens = own.count == 1 ? own[0] : plain.count == 1 ? plain[0] : nil,
+              let range = lens.calibratedFocalRange, focal >= range.lowerBound * 0.9, focal <= range.upperBound * 1.1
+        else { return nil }
+        return lens
+    }
+
+    /// The only lens with these focal lengths and apertures, and with the name's words
+    /// ("LUMIX G VARIO 12-32/F3.5-5.6" is the "Lumix G Vario 12-32mm f/3.5-5.6 Asph. Mega
+    /// OIS"). Nil when it could be another one, listed for this camera or not:
+    /// - lenses by other makers count, whatever the name says about the lens's features
+    ///   (a Sigma tells a Nikon it's a "G VR" lens);
+    /// - so does a lens listed for another mount only, by a maker that has lenses for this
+    ///   one: lensfun often has a Sigma or Tamron under one of the mounts it was sold in.
+    private func lens(described d: LensDescription, camera: CameraProfile?, focal: Double?,
+                      fits: (LensProfile) -> Bool) -> LensProfile? {
+        // Without the camera's mount, focal lengths and apertures alone say too little.
+        if d.words.isEmpty && camera == nil { return nil }
+        // The focal length is rounded, and may be measured (a 140 mm zoom's 142 mm).
+        if let focal, focal > 0, focal < d.focal.lowerBound * 0.95 || focal > d.focal.upperBound * 1.05 { return nil }
+        let could = lenses.filter { lens in
+            if let range = lens.namedFocalRange, range != d.focal { return false }
+            let has = Self.tokens(lens.maker + " " + lens.model)
+            return d.numbers.isSubset(of: Set(has.compactMap(Double.init))) && d.words.isSubset(of: has)
+        }
+        // One lens can have several entries (one for each sensor size it was measured on).
+        guard let found = could.first(where: fits),
+              could.allSatisfy({ $0.model.lowercased() == found.model.lowercased() || !(fits($0) || mayFit($0, camera)) })
+        else { return nil }
+        // A second version, when the name doesn't say it's one: the first isn't listed.
+        let versions: Set<String> = ["ii", "iii", "iv", "mkii", "mkiii"]
+        guard Self.tokens(found.model).intersection(versions).isSubset(of: d.words) else { return nil }
+        return found
+    }
+
+    /// Whether a lens not listed for a camera may exist for it all the same: its maker
+    /// makes lenses for that mount, and isn't the camera's own maker, whose lenses for its
+    /// other mounts are other lenses.
+    private func mayFit(_ lens: LensProfile, _ camera: CameraProfile?) -> Bool {
+        guard let camera else { return true }
+        let maker = lens.maker.lowercased()
+        if maker.isEmpty { return true }
+        if camera.maker.lowercased().split(separator: " ").first == maker.split(separator: " ").first { return false }
+        return lenses.contains { $0.maker.lowercased() == maker && $0.mounts.contains(camera.mount) }
     }
 
     /// Lowercased words, splitting letters from digits ("RF-S18-45mm" → rf, s, 18, 45, mm).
@@ -216,6 +292,37 @@ public struct LensDatabase: Sendable {
         }
         flush()
         return Set(out.map { $0.hasSuffix(".") ? String($0.dropLast()) : $0 })
+    }
+}
+
+/// A lens name that says its focal lengths and apertures ("18-140mm f/3.5-5.6", "18.0-140.0
+/// mm f/3.5-5.6G", "LUMIX G VARIO 12-32/F3.5-5.6"): what cameras write, and Lightmill when
+/// the raw has no name (`CLibRaw`'s shim), for lenses they can't name.
+struct LensDescription: Hashable {
+    var focal: ClosedRange<Double>
+    /// The focal lengths and apertures, each once.
+    var numbers: Set<Double>
+    /// The name's other words, without the letters cameras add for any maker's lens.
+    var words: Set<String>
+    /// Nothing but focal lengths and apertures.
+    var isBare: Bool
+
+    init?(_ name: String) {
+        let s = name.lowercased()
+        let number = #"(\d+(?:\.\d+)?)"#
+        let pattern = "\(number)(?:-\(number))?(?:\\s*mm\\s*/?|/)\\s*f\\s*/?\\s*\(number)(?:-\(number))?"
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)),
+              let whole = Range(match.range, in: s) else { return nil }
+        let parts = (1...4).map { Range(match.range(at: $0), in: s).flatMap { Double(s[$0]) } }
+        guard let short = parts[0], short > 0, let wide = parts[2] else { return nil }
+        let long = parts[1] ?? short
+        guard long >= short else { return nil }
+        focal = short...long
+        numbers = [short, long, wide, parts[3] ?? wide]
+        // Nikon's: G, D and E lenses and VR, which other makers' lenses claim too.
+        words = LensDatabase.tokens(s.replacingCharacters(in: whole, with: " ")).subtracting(["g", "d", "e", "vr", "mm", "f"])
+        isBare = words.isEmpty && whole.lowerBound == s.startIndex
     }
 }
 

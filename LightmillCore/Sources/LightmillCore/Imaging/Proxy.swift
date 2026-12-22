@@ -31,6 +31,14 @@ public struct ProxyMetadata: Codable, Equatable, Sendable {
     /// The decoder revision this proxy was made with.
     public var madeWithDecoderRevision: Int { decoderRevision ?? 1 }
 
+    /// Whether decoding the original again would give a different proxy, so it's worth
+    /// remaking.
+    public var isOutdated: Bool {
+        if madeWithDecoderRevision < Proxy.pixelRevision { return true }
+        // Revision 8 names the lens of raws that had none; nothing else changed.
+        return madeWithDecoderRevision < 8 && sceneReferred != false && (camera?.lens ?? "").isEmpty
+    }
+
     public init(fullWidth: Int, fullHeight: Int, exposureBias: Float = 0, fileOrientation: Int32 = 0,
                 asShotIlluminant: SIMD2<Double>? = nil) {
         self.fullWidth = fullWidth
@@ -87,7 +95,12 @@ public struct Proxy: Equatable, Sendable {
     ///   which read every +2/3 EV as +1/2 (#73).
     /// - 7: 2026-12-22. Raws: noise below black kept, not cut to 0, which tinted noisy
     ///   shadows purple (#3). Monochrome raws decoded by LibRaw, not Apple's decoder (#18).
-    public static let decoderRevision = 7
+    /// - 8: 2026-12-22. Raws whose lens had no name get one (#74). Only proxies without a
+    ///   lens are remade (`ProxyMetadata.isOutdated`).
+    public static let decoderRevision = 8
+    /// The last revision that changed every photo's pixels: proxies from before it are all
+    /// remade.
+    static let pixelRevision = 7
     public static let fileName = "proxy512.scpx"
     /// The format of a proxy with linear pixels (`ProxyInfo.format`).
     public static let format = "scpx1"

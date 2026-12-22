@@ -123,7 +123,9 @@ typedef struct {
     /// EXIF DateTimeOriginal as written ("2025:01:12 15:04:05"), wall-clock time; empty
     /// when absent.
     char date_time_original[32];
-    /// The lens, as LibRaw reads it from the EXIF or maker notes; empty when unknown.
+    /// The lens: its name in the EXIF or maker notes, else its focal lengths and
+    /// apertures ("18-140mm f/3.5-5.6"); empty when the file says neither. The same as
+    /// `lightmill_raw_image.lens`.
     char lens[128];
     char error[256];
 } lightmill_libraw_identity;
