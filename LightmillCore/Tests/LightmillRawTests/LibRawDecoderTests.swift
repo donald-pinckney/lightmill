@@ -37,6 +37,63 @@ final class LibRawDecoderTests: XCTestCase {
         }
     }
 
+    /// A dark patch averages to what the sensor recorded, however noisy: noise below black
+    /// is kept, not cut to 0, which brightened dark areas and tinted them (#3). Whole and at
+    /// half size, whether the black level is one number, one per channel or a 6 × 6 pattern.
+    func testNoiseBelowBlackIsKept() throws {
+        let levels: [(String, [UInt32])] = [
+            ("one", [1008]), ("one per channel", [1008, 1000, 1004, 1012]),
+            ("6 × 6", (0..<36).map { 1020 + UInt32($0 % 5) }),
+        ]
+        let patch = SIMD3(0.004, 0.01, 0.006)
+        let expected = RGBSpace.sRGB.to(.rec2020) * SIMD3<Float>(patch)
+        for (name, black) in levels {
+            for halfSize in [false, true] {
+                var dng = SyntheticDNG()
+                dng.width = 384; dng.height = 256
+                dng.blackLevel = black
+                dng.scene = { _, _ in patch }
+                // Gaussian (Box–Muller over SplitMix64), σ 300: wider than the patch is bright.
+                var state: UInt64 = 7
+                func uniform() -> Double {
+                    state &+= 0x9E37_79B9_7F4A_7C15
+                    var z = state
+                    z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+                    z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+                    return (Double((z ^ (z >> 31)) >> 11) + 0.5) / Double(1 << 53)
+                }
+                dng.noise = { _ in 300 * (-2 * log(uniform())).squareRoot() * cos(2 * .pi * uniform()) }
+                let image = try decode(dng, halfSize: halfSize).image
+                var sum = SIMD3<Double>(), negative = 0
+                for y in 4..<(image.height - 4) { for x in 4..<(image.width - 4) {
+                    let v = image.rgb(x, y)
+                    sum += SIMD3<Double>(v)
+                    if v.y < 0 { negative += 1 }
+                } }
+                let n = Double((image.width - 8) * (image.height - 8))
+                let label = "black \(name)\(halfSize ? ", half size" : "")"
+                XCTAssertClose(SIMD3<Float>(sum / n), expected, tolerance: 6e-4, label)
+                XCTAssertGreaterThan(Double(negative) / n, 0.1, "\(label): noise below black was cut off")
+            }
+        }
+    }
+
+    /// A black level changes nothing about what's above it: patches and white stay put.
+    func testBlackLevelIsSubtracted() throws {
+        for black in [[1008], [1008, 1000, 1004, 1012], (0..<36).map { 1020 + UInt32($0 % 5) }] as [[UInt32]] {
+            var dng = SyntheticDNG()
+            dng.blackLevel = black
+            dng.scene = quadrantScene(dng.width, dng.height)
+            let raw = try decode(dng)
+            for (patch, (x, y)) in zip(Self.patches, [(32, 24), (96, 24), (32, 72), (96, 72)]) {
+                let expected = RGBSpace.sRGB.to(.rec2020) * SIMD3<Float>(patch)
+                XCTAssertClose(raw.image.rgb(x, y), expected, tolerance: 2e-3, "patch \(patch), black \(black.count) values")
+            }
+            dng.scene = { _, _ in SIMD3(repeating: 1) }
+            XCTAssertClose(try decode(dng).image.rgb(64, 48), SIMD3(repeating: 1), tolerance: 5e-3, "white")
+        }
+    }
+
     /// The raw's levels for automatic exposure: each channel against its own saturation,
     /// so a grey at 18% shows up as 18% × each channel's sensitivity.
     func testRawLevels() throws {

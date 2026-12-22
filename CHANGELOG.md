@@ -8,6 +8,7 @@ and the GitHub release notes are made from this file (`tools/changelog.py`).
 
 ## Unreleased
 
+- Raws shot at high ISO keep neutral shadows instead of turning purple or magenta in the dark.
 - Raws shot with +2/3 EV of exposure compensation develop at the right brightness instead of 1/6 EV too bright.
 - Newly imported raws from a few cameras don't show their lens yet: older Nikon lenses, and Sony and Panasonic compacts.
 - Raws from the Canon EOS R6 Mark III and Fujifilm X-E5 open on Macs, iPhones and iPads, developed by Apple's raw decoder, instead of being left out of imports.
