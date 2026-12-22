@@ -9,6 +9,9 @@ has a theme: one line naming what matters most in it.
 
 ## Unreleased
 
+
+## 0.1.0-alpha.3 (2026-12-22)
+
 Theme: More cameras and truer colors
 
 - Raws from monochrome cameras, such as the Leica M Monochrom and Pentax K-3 Mark III Monochrome, open as black-and-white photos instead of being left out of imports. So do black-and-white DNGs from Plustek film scanners.
