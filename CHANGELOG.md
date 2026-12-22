@@ -9,6 +9,7 @@ has a theme: one line naming what matters most in it.
 
 ## Unreleased
 
+- The Tone Equalizer's faders no longer cover its on/off button and menu, or the labels below them.
 - Color Grading's wheels show the color they add: dragging the puck to green makes the tint green, where the wheels used to be drawn upside down and gave blue. Existing edits look the same.
 
 ## 0.1.0-alpha.3 (2026-12-22): More cameras and truer colors
