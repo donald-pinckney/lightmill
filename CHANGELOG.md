@@ -9,6 +9,11 @@ has a theme: one line naming what matters most in it.
 
 ## Unreleased
 
+- On the Mac, Find a tool and the command palette are one search, at the bottom of Develop's panel: ⌘K, / or a click opens it there, over the tools instead of over the photo. Each tool it finds is a slider you can adjust in the list.
+- The active control's name, value and keys show at the bottom of Develop's panel instead of over the photo.
+- Tone's faders and Grade's color wheels can be adjusted from the keyboard themselves, and each wheel shows its hue and strength. The copies of them as sliders are gone.
+- On the Mac, clicking one of Tone's faders selects it without moving it, and dragging moves it from where it was instead of jumping to the pointer. A drag now moves one fader, not every one it crosses.
+- On the Mac, the Delete key resets the active control in Develop, as it says it does.
 - On the Mac, opening Geometry shows the crop's frame on the photo, to drag and move. C goes to Geometry and back, and the toolbar's Crop button is gone.
 - Straighten a photo by drawing a line on it with Draw a Line, beside the Straighten dial. It replaces Level, which did nothing on the Mac unless Crop was on.
 - White Balance has a Tint slider, from green to magenta, under the light's temperature.
