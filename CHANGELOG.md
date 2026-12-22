@@ -4,7 +4,8 @@ What changed in each release, for people who use Lightmill. Newest first.
 
 Each pull request that changes something people will notice adds a line under
 Unreleased: one plain sentence about what's different, not how it was done. The website
-and the GitHub release notes are made from this file (`tools/changelog.py`).
+and the GitHub release notes are made from this file (`tools/changelog.py`). Each release
+has a theme: one line naming what matters most in it.
 
 ## Unreleased
 
@@ -21,6 +22,8 @@ and the GitHub release notes are made from this file (`tools/changelog.py`).
 - Small and medium raws from the Sony A7 IV, A7CR, A7R V, A9 III and FX2, and the Nikon D4S's small raws, have the right colors instead of coming out magenta or pink.
 
 ## 0.1.0-alpha.2 (2026-12-15)
+
+Theme: A new name, clearer imports, and shoots you can delete
 
 - When an import leaves raws out or finds a problem, its message is yellow and stays longer, with a button to close it.
 - Shoots can be deleted: their photos move to the Trash. A shoot whose photos are all in the Trash is no longer listed.
@@ -43,6 +46,8 @@ and the GitHub release notes are made from this file (`tools/changelog.py`).
 - The apps' text is in American English (color, organize), numbers are written the way your region writes them, and counts of one read "1 photo" and "1 star".
 
 ## 0.1.0-alpha.1 (2026-12-10)
+
+Theme: The first Mac build
 
 - First Mac build. macOS 14 or later, Apple silicon and Intel.
 - Raw editing with a scene-referred module pipeline, rendered on the GPU.

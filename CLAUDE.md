@@ -75,6 +75,13 @@
   Unreleased: one plain sentence about what's different, not how it was done. GitHub
   release notes and the website's changelog are made from it. If nobody will notice the
   change, put `Changelog: none` on its own line in the pull request's description.
+- **Every release has a one-line theme** (the maintainer, 2026-12-22): plain words, at most
+  80 characters, naming the two or three things in it people will care about most
+  ("Neutral shadows, and more cameras"), not a slogan and nothing the release doesn't have.
+  When a release is being prepared, Claude suggests two or three from what's under
+  Unreleased and the maintainer picks. It's a `Theme:` line in `CHANGELOG.md`, put there
+  by `tools/changelog.py release <version> "<theme>"`, and goes into the GitHub release's
+  title and the website's changelog. CI refuses a release without one.
 - **Every pull request that changes the apps says what it means for the website**, on its
   own line in the description: `Site: none`, or `Site:` and what the page should say. A
   substantial new feature, or a change that makes the page's copy wrong, needs one. The

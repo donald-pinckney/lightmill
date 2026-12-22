@@ -12,8 +12,9 @@
 # publish. GH names the gh to publish with (default: gh).
 #
 # The release notes come from CHANGELOG.md. Before releasing, open a pull request that
-# runs `tools/changelog.py release <version>` (it moves Unreleased under the version), and
-# release once it's merged. Then bring the website up to date with the release.
+# runs `tools/changelog.py release <version> "<theme>"` (it moves Unreleased under the
+# version, with the release's one-line theme, which goes in its title), and release once
+# it's merged. Then bring the website up to date with the release.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -27,6 +28,7 @@ if [ $dry = 0 ]; then
     echo "Run tools/changelog.py release $version in a pull request first, and merge it." >&2
     exit 1
   }
+  theme="$(tools/changelog.py theme "$version")"
 fi
 
 # Everything verified first: the checks, the engine's tests and both app builds on this Mac,
@@ -68,7 +70,7 @@ echo "Built $zip ($(du -h "$zip" | cut -f1))"
 if [ $dry = 1 ]; then exit 0; fi
 git tag "v$version"
 git push origin "v$version"
-${GH:-gh} release create "v$version" "$zip" --latest --title "Lightmill $version" --notes "$(cat <<EOF
+${GH:-gh} release create "v$version" "$zip" --latest --title "Lightmill $version: $theme" --notes "$(cat <<EOF
 $notes
 
 **Install.** For macOS 14 or later, Apple silicon and Intel. This build isn't notarized:
