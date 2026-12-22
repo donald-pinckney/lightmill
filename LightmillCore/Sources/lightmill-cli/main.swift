@@ -37,6 +37,7 @@ func usage() -> Never {
           --clip-highlights     clip a raw's blown highlights instead of rebuilding them
           --decoder <name>      only this decoder (libraw, coreimage, imageio), whatever the route picks
           --lens-db <folder>    lensfun's database (its XML files), for Lens Correction
+          --correct-lens        turn Lens Correction on for the photo's lens (needs --lens-db)
       lightmill-cli libraw <raw> <out.png> [--half]       LibRaw's own development of a raw (camera white
                                                         balance, its colour matrix, sRGB, upright), to tell
                                                         LibRaw's problems from Lightmill's
@@ -379,6 +380,12 @@ case "develop":
         control.set(value, in: &history, context: context)
     }
     print("  light: " + [EditControls.temperature, EditControls.tint].map { "\($0.title.lowercased()) \($0.format($0.value(in: history, context: context)))" }.joined(separator: ", "))
+    if args.contains("--correct-lens") {
+        guard let db = LensProfiles.shared.database else { fail("--correct-lens needs --lens-db") }
+        guard let lens = LensModule(photo: decoded, database: db) else { fail("no lens profile for this photo") }
+        history.update(lens)
+        print("  lens correction: \(lens.lens), zoomed ×\(lens.scale)")
+    }
     for item in history.pipe where item.operation == ExposureModule.operation && item.enabled {
         if let e = try? ExposureModule(darktable: item.params, version: item.moduleVersion), e.mode == 1 {
             print(String(format: "  automatic exposure %+.3f EV (the raw's %.2fth percentile at %.2f EV)",

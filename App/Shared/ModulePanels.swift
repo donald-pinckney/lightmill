@@ -391,7 +391,7 @@ struct LensPanel: View {
     func flag(_ title: LocalizedStringResource, _ bit: Int32) -> some View {
         Toggle(String(localized: title), isOn: Binding(
             get: { session.settings(LensModule.self).corrections & bit != 0 },
-            set: { on in var m = session.settings(LensModule.self); m.corrections = on ? m.corrections | bit : m.corrections & ~bit; session.update(m) }))
+            set: { session.setLensCorrection(bit, on: $0) }))
             .font(.subheadline).tint(Theme.accent)
     }
 }
