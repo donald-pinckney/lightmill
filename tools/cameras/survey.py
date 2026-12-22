@@ -1109,6 +1109,8 @@ def write_table(results):
     open(TABLE, "w").write("\n".join(lines))
 
 
+# The issue that tracks bringing down the raws only Apple's decoder develops.
+FALLBACK_ISSUE = 80
 FALLBACK_REASONS = {"libraw-cant-open": "LibRaw can't open it", "libraw-wrong": "LibRaw gets it wrong"}
 
 
@@ -1237,7 +1239,8 @@ def write_doc(results):
         lines += [f"## {make}", "", "| Camera | Raws | Works | Problems |", "|---|---|---|---|"] + make_rows + [""]
     lines += ["## Developed by Apple's decoder", "",
               "The camera modes that work only because Lightmill falls back to Apple's raw decoder, and why.",
-              "Each LibRaw upgrade checks them again with LibRaw.", "",
+              "Each LibRaw upgrade checks them again with LibRaw; bringing the list down is",
+              f"[#{FALLBACK_ISSUE}]({ISSUE_URL}{FALLBACK_ISSUE}).", "",
               "| Camera | Mode | Why |", "|---|---|---|"]
     lines += [f"| {make} {model} | {mode} | {FALLBACK_REASONS[reason]} |" for (make, model, mode), reason in sorted(apple.items())]
     lines.append("")
