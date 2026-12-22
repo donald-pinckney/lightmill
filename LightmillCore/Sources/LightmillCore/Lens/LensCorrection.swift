@@ -151,33 +151,38 @@ public struct LensCorrection: Sendable, Hashable {
     }
 
     /// The least zoom at which the corrected photo fills a `w`×`h` frame: every point of
-    /// the frame's edge, in every channel, then comes from inside the photo, so no empty
-    /// corners or edges show (what darktable's lens module and lensfun call auto scale).
-    /// 1 when correcting only pushes the edges out.
+    /// the frame's outer edge, in every channel, then comes from inside the photo, so no
+    /// empty corners or edges show (what darktable's lens module and lensfun call auto
+    /// scale). 1 when correcting only pushes the edges out, as in darktable: never less.
+    ///
+    /// The frame's edge is half a pixel outside its outermost pixels' centres, so a zoom
+    /// worked out at one size also fills the photo's previews and its full size.
+    /// (darktable 5.6 zooms 0.2% more than needed; measured.)
     public func autoScale(width w: Int, height h: Int, distortion d: Bool = true, tca t: Bool = true) -> Double {
-        let maxX = Double(w - 1), maxY = Double(h - 1)
+        let left = -0.5, right = Double(w) - 0.5, bottom = Double(h) - 0.5
+        // Rounding, not a visible gap: a point that maps to itself is on the edge.
+        let slack = 1e-9 * Double(max(w, h))
         func inside(_ p: (x: Double, y: Double)) -> Bool {
-            p.x >= -0.5 && p.x <= maxX + 0.5 && p.y >= -0.5 && p.y <= maxY + 0.5
+            p.x >= left - slack && p.x <= right + slack && p.y >= left - slack && p.y <= bottom + slack
         }
-        func fits(_ x: Double, _ y: Double, scale: Double) -> Bool {
-            let s = sample(x: x, y: y, frame: frame(width: w, height: h, scale: scale), distortion: d, tca: t, vignetting: false)
+        func fits(_ p: (x: Double, y: Double), scale: Double) -> Bool {
+            let s = sample(x: p.x, y: p.y, frame: frame(width: w, height: h, scale: scale), distortion: d, tca: t, vignetting: false)
             return inside(s.red) && inside(s.green) && inside(s.blue)
         }
-        // Points along the edge, densest where the corners are.
-        let n = 64
-        var edge: [(Double, Double)] = []
+        let n = 256
+        var edge: [(x: Double, y: Double)] = []
         for i in 0...n {
-            let u = Double(i) / Double(n)
-            edge += [(u * maxX, 0), (u * maxX, maxY), (0, u * maxY), (maxX, u * maxY)]
+            let u = Double(i) / Double(n), x = left + u * Double(w), y = left + u * Double(h)
+            edge += [(x, left), (x, bottom), (left, y), (right, y)]
         }
         var need = 1.0
-        for (x, y) in edge where !fits(x, y, scale: need) {
+        for p in edge where !fits(p, scale: need) {
             // Zooming in brings every point towards the centre, so bisect.
             var lo = need, hi = need * 2
-            while !fits(x, y, scale: hi) && hi < 16 { lo = hi; hi *= 2 }
+            while !fits(p, scale: hi) && hi < 16 { lo = hi; hi *= 2 }
             for _ in 0..<40 {
                 let mid = (lo + hi) / 2
-                if fits(x, y, scale: mid) { hi = mid } else { lo = mid }
+                if fits(p, scale: mid) { hi = mid } else { lo = mid }
             }
             need = hi
         }

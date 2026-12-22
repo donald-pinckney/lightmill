@@ -38,7 +38,9 @@ final class RealRawTests: XCTestCase {
             }
             let developed = Pipeline.render(raw.image.resampled(maxEdge: 256), history: .sceneReferredDefaults(), context: raw.context)
             XCTAssertTrue(developed.notes.isEmpty, "\(name): \(developed.notes)")
-            _ = (raw.lens, raw.iso, raw.exposureTime, raw.aperture, raw.focalLength, raw.captureTime, LibRawDecoder.version)
+            XCTAssertEqual(try LibRawDecoder.headers(file: file).lens ?? "", raw.context.camera?.lens,
+                           "\(name): the library and Lens Correction name the same lens")
+            _ = (raw.iso, raw.exposureTime, raw.aperture, raw.focalLength, raw.captureTime, LibRawDecoder.version)
         }
     }
 }

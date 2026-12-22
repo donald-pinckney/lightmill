@@ -153,6 +153,49 @@ final class LibRawMetadataTests: XCTestCase {
         XCTAssertEqual(try LibRawPhotoDecoder().identify(write(zero)).exposureBias, 0, "0 EV is recorded, not missing")
     }
 
+    /// A raw that doesn't name its lens gets a name from the focal lengths and apertures it
+    /// records (#74): Nikon's maker note, or the EXIF. The library's name (identify) and
+    /// the one Lens Correction looks up (decode) are the same.
+    func testLensWithoutANameIsDescribed() throws {
+        func names(_ dng: SyntheticDNG) throws -> Set<String?> {
+            let url = try write(dng)
+            return [try LibRawPhotoDecoder().identify(url).lens, try LibRawDecoder.decode(file: url).context.camera?.lens]
+        }
+        var nikon = SyntheticDNG()
+        nikon.make = "NIKON CORPORATION"
+        nikon.model = "NIKON D5300"
+        nikon.makerNote = SyntheticLensNotes.nikon(minFocal: 180, maxFocal: 1400, wide: 35, tele: 56)
+        XCTAssertEqual(try names(nikon), ["18-140mm f/3.5-5.6"])
+        nikon.makerNote = SyntheticLensNotes.nikon(minFocal: 170, maxFocal: 550, wide: 28, tele: 28)
+        XCTAssertEqual(try names(nikon), ["17-55mm f/2.8"], "one aperture for the whole range")
+        nikon.lensModel = "NIKKOR Z 28mm f/2.8 (SE)"
+        XCTAssertEqual(try names(nikon), ["NIKKOR Z 28mm f/2.8 (SE)"], "a real name comes first")
+
+        var exif = SyntheticDNG()
+        exif.lensSpecification = [350, 350, 20, 20]
+        XCTAssertEqual(try names(exif), ["35mm f/2"])
+        exif.lensSpecification = [69, 176, 18, 40]
+        XCTAssertEqual(try names(exif), ["6.9-17.6mm f/1.8-4"])
+        exif.lensSpecification = [240, 1050, 0, 0]
+        XCTAssertNil(try LibRawPhotoDecoder().identify(write(exif)).lens, "no aperture: not enough to go by")
+        exif.lensSpecification = [1050, 240, 40, 40]
+        XCTAssertNil(try LibRawPhotoDecoder().identify(write(exif)).lens, "not a range")
+    }
+
+    /// Older Panasonics name the lens only in their preview's maker note (#74).
+    func testPanasonicLensComesFromThePreview() throws {
+        func lens(_ type: String) throws -> String? {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("lightmill-\(UUID().uuidString).RW2")
+            try SyntheticLensNotes.rw2(model: "DMC-GM1S", lensType: type).write(to: url)
+            defer { try? FileManager.default.removeItem(at: url) }
+            let id = try LibRawPhotoDecoder().identify(url)
+            XCTAssertEqual(id.model, "DMC-GM1S")
+            return id.lens
+        }
+        XCTAssertEqual(try lens("LUMIX G VARIO 12-32/F3.5-5.6  "), "LUMIX G VARIO 12-32/F3.5-5.6")
+        XCTAssertNil(try lens("N/A"), "a camera with a fixed lens")
+    }
+
     /// The route reads metadata with the decoder it would develop with, and import's
     /// record of the photo is built from it.
     func testImportReadsTheRawThroughLibRaw() throws {

@@ -49,15 +49,49 @@ public struct LensModule: WarpModule, Hashable {
 
     public init() {}
 
-    /// Settings for a photo: its camera and lens found in the database, all corrections on.
-    public init?(camera info: CameraInfo, database db: LensDatabase) {
+    /// Settings for a photo of this size: its camera and lens found in the database, all
+    /// corrections on, zoomed just enough to fill the frame. The zoom is stored, as
+    /// darktable stores its automatic scale, so the edit's sidecar renders the same there.
+    public init?(camera info: CameraInfo, width: Int, height: Int, database db: LensDatabase) {
         let cam = db.camera(maker: info.make, model: info.model)
         guard let lens = db.lens(named: info.lens, camera: cam, focal: Double(info.focalLength)) else { return nil }
         camera = cam?.model ?? info.model
         self.lens = lens.model
-        cropFactor = Float(cam?.cropFactor ?? 1)
+        // A camera the database doesn't know: most likely the size its lens was measured on.
+        cropFactor = Float(cam?.cropFactor ?? lens.cropFactor)
         focalLength = info.focalLength
         aperture = info.aperture
+        scale = fillingScale(width: width, height: height, database: db) ?? 1
+    }
+
+    /// The same for a decoded photo; nil too when it doesn't say what took it.
+    public init?(photo: DecodedPhoto, database db: LensDatabase) {
+        guard let camera = photo.context.camera else { return nil }
+        self.init(camera: camera, width: photo.fullWidth, height: photo.fullHeight, database: db)
+    }
+
+    /// The least `scale` at which these corrections fill a photo of this size, at least 1;
+    /// nil without a profile.
+    func fillingScale(width: Int, height: Int, database db: LensDatabase?) -> Float? {
+        guard let need = correction(in: db)?.autoScale(width: width, height: height, distortion: does.distortion, tca: does.tca)
+        else { return nil }
+        let scale = Float(need)
+        return Double(scale) < need ? scale.nextUp : scale
+    }
+
+    /// These settings with other corrections on (`corrections`), for a photo of this size,
+    /// still filling the frame: each correction needs its own zoom. A zoom that was chosen
+    /// (more than was needed, or less than 1, in darktable) is kept, or raised if it no
+    /// longer fills the frame.
+    public func correcting(_ corrections: Int32, width: Int, height: Int,
+                           database db: LensDatabase? = LensProfiles.shared.database) -> LensModule {
+        var m = self
+        m.corrections = corrections
+        guard scale >= 1, let before = fillingScale(width: width, height: height, database: db),
+              let now = m.fillingScale(width: width, height: height, database: db) else { return m }
+        // darktable's automatic scale is a little more than needed.
+        m.scale = scale <= before * 1.005 ? now : max(scale, now)
+        return m
     }
 
     /// darktable's `has_been_set`: whether the camera, lens, focal length, aperture and
@@ -75,11 +109,12 @@ public struct LensModule: WarpModule, Hashable {
     public func forPhoto(_ info: CameraInfo, database db: LensDatabase) -> LensModule {
         var m = self
         let cam = db.camera(maker: info.make, model: info.model)
+        let lens = db.lens(named: info.lens, camera: cam, focal: Double(info.focalLength))
         m.camera = cam?.model ?? info.model
-        m.cropFactor = Float(cam?.cropFactor ?? 1)
+        m.cropFactor = Float(cam?.cropFactor ?? lens?.cropFactor ?? 1)
         m.focalLength = info.focalLength
         m.aperture = info.aperture
-        m.lens = db.lens(named: info.lens, camera: cam, focal: Double(info.focalLength))?.model ?? ""
+        m.lens = lens?.model ?? ""
         // darktable fits the zoom to this lens too (measured: its renders fill the frame
         // where the stored scale would leave edges empty).
         m.fitsFrame = true

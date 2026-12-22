@@ -18,6 +18,9 @@ has a theme: one line naming what matters most in it.
 - If the library can't be opened or upgraded, Lightmill says so in its window instead of quitting.
 - The Tone Equalizer's faders no longer cover its on/off button and menu, or the labels below them.
 - Color Grading's wheels show the color they add: dragging the puck to green makes the tint green, where the wheels used to be drawn upside down and gave blue. Existing edits look the same.
+- Raws that don't name their lens now show its focal lengths and apertures ("18-140mm f/3.5-5.6"), and Lens Correction finds more lenses: Nikon DSLR lenses that can only be one lens, the fixed lenses of compact cameras such as the Sony RX100 series, and some Panasonic Lumix lenses.
+- Lens Correction is no longer the wrong strength on Nikon cameras with a DX (APS-C) sensor.
+- Turning on Lens Correction zooms the photo just enough to fill the frame, instead of leaving black edges with some lenses.
 
 ## 0.1.0-alpha.3 (2026-12-22): More cameras and truer colors
 

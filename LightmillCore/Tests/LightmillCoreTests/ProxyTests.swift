@@ -139,6 +139,25 @@ final class ProxyTests: XCTestCase {
             .renderContext.highlightPreservation, 0, "older proxies: none")
     }
 
+    /// A decoder change that only names lenses remakes only the proxies without one (#74).
+    func testOnlyProxiesTheDecoderWouldChangeAreOutdated() {
+        func outdated(_ revision: Int?, lens: String?, raw: Bool = true) -> Bool {
+            var context = RenderContext()
+            context.sceneReferred = raw
+            context.camera = lens.map { CameraInfo(make: "Testco", model: "One", lens: $0, focalLength: 35, aperture: 8) }
+            var meta = ProxyMetadata(fullWidth: 400, fullHeight: 300, context: context)
+            meta.decoderRevision = revision
+            return meta.isOutdated
+        }
+        XCTAssertTrue(outdated(nil, lens: "TM20-60mm F4 Zoom"))
+        XCTAssertTrue(outdated(6, lens: "TM20-60mm F4 Zoom"))
+        XCTAssertFalse(outdated(7, lens: "TM20-60mm F4 Zoom"))
+        XCTAssertTrue(outdated(7, lens: ""))
+        XCTAssertTrue(outdated(7, lens: nil))
+        XCTAssertFalse(outdated(7, lens: nil, raw: false), "a JPEG")
+        XCTAssertFalse(outdated(8, lens: ""), "remade, and still nothing says which lens")
+    }
+
     func testProxiesRecordTheDecoderRevision() throws {
         let image = ImageBuffer(width: 40, height: 30)
         let meta = ProxyMetadata(fullWidth: 400, fullHeight: 300, context: RenderContext())

@@ -34,6 +34,11 @@ public struct SyntheticDNG {
     /// EXIF DateTimeOriginal and LensModel (in the Exif IFD), when set.
     public var dateTimeOriginal: String?
     public var lensModel: String?
+    /// EXIF LensSpecification, in tenths, when set: the shortest and longest focal length,
+    /// and the widest aperture at each.
+    public var lensSpecification: [UInt32]?
+    /// The Exif IFD's MakerNote (`SyntheticLensNotes`), when set.
+    public var makerNote: Data?
     /// IFD0's Make and Model.
     public var make = "Lightmill"
     public var model = "Test Camera"
@@ -42,7 +47,7 @@ public struct SyntheticDNG {
 
     public init() {}
 
-    enum Value { case short([UInt16]), long([UInt32]), byte([UInt8]), ascii(String), rational([(UInt32, UInt32)]), srational([(Int32, Int32)]) }
+    enum Value { case short([UInt16]), long([UInt32]), byte([UInt8]), undefined(Data), ascii(String), rational([(UInt32, UInt32)]), srational([(Int32, Int32)]) }
 
     public func data() -> Data {
         // Bayer mosaic, RGGB.
@@ -88,6 +93,8 @@ public struct SyntheticDNG {
         var exifTags: [(UInt16, Value)] = []
         if let dateTimeOriginal { exifTags.append((36867, .ascii(dateTimeOriginal))) }
         if let exposureBias { exifTags.append((37380, .srational([exposureBias]))) }
+        if let makerNote { exifTags.append((37500, .undefined(makerNote))) }
+        if let lensSpecification { exifTags.append((42034, .rational(lensSpecification.map { ($0, 10) }))) }
         if let lensModel { exifTags.append((42036, .ascii(lensModel))) }
         if !exifTags.isEmpty { tags.append((34665, .long([0]))) }  // the Exif IFD's offset, filled in below
         tags.sort { $0.0 < $1.0 }
@@ -98,6 +105,7 @@ public struct SyntheticDNG {
             case .short(let a): a.forEach { put($0, &d) }; return (3, UInt32(a.count), d)
             case .long(let a): a.forEach { put($0, &d) }; return (4, UInt32(a.count), d)
             case .byte(let a): d.append(contentsOf: a); return (1, UInt32(a.count), d)
+            case .undefined(let a): d.append(a); return (7, UInt32(a.count), d)
             case .ascii(let s): d.append(contentsOf: Array(s.utf8) + [0]); return (2, UInt32(s.utf8.count + 1), d)
             case .rational(let a): a.forEach { put($0.0, &d); put($0.1, &d) }; return (5, UInt32(a.count), d)
             case .srational(let a): a.forEach { put($0.0, &d); put($0.1, &d) }; return (10, UInt32(a.count), d)
