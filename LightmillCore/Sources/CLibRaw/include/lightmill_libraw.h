@@ -38,6 +38,9 @@ typedef struct {
     /// How far the camera underexposed to protect highlights (EV): Canon's Auto Lighting
     /// Optimizer, Fujifilm's dynamic range setting. 0 when off or unknown.
     float highlight_preservation;
+    /// The exposure compensation the camera recorded (EXIF ExposureBiasValue), in EV; 0
+    /// when the file has none.
+    float exposure_bias;
     char make[64], model[64], lens[128];
     float iso, shutter, aperture, focal_length;
     long long timestamp;
@@ -103,6 +106,12 @@ typedef struct {
     int colors;
     /// The file's DNG version, 0 when it isn't a DNG.
     unsigned dng_version;
+    /// Size of a full decode, as `lightmill_raw_image.full_width` and `full_height`.
+    int full_width, full_height;
+    /// LibRaw's orientation code, as `lightmill_raw_image.flip`.
+    int flip;
+    /// As `lightmill_raw_image.exposure_bias`.
+    float exposure_bias;
     char error[256];
 } lightmill_libraw_identity;
 

@@ -26,7 +26,7 @@ final class RoundTripTests: XCTestCase {
     /// Decode, default edit, CPU render, 8-bit Display P3: what an export holds before
     /// it's written, and the reference for everything else.
     static func lightmillCPU(_ url: URL, maxEdge: Int? = nil) throws -> Bytes {
-        let decoded = try RawDecoder.decode(url, maxEdge: maxEdge)
+        let decoded = try PhotoDecoding.decode(url, DecodeRequest(maxEdge: maxEdge), with: .apple)
         return cpu(decoded, filename: url.lastPathComponent)
     }
 
@@ -102,14 +102,14 @@ final class RoundTripTests: XCTestCase {
         darktableEdit.update(FlipModule())
         for c in [Case(container: .heic, bits: 8, p3: true), Case(container: .jpeg, bits: 8, p3: false)] {
             let url = try makeChart(c, orientation: 6)
-            let decoded = try RawDecoder.decode(url)
+            let decoded = try PhotoDecoding.decode(url, with: .apple)
             XCTAssertFalse(decoded.context.sceneReferred)
             let rendered = Pipeline.render(decoded.image, history: darktableEdit, context: decoded.context)
             XCTAssertTrue(rendered.notes.isEmpty, "\(rendered.notes)")
             assertMatches(Bytes(width: rendered.image.width, height: rendered.image.height,
                                 rgba: OutputEncoder.rgba8(rendered.image, space: .displayP3)),
                           try TestPhotos.reference(url), maximum: 3, "darktable edit of \(c)")
-            let meta = ProxyMetadata(fullWidth: Int(decoded.fullSize.width), fullHeight: Int(decoded.fullSize.height),
+            let meta = ProxyMetadata(fullWidth: decoded.fullWidth, fullHeight: decoded.fullHeight,
                                      context: decoded.context)
             XCTAssertFalse(Proxy(from: decoded.image, metadata: meta).renderContext.sceneReferred, "the proxy knows too")
         }
@@ -118,7 +118,7 @@ final class RoundTripTests: XCTestCase {
     func testAMissingFileSaysSo() {
         let url = TestPhotos.temporaryFile("not-here.CR3")
         try? FileManager.default.removeItem(at: url)
-        XCTAssertThrowsError(try RawDecoder.decode(url)) {
+        XCTAssertThrowsError(try PhotoDecoding.decode(url, with: .apple)) {
             XCTAssertEqual(($0 as? LocalizedError)?.errorDescription, "not-here.CR3 isn't where Lightmill last saw it.")
         }
     }
@@ -167,8 +167,8 @@ final class RoundTripTests: XCTestCase {
         let url = TestPhotos.temporaryFile("proxy-" + c.filename)
         try TestPhotos.write(TestPhotos.flat(colour, width: 640, height: 480), width: 640, height: 480,
                              space: c.space, bits: 8, as: c.container, to: url)
-        let decoded = try RawDecoder.decode(url, maxEdge: Proxy.defaultMaxEdge * 2)
-        let meta = ProxyMetadata(fullWidth: Int(decoded.fullSize.width), fullHeight: Int(decoded.fullSize.height),
+        let decoded = try PhotoDecoding.decode(url, DecodeRequest(maxEdge: Proxy.defaultMaxEdge * 2), with: .apple)
+        let meta = ProxyMetadata(fullWidth: decoded.fullWidth, fullHeight: decoded.fullHeight,
                                  context: decoded.context)
         let proxy = try ProxyCodec.decode(try ProxyCodec.encode(Proxy(from: decoded.image, metadata: meta)))
         let rendered = Self.cpu(DecodedPhoto(proxy: proxy), filename: url.lastPathComponent)
@@ -184,7 +184,7 @@ final class RoundTripTests: XCTestCase {
     func testExportMatchesTheOriginal() throws {
         let source = try makeChart(Case(container: .png, bits: 16, p3: true))
         let reference = try TestPhotos.reference(source)
-        let decoded = try RawDecoder.decode(source)
+        let decoded = try PhotoDecoding.decode(source, with: .apple)
         let image = Pipeline.render(decoded.image, history: .defaults(isRaw: false), context: decoded.context).image
         for format in PhotoWriter.Format.allCases {
             let ext = format.type.preferredFilenameExtension ?? "img"
@@ -210,7 +210,7 @@ final class RoundTripTests: XCTestCase {
         let renderer = GPURenderer(backend: backend)
         for c in Self.cases {
             let url = try makeChart(c, orientation: 6)
-            let decoded = try RawDecoder.decode(url)
+            let decoded = try PhotoDecoding.decode(url, with: .apple)
             let history = EditHistory.defaults(isRaw: false)
             let display = try renderer.renderDisplay(decoded.image, history: history, context: decoded.context,
                                                      space: .displayP3)
@@ -246,9 +246,9 @@ final class RoundTripTests: XCTestCase {
             // Downscaled too (the editor's first view, proxies), band by band in the decoder:
             // compared with ImageIO's full decode averaged in linear light by Lightmill.
             let small = try Self.lightmillCPU(url, maxEdge: 1024)
-            let full = try RawDecoder.decodeWithImageIO(url).image.resampled(maxEdge: 1024)
-            let expected = Self.cpu(DecodedPhoto(image: full, context: try RawDecoder.decode(url, maxEdge: 1024).context,
-                                                 fullSize: .zero), filename: url.lastPathComponent)
+            let full = try ImageIODecoder().decode(url, DecodeRequest()).image.resampled(maxEdge: 1024)
+            let expected = Self.cpu(DecodedPhoto(image: full, context: try PhotoDecoding.decode(url, DecodeRequest(maxEdge: 1024), with: .apple).context,
+                                                 fullWidth: 0, fullHeight: 0), filename: url.lastPathComponent)
             assertMatches(small, expected, maximum: 0, meanAbsolute: 0, bias: 0, "\(url.lastPathComponent) at 1024 px")
         }
     }
@@ -267,8 +267,8 @@ final class RoundTripTests: XCTestCase {
             let url = TestPhotos.temporaryFile("tall-" + c.filename)
             try TestPhotos.write(pixels, width: w, height: h, space: c.space, bits: c.bits, as: c.container, to: url)
             for edge in [257, 300, 1000] {
-                let banded = try RawDecoder.decodeWithImageIO(url, maxEdge: edge).image
-                let whole = try RawDecoder.decodeWithImageIO(url).image.resampled(maxEdge: edge)
+                let banded = try ImageIODecoder().decode(url, DecodeRequest(maxEdge: edge)).image
+                let whole = try ImageIODecoder().decode(url, DecodeRequest()).image.resampled(maxEdge: edge)
                 XCTAssertEqual(banded.width, whole.width)
                 XCTAssertEqual(banded.height, whole.height)
                 XCTAssertTrue(banded.pixels == whole.pixels, "\(c) at \(edge) px")
@@ -304,7 +304,7 @@ final class RoundTripTests: XCTestCase {
     /// both spaces and depths.
     func testPNGWriterIsReadBackExactly() throws {
         let source = try makeChart(Case(container: .png, bits: 16, p3: true))
-        let decoded = try RawDecoder.decode(source)
+        let decoded = try PhotoDecoding.decode(source, with: .apple)
         let image = Pipeline.render(decoded.image, history: .defaults(isRaw: false), context: decoded.context).image
         for space in OutputEncoder.Space.allCases {
             for sixteen in [false, true] {

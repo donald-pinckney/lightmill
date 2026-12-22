@@ -1,1 +1,0 @@
-../LightmillRawTests/SyntheticDNG.swift

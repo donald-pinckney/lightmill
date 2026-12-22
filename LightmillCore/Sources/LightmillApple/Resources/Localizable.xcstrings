@@ -1,7 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%@ isn't where Lightmill last saw it." : {},
     "Couldn't create the export file." : {},
     "Couldn't create the image." : {},
     "Couldn't decode this raw file." : {},

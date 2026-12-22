@@ -209,7 +209,7 @@ final class EditSession {
                 }
                 let edge = Self.previewEdge
                 decoded = try await DecodeQueue.run(priority: .veryHigh) {
-                    try Platform.withAccess(to: url) { try RawDecoder.decode($0, maxEdge: edge) }
+                    try Platform.withAccess(to: url) { try PhotoDecoding.decode($0, DecodeRequest(maxEdge: edge), with: .apple) }
                 }
                 // Photos imported before proxies existed get one now.
                 if (try? library.store.proxy(Proxy.kind, for: photoID)) == nil {
@@ -497,8 +497,8 @@ final class EditSession {
             guard max(photo.image.width, photo.image.height) > edge else { return photo }
             let image = photo.image.resampled(maxEdge: edge)
             var context = photo.context
-            context.scale = Float(image.width) / Float(max(photo.fullSize.width, 1))
-            return DecodedPhoto(image: image, context: context, fullSize: photo.fullSize)
+            context.scale = Float(image.width) / Float(max(photo.fullWidth, 1))
+            return DecodedPhoto(image: image, context: context, fullWidth: photo.fullWidth, fullHeight: photo.fullHeight)
         }.value
         decoded = photo
         interactive = small
@@ -643,7 +643,7 @@ final class EditSession {
         fullTask = Task {
             // Converted as soon as it's decoded, so the float copy only lives briefly.
             let decoded = try? await DecodeQueue.run(priority: .high) { () -> (CompactImage, RenderContext) in
-                let photo = try Platform.withAccess(to: url) { try RawDecoder.decode($0) }
+                let photo = try Platform.withAccess(to: url) { try PhotoDecoding.decode($0, with: .apple) }
                 return (CompactImage(photo.image), photo.context)
             }
             self.full = decoded.map { (image: $0.0, context: $0.1) }

@@ -93,7 +93,7 @@ actor RenderService {
                                  surface: PreviewSurface, slot: PreviewSurface.Slot, hdrPeak: Float?,
                                  region: NormalizedRect, inner: NormalizedRect) throws -> [RenderNote] {
         guard let gpu, let metal = gpu.backend as? MetalBackend else {
-            throw RawDecoder.Failure(errorDescription: String(localized: "The preview needs Metal."))
+            throw PhotoFileError(errorDescription: String(localized: "The preview needs Metal."))
         }
         let encoding: GPURenderer.DisplayEncoding = hdrPeak.map { .extendedLinear(peak: $0) } ?? .sdr
         var target: MTLTexture?

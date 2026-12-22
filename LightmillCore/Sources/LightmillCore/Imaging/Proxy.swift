@@ -83,7 +83,9 @@ public struct Proxy: Equatable, Sendable {
     ///   Denoise previews as it exports; the camera and lens (`ProxyMetadata.camera`).
     /// - 5: 2026-11-30. Raws: raw levels count green twice, as the sensor does, so
     ///   automatic exposure matches darktable's (it was 0.13–0.15 EV brighter).
-    public static let decoderRevision = 5
+    /// - 6: 2026-12-22. Raws: the exposure compensation read by LibRaw's shim, not ImageIO,
+    ///   which read every +2/3 EV as +1/2 (#73).
+    public static let decoderRevision = 6
     public static let fileName = "proxy512.scpx"
     /// The format of a proxy with linear pixels (`ProxyInfo.format`).
     public static let format = "scpx1"

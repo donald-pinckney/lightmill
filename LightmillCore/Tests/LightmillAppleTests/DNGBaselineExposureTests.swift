@@ -2,6 +2,7 @@
 import Foundation
 import LightmillApple
 import LightmillCore
+import LightmillTestSupport
 import XCTest
 
 /// A DNG stored darker than it's meant to be says so in BaselineExposure; Samsung's Galaxy
@@ -13,8 +14,8 @@ final class DNGBaselineExposureTests: XCTestCase {
         try dng.data().write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
         let photo = apple
-            ? try RawDecoder.decodeWithCoreImage(url, isRaw: true, lensCorrection: false, noiseReduction: false)
-            : try RawDecoder.decode(url)
+            ? try CoreImageRawDecoder(lensCorrection: false, noiseReduction: false).decode(url, DecodeRequest())
+            : try PhotoDecoding.decode(url, with: .apple)
         if !apple { XCTAssertEqual(photo.decoder, .libRaw) }
         let im = photo.image
         var sum: Float = 0

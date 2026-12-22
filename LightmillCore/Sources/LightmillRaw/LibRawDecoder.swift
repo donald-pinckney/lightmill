@@ -7,8 +7,8 @@ public struct RawImage: Sendable {
     /// Linear Rec.2020, camera-reference white balance (D65 renders neutral), 1.0 = the
     /// sensor's white level, stored orientation.
     public var image: ImageBuffer
-    /// Orientation and as-shot illuminant filled in; exposure bias isn't read by LibRaw
-    /// (the apps take it from the file's EXIF).
+    /// Orientation, as-shot illuminant, exposure compensation and highlight preservation
+    /// filled in, all from the file as LibRaw (and the shim) read it.
     public var context: RenderContext
     /// Size of a full (not half-size) decode.
     public var fullWidth: Int
@@ -94,6 +94,7 @@ public enum LibRawDecoder {
         }
         context.scale = Float(out.width) / Float(max(out.full_width, 1))
         context.highlightPreservation = out.highlight_preservation
+        context.exposureBias = out.exposure_bias
         context.rawLevels = rawLevels
         if out.camera_space != 0 {
             // Measured here, on the decode at its own size, and carried with the photo
@@ -137,11 +138,31 @@ public enum LibRawDecoder {
     /// What LibRaw makes of a raw from its headers, without decoding it (fast: no pixels
     /// are read). Throws when LibRaw can't open the file.
     public static func identify(file: URL) throws -> RawIdentity {
+        try headers(file: file).identity
+    }
+
+    /// What LibRaw reads from a raw's headers, without decoding it.
+    public struct Headers: Sendable, Equatable {
+        public var identity: RawIdentity
+        /// Size of a full (not half-size) decode.
+        public var fullWidth: Int
+        public var fullHeight: Int
+        /// Darktable orientation bits, as `RenderContext.fileOrientation`.
+        public var orientation: Int32
+        /// The camera's exposure compensation, in EV (0 when the file has none).
+        public var exposureBias: Float
+    }
+
+    /// The same as `identify`, with the rest of what the headers say. Throws when LibRaw
+    /// can't open the file.
+    public static func headers(file: URL) throws -> Headers {
         var out = lightmill_libraw_identity()
         let rc = file.withUnsafeFileSystemRepresentation { lightmill_libraw_identify($0, &out) }
         guard rc == 0 else { throw Failure(description: string(out.error)) }
-        return RawIdentity(make: string(out.make), model: string(out.model), decoder: string(out.decoder),
-                           filters: out.filters, colors: Int(out.colors))
+        let identity = RawIdentity(make: string(out.make), model: string(out.model), decoder: string(out.decoder),
+                                   filters: out.filters, colors: Int(out.colors))
+        return Headers(identity: identity, fullWidth: Int(out.full_width), fullHeight: Int(out.full_height),
+                       orientation: orientation(libRawFlip: Int(out.flip)), exposureBias: out.exposure_bias)
     }
 
     /// The cameras LibRaw lists as supported, as it names them ("Canon EOS R5").

@@ -23,8 +23,8 @@ func usage() -> Never {
       lightmill-cli raw <file> <out.png> [--full] [--max <px>] [--gpu]
                                                         decode a raw with LibRaw and develop it with
                                                         Lightmill's defaults (as-shot white balance)
-      lightmill-cli develop <photo> <out.png> [options]    develop any photo as the apps do (their decoder on a
-                                                        Mac, LibRaw elsewhere), with its defaults or an edit
+      lightmill-cli develop <photo> <out.png> [options]    develop any photo as the apps do (their decoders: LibRaw,
+                                                        and on a Mac Apple's as fallbacks), with its defaults or an edit
           --xmp <file.xmp>      the edit in a darktable sidecar
           --max <px>            fit the finished photo in this size (like darktable-cli --width/--height)
           --preview <px>        decode at this size and develop that, as the apps' previews do (faster)
@@ -150,7 +150,7 @@ case "raw":
     let asShot = raw.context.asShotIlluminant.map { String(format: "x %.4f y %.4f", $0.x, $0.y) } ?? "unknown"
     print("\(raw.make) \(raw.model) — \(raw.fullWidth)×\(raw.fullHeight), decoded \(raw.image.width)×\(raw.image.height) in \(decodeMs) ms")
     print("  orientation bits \(raw.context.fileOrientation), as-shot illuminant \(asShot), ISO \(Int(raw.iso)), lens \(raw.lens.isEmpty ? "—" : raw.lens)")
-    print("  highlight preservation \(raw.context.highlightPreservation) EV, blown \(String(format: "%.2f", (raw.highlights?.clippedFraction ?? 0) * 100))%")
+    print("  exposure compensation \(raw.context.exposureBias) EV, highlight preservation \(raw.context.highlightPreservation) EV, blown \(String(format: "%.2f", (raw.highlights?.clippedFraction ?? 0) * 100))%")
     if let levels = raw.context.rawLevels {
         print("  raw levels (EV below saturation): " + [1, 10, 25, 50, 75, 90, 99].map { String(format: "p%d %.2f", $0, levels.level(atPercentile: Float($0))) }.joined(separator: ", "))
     }
@@ -188,7 +188,9 @@ case "identify":
     for path in args {
         var line: [String: Any] = ["file": path]
         do {
-            let id = try LibRawDecoder.identify(file: URL(fileURLWithPath: path))
+            let headers = try LibRawDecoder.headers(file: URL(fileURLWithPath: path))
+            let id = headers.identity
+            line["exposure_bias"] = headers.exposureBias
             line["make"] = id.make; line["model"] = id.model; line["decoder"] = id.decoder
             line["filters"] = Int(id.filters); line["colors"] = id.colors; line["layout"] = id.layout
             switch CameraSupport.verdict(for: id) {
@@ -329,24 +331,19 @@ case "develop":
     guard args.count >= 2 else { usage() }
     let url = URL(fileURLWithPath: args[0])
     var start = Date()
+    // The apps' route on every platform; only the set of decoders differs (Apple's
+    // fallbacks, and ImageIO for photos that aren't raws).
     #if canImport(CoreImage) && canImport(ImageIO)
-    let preview = option("--preview").flatMap(Int.init)
-    let decoded = try RawDecoder.decode(url, maxEdge: preview, reconstructHighlights: !args.contains("--clip-highlights"))
+    var decoders = PhotoDecoders.apple
+    #else
+    var decoders = PhotoDecoders.libRawOnly
+    #endif
+    if args.contains("--clip-highlights") {
+        decoders.raw = decoders.raw.map { $0.kind == .libRaw ? LibRawPhotoDecoder(reconstructHighlights: false) : $0 }
+    }
+    let decoded = try PhotoDecoding.decode(url, DecodeRequest(maxEdge: option("--preview").flatMap(Int.init)), with: decoders)
     let (source, context) = (decoded.image, decoded.context)
     let decoder = decoded.decoder?.rawValue ?? "unknown"
-    #else
-    // A preview decodes at half size, as the apps' proxies do (a 100 MP raw at full size is
-    // gigabytes).
-    let preview = option("--preview").flatMap(Int.init)
-    let raw = try LibRawDecoder.decode(file: url, halfSize: preview != nil,
-                                       reconstructHighlights: !args.contains("--clip-highlights"))
-    var (source, context) = (raw.image, raw.context)
-    if let preview, preview < max(source.width, source.height) {
-        source = source.resampled(maxEdge: preview)
-        context.scale *= Float(source.width) / Float(raw.image.width)
-    }
-    let decoder = "LibRaw"
-    #endif
     print("decoded \(source.width)×\(source.height) with \(decoder) in \(Int(Date().timeIntervalSince(start) * 1000)) ms")
     if let c = context.camera {
         print("  camera: \(c.make) \(c.model), lens \(c.lens.isEmpty ? "unknown" : c.lens) at \(c.focalLength) mm f/\(c.aperture)")

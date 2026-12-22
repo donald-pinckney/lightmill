@@ -7,93 +7,79 @@ import LightmillCore
 import LightmillRaw
 import UniformTypeIdentifiers
 
-/// A decoded photo, ready for Lightmill's pipeline: linear Rec.2020, scene-referred,
-/// "camera reference" white balance (D65 renders neutral), in the file's stored
-/// orientation (the Orientation module rotates it).
-public struct DecodedPhoto: Sendable {
-    public var image: ImageBuffer
-    public var context: RenderContext
-    /// Full-resolution size, before any downscale.
-    public var fullSize: CGSize
-    /// What decoded it (nil when it didn't come from a file, or it isn't known).
-    public var decoder: Decoder?
-
-    public enum Decoder: String, Sendable {
-        case libRaw = "LibRaw"
-        /// Apple's raw decoder, for raws LibRaw can't read.
-        case coreImage = "Core Image"
-        case imageIO = "ImageIO"
-    }
-
-    public init(image: ImageBuffer, context: RenderContext, fullSize: CGSize, decoder: Decoder? = nil) {
-        self.image = image
-        self.context = context
-        self.fullSize = fullSize
-        self.decoder = decoder
-    }
-
-    /// A proxy as the pipeline's input, in place of a decoded original.
-    public init(proxy: Proxy) {
-        self.init(image: proxy.image, context: proxy.renderContext,
-                  fullSize: CGSize(width: proxy.metadata.fullWidth, height: proxy.metadata.fullHeight))
-    }
-}
-
-/// Decodes photos into Lightmill's raw-stage output.
+/// Apple's decoders, behind `PhotoDecoder`, and the set Apple platforms decode with.
 ///
 /// - Raws go through LibRaw (LightmillRaw), so every device and OS version decodes a file
-///   identically. Core Image's `CIRAWFilter` is the fallback for the few
-///   raws LibRaw can't read (e.g. lossy or JPEG XL DNGs).
+///   identically. Core Image's `CIRAWFilter` is the fallback for the few raws LibRaw can't
+///   read (e.g. lossy or JPEG XL DNGs). Its output, metadata included, is its own: nothing
+///   from ImageIO or Core Image fills in LibRaw's.
 /// - Everything else (JPEG, HEIC, PNG, TIFF) goes through ImageIO and ColorSync: the same
 ///   decoder and colour conversion as Photos and Preview, so an untouched photo looks
 ///   exactly as it does there. Core Image's decoder reconstructs JPEG and HEIC chroma
 ///   differently (up to ~30 levels at colour edges in real photos, with a slight cast).
-public enum RawDecoder {
-    public struct Failure: Error, LocalizedError {
-        public let errorDescription: String?
-        public init(errorDescription: String?) { self.errorDescription = errorDescription }
+extension PhotoDecoders {
+    public static let apple = PhotoDecoders(raw: [LibRawPhotoDecoder(), CoreImageRawDecoder()], image: [ImageIODecoder()])
+}
+
+/// Apple's image decoder, for photos that aren't raws.
+public struct ImageIODecoder: PhotoDecoder {
+    public var kind: DecoderKind { .imageIO }
+    public init() {}
+
+    public func identify(_ url: URL) throws -> PhotoIdentity {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), CGImageSourceGetCount(source) > 0,
+              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        else { throw PhotoFileError(errorDescription: String(localized: "This file isn't a photo Lightmill can open.", bundle: .module)) }
+        return PhotoIdentity(fullWidth: (props[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue ?? 0,
+                             fullHeight: (props[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue ?? 0)
     }
+
+    public func decode(_ url: URL, _ request: DecodeRequest) throws -> DecodedPhoto {
+        try AppleDecoding.decodeWithImageIO(url, maxEdge: request.maxEdge)
+    }
+}
+
+/// Apple's raw decoder, the fallback for raws LibRaw can't read.
+public struct CoreImageRawDecoder: PhotoDecoder {
+    public var kind: DecoderKind { .coreImage }
+    /// Apple's lens correction and noise reduction (on in the apps; off for tests that
+    /// compare pixels).
+    public var lensCorrection: Bool
+    public var noiseReduction: Bool
+
+    public init(lensCorrection: Bool = true, noiseReduction: Bool = true) {
+        self.lensCorrection = lensCorrection
+        self.noiseReduction = noiseReduction
+    }
+
+    public func identify(_ url: URL) throws -> PhotoIdentity {
+        guard let raw = CIRAWFilter(imageURL: url), raw.nativeSize.width >= 1, raw.nativeSize.height >= 1
+        else { throw PhotoFileError(errorDescription: String(localized: "Couldn't decode this raw file.", bundle: .module)) }
+        return PhotoIdentity(fullWidth: Int(raw.nativeSize.width), fullHeight: Int(raw.nativeSize.height))
+    }
+
+    public func decode(_ url: URL, _ request: DecodeRequest) throws -> DecodedPhoto {
+        try AppleDecoding.decodeWithCoreImage(url, maxEdge: request.maxEdge, lensCorrection: lensCorrection,
+                                              noiseReduction: noiseReduction)
+    }
+}
+
+/// A photo file couldn't be read or written (by Apple's frameworks), said in words people
+/// can read.
+public struct PhotoFileError: Error, LocalizedError {
+    public let errorDescription: String?
+    public init(errorDescription: String?) { self.errorDescription = errorDescription }
+}
+
+/// What Apple's decoders share.
+enum AppleDecoding {
+    typealias Failure = PhotoFileError
 
     static let context = CIContext(options: [
         .workingColorSpace: CGColorSpace(name: CGColorSpace.extendedLinearITUR_2020)!,
         .workingFormat: CIFormat.RGBAf,
         .cacheIntermediates: false,
     ])
-
-    /// Decodes `url`, downscaled so the long edge is at most `maxEdge` (nil for full size).
-    /// `reconstructHighlights: false` clips a raw's blown highlights instead of rebuilding
-    /// them (for comparisons).
-    public static func decode(_ url: URL, maxEdge: Int? = nil, reconstructHighlights: Bool = true) throws -> DecodedPhoto {
-        // Say so plainly when the file isn't there (moved, renamed, a disconnected drive),
-        // rather than that it couldn't be decoded.
-        guard FileManager.default.fileExists(atPath: url.path) else {
-            throw Failure(errorDescription: String(localized: "\(url.lastPathComponent) isn't where Lightmill last saw it.", bundle: .module))
-        }
-        let props = CGImageSourceCreateWithURL(url as CFURL, nil)
-            .flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [CFString: Any] } ?? [:]
-        let isRaw = (try? url.resourceValues(forKeys: [.contentTypeKey]).contentType)?.conforms(to: .rawImage) ?? false
-            || PhotoInfo.isRaw(filename: url.lastPathComponent)
-        if isRaw {
-            // Half-size decoding is several times faster; use it when the result is still
-            // at least as big as asked for.
-            let longEdge = max((props[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue ?? 0,
-                               (props[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue ?? 0)
-            let half = maxEdge.map { longEdge > 0 && longEdge / 2 >= $0 } ?? false
-            if let raw = try? LibRawDecoder.decode(file: url, halfSize: half, reconstructHighlights: reconstructHighlights) {
-                var image = raw.image
-                if let maxEdge { image = image.resampled(maxEdge: maxEdge) }
-                var context = raw.context
-                // LibRaw doesn't read the exposure compensation; the EXIF has it.
-                let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any] ?? [:]
-                context.exposureBias = (exif[kCGImagePropertyExifExposureBiasValue] as? NSNumber)?.floatValue ?? 0
-                context.scale = Float(image.width) / Float(max(raw.fullWidth, 1))
-                return DecodedPhoto(image: image, context: context,
-                                    fullSize: CGSize(width: raw.fullWidth, height: raw.fullHeight), decoder: .libRaw)
-            }
-        }
-        if isRaw { return try decodeWithCoreImage(url, maxEdge: maxEdge, isRaw: true) }
-        return try decodeWithImageIO(url, maxEdge: maxEdge)
-    }
 
     /// Source rows converted to float at a time when downscaling, so a 48 MP photo never
     /// exists in float all at once (it would be 768 MB).
@@ -102,7 +88,7 @@ public enum RawDecoder {
     /// A non-raw photo through ImageIO, colour-managed by ColorSync into linear Rec.2020
     /// floats, in its stored orientation. With `maxEdge`, area-averaged in linear light
     /// (as raws are), a band of rows at a time.
-    public static func decodeWithImageIO(_ url: URL, maxEdge: Int? = nil) throws -> DecodedPhoto {
+    static func decodeWithImageIO(_ url: URL, maxEdge: Int? = nil) throws -> DecodedPhoto {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               // Not "cache immediately": that funnels every decode through one ImageIO queue,
               // where HEIC decodes deadlocked with each other. Pixels decode on this
@@ -128,7 +114,7 @@ public enum RawDecoder {
         }
         context.scale = Float(image.width) / Float(max(w, 1))
         context.sceneReferred = false   // developed already (by the camera or an app)
-        return DecodedPhoto(image: image, context: context, fullSize: CGSize(width: w, height: h), decoder: .imageIO)
+        return DecodedPhoto(image: image, context: context, fullWidth: w, fullHeight: h, decoder: .imageIO)
     }
 
     /// Lightmill's working format: linear Rec.2020, RGBA float, extended range.
@@ -148,7 +134,7 @@ public enum RawDecoder {
 
         init?(_ image: CGImage) {
             guard let format = vImage_CGImageFormat(cgImage: image),
-                  let converter = try? vImageConverter.make(sourceFormat: format, destinationFormat: RawDecoder.linearFormat),
+                  let converter = try? vImageConverter.make(sourceFormat: format, destinationFormat: AppleDecoding.linearFormat),
                   let buffer = try? vImage_Buffer(cgImage: image, format: format) else { return nil }
             source = buffer
             self.converter = converter
@@ -165,7 +151,7 @@ public enum RawDecoder {
                 return ImageBuffer(width: width, height: height, pixels: pixels)
             }
             var out = [Float](repeating: 0, count: resampler.width * resampler.height * 4)
-            let outRowsPerBand = max(1, resampler.height * RawDecoder.bandRows / max(height, 1))
+            let outRowsPerBand = max(1, resampler.height * AppleDecoding.bandRows / max(height, 1))
             var band = [Float](repeating: 0, count: 0)
             var oy = 0
             while oy < resampler.height {
@@ -214,12 +200,11 @@ public enum RawDecoder {
     /// Core Image's raw decoder, for raws LibRaw can't read, configured to hand over linear
     /// data and leave all creative decisions (exposure, tone, colour) to Lightmill's modules.
     ///
-    /// Only raws go through `CIRAWFilter`. It opens JPEG and HEIC as well, and then its
-    /// white balance applies to them too: neutralising to D65 below would warm an
-    /// already-developed photo as if it were sensor data (the warm HEIC exports). Non-raws
-    /// given here go through ImageIO instead (`decodeWithImageIO`).
-    public static func decodeWithCoreImage(_ url: URL, maxEdge: Int? = nil, isRaw: Bool, lensCorrection: Bool = true,
-                                    noiseReduction: Bool = true) throws -> DecodedPhoto {
+    /// Only raws go through `CIRAWFilter` (`PhotoDecoders.apple` lists it among the raw
+    /// decoders). It opens JPEG and HEIC as well, and then its white balance applies to
+    /// them too: neutralising to D65 below would warm an already-developed photo as if it
+    /// were sensor data (the warm HEIC exports).
+    static func decodeWithCoreImage(_ url: URL, maxEdge: Int?, lensCorrection: Bool, noiseReduction: Bool) throws -> DecodedPhoto {
         let props = CGImageSourceCreateWithURL(url as CFURL, nil)
             .flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [CFString: Any] } ?? [:]
         let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any] ?? [:]
@@ -230,7 +215,7 @@ public enum RawDecoder {
 
         let image: CIImage
         let fullSize: CGSize
-        if isRaw, let raw = CIRAWFilter(imageURL: url) {
+        if let raw = CIRAWFilter(imageURL: url) {
             // The camera's as-shot white balance, read before we neutralise it.
             let asShotKelvin = Double(raw.neutralTemperature)
             renderContext.asShotIlluminant = asShotKelvin < 4000
@@ -263,8 +248,6 @@ public enum RawDecoder {
             }
             guard let out = raw.outputImage else { throw Failure(errorDescription: String(localized: "Couldn't decode this raw file.", bundle: .module)) }
             image = out
-        } else if !isRaw {
-            return try decodeWithImageIO(url, maxEdge: maxEdge)
         } else {
             throw Failure(errorDescription: String(localized: "Couldn't decode this raw file.", bundle: .module))
         }
@@ -280,8 +263,8 @@ public enum RawDecoder {
                            format: .RGBAf, colorSpace: CGColorSpace(name: CGColorSpace.extendedLinearITUR_2020)!)
         }
         renderContext.scale = Float(CGFloat(width) / max(fullSize.width, 1))
-        return DecodedPhoto(image: ImageBuffer(width: width, height: height, pixels: pixels),
-                            context: renderContext, fullSize: fullSize, decoder: isRaw ? .coreImage : .imageIO)
+        return DecodedPhoto(image: ImageBuffer(width: width, height: height, pixels: pixels), context: renderContext,
+                            fullWidth: Int(fullSize.width), fullHeight: Int(fullSize.height), decoder: .coreImage)
     }
 }
 #endif
