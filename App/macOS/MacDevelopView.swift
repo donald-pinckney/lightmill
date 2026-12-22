@@ -108,6 +108,7 @@ struct MacDevelopView: View {
                 }
                 .help("Crop on the photo: drag its corners and edges (C)")
                 .keyboardShortcut("c", modifiers: [])
+                .disabled(library.isReadOnly)
                 if Platform.supportsHDR {
                     Toggle(isOn: $hdr) { Label("HDR", systemImage: "sun.max") }
                         .help("Show highlights in HDR on this screen. Exports are SDR for now.")
@@ -115,9 +116,12 @@ struct MacDevelopView: View {
                 Menu {
                     ForEach(Exporter.Format.allCases) { f in Button("Export \(f.rawValue)…") { export(f) } }
                     Divider()
-                    Button("Write darktable Sidecar") { session.saveNow(); library.exportDarktableSidecars(for: [session.photoID]) }
-                    Divider()
-                    Button("Reset All Edits", role: .destructive) { session.resetAll() }
+                    Group {
+                        Button("Write darktable Sidecar") { session.saveNow(); library.exportDarktableSidecars(for: [session.photoID]) }
+                        Divider()
+                        Button("Reset All Edits", role: .destructive) { session.resetAll() }
+                    }
+                    .disabled(library.isReadOnly)
                 } label: {
                     if exporting { ProgressView().controlSize(.small) } else { Label("Export", systemImage: "square.and.arrow.up") }
                 }
@@ -240,10 +244,10 @@ struct MacDevelopView: View {
     func perform(_ id: String) {
         switch id {
         case "before": showingOriginal.toggle()
-        case "crop": session.cropEditing.toggle()
+        case "crop": if library.canChange() { session.cropEditing.toggle() }
         case "rotate": session.rotateLeft()
         case "flip": session.flipHorizontally()
-        case "level": session.levelling.toggle()
+        case "level": if library.canChange() { session.levelling.toggle() }
         case "undo": session.undo()
         case "redo": session.redo()
         case "next": move(1)

@@ -9,6 +9,8 @@ has a theme: one line naming what matters most in it.
 
 ## Unreleased
 
+- A library last used by a newer version of Lightmill opens for viewing and exporting only, with a line saying so, so an older version can't damage it.
+- If the library can't be opened or upgraded, Lightmill says so in its window instead of quitting.
 
 ## 0.1.0-alpha.3 (2026-12-22): More cameras and truer colors
 

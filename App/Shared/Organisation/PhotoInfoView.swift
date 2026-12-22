@@ -39,6 +39,7 @@ struct PhotoInfoView: View {
                     }
                 }
             }
+            .disabled(library.isReadOnly)
             Section("Keywords") {
                 let paths = (try? library.store.keywordPaths(for: photoID)) ?? []
                 if paths.isEmpty {
@@ -69,6 +70,7 @@ struct PhotoInfoView: View {
     }
 
     func save() {
+        guard !library.isReadOnly else { return }
         library.setMetadata(fields, for: photoID)
     }
 }

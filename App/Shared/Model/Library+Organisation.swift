@@ -26,11 +26,7 @@ struct Toast: Identifiable, Equatable {
 extension Library {
     /// Runs an organising action, then shows `message` with Undo.
     func organise(_ failure: LocalizedStringResource, _ message: LocalizedStringResource?, _ body: () throws -> Void) {
-        var failed = false
-        attempt(failure) {
-            do { try body() } catch { failed = true; throw error }
-        }
-        if !failed, let message { toast = Toast(message: message) }
+        if attempt(failure, body), let message { toast = Toast(message: message) }
     }
 
     // MARK: Import template
@@ -366,7 +362,8 @@ extension Library {
 
     /// Whether photos can be dropped on this sidebar item.
     func acceptsDrop(on scope: LibraryScope) -> Bool {
-        switch scope {
+        if isReadOnly { return false }
+        return switch scope {
         case .album(let id): album(id)?.kind == .album
         case .keyword, .label, .trash, .rejected: true
         default: false

@@ -291,8 +291,8 @@ final class EditSession {
         if history != before { changed() }
     }
 
-    var canUndo: Bool { history.end > 0 }
-    var canRedo: Bool { history.end < history.items.count }
+    var canUndo: Bool { history.end > 0 && !library.isReadOnly }
+    var canRedo: Bool { history.end < history.items.count && !library.isReadOnly }
 
     // MARK: What's changed
 
@@ -316,6 +316,7 @@ final class EditSession {
     var cropEditing = false {
         didSet {
             guard cropEditing != oldValue else { return }
+            if cropEditing, library.isReadOnly { cropEditing = false; return }
             if cropEditing { requestDetail(nil) } else { levelling = false }
             render()
         }
@@ -483,7 +484,13 @@ final class EditSession {
         render()
     }
 
+    /// Every edit ends here. In a library that can't be changed the edit goes back to
+    /// what's stored, so nothing on screen looks as if it was saved.
     private func changed() {
+        guard library.canChange() else {
+            history = library.edit(for: photoID)
+            return
+        }
         render()
         scheduleSave()
     }
@@ -663,6 +670,7 @@ final class EditSession {
     }
 
     func saveNow() {
+        guard !library.isReadOnly else { return }
         saveTask?.cancel()
         library.save(history, for: photoID)
     }

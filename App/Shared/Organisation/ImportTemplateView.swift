@@ -43,6 +43,7 @@ struct ImportTemplateView: View {
             .disabled(!template.enabled)
         }
         .formStyle(.grouped)
+        .disabled(library.isReadOnly)
         .navigationTitle("New Photos")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -64,6 +65,7 @@ struct ImportTemplateView: View {
     }
 
     func save() {
+        guard !library.isReadOnly else { return }
         var t = template
         t.keywords = ImportTemplate.keywords(fromText: keywordsText)
         library.setImportTemplate(t)

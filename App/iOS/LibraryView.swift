@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 /// Collections (shoots, albums, keywords, labels, trash). iPad: the same sidebar as the
 /// Mac, whose albums, keywords and labels also accept photos dragged onto them.
 struct LibraryView: View {
+    @Environment(Library.self) private var library
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var presenter = Presenter()
 
@@ -15,6 +16,7 @@ struct LibraryView: View {
         Group {
             if sizeClass == .regular { PadRoot() } else { PhoneRoot() }
         }
+        .newerLibraryNotice(library)
         .background(Theme.canvas.ignoresSafeArea())
         .toasts()
         .environment(presenter)
@@ -350,7 +352,7 @@ struct ScopeView: View {
                           selection: $selection, selecting: selecting, applyHits: applyTool == nil ? nil : applyHits,
                           applyMark: applyTool.map(library.mark), applyTool: applyTool,
                           applyMany: { ids, add in if let t = applyTool { library.apply(t, to: ids, add: add) } },
-                          reorderAlbum: scope.isManualAlbum(library) ? scope.albumID : nil,
+                          reorderAlbum: scope.isManualAlbum(library) && !library.isReadOnly ? scope.albumID : nil,
                           open: open, apply: { id in if let t = applyTool { library.apply(t, to: [id]) } },
                           menu: { photo, ids in contextMenu(for: photo, ids: ids) },
                           editsRevision: library.editsRevision)
@@ -365,10 +367,13 @@ struct ScopeView: View {
         if scope == .allPhotos && library.photos.isEmpty && search.isEmpty {
             EmptyState(title: "Start your library",
                        message: "Bring in raw files from Files or Photos. Your originals stay where they are.") {
-                Button { presenter.importingFiles = true } label: { Label("Import from Files", systemImage: "folder") }
-                    .buttonStyle(LightmillButtonStyle(.primary))
-                Button { presenter.pickingPhotos = true } label: { Label("Import from Photos", systemImage: "photo.on.rectangle") }
-                    .buttonStyle(LightmillButtonStyle(.secondary))
+                Group {
+                    Button { presenter.importingFiles = true } label: { Label("Import from Files", systemImage: "folder") }
+                        .buttonStyle(LightmillButtonStyle(.primary))
+                    Button { presenter.pickingPhotos = true } label: { Label("Import from Photos", systemImage: "photo.on.rectangle") }
+                        .buttonStyle(LightmillButtonStyle(.secondary))
+                }
+                .disabled(library.isReadOnly)
                 if library.cloud.status == .signedOut {
                     Button("Sign In to Bring Your Library Across") { presenter.showingAccount = true }
                         .buttonStyle(LightmillButtonStyle(.quiet))
@@ -439,6 +444,7 @@ struct ScopeView: View {
                         Button { library.undo() } label: { Label("Undo \(undo)", systemImage: "arrow.uturn.backward") }
                     }
                 } label: { Image(systemName: "ellipsis.circle") }
+                    .disabled(library.isReadOnly)
             }
         }
     }
@@ -446,7 +452,11 @@ struct ScopeView: View {
     @ViewBuilder
     var selectionActions: some View {
         let ids = selected
-        if scope == .trash {
+        if library.isReadOnly {
+            Spacer()
+            compareButton(ids)
+            Spacer()
+        } else if scope == .trash {
             Button("Put Back") { library.restore(ids); endSelecting() }.disabled(ids.isEmpty)
             Spacer()
             Button("Delete Now", role: .destructive) { library.deleteNow(ids); endSelecting() }.disabled(ids.isEmpty)
@@ -457,12 +467,7 @@ struct ScopeView: View {
                 Button("+ \(target.name)") { library.addToAlbum(ids, target.id) }.lineLimit(1)
             }
             Spacer()
-            // Side by side, to choose between near-identical shots.
-            Button { compare = CompareRequest(ids: ids, title: scope.title(library)) } label: {
-                Image(systemName: "rectangle.split.2x1")
-            }
-            .accessibilityLabel("Compare")
-            .disabled(!(2...CompareRequest.maxPhotos).contains(ids.count))
+            compareButton(ids)
             Spacer()
             Button { sheet = .keywords(ids) } label: { Image(systemName: "tag") }.accessibilityLabel("Keywords")
             Menu {
@@ -491,6 +496,15 @@ struct ScopeView: View {
             Button(role: .destructive) { library.trash(ids); endSelecting() } label: { Image(systemName: "trash") }
                 .accessibilityLabel("Move to Trash")
         }
+    }
+
+    /// Side by side, to choose between near-identical shots.
+    func compareButton(_ ids: [String]) -> some View {
+        Button { compare = CompareRequest(ids: ids, title: scope.title(library)) } label: {
+            Image(systemName: "rectangle.split.2x1")
+        }
+        .accessibilityLabel("Compare")
+        .disabled(!(2...CompareRequest.maxPhotos).contains(ids.count))
     }
 
     var isManualAlbum: Bool { scope.isManualAlbum(library) }
@@ -542,6 +556,12 @@ extension ScopeView {
                     _ run: @escaping () -> Void) -> UIAction {
             UIAction(title: String(localized: title), image: symbol.flatMap { UIImage(systemName: $0) },
                      attributes: destructive ? .destructive : []) { _ in run() }
+        }
+        if library.isReadOnly {
+            // Only what looks at the photo.
+            return UIMenu(children: photo.stackID.map { stack in
+                [action("Show Stack", "square.stack") { path.append(LibraryScope.stack(stack)) }]
+            } ?? [])
         }
         if scope == .trash {
             return UIMenu(children: [
@@ -617,6 +637,7 @@ struct AppMenu: ViewModifier {
                             Label("Metadata for New Photos…", systemImage: "text.badge.plus")
                         }
                     } label: { Image(systemName: "plus") }
+                    .disabled(library.isReadOnly)
                     .accessibilityLabel("Add photos")
                 }
             }
