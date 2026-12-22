@@ -9,6 +9,7 @@ import SwiftUI
 ///   move between controls, ⌫ resets it, = types a value, Esc lets go; h j k l too;
 /// - with no active control, ← → move through the filmstrip, and ↑ ↓ adjust the slider
 ///   under the pointer;
+/// - C goes to Geometry, where the photo shows the crop's frame, and back;
 /// - \ toggles before/after (hold the mouse on the photo for a quick look); rating and
 ///   label keys work as in the library.
 struct MacDevelopView: View {
@@ -63,6 +64,9 @@ struct MacDevelopView: View {
         .onAppear { takeKeyboard() }
         .onChange(of: inspector.keyboardReturned) { takeKeyboard() }
         .onChange(of: inspector.commandBarOpen) { _, open in if !open { takeKeyboard() } }
+        // The Geometry page crops: also when Develop opens on it, or moves to another photo.
+        .onChange(of: inspector.isCropping, initial: true) { syncCropping() }
+        .onChange(of: session.levelling) { _, on in if on { takeKeyboard() } }
         .onChange(of: inspector.active) { _, id in if id != nil, !inspector.commandBarOpen { takeKeyboard() } }
         .onKeyPress(.upArrow) { guard !TextEntry.active else { return .ignored }; return vertical(-1) }
         .onKeyPress(.downArrow) { guard !TextEntry.active else { return .ignored }; return vertical(1) }
@@ -78,7 +82,9 @@ struct MacDevelopView: View {
             return .handled
         }
         .onKeyPress(.escape) {
-            guard inspector.active != nil, !TextEntry.active else { return .ignored }
+            guard !TextEntry.active else { return .ignored }
+            if session.levelling { session.levelling = false; return .handled }
+            guard inspector.active != nil else { return .ignored }
             inspector.active = nil
             return .handled
         }
@@ -103,11 +109,6 @@ struct MacDevelopView: View {
                     .disabled(!session.canRedo).keyboardShortcut("z", modifiers: [.command, .shift])
                 Toggle(isOn: $showingOriginal) { Label("Before", systemImage: "square.split.2x1") }
                     .help("Show the default develop (\\)")
-                Toggle(isOn: Binding(get: { session.cropEditing }, set: { session.cropEditing = $0 })) {
-                    Label("Crop", systemImage: "crop")
-                }
-                .help("Crop on the photo: drag its corners and edges (C)")
-                .keyboardShortcut("c", modifiers: [])
                 if Platform.supportsHDR {
                     Toggle(isOn: $hdr) { Label("HDR", systemImage: "sun.max") }
                         .help("Show highlights in HDR on this screen. Exports are SDR for now.")
@@ -177,6 +178,16 @@ struct MacDevelopView: View {
         return .ignored
     }
 
+    /// The photo shows the crop's frame exactly while the Geometry page is open.
+    func syncCropping() { session.cropEditing = inspector.isCropping }
+
+    /// Opens Geometry for an action that needs the frame (or the whole photo's size) now,
+    /// not at the next update.
+    func startCropping() {
+        inspector.show(.geometry)
+        syncCropping()
+    }
+
     func openBar(_ text: String) {
         inspector.commandText = text
         inspector.commandBarOpen = true
@@ -190,7 +201,7 @@ struct MacDevelopView: View {
             CommandAction(id: "crop", title: String(localized: "Crop"), aliases: ["crop tool"], detail: "C"),
             CommandAction(id: "rotate", title: String(localized: "Rotate Left"), aliases: ["rotate", "turn"]),
             CommandAction(id: "flip", title: String(localized: "Flip Horizontally"), aliases: ["flip", "mirror"]),
-            CommandAction(id: "level", title: String(localized: "Level by Drawing"), aliases: ["level", "straighten", "horizon"]),
+            CommandAction(id: "level", title: String(localized: "Straighten by Drawing a Line"), aliases: ["level", "straighten", "horizon", "draw a line"]),
             CommandAction(id: "undo", title: String(localized: "Undo"), detail: "⌘Z"),
             CommandAction(id: "redo", title: String(localized: "Redo"), detail: "⇧⌘Z"),
             CommandAction(id: "next", title: String(localized: "Next Photo"), aliases: ["next", "forward"], detail: "→"),
@@ -226,8 +237,7 @@ struct MacDevelopView: View {
         switch command {
         case .focus(let id):
             if let c = EditControls.control(id), !inspector.visibleControls.contains(id) {
-                inspector.find = ""
-                inspector.page = .group(c.group)
+                inspector.show(.group(c.group))
             }
             inspector.active = id
         case .action(let id):
@@ -240,10 +250,10 @@ struct MacDevelopView: View {
     func perform(_ id: String) {
         switch id {
         case "before": showingOriginal.toggle()
-        case "crop": session.cropEditing.toggle()
+        case "crop": startCropping()
         case "rotate": session.rotateLeft()
         case "flip": session.flipHorizontally()
-        case "level": session.levelling.toggle()
+        case "level": startCropping(); session.levelling = true
         case "undo": session.undo()
         case "redo": session.redo()
         case "next": move(1)
@@ -261,11 +271,10 @@ struct MacDevelopView: View {
             } else if id.hasPrefix("rate."), let n = Int(id.dropFirst(5)) {
                 library.setRating(n, for: [session.photoID])
             } else if id.hasPrefix("aspect."), let aspect = CropAspect.allCases.first(where: { "aspect.\($0)" == id }) {
+                startCropping()
                 session.setCropAspect(aspect)
-                session.cropEditing = true
             } else if id.hasPrefix("page.") {
-                inspector.find = ""
-                inspector.page = .from(String(id.dropFirst(5)))
+                inspector.show(.from(String(id.dropFirst(5))))
             }
         }
     }

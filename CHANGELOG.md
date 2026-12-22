@@ -9,6 +9,8 @@ has a theme: one line naming what matters most in it.
 
 ## Unreleased
 
+- On the Mac, opening Geometry shows the crop's frame on the photo, to drag and move. C goes to Geometry and back, and the toolbar's Crop button is gone.
+- Straighten a photo by drawing a line on it with Draw a Line, beside the Straighten dial. It replaces Level, which did nothing on the Mac unless Crop was on.
 
 ## 0.1.0-alpha.3 (2026-12-22): More cameras and truer colors
 

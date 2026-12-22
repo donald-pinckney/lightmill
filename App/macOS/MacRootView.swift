@@ -62,6 +62,8 @@ struct LightmillActions {
     var applyMode: () -> Void
     /// In Develop: show an inspector page (⌘0 Edited, ⌘1…⌘6 the groups).
     var showInspectorPage: ((InspectorState.Page) -> Void)?
+    /// In Develop: to the Geometry page, where the photo is cropped, or back from it.
+    var crop: (() -> Void)?
     /// Nil unless one photo is chosen.
     var copyEdit: (() -> Void)?
     /// Nil unless an edit was copied and photos are chosen.
@@ -206,7 +208,7 @@ struct MacRootView: View {
             guard n > 0, mode == .library, focus == nil, !DebugLaunch.arranges, let tab = LocalData.debugEditorTab else { return }
             focus = results.first?.id
             selection = focus.map { [$0] } ?? []
-            inspector.page = .from(tab)
+            inspector.show(.from(tab))
             mode = .develop
         }
         // Launch arguments that arrange the library and open a screen (DebugLaunch).
@@ -227,7 +229,7 @@ struct MacRootView: View {
             } else if let tab = LocalData.debugEditorTab, let id = arranged.open ?? arranged.photoIDs.first {
                 focus = id
                 selection = [id]
-                inspector.page = .from(tab)
+                inspector.show(.from(tab))
                 mode = .develop
                 inspector.active = DebugLaunch.focusControl?.id
             }
@@ -494,7 +496,8 @@ struct MacRootView: View {
             cullsSelection: selection.count >= 2,
             compare: canCompare ? { startCompare() } : nil,
             applyMode: { sheet = .applyTool },
-            showInspectorPage: mode == .develop ? { page in inspector.find = ""; inspector.page = page } : nil,
+            showInspectorPage: mode == .develop ? { inspector.show($0) } : nil,
+            crop: mode == .develop ? { inspector.toggleCropping() } : nil,
             copyEdit: ids.count == 1 ? {
                 if mode == .develop { inspector.editRequest = .copy } else { library.copyEdit(from: ids[0]) }
             } : nil,
