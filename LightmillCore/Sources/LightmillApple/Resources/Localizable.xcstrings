@@ -7,6 +7,7 @@
     "Couldn't write the export." : {},
     "Couldn't write the proxy." : {},
     "Damaged proxy." : {},
+    "Developed by Apple's raw decoder: Lightmill's can't develop this camera's raws yet. It may look slightly different on other devices and system versions." : {},
     "This device can't write %@ proxies." : {},
     "This file isn't a photo Lightmill can open." : {}
   },

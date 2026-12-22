@@ -150,3 +150,47 @@ final class PhotoReadingTests: XCTestCase {
         XCTAssertNil(PhotoIdentity.captureTime(exif: ""))
     }
 }
+
+/// Cameras LibRaw decodes wrong go to Apple's decoder when the survey found it develops
+/// them (#71); everything else still goes to LibRaw first.
+final class FallbackRoutingTests: XCTestCase {
+    /// A LibRaw stand-in that identifies every file as the given camera.
+    struct Identifying: PhotoDecoder {
+        let kind: DecoderKind
+        var camera = RawIdentity(make: "Canon", model: "EOS R6 Mark III", decoder: "crxLoadRaw()", filters: 0x94949494, colors: 3)
+        func identify(_ url: URL) throws -> PhotoIdentity { PhotoIdentity(fullWidth: 4, fullHeight: 4, raw: camera) }
+        func decode(_ url: URL, _ request: DecodeRequest) throws -> DecodedPhoto {
+            DecodedPhoto(image: ImageBuffer(width: 2, height: 2), context: RenderContext(), fullWidth: 4, fullHeight: 4)
+        }
+    }
+
+    func file() throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("lightmill-\(UUID().uuidString).CR3")
+        try Data([0]).write(to: url)
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        return url
+    }
+
+    let fallback: [CameraSupport.Entry] = [.init("Canon", "EOS R6 Mark III", .worksWithFallback)]
+    let cant: [CameraSupport.Entry] = [.init("Canon", "EOS R6 Mark III", .cantDevelop)]
+
+    func testACameraLibRawGetsWrongGoesToTheFallback() throws {
+        let decoders = PhotoDecoders(raw: [Identifying(kind: .libRaw), Identifying(kind: .coreImage)], image: [])
+        let url = try file()
+        XCTAssertEqual(try PhotoDecoding.decode(url, with: decoders, table: fallback).decoder, .coreImage)
+        XCTAssertEqual(try PhotoDecoding.identify(url, with: decoders, table: fallback).decoder, .coreImage)
+        XCTAssertEqual(try PhotoDecoding.decode(url, with: decoders, table: cant).decoder, .libRaw, "only cameras the survey found the fallback works for")
+        XCTAssertEqual(try PhotoDecoding.decode(url, with: decoders, table: []).decoder, .libRaw)
+        var other = Identifying(kind: .libRaw)
+        other.camera = RawIdentity(make: "Canon", model: "EOS R50", decoder: "crxLoadRaw()", filters: 0x94949494, colors: 3)
+        XCTAssertEqual(try PhotoDecoding.decode(url, with: PhotoDecoders(raw: [other, Identifying(kind: .coreImage)], image: []),
+                                                table: fallback).decoder, .libRaw)
+    }
+
+    /// Without a fallback (Linux), LibRaw is still the decoder: the CLI and the survey see
+    /// what LibRaw makes of it.
+    func testWithoutAFallbackLibRawStays() throws {
+        let decoders = PhotoDecoders(raw: [Identifying(kind: .libRaw)], image: [])
+        XCTAssertEqual(try PhotoDecoding.decode(file(), with: decoders, table: fallback).decoder, .libRaw)
+    }
+}

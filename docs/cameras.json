@@ -5,8 +5,8 @@
  "counts": {
   "works": 815,
   "slight": 6,
-  "partly": 19,
-  "no": 58,
+  "partly": 21,
+  "no": 56,
   "untested": 580
  },
  "supported": 821,
@@ -16,9 +16,10 @@
    "model": "Canon EOS 5D Mark III",
    "names": [],
    "status": "works",
-   "why": "",
+   "why": "On Macs, iPhones and iPads, Apple's raw decoder develops it: LibRaw, which Lightmill reads raws with, can't yet.",
    "issue": null,
-   "raws": 6
+   "raws": 6,
+   "apple_decoder": true
   },
   {
    "make": "AgfaPhoto",
@@ -1467,10 +1468,11 @@
    "make": "Canon",
    "model": "EOS R6 Mark III",
    "names": [],
-   "status": "no",
-   "why": "Its raws open blank white. That waits for LibRaw's next release.",
+   "status": "partly",
+   "why": "Its raws open blank white. That waits for LibRaw's next release. On Macs, iPhones and iPads, Apple's raw decoder develops it: LibRaw, which Lightmill reads raws with, can't yet.",
    "issue": 1,
-   "raws": 4
+   "raws": 4,
+   "apple_decoder": true
   },
   {
    "make": "Canon",
@@ -3969,10 +3971,11 @@
    "make": "Fujifilm",
    "model": "X-E5",
    "names": [],
-   "status": "no",
-   "why": "Its raws come out wrong in LibRaw, which Lightmill reads raws with. That waits for a LibRaw update.",
+   "status": "partly",
+   "why": "Some of its raws come out wrong in LibRaw, which Lightmill reads raws with. That waits for a LibRaw update. On Macs, iPhones and iPads, Apple's raw decoder develops it: LibRaw, which Lightmill reads raws with, can't yet.",
    "issue": null,
-   "raws": 3
+   "raws": 3,
+   "apple_decoder": true
   },
   {
    "make": "Fujifilm",
@@ -7156,9 +7159,10 @@
    "model": "moto g8plus",
    "names": [],
    "status": "works",
-   "why": "",
+   "why": "On Macs, iPhones and iPads, Apple's raw decoder develops it: LibRaw, which Lightmill reads raws with, can't yet.",
    "issue": null,
-   "raws": 1
+   "raws": 1,
+   "apple_decoder": true
   },
   {
    "make": "Motorola",
@@ -11359,9 +11363,10 @@
    "model": "RP_ov5647",
    "names": [],
    "status": "works",
-   "why": "",
+   "why": "On Macs, iPhones and iPads, Apple's raw decoder develops it: LibRaw, which Lightmill reads raws with, can't yet.",
    "issue": null,
-   "raws": 2
+   "raws": 2,
+   "apple_decoder": true
   },
   {
    "make": "Realme",
@@ -12056,18 +12061,20 @@
    "model": "SM-G973U",
    "names": [],
    "status": "works",
-   "why": "",
+   "why": "On Macs, iPhones and iPads, Apple's raw decoder develops it: LibRaw, which Lightmill reads raws with, can't yet.",
    "issue": null,
-   "raws": 1
+   "raws": 1,
+   "apple_decoder": true
   },
   {
    "make": "Samsung",
    "model": "SM-S901E",
    "names": [],
    "status": "works",
-   "why": "",
+   "why": "On Macs, iPhones and iPads, Apple's raw decoder develops it: LibRaw, which Lightmill reads raws with, can't yet.",
    "issue": null,
-   "raws": 1
+   "raws": 1,
+   "apple_decoder": true
   },
   {
    "make": "Samsung",
