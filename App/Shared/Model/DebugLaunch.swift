@@ -118,7 +118,7 @@ extension Library {
                 continue
             }
             var history = self.edit(for: photo)
-            edit.control.set(edit.value, in: &history)
+            edit.control.set(edit.value, in: &history, context: proxies.proxy(photo)?.renderContext ?? RenderContext())
             save(history, for: photo)
         }
         var cull: CullModel?

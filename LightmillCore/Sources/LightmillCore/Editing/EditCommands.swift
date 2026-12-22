@@ -60,22 +60,22 @@ public struct CommandPalette {
         return out
     }
 
-    /// What to offer for `text`, best first. `history` gives each control's value and
-    /// each module's on/off state; without one (the library, with no photo open) only
-    /// actions are offered.
-    public func suggestions(for text: String, history: EditHistory? = nil, limit: Int = 10) -> [CommandSuggestion] {
+    /// What to offer for `text`, best first. `edit` (and the photo it's of) gives each
+    /// control's value and each module's on/off state; without one (the library, with no
+    /// photo open) only actions are offered.
+    public func suggestions(for text: String, edit: (history: EditHistory, context: RenderContext)? = nil, limit: Int = 10) -> [CommandSuggestion] {
         let q = text.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return [] }
         var out: [CommandSuggestion] = []
         for c in controls {
-            guard let history else { break }
+            guard let edit else { break }
             let s = Self.score(q, c.searchNames)
             guard s > 0 else { continue }
             out.append(CommandSuggestion(title: c.title, detail: "\(c.group.title) · \(c.moduleName)",
-                                         value: c.format(c.value(in: history)), command: .focus(control: c.id), score: s))
+                                         value: c.format(c.value(in: edit.history, context: edit.context)), command: .focus(control: c.id), score: s))
         }
         for m in modules {
-            guard let history else { break }
+            guard let history = edit?.history else { break }
             let names = [m.name, m.operation] + (EditControls.moduleAliases[m.operation] ?? [])
             let s = Self.score(q, names)
             guard s > 0 else { continue }
@@ -151,16 +151,13 @@ public struct CommandPalette {
 extension EditHistory {
     /// Applies what the palette (or a key) asked for: controls reset, modules reset or
     /// switched. Focus and actions are the app's; they're skipped here.
-    /// `start` is the photo's starting edit, which reset goes back to.
-    public mutating func apply(_ commands: [EditCommand], start: EditHistory, controls: [EditControl] = EditControls.all) {
+    /// `start` is the photo's starting edit, which reset goes back to; `context` the photo's.
+    public mutating func apply(_ commands: [EditCommand], start: EditHistory, context: RenderContext, controls: [EditControl] = EditControls.all) {
         func control(_ id: String) -> EditControl? { controls.first { $0.id == id } }
         for command in commands {
             switch command {
             case .reset(let id):
-                if let c = control(id) {
-                    let target = c.value(in: start)
-                    if c.value(in: self) != target { c.set(target, in: &self) }
-                }
+                control(id)?.reset(in: &self, to: start, context: context)
             case .resetModule(let op):
                 reset(ModuleInstanceID(operation: op, multiPriority: 0), to: start)
             case .switchModule(let op, let on):
@@ -180,11 +177,11 @@ extension EditHistory {
     }
 
     /// The controls whose value differs from `start`'s: what the Edited view lists.
-    public func changedControls(from start: EditHistory, controls: [EditControl] = EditControls.all) -> [EditControl] {
+    public func changedControls(from start: EditHistory, context: RenderContext, controls: [EditControl] = EditControls.all) -> [EditControl] {
         controls.filter { c in
             // Only modules that are on count: a change in a switched-off module shows nothing.
             guard isEnabled(ModuleInstanceID(operation: c.operation, multiPriority: 0)) else { return false }
-            return abs(c.value(in: self) - c.value(in: start)) > 1e-6
+            return c.differs(c.value(in: self, context: context), c.value(in: start, context: context))
         }
     }
 }

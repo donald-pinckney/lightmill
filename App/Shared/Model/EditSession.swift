@@ -429,32 +429,56 @@ final class EditSession {
 
     // MARK: Controls and commands
 
-    func value(_ control: EditControl) -> Float { control.value(in: history) }
+    /// What the photo's decode says about it, for controls that start from the photo
+    /// (white balance's As Shot).
+    var context: RenderContext { decoded?.context ?? RenderContext() }
+
+    /// A control's value now; exactly `startValue` when it's the same setting.
+    func value(_ control: EditControl) -> Float {
+        let value = control.value(in: history, context: context), start = startValue(control)
+        return control.differs(value, start) ? value : start
+    }
 
     /// Where a control started on this photo: what its slider shows change from, and what
     /// a double-click puts back. On a raw that's Lightmill's develop (+0.7 EV, Tone
     /// Mapping's smooth look), not each control's own default.
-    func startValue(_ control: EditControl) -> Float { control.value(in: start) }
+    func startValue(_ control: EditControl) -> Float { control.value(in: start, context: context) }
 
     /// The same for one field of a module's settings.
     func startValue<M: EditModule, V>(_ type: M.Type, _ keyPath: KeyPath<M, V>) -> V {
         (start.settings(type) ?? M())[keyPath: keyPath]
     }
 
+    /// White balance starts from the light the camera recorded, which isn't known until the
+    /// photo is read: a moment, usually.
+    private func canSet(_ control: String) -> Bool {
+        decoded != nil || !control.hasPrefix(ColorCalibrationModule.operation + ".")
+    }
+
     /// Sets one control, as a slider does (a drag's changes merge into one undo step).
     func set(_ control: EditControl, _ value: Float) {
+        guard canSet(control.id) else { return }
         var h = history
-        control.set(value, in: &h)
+        control.set(value, in: &h, context: context)
         guard h != history else { return }
         history = h
         changed()
     }
 
+    /// Puts one control back where the photo started.
+    func reset(_ control: EditControl) { apply([.reset(control: control.id)]) }
+
+    /// The controls that differ from where the photo started, in a group or anywhere.
+    func changedControls(in group: ToolGroup? = nil) -> [EditControl] {
+        history.changedControls(from: start, context: context, controls: group.map(EditControls.controls(in:)) ?? EditControls.all)
+    }
+
     /// Runs what the command bar or a key asked for (controls and modules; the view runs
     /// actions and focus).
     func apply(_ commands: [EditCommand]) {
+        let commands = commands.filter { if case .reset(let id) = $0 { canSet(id) } else { true } }
         var h = history
-        h.apply(commands, start: start)
+        h.apply(commands, start: start, context: context)
         guard h != history else { return }
         history = h
         changed()
