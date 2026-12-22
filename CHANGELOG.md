@@ -9,6 +9,8 @@ has a theme: one line naming what matters most in it.
 
 ## Unreleased
 
+- On the Mac, Develop hides the library's sidebar, search field and buttons to give the photo the room, and the window's title is the photo's name. The sidebar comes back in the Library, and stays in Develop if you open it there.
+- On the Mac, ⌘F goes to the Library's search field, and in Develop it finds a tool.
 - On the Mac, the photo in Develop has an even margin around it, in one neutral gray on every side. Zoomed in, it still fills the whole area.
 - On the Mac, opening Geometry shows the crop's frame on the photo, to drag and move. C goes to Geometry and back, and the toolbar's Crop button is gone.
 - Straighten a photo by drawing a line on it with Draw a Line, beside the Straighten dial. It replaces Level, which did nothing on the Mac unless Crop was on.

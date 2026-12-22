@@ -4,6 +4,28 @@ import UniformTypeIdentifiers
 
 enum MacMode: String { case library, develop, cull, compare }
 
+/// What the window shows, and whether the sidebar shows beside it. That's remembered
+/// (between launches too) for Develop apart from the rest of the window: Develop starts
+/// without the sidebar, as it's about the library. Someone who opens it there finds it open
+/// there next time.
+///
+/// Together in one value because the split view reports the sidebar hidden through a
+/// binding from before Develop opened: that must count for Develop, not for the library.
+struct MacLayout {
+    var mode: MacMode = .library
+    private var library = UserDefaults.standard.object(forKey: "sidebar.library") as? Bool ?? true
+    private var develop = UserDefaults.standard.object(forKey: "sidebar.develop") as? Bool ?? false
+
+    var columns: NavigationSplitViewVisibility {
+        get { (mode == .develop ? develop : library) ? .all : .detailOnly }
+        set {
+            let shows = newValue != .detailOnly
+            if mode == .develop { develop = shows } else { library = shows }
+            UserDefaults.standard.set(shows, forKey: mode == .develop ? "sidebar.develop" : "sidebar.library")
+        }
+    }
+}
+
 /// Sheets the Mac window shows.
 enum MacSheet: Identifiable {
     case keywords([String]), album([String]), applyTool, smartAlbum(SmartAlbumDraft), darktable, info(String)
@@ -28,6 +50,8 @@ struct LightmillActions {
     var showLibrary: () -> Void
     var showDevelop: () -> Void
     var syncNow: () -> Void
+    /// ⌘F: the library's search field, or in Develop, which hasn't got it, its tools.
+    var find: () -> Void
     var hasSelection: Bool
     /// How many photos are selected (not counting a photo that's only focused).
     var selectedCount: Int
@@ -89,12 +113,14 @@ struct MacRootView: View {
     @Environment(AppUpdates.self) private var updates
     @State private var scope: LibraryScope? = .allPhotos
     @State private var search = SearchState()
+    /// The search field has the keyboard.
+    @State private var searching = false
     @State private var suggested: [SearchToken] = []
     @State private var results: [PhotoSummary] = []
     @State private var selection: Set<String> = []
     /// The photo being looked at: the last one clicked, and the one Develop shows.
     @State private var focus: String?
-    @State private var mode: MacMode = .library
+    @State private var layout = MacLayout()
     @State private var applyTool: ApplyTool?
     @State private var applyHits: Set<String> = []
     @State private var sheet: MacSheet?
@@ -113,6 +139,10 @@ struct MacRootView: View {
     @State private var exporting: (done: Int, total: Int)?
 
     var current: LibraryScope { scope ?? .allPhotos }
+    var mode: MacMode {
+        get { layout.mode }
+        nonmutating set { layout.mode = newValue }
+    }
 
     struct Reload: Equatable {
         var revision: Int
@@ -126,24 +156,14 @@ struct MacRootView: View {
     }
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $layout.columns) {
             OrganiserSidebar(scope: $scope) { syncSection; updateSection }
                 .navigationSplitViewColumnWidth(min: 200, ideal: 230)
         } detail: {
             detail.newerLibraryNotice(library).environment(inspector)
         }
-        .navigationTitle(mode == .cull ? String(localized: "Culling \(current.title(library))") : current.title(library))
+        .navigationTitle(title)
         .navigationSubtitle(subtitle)
-        .searchable(text: $search.text, tokens: $search.tokens, placement: .toolbar,
-                    prompt: Text("Keywords, albums, dates, cameras…")) { token in
-            FilterLabel(filter: token.filter)
-        }
-        // Choosing a suggestion adds it to the filter bar, in place of the typed text.
-        .searchSuggestions {
-            ForEach(suggested) { token in
-                FilterLabel(filter: token.filter).searchCompletion(token)
-            }
-        }
         .onChange(of: search.text) { _, text in
             suggested = library.suggestions(for: text).filter { if case .text = $0 { return false }; return true }.map(SearchToken.init)
         }
@@ -252,7 +272,48 @@ struct MacRootView: View {
 
     @ViewBuilder
     var detail: some View {
+        if mode == .develop {
+            develop
+        } else {
+            // The search field is the library's: only here, so Develop's toolbar is about
+            // the photo.
+            libraryDetail
+                .searchable(text: $search.text, tokens: $search.tokens, isPresented: $searching, placement: .toolbar,
+                            prompt: Text("Keywords, albums, dates, cameras…")) { token in
+                    FilterLabel(filter: token.filter)
+                }
+                // Choosing a suggestion adds it to the filter bar, in place of the typed text.
+                .searchSuggestions {
+                    ForEach(suggested) { token in
+                        FilterLabel(filter: token.filter).searchCompletion(token)
+                    }
+                }
+                .onDisappear { searching = false }
+        }
+    }
+
+    /// The photo Develop shows.
+    var developing: PhotoSummary? {
+        guard let id = focus ?? results.first?.id else { return nil }
+        return results.first(where: { $0.id == id }) ?? library.photos.first(where: { $0.id == id })
+    }
+
+    @ViewBuilder
+    var develop: some View {
+        if let photo = developing {
+            MacDevelopView(session: EditSession(photo: photo, library: library), photos: results, focus: $focus)
+                .id(photo.id)
+                .environment(inspector)
+        } else {
+            ContentUnavailableView("No photo selected", systemImage: "photo")
+        }
+    }
+
+    @ViewBuilder
+    var libraryDetail: some View {
         switch mode {
+        case .develop:
+            EmptyView()   // `develop`
         case .library:
             VStack(spacing: 0) {
                 if !(results.isEmpty && search.isEmpty) {
@@ -297,15 +358,6 @@ struct MacRootView: View {
                     ApplyBanner(tool: tool, done: { applyTool = nil })
                 }
             }
-        case .develop:
-            if let id = focus ?? results.first?.id,
-               let photo = results.first(where: { $0.id == id }) ?? library.photos.first(where: { $0.id == id }) {
-                MacDevelopView(session: EditSession(photo: photo, library: library), photos: results, focus: $focus)
-                    .id(id)
-                    .environment(inspector)
-            } else {
-                ContentUnavailableView("No photo selected", systemImage: "photo")
-            }
         case .cull:
             if let cull {
                 MacCullView(model: cull) { endCull() }
@@ -348,7 +400,17 @@ struct MacRootView: View {
         .background(Theme.canvas)
     }
 
+    /// The window's title: the photo in Develop, else the place in the library.
+    var title: String {
+        switch mode {
+        case .develop: developing?.info.filename ?? current.title(library)
+        case .cull: String(localized: "Culling \(current.title(library))")
+        case .library, .compare: current.title(library)
+        }
+    }
+
     var subtitle: String {
+        if mode == .develop { return developing == nil ? "" : current.title(library) }
         if mode == .cull, let cull {
             return String(localized: "\(cull.remaining) left · \(cull.kept) kept · \(cull.rejected) rejected")
         }
@@ -386,7 +448,10 @@ struct MacRootView: View {
             } else if let running = runner?.running {
                 Label("Exporting \(running)", systemImage: "arrow.down.circle").labelStyle(.titleAndIcon)
             }
-            if mode == .cull {
+            if mode == .develop {
+                // Only what's about the photo: Develop adds its own items.
+                EmptyView()
+            } else if mode == .cull {
                 // Esc, as the window's shortcut: it ended culling only while the cull view
                 // had the keyboard, which it didn't always (#4). At 100 % it leaves 100 %.
                 Button("Done Culling") { if cull?.zoomed == true { cull?.zoomed = false } else { endCull() } }
@@ -398,16 +463,18 @@ struct MacRootView: View {
                     .help("Cull the selected photos, or the unmarked ones here, one at a time (⇧⌘C)")
                     .disabled(library.isReadOnly)
             }
-            Button { startCompare() } label: { Label("Compare", systemImage: "rectangle.split.2x1") }
-                .help("Compare the selected photos side by side (⌥⌘C)")
-                .disabled(!canCompare)
-            Button {
-                if applyTool == nil { sheet = .applyTool } else { applyTool = nil }
-            } label: {
-                Label("Apply", systemImage: applyTool == nil ? "hand.tap" : "hand.tap.fill")
+            if mode != .develop {
+                Button { startCompare() } label: { Label("Compare", systemImage: "rectangle.split.2x1") }
+                    .help("Compare the selected photos side by side (⌥⌘C)")
+                    .disabled(!canCompare)
+                Button {
+                    if applyTool == nil { sheet = .applyTool } else { applyTool = nil }
+                } label: {
+                    Label("Apply", systemImage: applyTool == nil ? "hand.tap" : "hand.tap.fill")
+                }
+                .help("Apply mode: pick a keyword, label, rating or album, then click photos to toggle it")
+                .disabled(library.isReadOnly)
             }
-            .help("Apply mode: pick a keyword, label, rating or album, then click photos to toggle it")
-            .disabled(library.isReadOnly)
         }
     }
 
@@ -475,6 +542,7 @@ struct MacRootView: View {
             showLibrary: { mode = .library },
             showDevelop: { if focus == nil { focus = ids.first ?? results.first?.id }; mode = .develop },
             syncNow: { Task { await library.cloud.syncNow() } },
+            find: { find() },
             hasSelection: !ids.isEmpty,
             selectedCount: selection.count,
             selectAll: { if mode == .library { selection = Set(results.map(\.id)) } },
@@ -678,6 +746,15 @@ struct MacRootView: View {
         cull = CullModel(session: session)
         applyTool = nil
         mode = .cull
+    }
+
+    func find() {
+        if mode == .develop {
+            inspector.commandText = ""
+            inspector.commandBarOpen = true
+        } else {
+            searching = true
+        }
     }
 
     func saveSearch() {
