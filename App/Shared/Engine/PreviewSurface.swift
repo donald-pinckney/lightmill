@@ -19,7 +19,8 @@ import LightmillCore
 /// submitted. A render only ever writes into a texture that isn't on screen, and the lock
 /// makes sure any draw of a texture is submitted before a render can pick it to write into.
 final class PreviewSurface: @unchecked Sendable {
-    enum Slot: Hashable { case edited, before, detail }
+    typealias Slots = PreviewSlots<Entry>
+    typealias Slot = Slots.Slot
 
     struct Entry {
         let texture: MTLTexture
@@ -33,7 +34,7 @@ final class PreviewSurface: @unchecked Sendable {
     private let pipeline: MTLRenderPipelineState
     private let sampler: MTLSamplerState
     private let lock = NSLock()
-    private var shown: [Slot: Entry] = [:]
+    private var shown = Slots()
     /// Textures not on screen, ready to render into.
     private var spare: [MTLTexture] = []
     private var changed: (() -> Void)?
@@ -91,25 +92,35 @@ final class PreviewSurface: @unchecked Sendable {
         }
     }
 
-    /// Shows a rendered texture in `slot`. The one it replaces goes back to the pool.
-    func present(_ texture: MTLTexture, in slot: Slot, region: NormalizedRect = .full,
-                 inner: NormalizedRect = .full) {
-        update(slot, Entry(texture: texture, region: region, inner: inner))
+    /// Shows a render of the whole photo in `slot`. The one it replaces goes back to the pool.
+    func present(_ texture: MTLTexture, in slot: Slot, of subject: Slots.Subject) {
+        update { $0.show(Entry(texture: texture, region: .full, inner: .full), in: slot, of: subject) }
     }
 
-    /// Stops showing `slot` (a detail render that no longer matches the edit).
-    func clear(_ slot: Slot) {
-        update(slot, nil)
+    /// Shows a zoomed-in piece, if it's still the one wanted.
+    func present(_ texture: MTLTexture, region: NormalizedRect, inner: NormalizedRect, for piece: Slots.Piece) {
+        update { $0.finish(Entry(texture: texture, region: region, inner: inner), for: piece).free }
     }
 
-    private func update(_ slot: Slot, _ entry: Entry?) {
+    /// What the zoomed-in view needs now, or nil when it doesn't: see `PreviewSlots`.
+    func want(_ piece: Slots.Piece?) {
+        guard lock.withLock({ shown.wanted != piece }) else { return }
+        update { $0.want(piece) }
+    }
+
+    var wanted: Slots.Piece? { lock.withLock { shown.wanted } }
+
+    /// What the whole photo on screen is a render of.
+    var subject: Slots.Subject? { lock.withLock { shown.subject } }
+
+    /// Changes what's shown, and keeps the texture that frees.
+    private func update(_ change: (inout Slots) -> Entry?) {
         let action: (() -> Void)? = lock.withLock {
-            if let old = shown[slot]?.texture {
-                spare.append(old)
+            if let free = change(&shown)?.texture {
+                spare.append(free)
                 // A few spares: the editor alternates a live and a sharp size, plus detail.
                 if spare.count > 4 { spare.removeFirst(spare.count - 4) }
             }
-            shown[slot] = entry
             return changed
         }
         if let action { DispatchQueue.main.async(execute: action) }

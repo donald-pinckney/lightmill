@@ -43,10 +43,15 @@ actor RenderService {
     /// Renders the editor's preview straight into `surface`'s `slot`, which `MetalPreview`
     /// draws: the edit runs on the GPU, is encoded for the screen there, and is copied into
     /// a texture without leaving it.
-    func renderToSurface(_ photo: DecodedPhoto, history: EditHistory, sourceKey: String?,
+    ///
+    /// - Parameter id: names the photo, for telling whether a zoomed-in piece belongs to it.
+    func renderToSurface(_ photo: DecodedPhoto, id: String, history: EditHistory, sourceKey: String?,
                          surface: PreviewSurface, slot: PreviewSurface.Slot) throws -> [RenderNote] {
-        try renderToSurface(photo.image, history: history, context: photo.context, sourceKey: sourceKey,
-                            surface: surface, slot: slot, region: .full, inner: .full)
+        let subject = PreviewSurface.Slots.Subject(photo: id, shape: RegionRender.shape(history, context: photo.context))
+        return try renderToSurface(photo.image, history: history, context: photo.context, sourceKey: sourceKey,
+                                   surface: surface) { texture in
+            surface.present(texture, in: slot, of: subject)
+        }
     }
 
     /// The cut-out source for the last detail layout, so moving a slider while zoomed in
@@ -54,20 +59,18 @@ actor RenderService {
     private var detailSource: (key: String, layout: RegionRender.Layout, cutOut: RegionRender.CutOut)?
 
     /// Renders the visible part of the photo from the full-resolution original into the
-    /// surface's detail slot ("true zoom"): `region` of the finished photo, at `scale`
-    /// output pixels per original pixel.
+    /// surface's detail slot ("true zoom"): `piece` of the finished photo, at `scale`
+    /// output pixels per original pixel. It's only shown if it's still wanted when it's done.
     ///
     /// - Parameters:
     ///   - full: the original at full resolution, held compactly; only the cut-out comes
     ///     back as floats.
     ///   - sourceID: names `full` (photo and decode), for reusing its cut-outs.
     func renderDetail(_ full: CompactImage, context: RenderContext, sourceID: String, history: EditHistory,
-                      region: NormalizedRect, scale: Double, surface: PreviewSurface) throws {
+                      piece: PreviewSurface.Slots.Piece, scale: Double, surface: PreviewSurface) throws {
+        guard surface.wanted == piece else { return }
         guard let layout = RegionRender.layout(sourceWidth: full.width, sourceHeight: full.height,
-                                               history: history, context: context, region: region, scale: scale) else {
-            surface.clear(.detail)
-            return
-        }
+                                               history: history, context: context, region: piece.region, scale: scale) else { return }
         let cutOut: RegionRender.CutOut
         if let cached = detailSource, cached.key == sourceID, cached.layout == layout {
             cutOut = cached.cutOut
@@ -78,14 +81,14 @@ actor RenderService {
         let prepared = RegionRender.prepare(cutOut: cutOut, layout: layout, history: history, context: context)
         // Keyed by the layout too, so the cut-out stays on the GPU while sliders move.
         _ = try renderToSurface(prepared.image, warp: prepared.warp, history: prepared.history, context: prepared.context,
-                                sourceKey: "\(sourceID)|\(layout.hashValue)", surface: surface, slot: .detail,
-                                region: prepared.region, inner: prepared.inner)
+                                sourceKey: "\(sourceID)|\(layout.hashValue)", surface: surface) { texture in
+            surface.present(texture, region: prepared.region, inner: prepared.inner, for: piece)
+        }
     }
 
     private func renderToSurface(_ image: ImageBuffer, warp: PixelWarp? = nil, history: EditHistory,
                                  context: RenderContext, sourceKey: String?,
-                                 surface: PreviewSurface, slot: PreviewSurface.Slot,
-                                 region: NormalizedRect, inner: NormalizedRect) throws -> [RenderNote] {
+                                 surface: PreviewSurface, present: (MTLTexture) -> Void) throws -> [RenderNote] {
         guard let gpu, let metal = gpu.backend as? MetalBackend else {
             throw PhotoFileError(errorDescription: String(localized: "The preview needs Metal."))
         }
@@ -96,7 +99,7 @@ actor RenderService {
             try metal.copy(encoded, width: width, height: height, to: texture)
             target = texture
         }
-        if let target { surface.present(target, in: slot, region: region, inner: inner) }
+        if let target { present(target) }
         return result.notes
     }
 
