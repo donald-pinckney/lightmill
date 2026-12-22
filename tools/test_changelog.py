@@ -24,6 +24,8 @@ Intro.
 
 ## 0.1.0-alpha.1 (2026-12-10)
 
+Theme: The first Mac build
+
 - First build with `code`, **bold** and [a link](https://example.com).
 - <script> stays text.
 """
@@ -58,25 +60,46 @@ class ChangelogTests(unittest.TestCase):
             self.run_tool("notes", "9.9.9")
 
     def test_release_moves_unreleased_and_keeps_an_empty_unreleased(self):
-        self.run_tool("release", "0.1.0-alpha.2")
+        self.run_tool("release", "0.1.0-alpha.2", "A new icon")
         _, sections = changelog.load()
         self.assertEqual([s["version"] for s in sections], [None, "0.1.0-alpha.2", "0.1.0-alpha.1"])
         self.assertEqual(sections[0]["entries"], [])
+        self.assertIsNone(sections[0]["theme"])
+        self.assertEqual(self.run_tool("theme", "0.1.0-alpha.2"), "A new icon\n")
+        self.assertEqual(self.run_tool("theme", "0.1.0-alpha.1"), "The first Mac build\n")
+        self.assertNotIn("Theme", self.run_tool("notes", "0.1.0-alpha.2"))
         self.assertEqual(sections[1]["date"], datetime.date.today().isoformat())
         self.assertIn("New icon.", self.run_tool("notes", "0.1.0-alpha.2"))
         self.run_tool("check")
 
     def test_release_refuses_nothing_to_release_and_duplicates(self):
         with self.assertRaises(SystemExit):
-            self.run_tool("release", "0.1.0-alpha.1")
-        self.run_tool("release", "0.1.0-alpha.2")
+            self.run_tool("release", "0.1.0-alpha.1", "Again")
+        self.run_tool("release", "0.1.0-alpha.2", "A new icon")
         with self.assertRaises(SystemExit):
-            self.run_tool("release", "0.1.0-alpha.3")
+            self.run_tool("release", "0.1.0-alpha.3", "Nothing")
+
+    def test_a_release_needs_a_theme(self):
+        before = open(changelog.CHANGELOG).read()
+        for theme in [[], [""], ["Two\nlines"], ["x" * 81], ["A sentence."]]:
+            with self.subTest(theme=theme), self.assertRaises(SystemExit):
+                self.run_tool("release", "0.1.0-alpha.2", *theme)
+        self.assertEqual(open(changelog.CHANGELOG).read(), before, "refused, so nothing changed")
+
+    def test_a_theme_decided_under_unreleased_is_used(self):
+        with open(changelog.CHANGELOG, "w") as f:
+            f.write(FILE.replace("## Unreleased\n", "## Unreleased\n\nTheme: Decided early\n"))
+        self.run_tool("release", "0.1.0-alpha.2")
+        self.assertEqual(self.run_tool("theme", "0.1.0-alpha.2"), "Decided early\n")
 
     def test_malformed_files_are_refused(self):
         for bad in ["# C\n\n## 1.0\n- x\n",                          # no date
                     "# C\n\n## Unreleased\nnot a list item\n",         # stray text
-                    "# C\n\n## 1.0.0 (2026-01-01)\n- x\n\n## Unreleased\n- y\n"]:  # Unreleased not first
+                    "# C\n\n## 1.0.0 (2026-01-01)\n- x\n\n## Unreleased\n- y\n",  # Unreleased not first
+                    "# C\n\n## 1.0.0 (2026-01-01)\n- x\n",           # no theme
+                    "# C\n\n## 1.0.0 (2026-01-01)\nTheme:\n- x\n",   # an empty one
+                    "# C\n\n## 1.0.0 (2026-01-01)\n- x\nTheme: T\n",  # after the entries
+                    "# C\n\n## 1.0.0 (2026-01-01)\nTheme: T\nTheme: U\n- x\n"]:
             with self.subTest(bad=bad):
                 with self.assertRaises(changelog.Malformed):
                     changelog.parse(bad)
