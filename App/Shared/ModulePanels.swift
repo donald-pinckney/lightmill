@@ -155,6 +155,7 @@ struct TonePanel: View {
                       subtitle: "Brighten or darken by zone, keeping local contrast") {
             ZoneEqualizer(gains: binding(session, ToneEqualizerModule.self, \.gains),
                           labels: ["−8", "−7", "−6", "−5", "−4", "−3", "−2", "−1", "0 EV"])
+                .frame(height: 220)
             HStack {
                 Text("Shadows").font(.caption)
                 Spacer()
