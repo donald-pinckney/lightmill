@@ -94,6 +94,74 @@ final class LibRawDecoderTests: XCTestCase {
         }
     }
 
+    /// A sensor without color filters develops as the gray it recorded (#18): exactly
+    /// neutral, white at 1, at both sizes, black subtracted however the file states it.
+    func testMonochromeRawsAreGray() throws {
+        for black in [[0], [1008], [1008, 1000, 1004, 1012]] as [[UInt32]] {
+            var dng = SyntheticDNG()
+            dng.width = 129; dng.height = 97   // odd: half size rounds up, as for a mosaic
+            dng.monochrome = true
+            dng.blackLevel = black
+            let levels: [Double] = [0.02, 0.18, 0.6, 1]
+            dng.scene = { x, y in SIMD3(repeating: levels[(y < 48 ? 0 : 2) + (x < 64 ? 0 : 1)]) }
+            for halfSize in [false, true] {
+                let raw = try decode(dng, halfSize: halfSize)
+                let k = halfSize ? 2 : 1, label = "black \(black)\(halfSize ? ", half size" : "")"
+                XCTAssertEqual(raw.image.width, halfSize ? 65 : 129, label)
+                XCTAssertEqual(raw.image.height, halfSize ? 49 : 97, label)
+                XCTAssertEqual(raw.fullWidth, 129, label)
+                XCTAssertNil(raw.context.asShotIlluminant, "gray has no white balance")
+                for (level, (x, y)) in zip(levels, [(32, 24), (96, 24), (32, 72), (96, 72)]) {
+                    let v = raw.image.rgb(x / k, y / k)
+                    XCTAssertClose(v, SIMD3(repeating: Float(level)), tolerance: 1e-3, "\(level), \(label)")
+                }
+                for y in 0..<raw.image.height { for x in 0..<raw.image.width {
+                    let v = raw.image.rgb(x, y)
+                    XCTAssertLessThan(v.max() - v.min(), 1e-6, "(\(x), \(y)) \(label)")
+                } }
+            }
+        }
+    }
+
+    /// Its noise below black is kept too, and a DNG's baseline exposure applies.
+    func testMonochromeNoiseAndBaselineExposure() throws {
+        var dng = SyntheticDNG()
+        dng.width = 256; dng.height = 256
+        dng.monochrome = true
+        dng.blackLevel = [1008]
+        dng.scene = { _, _ in SIMD3(repeating: 0.005) }
+        dng.noise = { $0 % 2 == 0 ? 300 : -300 }
+        let image = try decode(dng).image
+        XCTAssertClose((image.rgb(100, 100) + image.rgb(101, 100)) / 2, SIMD3(repeating: 0.005), tolerance: 2e-4)
+        XCTAssertLessThan(image.rgb(101, 100).y, 0, "noise below black was cut off")
+        dng.noise = nil
+        dng.baselineExposure = 1
+        XCTAssertClose(try decode(dng).image.rgb(100, 100), SIMD3(repeating: 0.01), tolerance: 2e-4)
+    }
+
+    /// Developed with the default look (its noise reduction included), it's still gray.
+    func testMonochromeStaysGrayThroughThePipeline() throws {
+        var dng = SyntheticDNG()
+        dng.width = 256; dng.height = 192
+        dng.monochrome = true
+        dng.blackLevel = [1008]
+        dng.scene = { x, _ in SIMD3(repeating: pow(2, Double(x) / 255 * 10 - 9)) }   // to 1 EV past white
+        dng.noise = { Double(($0 &* 7919) % 201) - 100 }
+        let raw = try decode(dng)
+        XCTAssertGreaterThan(try XCTUnwrap(raw.highlights).clippedFraction, 0.05)
+        var denoised = raw.image
+        DenoiseModule().process(&denoised, context: raw.context)   // brightness too, which the defaults leave
+        for (name, image) in [("defaults", raw.image), ("with Denoise", denoised)] {
+            let out = Pipeline.render(image, history: .sceneReferredDefaults(), context: raw.context).image
+            var worst: Float = 0
+            for y in 0..<out.height { for x in 0..<out.width {
+                let v = out.rgb(x, y)
+                worst = max(worst, v.max() - v.min())
+            } }
+            XCTAssertLessThan(worst, 1e-3, name)
+        }
+    }
+
     /// The raw's levels for automatic exposure: each channel against its own saturation,
     /// so a grey at 18% shows up as 18% × each channel's sensitivity.
     func testRawLevels() throws {
@@ -310,6 +378,9 @@ final class LibRawDecoderTests: XCTestCase {
         XCTAssertFalse(id.decoder.isEmpty)
         XCTAssertEqual(id.layout, "mosaic")
         XCTAssertEqual(id.colors, 3)
+        var mono = SyntheticDNG()
+        mono.monochrome = true
+        XCTAssertEqual(try LibRawDecoder.identify(file: writeTemporary(mono)).layout, "mono")
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("lightmill-\(UUID().uuidString).nef")
         try Data("definitely not a raw".utf8).write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }

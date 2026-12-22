@@ -11,6 +11,7 @@ has a theme: one line naming what matters most in it.
 
 Theme: More cameras and truer colors
 
+- Raws from monochrome cameras, such as the Leica M Monochrom and Pentax K-3 Mark III Monochrome, are developed by Lightmill's own raw decoder.
 - Raws shot at high ISO keep neutral shadows instead of turning purple or magenta in the dark.
 - Raws shot with +2/3 EV of exposure compensation develop at the right brightness instead of 1/6 EV too bright.
 - Newly imported raws from a few cameras don't show their lens yet: older Nikon lenses, and Sony and Panasonic compacts.

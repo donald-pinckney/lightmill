@@ -3,10 +3,14 @@ import LightmillCore
 
 /// Writes small, valid DNG files with known contents, so decoding can be checked against
 /// the truth. The "camera" has linear-sRGB sensitivities (ColorMatrix1 = XYZ→sRGB, D65),
-/// an RGGB Bayer pattern, 14-bit values and no black level unless given one. Shared by the test targets.
+/// an RGGB Bayer pattern (or no color filters: `monochrome`), 14-bit values and no black
+/// level unless given one. Shared by the test targets.
 public struct SyntheticDNG {
     public var width = 128
     public var height = 96
+    /// A sensor without color filters, as a Leica M Monochrom's: every photosite records
+    /// the scene's green, and the file has one plain channel and no color matrix.
+    public var monochrome = false
     public var whiteLevel: UInt32 = 16383
     /// The value the sensor gives without light: one, or a square pattern of them repeated
     /// over the sensor (4: 2 × 2, 36: 6 × 6 as Fujifilm's). The scene goes from there to white.
@@ -47,7 +51,7 @@ public struct SyntheticDNG {
         for y in 0..<height {
             for x in 0..<width {
                 let c = scene(x, y) * sensitivity
-                let channel = (y % 2 == 0) ? (x % 2 == 0 ? c.x : c.y) : (x % 2 == 0 ? c.y : c.z)
+                let channel = monochrome ? c.y : (y % 2 == 0) ? (x % 2 == 0 ? c.x : c.y) : (x % 2 == 0 ? c.y : c.z)
                 let black = Double(blackLevel[(y % repeats) * repeats + x % repeats])
                 let value = black + channel * (Double(whiteLevel) - black) + (noise?(y * width + x) ?? 0)
                 raw[y * width + x] = UInt16(max(0, min(Double(whiteLevel), value.rounded())))
@@ -73,6 +77,11 @@ public struct SyntheticDNG {
             (50713, .short([UInt16(repeats), UInt16(repeats)])), (50714, .long(blackLevel)), (50717, .long([whiteLevel])), (50721, .srational(colorMatrix)),
             (50728, .rational(neutral)), (50778, .short([21])),
         ]
+        if monochrome {
+            // LinearRaw instead of a color filter array; nothing about color.
+            tags.removeAll { [262, 33421, 33422, 50721, 50728, 50778].contains($0.0) }
+            tags.append((262, .short([34892])))
+        }
         if let baselineExposure {
             tags.append((50730, .srational([(Int32((baselineExposure * 1000).rounded()), 1000)])))
         }
