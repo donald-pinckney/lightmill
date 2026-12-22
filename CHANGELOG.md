@@ -10,9 +10,7 @@ has a theme: one line naming what matters most in it.
 ## Unreleased
 
 
-## 0.1.0-alpha.3 (2026-12-22)
-
-Theme: More cameras and truer colors
+## 0.1.0-alpha.3 (2026-12-22): More cameras and truer colors
 
 - Raws from monochrome cameras, such as the Leica M Monochrom and Pentax K-3 Mark III Monochrome, open as black-and-white photos instead of being left out of imports. So do black-and-white DNGs from Plustek film scanners.
 - Raws shot at high ISO keep neutral shadows instead of turning purple or magenta in the dark.
@@ -27,9 +25,7 @@ Theme: More cameras and truer colors
 - Color noise reduction no longer tints dark, noisy photos toward the color of their bright parts (a dim forest with sunlit leaves turned yellow in the shade).
 - Small and medium raws from the Sony A7 IV, A7CR, A7R V, A9 III and FX2, and the Nikon D4S's small raws, have the right colors instead of coming out magenta or pink.
 
-## 0.1.0-alpha.2 (2026-12-15)
-
-Theme: A new name, clearer imports and shoot management
+## 0.1.0-alpha.2 (2026-12-15): A new name, clearer imports and shoot management
 
 - When an import leaves raws out or finds a problem, its message is yellow and stays longer, with a button to close it.
 - Shoots can be deleted: their photos move to the Trash. A shoot whose photos are all in the Trash is no longer listed.
@@ -51,9 +47,7 @@ Theme: A new name, clearer imports and shoot management
 - Capture times show the time the camera recorded, not one shifted by the Mac's time zone.
 - The apps' text is in American English (color, organize), numbers are written the way your region writes them, and counts of one read "1 photo" and "1 star".
 
-## 0.1.0-alpha.1 (2026-12-10)
-
-Theme: The first Mac build
+## 0.1.0-alpha.1 (2026-12-10): The first Mac build
 
 - First Mac build. macOS 14 or later, Apple silicon and Intel.
 - Raw editing with a scene-referred module pipeline, rendered on the GPU.

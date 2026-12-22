@@ -13,15 +13,12 @@ The file is a title, a paragraph or two, then sections, newest first:
     ## Unreleased
     - One plain sentence per change.
 
-    ## 0.1.0-alpha.2 (2026-12-20)
-
-    Theme: More cameras and truer colors
-
+    ## 0.1.0-alpha.2 (2026-12-20): More cameras and truer colors
     - ...
 
-Every release has a theme: one line, in plain words, naming the two or three things in it
+Every release has a theme, after its date: one line, in plain words, naming the two or three things in it
 that people will care about most. It's in the release's title on GitHub and on the website.
-Unreleased may have one too, while it's being decided; `release` takes that one unless
+Unreleased may have one too (## Unreleased: ...), while it's being decided; `release` takes that one unless
 it's given another.
 
 Entries may use `code`, **bold** and [links](https://...). Nothing else is parsed.
@@ -33,9 +30,8 @@ import sys
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
 CHANGELOG = os.path.join(ROOT, "CHANGELOG.md")
-HEADING = re.compile(r"^## (Unreleased|(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?) \((\d{4}-\d{2}-\d{2})\))$")
+HEADING = re.compile(r"^## (Unreleased|(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?) \((\d{4}-\d{2}-\d{2})\))(?::(.*))?$")
 
-THEME = "Theme:"
 THEME_LENGTH = 80  # what fits on a line of a release's title
 
 
@@ -63,17 +59,17 @@ def parse(text):
         if line.startswith("## "):
             m = HEADING.match(line)
             if not m:
-                raise Malformed(f"line {n}: a section is '## Unreleased' or '## 1.2.3 (YYYY-MM-DD)': {line!r}")
-            sections.append({"version": m.group(2), "date": m.group(3), "theme": None, "entries": []})
+                raise Malformed(f"line {n}: a section is '## Unreleased' or '## 1.2.3 (YYYY-MM-DD): Its theme': {line!r}")
+            theme = m.group(4)
+            if theme is not None:
+                theme = theme.strip()
+                if problem := theme_problem(theme):
+                    raise Malformed(f"line {n}: {problem}")
+            elif m.group(2):
+                raise Malformed(f"line {n}: {m.group(2)} has no theme ('## 1.2.3 (YYYY-MM-DD): Its theme')")
+            sections.append({"version": m.group(2), "date": m.group(3), "theme": theme, "entries": []})
         elif not sections:
             preamble.append(line)
-        elif line.startswith(THEME):
-            if sections[-1]["theme"] is not None or sections[-1]["entries"]:
-                raise Malformed(f"line {n}: a section has one theme, before its entries")
-            theme = line[len(THEME):].strip()
-            if problem := theme_problem(theme):
-                raise Malformed(f"line {n}: {problem}")
-            sections[-1]["theme"] = theme
         elif line.startswith("- "):
             sections[-1]["entries"].append(line[2:].strip())
         elif line.startswith("  ") and sections[-1]["entries"]:
@@ -85,9 +81,6 @@ def parse(text):
         raise Malformed("Unreleased comes once, first")
     if len(set(versions)) != len(versions):
         raise Malformed("a version appears twice")
-    for s in sections:
-        if s["version"] and not s["theme"]:
-            raise Malformed(f"{s['version']} has no theme (a '{THEME} ...' line under its heading)")
     return preamble, sections
 
 
@@ -101,9 +94,8 @@ def write(preamble, sections):
     while out and not out[-1].strip():
         out.pop()
     for s in sections:
-        out += ["", "## Unreleased" if s["version"] is None else f"## {s['version']} ({s['date']})", ""]
-        if s["theme"]:
-            out += [f"{THEME} {s['theme']}", ""]
+        heading = "## Unreleased" if s["version"] is None else f"## {s['version']} ({s['date']})"
+        out += ["", heading + (f": {s['theme']}" if s["theme"] else ""), ""]
         out += [f"- {e}" for e in s["entries"]]
     with open(CHANGELOG, "w") as f:
         f.write("\n".join(out) + "\n")

@@ -22,9 +22,7 @@ Intro.
 - A long entry that
   wraps onto a second line.
 
-## 0.1.0-alpha.1 (2026-12-10)
-
-Theme: The first Mac build
+## 0.1.0-alpha.1 (2026-12-10): The first Mac build
 
 - First build with `code`, **bold** and [a link](https://example.com).
 - <script> stays text.
@@ -67,7 +65,9 @@ class ChangelogTests(unittest.TestCase):
         self.assertIsNone(sections[0]["theme"])
         self.assertEqual(self.run_tool("theme", "0.1.0-alpha.2"), "A new icon\n")
         self.assertEqual(self.run_tool("theme", "0.1.0-alpha.1"), "The first Mac build\n")
-        self.assertNotIn("Theme", self.run_tool("notes", "0.1.0-alpha.2"))
+        self.assertNotIn("A new icon", self.run_tool("notes", "0.1.0-alpha.2"))
+        with open(changelog.CHANGELOG) as f:
+            self.assertIn(f"\n## 0.1.0-alpha.2 ({datetime.date.today().isoformat()}): A new icon\n", f.read())
         self.assertEqual(sections[1]["date"], datetime.date.today().isoformat())
         self.assertIn("New icon.", self.run_tool("notes", "0.1.0-alpha.2"))
         self.run_tool("check")
@@ -88,18 +88,18 @@ class ChangelogTests(unittest.TestCase):
 
     def test_a_theme_decided_under_unreleased_is_used(self):
         with open(changelog.CHANGELOG, "w") as f:
-            f.write(FILE.replace("## Unreleased\n", "## Unreleased\n\nTheme: Decided early\n"))
+            f.write(FILE.replace("## Unreleased\n", "## Unreleased: Decided early\n"))
         self.run_tool("release", "0.1.0-alpha.2")
         self.assertEqual(self.run_tool("theme", "0.1.0-alpha.2"), "Decided early\n")
 
     def test_malformed_files_are_refused(self):
         for bad in ["# C\n\n## 1.0\n- x\n",                          # no date
                     "# C\n\n## Unreleased\nnot a list item\n",         # stray text
-                    "# C\n\n## 1.0.0 (2026-01-01)\n- x\n\n## Unreleased\n- y\n",  # Unreleased not first
+                    "# C\n\n## 1.0.0 (2026-01-01): T\n- x\n\n## Unreleased\n- y\n",  # Unreleased not first
                     "# C\n\n## 1.0.0 (2026-01-01)\n- x\n",           # no theme
-                    "# C\n\n## 1.0.0 (2026-01-01)\nTheme:\n- x\n",   # an empty one
-                    "# C\n\n## 1.0.0 (2026-01-01)\n- x\nTheme: T\n",  # after the entries
-                    "# C\n\n## 1.0.0 (2026-01-01)\nTheme: T\nTheme: U\n- x\n"]:
+                    "# C\n\n## 1.0.0 (2026-01-01):\n- x\n",          # an empty one
+                    "# C\n\n## 1.0.0 (2026-01-01): T.\n- x\n",       # a sentence
+                    "# C\n\n## 1.0.0 (2026-01-01) T\n- x\n"]:        # no colon
             with self.subTest(bad=bad):
                 with self.assertRaises(changelog.Malformed):
                     changelog.parse(bad)
