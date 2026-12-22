@@ -56,7 +56,7 @@ struct OrganiserSidebar<Footer: View>: View {
                 Section("Shoots", isExpanded: $showShoots) {
                     ForEach(shoots) { s in
                         row(.shoot(s.id), count: s.photoCount)
-                            .contextMenu {
+                            .changesMenu(library) {
                                 Button("Rename…") { startRename(.shoot(s.id), s.name) }
                                 Button("Delete…", role: .destructive) { deleting = .shoot(s.id) }
                             }
@@ -72,6 +72,7 @@ struct OrganiserSidebar<Footer: View>: View {
                         // The icon in the button's colour: a sidebar tints icons with the
                         // system accent, which left a blue plus beside orange text.
                         .listItemTint(Theme.accent)
+                        .disabled(library.isReadOnly)
                     }
                     OutlineGroup(albumTree(nil), children: \.children) { node in
                         albumRow(node.id)
@@ -97,14 +98,14 @@ struct OrganiserSidebar<Footer: View>: View {
                         row(.label(n), count: library.photos.filter { $0.colorLabels.contains(n) }.count) {
                             Circle().fill(Thumbnail.labelColors[n]).frame(width: 10, height: 10)
                         }
-                        .contextMenu { Button("Rename…") { startRename(.label(n), library.labelTitle(n)) } }
+                        .changesMenu(library) { Button("Rename…") { startRename(.label(n), library.labelTitle(n)) } }
                     }
                 }
             }
             if hasPhotos || library.trashCount > 0 {
                 Section {
                     row(.trash, count: library.trashCount)
-                        .contextMenu {
+                        .changesMenu(library) {
                             Button("Empty Trash…", role: .destructive) { deleting = .trash }.disabled(library.trashCount == 0)
                         }
                 }
@@ -163,7 +164,7 @@ struct OrganiserSidebar<Footer: View>: View {
         return row(.album(id), count: a?.kind == .folder ? nil : library.count(PhotoQuery(all: [.album(id)]))) {
             Image(systemName: LibraryScope.album(id).symbol(library))
         }
-        .contextMenu {
+        .changesMenu(library) {
             if a?.kind == .folder {
                 newMenuItems(in: id)
                 Divider()
@@ -188,7 +189,7 @@ struct OrganiserSidebar<Footer: View>: View {
 
     func keywordRow(_ id: String) -> some View {
         row(.keyword(id), count: library.keywordCounts[id] ?? 0)
-            .contextMenu {
+            .changesMenu(library) {
                 Button("Rename…") { startRename(.keyword(id), library.keyword(id)?.name ?? "") }
                 Menu("Merge Into") {
                     ForEach(library.keywords.filter { $0.id != id }.sorted { library.keywordTitle($0.id) < library.keywordTitle($1.id) }) { k in
@@ -213,6 +214,7 @@ struct OrganiserSidebar<Footer: View>: View {
             .menuIndicator(.hidden)
             #endif
             .fixedSize()
+            .disabled(library.isReadOnly)
             .accessibilityLabel("New album, smart album or folder")
     }
 

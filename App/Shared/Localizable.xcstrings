@@ -845,6 +845,7 @@
     "Geom" : {
       "comment" : "Short for Geometry, on a narrow tab"
     },
+    "Get the newer version" : {},
     "Given to photos as they're imported. Photos that already have a creator or copyright keep their own." : {},
     "Go to %@" : {},
     "Grade" : {},
@@ -1034,6 +1035,7 @@
     "Light temperature" : {},
     "Lightmill" : {},
     "Lightmill %@ is available" : {},
+    "Lightmill couldn't read the library on this device. Your original photos aren't touched. Quit and open Lightmill again, and report the problem if it keeps happening." : {},
     "Lightmill reads and writes darktable's edits so they move between the two. darktable is by the darktable developers." : {},
     "Loading 100 %…" : {},
     "Luminance" : {},
@@ -1382,6 +1384,7 @@
     },
     "Rename" : {},
     "Rename…" : {},
+    "Report the Problem" : {},
     "Reset" : {},
     "Reset %@" : {},
     "Reset All Edits" : {},
@@ -1492,6 +1495,8 @@
     "Then drag along a line on the photo that should be level or upright" : {},
     "This build was made from source, so it doesn’t check for new versions." : {},
     "This is version %@." : {},
+    "This library needs a newer version of Lightmill to be changed." : {},
+    "This library was last used by a newer version of Lightmill. You can look at your photos, but changes need the newer version." : {},
     "this photo" : {},
     "This photo doesn't say which lens took it" : {},
     "Those photos already have that edit" : {},
@@ -1535,7 +1540,10 @@
     "Write darktable Sidecar" : {},
     "Write darktable Sidecars" : {},
     "Write darktable Sidecars for Selected" : {},
+    "Your library couldn't be opened" : {},
+    "Your library couldn't be upgraded" : {},
     "Your name" : {},
+    "Your photos and edits are still there, as they were before. Quit and open Lightmill again, and report the problem if it keeps happening." : {},
     "Zones as sliders" : {},
     "Zoom Out" : {}
   },

@@ -171,9 +171,12 @@ struct CompareView: View {
         .gesture(magnify)
         .simultaneousGesture(panGesture(size: size))
         .contextMenu {
-            Button { keepOnly(id) } label: { Label("Keep Only This", systemImage: "checkmark.circle") }
-            Button { keep(id) } label: { Label("Keep", systemImage: "checkmark") }
-            Button(role: .destructive) { reject(id) } label: { Label("Reject", systemImage: "xmark") }
+            Group {
+                Button { keepOnly(id) } label: { Label("Keep Only This", systemImage: "checkmark.circle") }
+                Button { keep(id) } label: { Label("Keep", systemImage: "checkmark") }
+                Button(role: .destructive) { reject(id) } label: { Label("Reject", systemImage: "xmark") }
+            }
+            .disabled(library.isReadOnly)
         } preview: {
             // Long-press: the photo on its own, as large as the screen allows.
             largePreview(id)
@@ -199,6 +202,7 @@ struct CompareView: View {
             round("checkmark", tint: .green, on: kept, label: kept ? "Kept" : "Keep") { keep(id) }
         }
         .padding(8)
+        .disabled(library.isReadOnly)
     }
 
     func round(_ symbol: String, tint: Color, on: Bool, label: LocalizedStringResource, action: @escaping () -> Void) -> some View {
@@ -302,6 +306,7 @@ struct CompareView: View {
     }
 
     func reject(_ id: String) {
+        guard library.canChange() else { return }
         library.setRejected(true, for: [id])
         remove(id)
     }

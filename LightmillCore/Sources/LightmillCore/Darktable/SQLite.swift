@@ -16,6 +16,8 @@ public final class SQLiteDatabase {
     let handle: OpaquePointer
     public let readOnly: Bool
     var transactionDepth = 0
+    /// Set when writes are refused (`refuseWrites`): what they throw.
+    private(set) var writeRefusal: Error?
 
     static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
@@ -36,7 +38,20 @@ public final class SQLiteDatabase {
 
     deinit { sqlite3_close(handle) }
 
-    func fail(_ rc: Int32) -> Failure { Failure(code: rc, message: String(cString: sqlite3_errmsg(handle))) }
+    func fail(_ rc: Int32) -> Error {
+        if let writeRefusal, rc & 0xff == SQLITE_READONLY { return writeRefusal }
+        return Failure(code: rc, message: String(cString: sqlite3_errmsg(handle)))
+    }
+
+    /// From now on SQLite turns away anything that would change the database
+    /// (`query_only`), and every such statement and every transaction throws `error`.
+    func refuseWrites(throwing error: Error) throws {
+        try execute("PRAGMA query_only = ON")
+        writeRefusal = error
+    }
+
+    /// `PRAGMA user_version`: a number the database's owner keeps in its header.
+    func userVersion() throws -> Int { Int(try query("PRAGMA user_version").first?["user_version"]?.int ?? 0) }
 
     public func execute(_ sql: String) throws {
         let rc = sqlite3_exec(handle, sql, nil, nil, nil)
@@ -88,6 +103,7 @@ public final class SQLiteDatabase {
     /// Runs `body` atomically. Transactions nest: an inner one becomes a savepoint, so
     /// a failure inside it rolls back only its own changes.
     public func transaction<T>(_ body: () throws -> T) throws -> T {
+        if let writeRefusal { throw writeRefusal }
         let name = "sp\(transactionDepth)"
         try execute(transactionDepth == 0 ? "BEGIN IMMEDIATE" : "SAVEPOINT \(name)")
         transactionDepth += 1
