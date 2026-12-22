@@ -78,8 +78,12 @@ public struct EditControl: Identifiable {
     public let words: ((Float) -> String)?
     /// Only on raws (scene-referred edits): denoise and lens corrections.
     public let rawOnly: Bool
-    let read: (EditHistory) -> Float
-    let write: (inout EditHistory, Float) -> Void
+    /// How far two values can be apart and still be the same setting (see `differs`).
+    var tolerance: Float = 1e-6
+    let read: (EditHistory, RenderContext) -> Float
+    let write: (inout EditHistory, Float, RenderContext) -> Void
+    /// Finishes `reset`, once the control has its starting value.
+    var afterReset: (_ history: inout EditHistory, _ start: EditHistory, RenderContext) -> Void = { _, _, _ in }
 
     /// One keyboard step: a fiftieth of the range, in shown units rounded to something
     /// people would type (0.05 EV, 1 %, 100 K).
@@ -91,11 +95,24 @@ public struct EditControl: Identifiable {
         return shown / abs(display.scale)
     }
 
-    public func value(in history: EditHistory) -> Float { read(history) }
+    /// The value in an edit of the photo `context` describes: white balance's As Shot is a
+    /// different light on each photo.
+    public func value(in history: EditHistory, context: RenderContext) -> Float { read(history, context) }
 
     /// Sets the value, held to the range; records a history item as a slider would.
-    public func set(_ value: Float, in history: inout EditHistory) {
-        write(&history, min(max(value, range.lowerBound), range.upperBound))
+    public func set(_ value: Float, in history: inout EditHistory, context: RenderContext) {
+        write(&history, min(max(value, range.lowerBound), range.upperBound), context)
+    }
+
+    /// Whether two values are different settings, rather than one worked out twice.
+    public func differs(_ a: Float, _ b: Float) -> Bool { abs(a - b) > tolerance }
+
+    /// Puts the control back where the photo started. Once the whole light is, white
+    /// balance is the start's own setting again (As Shot, say), not its numbers.
+    public func reset(in history: inout EditHistory, to start: EditHistory, context: RenderContext) {
+        let target = value(in: start, context: context)
+        if differs(value(in: history, context: context), target) { set(target, in: &history, context: context) }
+        afterReset(&history, start, context)
     }
 
     public func format(_ value: Float) -> String { words?(value) ?? display.format(value) }
@@ -113,8 +130,8 @@ extension EditControl {
         EditControl(id: M.operation + "." + id, title: name, aliases: aliases, group: group, operation: M.operation,
                     moduleName: M.displayName, range: range, defaultValue: def, display: display, words: words,
                     rawOnly: rawOnly,
-                    read: { ($0.settings(M.self) ?? M())[keyPath: key] },
-                    write: { h, v in var m = h.settings(M.self) ?? M(); m[keyPath: key] = v; h.update(m) })
+                    read: { h, _ in (h.settings(M.self) ?? M())[keyPath: key] },
+                    write: { h, v, _ in var m = h.settings(M.self) ?? M(); m[keyPath: key] = v; h.update(m) })
     }
 }
 
@@ -192,29 +209,51 @@ public enum EditControls {
 
     // MARK: Colour
 
-    /// White balance as a colour temperature: As Shot reads as 5003 K (the module's own
-    /// neutral), and setting a temperature picks daylight from 4000 K up and the
-    /// black-body locus below it (tungsten, candles), as darktable does.
-    public static let temperature = EditControl(
-        id: ColorCalibrationModule.operation + ".temperature", title: localized("Light temperature"),
-        aliases: ["temperature", "temp", "wb", "white balance", "kelvin"], group: .color,
-        operation: ColorCalibrationModule.operation, moduleName: ColorCalibrationModule.displayName,
-        range: 2000...12000, defaultValue: 5003, display: ValueDisplay(decimals: 0, unit: "K", signed: false), words: nil,
-        rawOnly: false,
-        read: { h in
-            let m = h.settings(ColorCalibrationModule.self) ?? ColorCalibrationModule()
-            return m.illuminant == ColorCalibrationModule.Illuminant.asShot.rawValue ? 5003 : m.temperature
-        },
-        write: { h, k in
-            var m = h.settings(ColorCalibrationModule.self) ?? ColorCalibrationModule()
-            m.illuminant = (k < 4000 ? ColorCalibrationModule.Illuminant.blackBody : .daylight).rawValue
-            m.temperature = k
-            h.update(m)
-        })
+    /// White balance: the temperature and tint of the light the photo was taken in, real
+    /// ones (`WhiteBalance`), whichever way the edit stores the light. As Shot reads as
+    /// what the camera recorded, so changing either from there starts from that light.
+    /// Photos whose light isn't known (a JPEG, developed already) start from daylight,
+    /// D65, which leaves them as they are.
+    static func whiteBalance(_ key: WritableKeyPath<WhiteBalance, Double>, _ name: String, id: String, range: ClosedRange<Float>,
+                             default def: Float, display: ValueDisplay, tolerance: Float, aliases: [String]) -> EditControl {
+        typealias M = ColorCalibrationModule
+        return EditControl(
+            id: M.operation + "." + id, title: name, aliases: aliases, group: .color, operation: M.operation,
+            moduleName: M.displayName, range: range, defaultValue: def, display: display, words: nil, rawOnly: false,
+            tolerance: tolerance,
+            read: { h, context in Float((h.settings(M.self) ?? M()).whiteBalance(context: context)[keyPath: key]) },
+            write: { h, v, context in
+                var m = h.settings(M.self) ?? M()
+                var light = m.whiteBalance(context: context)
+                light[keyPath: key] = Double(v)
+                m.setWhiteBalance(light)
+                h.update(m)
+            },
+            afterReset: { h, start, context in
+                guard h.current(ModuleInstanceID(operation: M.operation)) != nil,
+                      ![temperature, tint].contains(where: { $0.differs($0.value(in: h, context: context), $0.value(in: start, context: context)) }),
+                      var m = h.settings(M.self), let original = start.settings(M.self) else { return }
+                m.illuminant = original.illuminant; m.temperature = original.temperature
+                m.x = original.x; m.y = original.y
+                m.fluorescentType = original.fluorescentType; m.ledType = original.ledType
+                m.adaptation = original.adaptation
+                if m.darktableBlob() != h.settings(M.self)?.darktableBlob() { h.update(m) }
+            })
+    }
+
+    public static let temperature = whiteBalance(
+        \.kelvin, localized("Light temperature"), id: "temperature", range: 2000...15000, default: 6504,
+        display: ValueDisplay(decimals: 0, unit: "K", signed: false), tolerance: 0.5,
+        aliases: ["temperature", "temp", "wb", "white balance", "kelvin"])
+
+    public static let tint = whiteBalance(
+        \.tint, localized("Tint", comment: "White balance: from green to magenta"), id: "tint", range: -150...150, default: 0,
+        display: ValueDisplay(decimals: 0), tolerance: 0.05,
+        aliases: ["white balance tint", "wb tint", "green cast", "magenta cast"])
 
     static let mixerDisplay = ValueDisplay(scale: 100, offset: 1, decimals: 0, unit: "%")
 
-    static let color: [EditControl] = [temperature] + mixer
+    static let color: [EditControl] = [temperature, tint] + mixer
 
     static let mixer: [EditControl] = (0..<8).flatMap { (i: Int) -> [EditControl] in
         let n = ColorEqualizerModule.nodeNames[i]

@@ -54,7 +54,7 @@ struct MacDevelopView: View {
             if inspector.commandBarOpen {
                 MacCommandBar(placeholder: "Find a tool, module or action",
                               hint: "on a tool: ← → nudge · ↑↓ next tool · = type · esc done",
-                              suggest: { palette.suggestions(for: $0, history: session.history, limit: 9) }, run: run)
+                              suggest: { palette.suggestions(for: $0, edit: (session.history, session.context), limit: 9) }, run: run)
                     .padding(.top, 60)
                     .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
             }
