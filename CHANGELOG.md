@@ -10,6 +10,7 @@ and the GitHub release notes are made from this file (`tools/changelog.py`).
 
 - Raws shot with +2/3 EV of exposure compensation develop at the right brightness instead of 1/6 EV too bright.
 - Newly imported raws from a few cameras don't show their lens yet: older Nikon lenses, and Sony and Panasonic compacts.
+- Raws from the Canon EOS R6 Mark III and Fujifilm X-E5 open on Macs, iPhones and iPads, developed by Apple's raw decoder, instead of being left out of imports.
 - Develop says when a raw was developed by Apple's raw decoder, which happens when Lightmill's own can't develop it, because Apple's can develop it slightly differently on other devices and system versions.
 - Develop no longer warns that raws from the Apple iPhone XS and Samsung Galaxy S7 (SM-G930F) come out pale: they develop with Lightmill's usual look.
 - Raws from the Panasonic GM1S develop without a yellow-green cast, and Develop no longer warns about them.
