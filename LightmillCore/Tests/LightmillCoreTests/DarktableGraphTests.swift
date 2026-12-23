@@ -186,10 +186,9 @@ final class DarktableGraphTests: XCTestCase {
             for isRaw in [true, false] {
                 context.sceneReferred = isRaw
                 let graph = EditGraph(darktable: history, isRaw: isRaw)
-                let want = Pipeline.render(source, history: history, context: context).image
-                var got = source
-                for step in WarpChain.merged(ConversionCheck.steps(of: graph)) { Pipeline.run(step, on: &got, context: context) }
-                for image in [got, Pipeline.render(source, history: EditHistory(graph), context: context).image] {
+                let want = FrozenPipeline.render(source, history: history, context: context).image
+                for image in [Pipeline.render(source, graph: graph, context: context).image,
+                              FrozenPipeline.render(source, history: EditHistory(graph), context: context).image] {
                     XCTAssertEqual([image.width, image.height], [want.width, want.height], name)
                     XCTAssertTrue(zip(image.pixels, want.pixels).allSatisfy { $0.bitPattern == $1.bitPattern }, "\(name), raw: \(isRaw)")
                 }
@@ -206,7 +205,10 @@ final class DarktableGraphTests: XCTestCase {
     }
 
     /// Any modules with any settings, blending and names, in any order.
-    static func history(_ random: inout SeededRandom) -> EditHistory {
+    ///
+    /// - Parameter renders: without the settings far outside of what a slider gives, which can
+    ///   stop a render (#142).
+    static func history(_ random: inout SeededRandom, renders: Bool = false) -> EditHistory {
         func pick<T>(_ values: [T]) -> T { values.randomElement(using: &random)! }
         func chance(_ percent: Int) -> Bool { Int.random(in: 0..<100, using: &random) < percent }
         func bytes(_ count: Int) -> Data { Data((0..<count).map { _ in UInt8.random(in: 0...255, using: &random) }) }
@@ -227,7 +229,7 @@ final class DarktableGraphTests: XCTestCase {
                 for _ in 0..<Int.random(in: 0...6, using: &random) {
                     let word = Int.random(in: 0..<item.params.count / 4, using: &random)
                     let value = whole[word].map { UInt32(bitPattern: .random(in: $0, using: &random)) }
-                        ?? pick([Float.random(in: -2...2, using: &random), random.float(), -0.0]).bitPattern
+                        ?? pick([Float.random(in: -2...2, using: &random), renders ? 0.5 : random.float(), -0.0]).bitPattern
                     withUnsafeBytes(of: value.littleEndian) { item.params.replaceSubrange(4 * word..<4 * word + 4, with: $0) }
                 }
                 if chance(20), let older = try? ModuleRegistry.decode(item)?.darktableBlob(version: type.sidecarVersion) {
@@ -279,8 +281,8 @@ final class DarktableGraphTests: XCTestCase {
         var dark = ExposureModule()
         dark.exposure = .nan
         let graph = EditGraph(darktable: EditHistory(items: [dark.historyItem(), Self.toneItem]), isRaw: true)
-        XCTAssertEqual(ConversionCheck.steps(of: graph).map(\.instance.operation), ["sigmoid"])
-        XCTAssertEqual(graph.notes, [RenderNote(instance: ID(operation: "exposure"), kind: .unreadable, detail: "exposure settings are damaged: exposure isn't a number")])
+        XCTAssertEqual(Pipeline.plan(graph).steps.map(\.instance.operation), ["sigmoid"])
+        XCTAssertEqual(graph.notes(), [RenderNote(instance: ID(operation: "exposure"), kind: .unreadable, detail: "exposure settings are damaged: exposure isn't a number")])
     }
 
     // MARK: What the graph has
@@ -435,7 +437,7 @@ final class DarktableGraphTests: XCTestCase {
         var light = ColorCalibrationModule()
         light.illuminant = ColorCalibrationModule.Illuminant.led.rawValue; light.gamut = 2
         var graph = graph([local, mixer, turned, light].map { ($0 as! any DarktableModule).historyItem() } + [Self.toneItem])
-        let notes = graph.notes
+        let notes = graph.notes()
         graph.nodes["local_contrast"]!.settings.values["detail"] = .number(0.9)
         graph.nodes["color_mixer"]!.settings.values[setting: "red.saturation"] = .number(1.5)
         graph.nodes["rotate_perspective"]!.settings.values["rotation"] = .number(2)
@@ -446,8 +448,8 @@ final class DarktableGraphTests: XCTestCase {
         XCTAssertEqual(back.settings(ColorEqualizerModule.self), mixer)
         XCTAssertEqual(back.settings(RotatePerspectiveModule.self), turned)
         XCTAssertEqual(back.settings(ColorCalibrationModule.self), light)
-        XCTAssertEqual(graph.notes, Pipeline.plan(back).notes)
-        XCTAssertTrue(notes.contains { $0.instance.operation == "bilat" } && graph.notes.contains { $0.instance.operation == "bilat" })
+        XCTAssertEqual(graph.notes(), Pipeline.plan(back).notes)
+        XCTAssertTrue(notes.contains { $0.instance.operation == "bilat" } && graph.notes().contains { $0.instance.operation == "bilat" })
         // What darktable has another way of doing is written so that it reads back.
         var manual = LensModule()
         manual.method = 2
@@ -466,7 +468,7 @@ final class DarktableGraphTests: XCTestCase {
         XCTAssertEqual(back.current(ID(operation: "sigmoid"))?.blendParams, Data(), "AgX's blending was never used here")
         XCTAssertEqual(back.current(ID(operation: "agx")), Self.with(agx) { $0.enabled = false })
         XCTAssertEqual(back.forDarktableRelease().items.filter { $0.operation == "agx" }.count, 1)
-        XCTAssertEqual(graph.notes, [])
+        XCTAssertEqual(graph.notes(), [])
         // Turned off, it's only AgX that's off, and on again it's as it was.
         graph = self.graph([agx])
         graph.nodes["tone_mapping"]!.enabled = false
@@ -487,7 +489,7 @@ final class DarktableGraphTests: XCTestCase {
         graph.nodes["tone_mapping"]!.enabled = false
         let back = EditHistory(graph)
         XCTAssertEqual(back.current(ID(operation: "sigmoid"))?.enabled, false)
-        XCTAssertEqual(ConversionCheck.steps(of: EditGraph(darktable: back, isRaw: true)).map(\.instance.operation), ["exposure"], "off stays off")
+        XCTAssertEqual(Pipeline.plan(back).steps.map(\.instance.operation), ["exposure"], "off stays off")
     }
 
     /// Conversions are compared with what they were at import, not worked out again.
@@ -512,7 +514,7 @@ final class DarktableGraphTests: XCTestCase {
             // Rendered as a tool of its own in the same place, with the original off.
             let back = EditHistory(changed)
             let again = EditGraph(darktable: back, isRaw: true)
-            let steps = ConversionCheck.steps(of: changed), stepsAgain = ConversionCheck.steps(of: again)
+            let steps = Pipeline.plan(changed).steps, stepsAgain = Pipeline.plan(again).steps
             XCTAssertEqual(steps.count, stepsAgain.count)
             for (a, b) in zip(steps, stepsAgain) { XCTAssertTrue(a.module.isEqual(to: b.module), "\(id): \(a.instance), \(b.instance)") }
             XCTAssertEqual(back.order.version, id == "color_calibration#primaries" ? 4 : 0)
@@ -534,7 +536,7 @@ final class DarktableGraphTests: XCTestCase {
             XCTAssertEqual(EditGraph(darktable: back, isRaw: true).nodes["exposure"]?.opacity, opacity)
             XCTAssertEqual(back.items[0].blendParams.dropFirst(20), exposure.blendParams.dropFirst(20))
             XCTAssertEqual(back.items[0].params, exposure.params)
-            XCTAssertEqual(EditGraph(darktable: back, isRaw: true).notes, [], "a blend mode that was off isn't turned on")
+            XCTAssertEqual(EditGraph(darktable: back, isRaw: true).notes(), [], "a blend mode that was off isn't turned on")
         }
         graph.nodes["exposure"]!.name = "Sky"
         XCTAssertEqual(EditHistory(graph).items[0].multiName, "Sky")
@@ -549,7 +551,7 @@ final class DarktableGraphTests: XCTestCase {
             graph.rewire(graph.path().shuffled(using: &random))
             let (back, notes) = graph.forDarktable()
             XCTAssertEqual(notes, [])
-            XCTAssertEqual(ConversionCheck.steps(of: EditGraph(darktable: back, isRaw: true)).map(\.instance), ConversionCheck.steps(of: graph).map(\.instance))
+            XCTAssertEqual(Pipeline.plan(back).steps.map(\.instance), Pipeline.plan(graph).steps.map(\.instance))
             // It names every module, as darktable's lists do.
             XCTAssertTrue(Set(back.order.instances ?? []).isSuperset(of: PipeOrder.v50.map { ID(operation: $0) }))
         }

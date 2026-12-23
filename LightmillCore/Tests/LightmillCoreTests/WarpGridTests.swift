@@ -13,10 +13,15 @@ final class WarpGridTests: XCTestCase {
         return m
     }
 
+    /// Warps that follow one another, as the one step they're run as.
+    static func joined(_ modules: [any DarktableModule]) -> PipelineStep? {
+        let steps = modules.map { PipelineStep(instance: ModuleInstanceID(operation: type(of: $0).operation), module: $0, opacity: nil) }
+        return steps.dropFirst().reduce(steps.first) { first, next in first.flatMap { WarpChain.joining($0, next) } }
+    }
+
     /// The furthest a channel is off, in pixels, and the gain.
     func worst(_ modules: [any DarktableModule], width: Int, height: Int) throws -> (pixels: Double, gain: Float) {
-        let steps = WarpChain.merged(modules.map { PipelineStep(instance: ModuleInstanceID(operation: type(of: $0).operation), module: $0, opacity: nil) })
-        guard case .warp(let warp)? = steps.first?.geometry(inputWidth: width, inputHeight: height, context: RenderContext()) else {
+        guard case .warp(let warp)? = Self.joined(modules)?.geometry(inputWidth: width, inputHeight: height, context: RenderContext()) else {
             throw XCTSkip("no warp")
         }
         let grid = WarpGrid(warp)
@@ -54,7 +59,7 @@ final class WarpGridTests: XCTestCase {
     /// The renderer keeps what it made of a step for as long as the step is the same.
     func testStepsAreTheSameOnlyWithTheSameSettings() throws {
         func chain(_ modules: [any DarktableModule]) -> any EditModule {
-            WarpChain.merged(modules.map { PipelineStep(instance: ModuleInstanceID(operation: type(of: $0).operation), module: $0, opacity: nil) })[0].module
+            Self.joined(modules)!.module
         }
         var turned = RotatePerspectiveModule(), more = turned
         turned.rotation = 3; more.rotation = 3.01
@@ -69,9 +74,9 @@ final class WarpGridTests: XCTestCase {
         // The same settings with another profile, as after an update of the profiles.
         var profile = try XCTUnwrap(lens.correction())
         var before = WarpChain(), after = WarpChain()
-        before.parts = [.init(warp: .lens(lens, profile), instance: ModuleInstanceID(operation: "lens"))]
+        before.parts = [.init(warp: .lens(lens, profile), node: "lens_correction")]
         profile.centerX += 0.01
-        after.parts = [.init(warp: .lens(lens, profile), instance: ModuleInstanceID(operation: "lens"))]
+        after.parts = [.init(warp: .lens(lens, profile), node: "lens_correction")]
         XCTAssertFalse(before.isEqual(to: after))
     }
 

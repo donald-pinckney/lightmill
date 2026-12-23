@@ -173,7 +173,12 @@ extension EditGraph {
     /// What isn't as darktable would render it: what was converted, what's missing and what
     /// isn't supported. Worked out from the items kept with the nodes, so they're in the
     /// person's language.
-    public var notes: [RenderNote] {
+    ///
+    /// - Parameter camera: the photo's, for a Lens Correction that leaves the lens to it.
+    public func notes(camera: CameraInfo? = nil) -> [RenderNote] { notes(camera: camera, read: [:]) }
+
+    /// `read`: the settings that have been read already.
+    func notes(camera: CameraInfo?, read: [NodeID: any DarktableModule]) -> [RenderNote] {
         let path = path(), instances = darktableInstances(path)
         var notes: [ModuleInstanceID: [RenderNote]] = [:], last: [RenderNote] = []
         for item in imported?.items ?? [] where item.enabled { notes[item.instance] = ModuleRegistry.decoderNote(item).map { [$0] } }
@@ -189,7 +194,7 @@ extension EditGraph {
                 continue
             }
             let module: any DarktableModule
-            do { module = try type.init(settings: node.settings) } catch {
+            do { module = try read[id] ?? type.init(settings: node.settings) } catch {
                 note(instance, .unreadable, "\(error)")
                 continue
             }
@@ -206,7 +211,8 @@ extension EditGraph {
                 }
                 continue
             }
-            for feature in module.keeping(item).unsupportedFeatures { note(instance, .partial, localized("\(feature) not supported yet")) }
+            let whole = module.keeping(item), used: any EditModule = (whole as? LensModule)?.forPhoto(camera) ?? whole
+            for feature in used.unsupportedFeatures { note(instance, .partial, localized("\(feature) not supported yet")) }
             if let unsupported = item.flatMap({ BlendSettings(darktable: $0.blendParams)?.uniformOpacity().unsupported }) {
                 note(instance, .partial, localized("\(unsupported) not supported yet; applied to the whole image"))
             }

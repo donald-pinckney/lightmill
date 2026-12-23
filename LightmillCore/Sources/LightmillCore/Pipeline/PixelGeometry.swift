@@ -7,6 +7,49 @@ public enum PixelGeometry: Sendable {
     case nothing
     case move(PixelMove)
     case warp(PixelWarp)
+
+    /// Nil if it's the input's.
+    var outputSize: (width: Int, height: Int)? {
+        switch self {
+        case .nothing: return nil
+        case .move(let move): return (move.width, move.height)
+        case .warp(let warp): return (warp.width, warp.height)
+        }
+    }
+
+    /// Where an output pixel comes from. (Green's place, where a lens splits the colors.)
+    func input(_ p: (x: Double, y: Double)) -> (x: Double, y: Double) {
+        switch self {
+        case .nothing: return p
+        case .move(let m):
+            return (Double(m.origin.x) + p.x * Double(m.right.x) + p.y * Double(m.down.x),
+                    Double(m.origin.y) + p.x * Double(m.right.y) + p.y * Double(m.down.y))
+        case .warp(let warp): return warp.sample(p.x, p.y).green
+        }
+    }
+
+    /// Where an input pixel ends up: the other way around. Not a number if it ends up nowhere.
+    func output(_ p: (x: Double, y: Double)) -> (x: Double, y: Double) {
+        switch self {
+        case .nothing: return p
+        case .move(let m):
+            let x = p.x - Double(m.origin.x), y = p.y - Double(m.origin.y)
+            return (x * Double(m.right.x) + y * Double(m.right.y), x * Double(m.down.x) + y * Double(m.down.y))
+        case .warp(let warp):
+            // Newton's method, from where it would be if the warp only shifted the picture.
+            // The maps are smooth and close to that, so a few steps do.
+            let middle = (x: Double(warp.width) / 2, y: Double(warp.height) / 2), from = input(middle)
+            var q = (x: middle.x + p.x - from.x, y: middle.y + p.y - from.y)
+            for _ in 0..<20 {
+                let at = input(q), right = input((q.x + 1, q.y)), down = input((q.x, q.y + 1))
+                let e = (x: p.x - at.x, y: p.y - at.y)
+                if abs(e.x) < 1e-4, abs(e.y) < 1e-4 { return q }
+                let a = right.x - at.x, b = down.x - at.x, c = right.y - at.y, d = down.y - at.y, det = a * d - b * c
+                q = (q.x + (d * e.x - b * e.y) / det, q.y + (a * e.y - c * e.x) / det)
+            }
+            return (.nan, .nan)
+        }
+    }
 }
 
 public extension PipelineStep {
@@ -22,8 +65,10 @@ public extension PipelineStep {
         case let m as WarpChain:
             return .warp(WarpChain.pixelWarp(m.parts, inputWidth: w, inputHeight: h))
         case is any WarpModule:
-            guard let warp = WarpChain.warp(self) else { return .nothing }
-            return .warp(WarpChain.pixelWarp([WarpChain.Part(warp: warp, instance: instance)], inputWidth: w, inputHeight: h))
+            let parts = WarpChain.parts(self)
+            return parts.isEmpty ? .nothing : .warp(WarpChain.pixelWarp(parts, inputWidth: w, inputHeight: h))
+        case let region as RegionWarp:
+            return .warp(region.warp)
         default:
             return nil
         }

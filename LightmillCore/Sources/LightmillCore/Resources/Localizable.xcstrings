@@ -300,6 +300,7 @@
     "In an album" : {},
     "In the Trash" : {},
     "it isn't connected to the finished photo; left out for darktable" : {},
+    "its mask can't be used; skipped" : {},
     "its mask isn't written for darktable, so it's switched off there" : {},
     "its opacity isn't written for darktable, where it applies fully" : {},
     "Keep hue" : {},

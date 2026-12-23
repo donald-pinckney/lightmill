@@ -44,7 +44,7 @@ extension EditGraph {
             }
             if ModuleRegistry.handledByDecoder.contains(operation) { continue }
 
-            if let type, let node = Self.node(reading: item, number: number) {
+            if let type, let node = Self.node(reading: item) {
                 let id = NodeID(type.tool.rawValue + number)
                 nodes[id] = node
                 path.append(id)
@@ -70,7 +70,16 @@ extension EditGraph {
         }
 
         if let colorin = on.last(where: { $0.operation == "colorin" }), Pipeline.colorinBlueMapping(colorin) {
-            // See `Pipeline.balancingAsShotForBlueMapping`.
+            // darktable's input profile has a "blue mapping" option (on in 19 of the user's
+            // 1,002 edits, with a linear Rec.709 working space; the working space alone changes
+            // nothing measurable). Measured with darktable-cli, raw stages and the input
+            // profile only, linear Rec.2020 out: turning it on is an exact linear map of the
+            // whole photo (fits a 3×3 matrix to 0.002 %) that depends on the photo's as-shot
+            // white balance: grey × (0.81, 0.92, 1.25) on a shot whose camera balance was
+            // (1.59, 1, 1.82), × (0.74, 0.86, 1.44) on one at (1.48, 1, 2.02). That is darktable
+            // keeping the camera's as-shot balance on top of its reference balance. Lightmill
+            // does the same by balancing to the as-shot light first; on the edit that showed it,
+            // b* went from 13.3 off to 0.1.
             var balance = ColorCalibrationModule()
             balance.illuminant = ColorCalibrationModule.Illuminant.asShot.rawValue
             nodes[.blueMapping] = Node(tool: .colorCalibration, priority: 0, settings: balance.settings,
@@ -102,10 +111,17 @@ extension EditGraph {
 
     /// A module that's a tool here, with its settings. Nil if they can't be read, or have a
     /// number that isn't one, which can't be stored.
-    private static func node(reading item: HistoryItem, number: String) -> Node? {
-        guard let module = try? ModuleRegistry.decode(item), let rebuilt = try? module.rebuilt() else { return nil }
-        let tool = type(of: module).tool
-        var node = Node(tool: tool, priority: Base.priority(of: tool)!, settings: module.settings, opacity: item.uniformOpacity,
+    private static func node(reading item: HistoryItem) -> Node? {
+        read.value(for: item) { read(item) }
+    }
+    /// A slider changes one item, and the others needn't be read again for each frame.
+    private static let read = Recent<HistoryItem, Node?>(limit: 40)
+
+    private static func read(_ item: HistoryItem) -> Node? {
+        guard let module = try? ModuleRegistry.decode(item) else { return nil }
+        let tool = type(of: module).tool, settings = module.settings
+        guard let rebuilt = try? type(of: module).init(settings: settings) else { return nil }
+        var node = Node(tool: tool, priority: Base.priority(of: tool)!, settings: settings, opacity: item.uniformOpacity,
                         enabled: item.enabled, name: item.givenName)
         // Whether the settings are enough is tried out, not known for each tool.
         if rebuilt.historyItem(for: node, multiPriority: item.multiPriority) != item { node.imported = DarktableItem(item) }
