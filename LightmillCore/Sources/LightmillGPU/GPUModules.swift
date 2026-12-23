@@ -207,9 +207,7 @@ extension ColorEqualizerModule: GPUModule {
     /// Kernels.slang).
     public func encode(on frame: GPUFrame, context: RenderContext) throws {
         guard !isNeutral else { return }
-        let table = lut()
-        let buffer = try frame.scratch("ceq.lut", floats: table.count)
-        frame.backend.write(table, to: buffer)
+        let buffer = try frame.table(lut())
         func m(_ x: Mat3) -> [Float] { [x.r0.x, x.r0.y, x.r0.z, x.r1.x, x.r1.y, x.r1.z, x.r2.x, x.r2.y, x.r2.z] }
         let p: [Float] = [Float(Self.lutSize), Float(Self.lutPerDegree), threshold]
             + m(Self.toLMS) + m(Self.fromLMS) + m(Oklab.m2) + m(Oklab.m2Inv)

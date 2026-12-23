@@ -9,6 +9,7 @@ has a theme: one line naming what matters most in it.
 
 ## Unreleased
 
+- An edit from darktable with two color equalizers shows and exports the right colors: both used the second one's settings.
 
 ## 0.1.0-alpha.4 (2026-12-23): Improved and snappier Develop UI
 
