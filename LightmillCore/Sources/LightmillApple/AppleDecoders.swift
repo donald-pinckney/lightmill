@@ -255,6 +255,8 @@ enum AppleDecoding {
             raw.localToneMapAmount = 0
             raw.contrastAmount = 0
             raw.sharpnessAmount = 0
+            raw.detailAmount = 0            // more sharpening: some cameras' default is 0.5
+            raw.shadowBias = 0              // black is 0: the default takes 0.003 to 0.005 off everything
             raw.isGamutMappingEnabled = false
             raw.extendedDynamicRangeAmount = 1 // keep highlights above 1.0
             raw.orientation = .up           // stored orientation; Lightmill rotates

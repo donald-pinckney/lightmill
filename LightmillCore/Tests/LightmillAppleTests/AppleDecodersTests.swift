@@ -53,9 +53,8 @@ final class AppleDecodersTests: XCTestCase {
     /// Under a greenish or magenta light too, As Shot is the light the camera recorded, and
     /// something gray comes out gray, whichever decoder developed the raw (#104).
     func testAsShotIsTheRecordedLightWithEveryDecoder() throws {
-        // Apple's decoder takes a little off every channel (#172), which tints colored light.
-        for (name, light, accuracy) in [("daylight", RGBSpace.d65, 0.01), ("tungsten", Chromaticity.planckian(kelvin: 3000), 0.05),
-                                        ("a green light", SIMD2(0.38, 0.42), 0.05), ("a magenta light", SIMD2(0.36, 0.32), 0.05)] as [(String, SIMD2<Double>, Float)] {
+        for (name, light) in [("daylight", RGBSpace.d65), ("tungsten", Chromaticity.planckian(kelvin: 3000)),
+                              ("a green light", SIMD2(0.38, 0.42)), ("a magenta light", SIMD2(0.36, 0.32))] {
             // The synthetic camera sees linear sRGB.
             let gray = RGBSpace.sRGB.fromXYZ * Chromaticity.xyToXYZ(light), neutral = SIMD3<Double>(gray / gray.y)
             var dng = dng()
@@ -72,13 +71,30 @@ final class AppleDecodersTests: XCTestCase {
                 graph.update(asShot)
                 let result = Pipeline.render(photo.image, graph: graph, context: photo.context).image
                 let rgb = result.rgb(result.width / 2, result.height / 2)
-                XCTAssertEqual(rgb.x / rgb.y, 1, accuracy: accuracy, what)
-                XCTAssertEqual(rgb.z / rgb.y, 1, accuracy: accuracy, what)
+                XCTAssertEqual(rgb.x / rgb.y, 1, accuracy: 0.002, what)
+                XCTAssertEqual(rgb.z / rgb.y, 1, accuracy: 0.002, what)
             }
         }
     }
 
-    /// The proxies from before #104 are remade for the raws Apple's decoder developed, and for
+    /// The decoders hand over the light as it was, down to black, with nothing taken off or
+    /// added (#172).
+    func testEveryRawDecoderIsLinearDownToBlack() throws {
+        let levels: [Float] = [0, 0.001, 0.003, 0.01, 0.03, 0.1, 0.18, 0.5]
+        var dng = dng()
+        dng.blackLevel = [512]
+        dng.scene = { x, _ in SIMD3(repeating: Double(levels[x / 128])) }
+        let url = try write(dng.data(), "IMG_0001.dng")
+        for decoder in PhotoDecoders.apple.raw {
+            let image = try decoder.decode(url, DecodeRequest()).image
+            for (i, level) in levels.enumerated() {
+                let rgb = image.rgb(image.width * (2 * i + 1) / 16, image.height / 2)
+                for c in 0..<3 { XCTAssertEqual(rgb[c], level, accuracy: 0.0005, "\(level), \(decoder.kind.rawValue)") }
+            }
+        }
+    }
+
+    /// The proxies from before #104 and #172 are remade for the raws Apple's decoder developed, and for
     /// no others.
     func testOnlyAppleDecodersProxiesAreRemade() throws {
         let url = try write(dng().data(), "IMG_0001.dng")
