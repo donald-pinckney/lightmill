@@ -154,12 +154,10 @@ final class GPUGeometryTests: XCTestCase {
         for scale in [1, 0.6] {
             let region = try XCTUnwrap(RegionRender.prepare(source: src, graph: h, context: RenderContext(),
                                                             region: NormalizedRect(x: 0.3, y: 0.3, width: 0.4, height: 0.3), scale: scale))
-            XCTAssertNotNil(region.warp)
-            let gpu = try renderer.renderDisplay(region.image, warp: region.warp, graph: region.graph, context: region.context,
-                                                 space: .sRGB, sourceKey: "region \(scale)")
+            let plan = region.plan { Pipeline.plan($0, for: $1) }
+            let gpu = try renderer.renderDisplay(region.image, plan: plan, context: region.context, space: .sRGB, sourceKey: "region \(scale)")
             XCTAssertEqual(renderer.lastStats.cpuSteps, 0)
-            let cpu = OutputEncoder.rgba8(Pipeline.render(region.image, warp: region.warp, graph: region.graph,
-                                                          context: region.context).image, space: .sRGB)
+            let cpu = OutputEncoder.rgba8(Pipeline.render(region).image, space: .sRGB)
             XCTAssertEqual(gpu.rgba.count, cpu.count)
             XCTAssertLessThanOrEqual(zip(gpu.rgba, cpu).map { abs(Int($0) - Int($1)) }.max() ?? 0, 1)
         }

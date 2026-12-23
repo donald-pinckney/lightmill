@@ -73,7 +73,7 @@ final class SmallCopyTests: XCTestCase {
             if with.small == nil {
                 XCTAssertEqual(with, without)
             } else {
-                XCTAssertLessThan(with.sourceWidth * with.sourceHeight, without.sourceWidth * without.sourceHeight)
+                XCTAssertLessThan(with.source.width * with.source.height, without.source.width * without.source.height)
             }
             return with.small
         }
@@ -100,12 +100,14 @@ final class SmallCopyTests: XCTestCase {
         graph.connect("highlights_shadows", "more")
         graph.connect("more", "exposure")
         XCTAssertEqual(try small(graph)?.places.count, 3)
+        graph = TestGraphs.graph(all)
+        graph.rewire(["rotate_perspective", "orientation", "local_contrast", "crop", "highlights_shadows"])
+        XCTAssertEqual(try small(graph)?.places.count, 2, "on the other side of Crop")
         XCTAssertEqual(try small(TestGraphs.masking("highlights_shadows", from: .photo, in: TestGraphs.graph(all)))?.places.count, 2)
         XCTAssertEqual(try small(TestGraphs.masking("local_contrast", from: "crop", in: TestGraphs.graph(all)))?.places.count, 2)
 
         // And those that it can't.
         for (order, why) in [
-            (["rotate_perspective", "orientation", "local_contrast", "crop", "highlights_shadows"], "on the other side of Crop"),
             (["highlights_shadows", "rotate_perspective", "orientation", "crop"], "before the photo is straightened"),
             (["rotate_perspective", "highlights_shadows", "orientation", "crop"], "before it's turned"),
             (["orientation", "rotate_perspective", "highlights_shadows", "crop"], "straightened after it's turned"),

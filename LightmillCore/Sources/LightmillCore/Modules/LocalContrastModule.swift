@@ -56,7 +56,7 @@ public struct LocalContrastModule: Tool, PyramidTool {
 
     /// What `LocalLaplacian.levels` goes by. It runs after Crop.
     package static func longEdge(width: Int, height: Int, context: RenderContext) -> Float {
-        context.wholeCroppedLongEdge ?? context.wholeImageLongEdge ?? Float(max(width, height))
+        context.wholeImageLongEdge ?? Float(max(width, height))
     }
 
     // MARK: - Processing

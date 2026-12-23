@@ -128,7 +128,7 @@ final class GrayPhotoTests: XCTestCase {
         edit.update(Self.whiteBalance)
         let region = NormalizedRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5)
         let prepared = try XCTUnwrap(RegionRender.prepare(source: Self.image, graph: edit, context: Self.context, region: region, scale: 1))
-        XCTAssertLessThan(color(Pipeline.render(prepared.image, warp: prepared.warp, graph: prepared.graph, context: prepared.context).image), 2e-6)
+        XCTAssertLessThan(color(Pipeline.render(prepared).image), 2e-6)
     }
 
     /// Plans are kept for the next time: a gray photo and one in color with the same edit

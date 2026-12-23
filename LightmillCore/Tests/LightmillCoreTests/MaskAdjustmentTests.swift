@@ -305,6 +305,29 @@ final class MaskAdjustmentTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(EditGraph.self, from: document.graph.json()), document.graph)
     }
 
+    // MARK: Zoomed in
+
+    /// All of a mask's own tools, in the standard order and with Crop before Rotate & Perspective.
+    func testAZoomedInPieceMatches() throws {
+        var graph = TestGraphs.graph([TestGraphs.turned, FlipModule(orientation: 6), TestGraphs.bright, TestGraphs.cropped, SigmoidModule.smooth])
+        graph.update(GradientMaskTests.radial(SIMD2(0.45, 0.5), rotation: 15), of: Self.face)
+        for control in EditControls.controls(ofMask: Self.face) {
+            control.set(control.defaultValue + 0.3 * (control.range.upperBound - control.defaultValue), in: &graph, context: Self.context)
+        }
+        let path = graph.path(), own = path.filter { $0.mask == Self.face }
+        XCTAssertEqual(own.count, EditControls.maskTools.count)
+        let geometry: Set<NodeID> = ["rotate_perspective", "orientation", "crop"], rest = path.filter { !geometry.contains($0) }
+        let cropFirst: [NodeID] = ["crop", "orientation", "rotate_perspective"] + rest
+        var between = rest
+        between.insert("rotate_perspective", at: 3)
+        between = ["crop"] + between + ["orientation"]
+        for order in [path, cropFirst, between] {
+            graph.rewire(order)
+            for id in own { XCTAssertTrue(graph.links.contains(Link(from: Self.face, to: id, input: Link.mask))) }
+            try assertRegionMatches(graph, tolerance: 2e-3, "\(order)", isSmall: false)
+        }
+    }
+
     // MARK: Two devices
 
     private typealias Device = EditDocumentTests.Device

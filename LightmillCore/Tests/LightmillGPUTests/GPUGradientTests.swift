@@ -35,16 +35,25 @@ final class GPUGradientTests: XCTestCase {
     }
 
     /// The mask itself, as it's shown.
-    func shown(_ graph: EditGraph, _ photo: ImageBuffer, warp: PixelWarp? = nil, context: RenderContext = RenderContext()) throws -> (mask: [Float], width: Int)? {
+    func shown(_ graph: EditGraph, _ photo: ImageBuffer) throws -> (mask: [Float], width: Int)? {
         var buffer: GPUBuffer?
-        guard let size = try renderer.renderMask(of: "mask", photo: photo, warp: warp, graph: graph, context: context, deliver: { mask, _, _ in buffer = mask }) else { return nil }
+        guard let size = try renderer.renderMask(of: "mask", photo: photo, graph: graph, deliver: { mask, _, _ in buffer = mask }) else { return nil }
         return (backend.read(buffer!, count: size.width * size.height), size.width)
     }
 
-    func assertSameMask(_ graph: EditGraph, _ photo: ImageBuffer, warp: PixelWarp? = nil, context: RenderContext = RenderContext(), _ what: String,
-                        file: StaticString = #filePath, line: UInt = #line) throws {
-        let gpu = try XCTUnwrap(shown(graph, photo, warp: warp, context: context), what, file: file, line: line)
-        let cpu = try XCTUnwrap(Pipeline.mask(of: "mask", photo: photo, warp: warp, graph: graph, context: context), what, file: file, line: line)
+    /// The same in a piece.
+    func shown(_ piece: PreparedRegion) throws -> (mask: [Float], width: Int)? {
+        var buffer: GPUBuffer?
+        guard let size = try renderer.renderMask(of: "mask", in: piece, deliver: { mask, _, _ in buffer = mask }) else { return nil }
+        return (backend.read(buffer!, count: size.width * size.height), size.width)
+    }
+
+    func assertSameMask(_ graph: EditGraph, _ photo: ImageBuffer, _ what: String, file: StaticString = #filePath, line: UInt = #line) throws {
+        try assertSame(shown(graph, photo), Pipeline.mask(of: "mask", photo: photo, graph: graph), what, file: file, line: line)
+    }
+
+    func assertSame(_ gpu: (mask: [Float], width: Int)?, _ cpu: ImageBuffer?, _ what: String, file: StaticString = #filePath, line: UInt = #line) throws {
+        let gpu = try XCTUnwrap(gpu, what, file: file, line: line), cpu = try XCTUnwrap(cpu, what, file: file, line: line)
         XCTAssertEqual([gpu.width, gpu.mask.count], [cpu.width, cpu.pixelCount], what, file: file, line: line)
         let off = gpu.mask.indices.map { abs(gpu.mask[$0] - cpu.pixels[4 * $0]) }
         // Right on a hard edge, either side will do.
@@ -156,15 +165,16 @@ final class GPUGradientTests: XCTestCase {
     /// The mask itself in a piece, at a reduced scale too.
     func testAPiecesMask() throws {
         let photo = GPUGraphTests.image(width: 720, height: 480), context = RenderContext()
-        for tools in [[GPUGraphTests.crop], [GPUGraphTests.lens, TestGraphs.turned, FlipModule(orientation: 6), GPUGraphTests.crop]] as [[any Tool]] {
+        for tools in [[GPUGraphTests.crop], [GPUGraphTests.lens, TestGraphs.turned, FlipModule(orientation: 6), GPUGraphTests.crop],
+                      [GPUGraphTests.crop, FlipModule(orientation: 6), TestGraphs.turned, GPUGraphTests.lens]] as [[any Tool]] {
             for (i, tool) in Self.masks.enumerated() {
                 let graph = Self.masking("exposure", tool, in: TestGraphs.graph(tools + [TestGraphs.bright, SharpenModule()]))
                 let whole = try XCTUnwrap(Pipeline.mask(of: "mask", photo: photo, graph: graph, context: context))
                 for scale in [1, 0.6] {
                     let part = NormalizedRect(x: 0.25, y: 0.3, width: 0.5, height: 0.4)
                     let piece = try XCTUnwrap(RegionRender.prepare(source: photo, graph: graph, context: context, region: part, scale: scale))
-                    try assertSameMask(piece.graph, piece.image, warp: piece.warp, context: piece.context, "\(i) at \(scale)")
-                    let (mask, width) = try XCTUnwrap(shown(piece.graph, piece.image, warp: piece.warp, context: piece.context)), height = mask.count / width
+                    try assertSame(shown(piece), Pipeline.mask(of: "mask", in: piece), "\(i) at \(scale)")
+                    let (mask, width) = try XCTUnwrap(shown(piece)), height = mask.count / width
                     for (u, v) in [(0.1, 0.1), (0.5, 0.5), (0.3, 0.8), (0.9, 0.6)] {
                         let x = Int((piece.inner.x + u * piece.inner.width) * Double(width)), y = Int((piece.inner.y + v * piece.inner.height) * Double(height))
                         // The same place in the whole photo, to the nearest pixel.

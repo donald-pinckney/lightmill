@@ -69,7 +69,7 @@ final class GPUSmallCopyTests: XCTestCase {
     }
 
     func shown(_ region: PreparedRegion) throws -> (rgba: [UInt8], width: Int) {
-        try renderer.render(region) { TestGraphs.plan($0, $1, warp: $2) }.image.shown(region.inner)
+        try renderer.render(region) { TestGraphs.plan($0, $1) }.image.shown(region.inner)
     }
 
     /// Four pieces, from the middle to the corners, together.
@@ -98,6 +98,9 @@ final class GPUSmallCopyTests: XCTestCase {
             try check(TestGraphs.graph(filters + [end]), name)
             try check(TestGraphs.graph(filters + [Self.crop, end]), "\(name), cropped")
             try check(TestGraphs.graph(filters + [Self.turn, FlipModule(orientation: 6), Self.crop, end]), "\(name), straightened, turned and cropped")
+            var graph = TestGraphs.graph(filters + [Self.turn, FlipModule(orientation: 6), Self.crop, end])
+            graph.rewire(["rotate_perspective", "orientation"] + (name == "tones" ? [] : ["local_contrast"]) + ["crop"] + (name == "local" ? [] : ["highlights_shadows"]) + ["tone_mapping"])
+            try check(graph, "\(name), on the other side of Crop")
         }
         try check(TestGraphs.graph([DenoiseModule(), TestGraphs.bright, Self.tones, Self.crop, Self.local, SharpenModule(), end]), "with the tools a raw starts with")
     }
@@ -152,6 +155,26 @@ final class GPUSmallCopyTests: XCTestCase {
                 }
             }
         }
+    }
+
+    /// A mask's own tools beside the photo's. With Crop before the photo is straightened there's
+    /// no copy, and all that the filters look at is cut out.
+    func testAMasksOwnTools() throws {
+        var graph = TestGraphs.graph([Self.turn, FlipModule(orientation: 6), Self.tones, Self.crop, Self.local, SigmoidModule.smooth])
+        graph.update(GPUGradientTests.radial, of: "mask")
+        for control in EditControls.controls(ofMask: "mask") {
+            control.set(control.defaultValue + 0.15 * (control.range.upperBound - control.defaultValue), in: &graph, context: Self.context)
+        }
+        let middle = NormalizedRect(x: 0.4, y: 0.4, width: 0.2, height: 0.2)
+        XCTAssertEqual(try region(Self.photo, graph, middle).small?.places.count, 4, "the photo's two and the mask's")
+        try check(graph, "the standard order")
+
+        graph.rewire(["crop"] + graph.path().filter { $0 != "crop" })
+        let whole = try renderer.render(Self.photo, plan: TestGraphs.plan(graph, Self.context), context: Self.context).image
+        let part = part(0.45, 0.4, of: whole.width, whole.height), piece = try region(Self.photo, graph, part)
+        XCTAssertTrue(piece.small == nil)
+        let difference = try PictureDifference(shown(piece).rgba, whole.shown(part).rgba, width: 400)
+        XCTAssertLessThanOrEqual(difference.most, 1, "\(difference)")
     }
 
     /// Stripes are the hardest: a pixel says nothing about the area it stands for. They get wider
@@ -248,8 +271,8 @@ final class GPUSmallCopyTests: XCTestCase {
                 let region = try XCTUnwrap(RegionRender.prepare(source: photo, graph: graph, plan: TestGraphs.plan(graph, Self.context), context: Self.context,
                                                                 region: NormalizedRect(x: 0.3, y: 0.4, width: 0.2, height: 0.2), scale: 1, longest: 400))
                 XCTAssertTrue(region.small != nil)
-                let gpu = try renderer.render(region) { TestGraphs.plan($0, $1, warp: $2) }.image
-                let cpu = Pipeline.render(region) { TestGraphs.plan($0, $1, warp: $2) }.image
+                let gpu = try renderer.render(region) { TestGraphs.plan($0, $1) }.image
+                let cpu = Pipeline.render(region) { TestGraphs.plan($0, $1) }.image
                 XCTAssertEqual([gpu.width, gpu.height], [cpu.width, cpu.height])
                 let what = "\(warps.count) warps, a mask on \(masked?.rawValue ?? "none")", off = zip(gpu.pixels, cpu.pixels).map { abs($0 - $1) }
                 // A straightened piece has a few samples right on an edge (`GPUGeometryTests`).

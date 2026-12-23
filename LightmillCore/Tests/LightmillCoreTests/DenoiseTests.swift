@@ -167,9 +167,6 @@ final class DenoiseTests: XCTestCase {
         XCTAssertFalse(plan.notes.contains { $0.instance.operation == DenoiseModule.operation })
         XCTAssertEqual(plan.steps.prefix(3).map(\.instance.operation),
                        [DenoiseModule.operation, RotatePerspectiveModule.operation, FlipModule.operation])
-        XCTAssertEqual(plan.leading, 1)
-        h.setEnabled(false, NodeID(.denoise))
-        XCTAssertEqual(Pipeline.plan(h).leading, 0)
     }
 
     /// Shrinking a photo averages its noise: the profile measured at full size, carried to

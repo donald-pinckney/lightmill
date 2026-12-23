@@ -62,31 +62,7 @@ public struct FlipModule: Tool {
     }
 
     public func process(_ image: inout ImageBuffer, context: RenderContext) {
-        let o = effective(context)
-        guard o > 0 else { return }
-        let swap = (o & Self.swapXY) != 0, fx = (o & Self.flipX) != 0, fy = (o & Self.flipY) != 0
-        let iw = image.width, ih = image.height
-        let ow = swap ? ih : iw, oh = swap ? iw : ih
-        var out = [Float](repeating: 0, count: ow * oh * 4)
-        image.pixels.withUnsafeBufferPointer { src in
-            out.withUnsafeMutableBufferPointer { dst in
-                let s = src.baseAddress!, d = dst.baseAddress!
-                Parallel.forChunks(count: oh, minChunk: 16) { rows in
-                    for y in rows {
-                        for x in 0..<ow {
-                            // Output (x, y) → input: undo the transpose, then the flips.
-                            var ix = swap ? y : x
-                            var iy = swap ? x : y
-                            if fx { ix = iw - 1 - ix }
-                            if fy { iy = ih - 1 - iy }
-                            let p = s + 4 * (iy * iw + ix), q = d + 4 * (y * ow + x)
-                            q[0] = p[0]; q[1] = p[1]; q[2] = p[2]; q[3] = p[3]
-                        }
-                    }
-                }
-            }
-        }
-        image = ImageBuffer(width: ow, height: oh, pixels: out)
+        if let move = move(inputWidth: image.width, inputHeight: image.height, context: context) { image = image.moved(move) }
     }
 }
 
@@ -149,15 +125,7 @@ public struct CropModule: Tool {
     }
 
     public func process(_ image: inout ImageBuffer, context: RenderContext) {
-        let (x0, y0, x1, y1) = bounds(width: image.width, height: image.height)
-        guard x0 > 0 || y0 > 0 || x1 < image.width || y1 < image.height else { return }
-        let ow = x1 - x0, oh = y1 - y0
-        var out = [Float](repeating: 0, count: ow * oh * 4)
-        for y in 0..<oh {
-            let src = 4 * ((y0 + y) * image.width + x0)
-            out.replaceSubrange((4 * y * ow)..<(4 * (y + 1) * ow), with: image.pixels[src..<(src + 4 * ow)])
-        }
-        image = ImageBuffer(width: ow, height: oh, pixels: out)
+        if let move = move(inputWidth: image.width, inputHeight: image.height) { image = image.moved(move) }
     }
 }
 

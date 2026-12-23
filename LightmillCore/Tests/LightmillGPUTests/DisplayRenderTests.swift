@@ -171,18 +171,13 @@ extension DisplayRenderTests {
         let prepared = try XCTUnwrap(RegionRender.prepare(source: src, graph: h, context: RenderContext(),
                                                           region: NormalizedRect(x: 0.3, y: 0.3, width: 0.3, height: 0.3),
                                                           scale: 1))
-        XCTAssertNotNil(prepared.context.wholeImageLongEdge)
-        let display = try renderer.renderDisplay(prepared.image, graph: prepared.graph, context: prepared.context,
-                                                 space: .sRGB)
-        assertMatchesCPUContext(display, prepared.image, prepared.graph, prepared.context)
-    }
-
-    func assertMatchesCPUContext(_ display: GPURenderer.DisplayImage, _ source: ImageBuffer, _ graph: EditGraph,
-                                 _ context: RenderContext, file: StaticString = #filePath, line: UInt = #line) {
-        let expected = OutputEncoder.rgba8(Pipeline.render(source, graph: graph, context: context).image, space: .sRGB)
+        let plan = prepared.plan { Pipeline.plan($0, for: $1) }
+        XCTAssertEqual(plan.steps.last?.context(prepared.context).wholeImageLongEdge, 120)
+        let display = try renderer.renderDisplay(prepared.image, plan: plan, context: prepared.context, space: .sRGB, sourceKey: nil)
+        let expected = OutputEncoder.rgba8(Pipeline.render(prepared).image, space: .sRGB)
         var worst = 0
         for i in 0..<min(display.rgba.count, expected.count) { worst = max(worst, abs(Int(display.rgba[i]) - Int(expected[i]))) }
-        XCTAssertEqual(display.rgba.count, expected.count, file: file, line: line)
-        XCTAssertLessThanOrEqual(worst, 1, file: file, line: line)
+        XCTAssertEqual(display.rgba.count, expected.count)
+        XCTAssertLessThanOrEqual(worst, 1)
     }
 }

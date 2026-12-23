@@ -18,14 +18,11 @@ public struct RenderContext: Hashable, Sendable {
     public var fileOrientation: Int32
     /// The scene illuminant the camera recorded, if known.
     public var asShotIlluminant: SIMD2<Double>?
-    /// The whole photo's long edge in this buffer's pixels, when the buffer is only part
-    /// of it (a zoomed-in region). Spatial modules size their filters from it, so a region
-    /// looks exactly like the same part of a whole render. Nil: the buffer is the whole photo.
+    /// The long edge of the whole picture that this buffer is part of (in a zoomed-in region),
+    /// in its pixels: the photo's, or the cropped photo's for a module after Crop. Spatial
+    /// modules size their filters from it, so a region looks exactly like the same part of a
+    /// whole render. Nil: the buffer is the whole picture.
     public var wholeImageLongEdge: Float?
-    /// The same after Crop, for spatial modules that run after it (local contrast): in a
-    /// region render Crop is off, so they can't tell from the buffer. Nil: the buffer is
-    /// what they'd see in a whole render.
-    public var wholeCroppedLongEdge: Float?
     /// The part of the photo as decoded that the render starts from, for masks drawn on it: less
     /// than all of it for a zoomed-in region.
     public var photoPart = NormalizedRect.full
