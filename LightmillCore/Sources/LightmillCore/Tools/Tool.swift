@@ -24,7 +24,7 @@ public extension Tool {
     /// an edit doesn't change if a default does.
     var settings: ToolSettings {
         var values: [String: SettingValue] = [:]
-        for setting in Self.format { values[setting: setting.name] = setting.get(self) }
+        for setting in Self.format { values[setting.path[...]] = setting.get(self) }
         return ToolSettings(version: Self.settingsVersion, values: values)
     }
 
@@ -38,12 +38,13 @@ public extension Tool {
         for upgrade in Self.upgrades.dropFirst(max(settings.version, 1) - 1) { try upgrade(&values) }
         self.init()
         for setting in Self.format {
-            guard let value = values[setting: setting.name] else { throw ToolSettingsError.missing(Self.tool, setting: setting.name) }
+            guard let value = values[setting.path[...]] else { throw ToolSettingsError.missing(Self.tool, setting: setting.name) }
             guard setting.set(&self, value) else {
                 throw ToolSettingsError.wrongValue(Self.tool, setting: setting.name, expected: setting.expected)
             }
         }
-        if let unknown = values.settingNames.subtracting(Self.format.map(\.name)).min() {
+        // Every setting was there, so any more are unknown.
+        if values.settingCount > Self.format.count, let unknown = values.settingNames.subtracting(Self.format.map(\.name)).min() {
             throw ToolSettingsError.unknown(Self.tool, setting: unknown)
         }
     }
@@ -55,13 +56,25 @@ public struct ToolSetting<T> {
     /// Its name in the stored form. A dot goes into a part of the tool: "shadows.hue" is
     /// `"shadows": {"hue": …}`.
     public let name: String
+    /// The parts of its name: "shadows", "hue".
+    let path: [String]
     /// What its value has to be, for errors: "a number".
     let expected: String
     /// The words it can be, if it's a choice.
-    var choices: [String] = []
+    let choices: [String]
     let get: (T) -> SettingValue
     /// False if it can't have this value.
     let set: (inout T, SettingValue) -> Bool
+
+    init(name: String, expected: String, choices: [String] = [], get: @escaping (T) -> SettingValue,
+         set: @escaping (inout T, SettingValue) -> Bool) {
+        self.name = name
+        path = name.split(separator: ".").map(String.init)
+        self.expected = expected
+        self.choices = choices
+        self.get = get
+        self.set = set
+    }
 
     static func number(_ name: String, _ key: WritableKeyPath<T, Float>) -> ToolSetting {
         ToolSetting(name: name, expected: localized("a number"), get: { SettingValue($0[keyPath: key]) }, set: { tool, value in
@@ -140,18 +153,32 @@ public enum ToolSettingsError: Error, Equatable, CustomStringConvertible {
 extension [String: SettingValue] {
     /// The value of a setting by its name, where a dot goes into a part ("shadows.hue").
     subscript(setting name: String) -> SettingValue? {
+        get { self[name.split(separator: ".").map(String.init)[...]] }
+        set { self[name.split(separator: ".").map(String.init)[...]] = newValue }
+    }
+
+    /// The same by the parts of its name (`ToolSetting.path`).
+    subscript(path: ArraySlice<String>) -> SettingValue? {
         get {
-            guard let dot = name.firstIndex(of: ".") else { return self[name] }
-            guard case .object(let part)? = self[String(name[..<dot])] else { return nil }
-            return part[setting: String(name[name.index(after: dot)...])]
+            guard path.count > 1 else { return self[path.first!] }
+            guard case .object(let part)? = self[path.first!] else { return nil }
+            return part[path.dropFirst()]
         }
         set {
-            guard let dot = name.firstIndex(of: ".") else { self[name] = newValue; return }
-            let head = String(name[..<dot])
+            guard path.count > 1 else { self[path.first!] = newValue; return }
             var part: [String: SettingValue] = [:]
-            if case .object(let now)? = self[head] { part = now }
-            part[setting: String(name[name.index(after: dot)...])] = newValue
-            self[head] = .object(part)
+            // Taken out, so that it's changed in place.
+            if case .object(let now)? = removeValue(forKey: path.first!) { part = now }
+            part[path.dropFirst()] = newValue
+            self[path.first!] = .object(part)
+        }
+    }
+
+    /// How many settings there are, those in parts too.
+    var settingCount: Int {
+        values.reduce(0) { count, value in
+            if case .object(let part) = value { return count + part.settingCount }
+            return count + 1
         }
     }
 

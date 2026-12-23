@@ -90,39 +90,32 @@ public struct WarpChain: EditModule {
 
     public struct Part: Hashable, Sendable {
         public var warp: AnyWarp
-        public var instance: ModuleInstanceID
+        /// The node it's from.
+        public var node: NodeID
     }
     public var parts: [Part] = []
 
     public init() {}
 
-    /// The warp a step does, if it's a warp that does something here.
-    static func warp(_ step: PipelineStep) -> AnyWarp? {
-        guard step.opacity == nil else { return nil }
-        if let m = step.module as? RotatePerspectiveModule, !m.isIdentity { return .rotatePerspective(m) }
-        if let m = step.module as? LensModule, let c = m.correction(), m.does != (false, false, false) { return .lens(m, c) }
-        return nil
+    /// The warps a step does. None if it isn't a warp, or does nothing here.
+    static func parts(_ step: PipelineStep) -> [Part] {
+        guard step.opacity == nil, step.mask == nil else { return [] }
+        switch step.module {
+        case let chain as WarpChain: return chain.parts
+        case let m as RotatePerspectiveModule where !m.isIdentity: return [Part(warp: .rotatePerspective(m), node: step.node)]
+        case let m as LensModule where m.does != (false, false, false): return m.correction().map { [Part(warp: .lens(m, $0), node: step.node)] } ?? []
+        default: return []
+        }
     }
 
-    /// Steps with each run of two or more warps replaced by one chain.
-    static func merged(_ steps: [PipelineStep]) -> [PipelineStep] {
-        var out: [PipelineStep] = []
-        var run: [(PipelineStep, AnyWarp)] = []
-        func flush() {
-            if run.count > 1 {
-                var chain = WarpChain()
-                chain.parts = run.map { Part(warp: $0.1, instance: $0.0.instance) }
-                out.append(PipelineStep(instance: run[0].0.instance, module: chain, opacity: nil))
-            } else {
-                out += run.map(\.0)
-            }
-            run = []
-        }
-        for step in steps {
-            if let w = warp(step) { run.append((step, w)) } else { flush(); out.append(step) }
-        }
-        flush()
-        return out
+    /// Two steps that follow one another as one, if both are warps.
+    static func joining(_ first: PipelineStep, _ next: PipelineStep) -> PipelineStep? {
+        let later = parts(next)
+        guard !later.isEmpty else { return nil }
+        var chain = WarpChain()
+        chain.parts = parts(first) + later
+        guard chain.parts.count > later.count else { return nil }
+        return PipelineStep(instance: first.instance, module: chain, opacity: nil, node: next.node, image: first.image, type: next.type)
     }
 
     public func process(_ image: inout ImageBuffer, context: RenderContext) {
@@ -133,7 +126,7 @@ public struct WarpChain: EditModule {
         var steps: [RegionRender.WarpStep] = []
         var w = inputWidth, h = inputHeight
         for p in parts {
-            steps.append(RegionRender.WarpStep(warp: p.warp, inputWidth: w, inputHeight: h, instance: p.instance))
+            steps.append(RegionRender.WarpStep(warp: p.warp, inputWidth: w, inputHeight: h, node: p.node))
             (w, h) = p.warp.outputSize(inputWidth: w, inputHeight: h)
         }
         return PixelWarp(width: w, height: h, sample: RegionRender.chain(steps))

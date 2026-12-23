@@ -32,13 +32,18 @@ public struct PreparedRegion: Sendable {
     /// it (their `warp` parameter) where the edit's own warps would be.
     public var warp: PixelWarp?
     /// The edit, with Crop switched off: the region is already inside the crop.
-    public var history: EditHistory
+    public var graph: EditGraph
     /// The context, with the scale and the whole photo's size for spatial modules.
     public var context: RenderContext
     /// Where the requested region lies in the rendered result, as fractions (y down).
     public var inner: NormalizedRect
     /// The region rendered, as fractions of the finished photo (clamped to it).
     public var region: NormalizedRect
+
+    /// `graph` as darktable's history, for the GPU renderer (until #131).
+    public var history: EditHistory { changedHistory ?? EditHistory(graph) }
+    /// The one the region was prepared from, with the same changes: much quicker.
+    var changedHistory: EditHistory?
 }
 
 /// Renders part of a photo so it looks exactly like that part of a whole render.
@@ -52,15 +57,18 @@ public struct PreparedRegion: Sendable {
 /// rectangle; the spatial modules size their filters from the whole photo
 /// (`wholeImageLongEdge`).
 ///
-/// Relies on Lightmill's pipe order: Denoise, the warps, Orientation, Crop after the
-/// spatial modules, and only per-pixel modules after Crop. A spatial module after Crop
-/// would need its reach added after the crop as well.
+/// A mask made from the photo as decoded is made from the cut-out, and follows the picture
+/// through the region's warp. Only the picture's own geometry is mapped back, not any that's
+/// on a mask's branch alone: nothing makes such an edit.
+///
+/// A filter that sizes itself from the whole photo has to run where this expects it, before
+/// or after Crop (`misplaced`).
 public enum RegionRender {
     /// A warp in the chain, with the size of the image it gets.
     public struct WarpStep: Hashable, Sendable {
         public var warp: AnyWarp
         public var inputWidth, inputHeight: Int
-        var instance: ModuleInstanceID
+        var node: NodeID
 
         func map() -> @Sendable (WarpSample) -> WarpSample { warp.map(inputWidth: inputWidth, inputHeight: inputHeight) }
     }
@@ -89,8 +97,10 @@ public enum RegionRender {
         var oriented: (w: Int, h: Int)
         /// The crop in oriented pixels: x0, y0, x1, y1.
         var crop: (x0: Int, y0: Int, x1: Int, y1: Int)
-        var cropInstance: ModuleInstanceID?
-        /// How far the filters look after the warps, and before them (Denoise).
+        /// The Crop node, if there's one.
+        var cropNode: NodeID?
+        /// How far the filters look after the warps, and before them (Denoise): the most that
+        /// any way from the photo to the output needs.
         var reach: Int, sourceReach: Int
         /// The region's oriented origin snaps to multiples of this, so pyramid filters
         /// (local contrast) sample the same grid as in a whole render.
@@ -100,46 +110,71 @@ public enum RegionRender {
     static func geometry(sourceWidth w: Int, sourceHeight h: Int, plan: PipelinePlan, context: RenderContext) -> Geometry {
         var warps: [WarpStep] = []
         var ww = w, wh = h
-        for step in plan.steps {
-            let parts: [WarpChain.Part]
-            if let chain = step.module as? WarpChain {
-                parts = chain.parts
-            } else if let warp = WarpChain.warp(step) {
-                parts = [WarpChain.Part(warp: warp, instance: step.instance)]
-            } else { continue }
-            for p in parts {
-                warps.append(WarpStep(warp: p.warp, inputWidth: ww, inputHeight: wh, instance: p.instance))
-                (ww, wh) = p.warp.outputSize(inputWidth: ww, inputHeight: wh)
-            }
+        let path = plan.path
+        for part in path.flatMap(WarpChain.parts) {
+            warps.append(WarpStep(warp: part.warp, inputWidth: ww, inputHeight: wh, node: part.node))
+            (ww, wh) = part.warp.outputSize(inputWidth: ww, inputHeight: wh)
         }
-        let flip = plan.steps.lazy.compactMap { $0.module as? FlipModule }.first
+        let flip = path.lazy.compactMap { $0.module as? FlipModule }.first
         let orientation = flip?.effective(context) ?? 0
         let swap = orientation > 0 && (orientation & FlipModule.swapXY) != 0
         let ow = swap ? wh : ww, oh = swap ? ww : wh
 
         var crop = (x0: 0, y0: 0, x1: ow, y1: oh)
-        var cropInstance: ModuleInstanceID?
-        if let step = plan.steps.first(where: { $0.module is CropModule }), let c = step.module as? CropModule {
+        var cropNode: NodeID?
+        if let step = path.first(where: { $0.module is CropModule }), let c = step.module as? CropModule {
             crop = c.bounds(width: ow, height: oh)
-            cropInstance = step.instance
+            cropNode = step.node
         }
-        let longEdge = Float(max(ow, oh))
-        func reach(_ steps: ArraySlice<PipelineStep>) -> Int { steps.reduce(0) { $0 + $1.module.reach(longEdge: longEdge) } }
         // Without warps the two are one margin.
-        let split = warps.isEmpty ? 0 : plan.leading
+        let split = warps.isEmpty ? 0 : plan.leading, onPath = Set(path.map(\.node))
+        var margins: [NodeID: (before: Int, after: Int)] = [:]
+        for (i, step) in plan.steps.enumerated() {
+            let inputs = [step.image, step.mask?.node].compactMap { $0.flatMap { margins[$0] } }
+            var margin = (before: inputs.map(\.before).max() ?? 0, after: inputs.map(\.after).max() ?? 0)
+            let reach = step.module.reach(longEdge: Float(max(ow, oh)))
+            // A mask made before the warps can be from the cut-out or, if the edit has its own
+            // order, from what the region's warp gives: with both margins it's right either way.
+            if i < split || !warps.isEmpty && !onPath.contains(step.node) && step.type.frame.isEmpty { margin.before += reach }
+            if i >= split { margin.after += reach }
+            margins[step.node] = margin
+        }
+        let margin = plan.steps.last.flatMap { margins[$0.node] } ?? (0, 0)
         // Local contrast runs after Crop: its grid starts at the crop's corner, and its
         // depth comes from the cropped photo.
         let alignment = plan.steps.contains { $0.module is LocalContrastModule }
             ? 1 << (LocalContrastModule.levels(longEdge: Float(max(crop.x1 - crop.x0, crop.y1 - crop.y0))) - 1) : 1
         return Geometry(warps: warps, warped: (ww, wh), orientation: orientation, oriented: (ow, oh), crop: crop,
-                        cropInstance: cropInstance, reach: reach(plan.steps[split...]), sourceReach: reach(plan.steps[..<split]),
-                        alignment: alignment)
+                        cropNode: cropNode, reach: margin.after, sourceReach: margin.before, alignment: alignment)
+    }
+
+    /// The filters that a region doesn't show quite as a whole render does, because of where
+    /// they are in this edit. Local Contrast takes its size and its grid from the cropped
+    /// photo, Tone Equalizer its size from the whole one: true in Lightmill's order, but an
+    /// edit from darktable can have its own. Sharpen and Denoise look equally far in any
+    /// photo. A new tool whose `reach` isn't 0 is reported until it's added here.
+    static func misplaced(_ plan: PipelinePlan) -> [NodeID] {
+        let crops = Set(plan.steps.filter { $0.module is CropModule }.map(\.node))
+        return plan.steps.filter { step in
+            guard step.module.reach(longEdge: 1000) > 0, !crops.isEmpty else { return false }
+            let isAfterCrop = !crops.isDisjoint(with: step.type.frame)
+            switch step.module {
+            case is SharpenModule, is DenoiseModule: return false
+            case is LocalContrastModule: return !isAfterCrop
+            case is ToneEqualizerModule: return isAfterCrop
+            default: return true
+            }
+        }.map(\.node)
+    }
+
+    private static func plan(_ graph: EditGraph, _ context: RenderContext) -> PipelinePlan {
+        Pipeline.plan(graph, sceneReferred: context.sceneReferred, camera: context.camera)
     }
 
     /// The finished photo's size for a source of this size: after orientation and crop.
-    public static func outputSize(sourceWidth: Int, sourceHeight: Int, history: EditHistory,
+    public static func outputSize(sourceWidth: Int, sourceHeight: Int, graph: EditGraph,
                                   context: RenderContext) -> (width: Int, height: Int) {
-        let g = geometry(sourceWidth: sourceWidth, sourceHeight: sourceHeight, plan: Pipeline.plan(history, sceneReferred: context.sceneReferred, camera: context.camera), context: context)
+        let g = geometry(sourceWidth: sourceWidth, sourceHeight: sourceHeight, plan: plan(graph, context), context: context)
         return (g.crop.x1 - g.crop.x0, g.crop.y1 - g.crop.y0)
     }
 
@@ -151,14 +186,13 @@ public enum RegionRender {
         var crop: [Float] = []
     }
 
-    public static func shape(_ history: EditHistory, context: RenderContext) -> Shape {
+    public static func shape(_ graph: EditGraph, context: RenderContext) -> Shape {
         var shape = Shape()
-        for step in Pipeline.plan(history, sceneReferred: context.sceneReferred, camera: context.camera).steps {
+        for step in plan(graph, context).path {
             switch step.module {
-            case let chain as WarpChain: shape.warps += chain.parts.map(\.warp)
             case let flip as FlipModule: shape.orientation = max(flip.effective(context), 0)
             case let crop as CropModule: shape.crop = [crop.left, crop.top, crop.right, crop.bottom]
-            default: if let warp = WarpChain.warp(step) { shape.warps.append(warp) }
+            default: shape.warps += WarpChain.parts(step).map(\.warp)
             }
         }
         // The same as no crop.
@@ -185,7 +219,7 @@ public enum RegionRender {
         public var croppedLongEdge: Int
         public var inner: NormalizedRect
         public var region: NormalizedRect
-        var cropInstance: ModuleInstanceID?
+        var cropNode: NodeID?
         /// Where the photo's crop cuts into the rectangle (fractions of it), if it does: the
         /// region render crops there too, so filters after Crop (local contrast,
         /// sharpening) meet the crop's edge as they do in a whole render.
@@ -194,9 +228,14 @@ public enum RegionRender {
 
     /// The layout for `region` of the finished photo at `scale` output pixels per source
     /// pixel (at most 1), or nil for an empty region.
-    public static func layout(sourceWidth: Int, sourceHeight: Int, history: EditHistory, context: RenderContext,
-                              region requested: NormalizedRect, scale: Double) -> Layout? {
-        let g = geometry(sourceWidth: sourceWidth, sourceHeight: sourceHeight, plan: Pipeline.plan(history, sceneReferred: context.sceneReferred, camera: context.camera), context: context)
+    public static func layout(sourceWidth: Int, sourceHeight: Int, graph: EditGraph, context: RenderContext,
+                              region: NormalizedRect, scale: Double) -> Layout? {
+        layout(sourceWidth: sourceWidth, sourceHeight: sourceHeight, plan: plan(graph, context), context: context, region: region, scale: scale)
+    }
+
+    static func layout(sourceWidth: Int, sourceHeight: Int, plan: PipelinePlan, context: RenderContext,
+                       region requested: NormalizedRect, scale: Double) -> Layout? {
+        let g = geometry(sourceWidth: sourceWidth, sourceHeight: sourceHeight, plan: plan, context: context)
         let r = requested.clamped
         guard !r.isEmpty else { return nil }
         let cw = Double(g.crop.x1 - g.crop.x0), ch = Double(g.crop.y1 - g.crop.y0)
@@ -263,7 +302,7 @@ public enum RegionRender {
                       croppedLongEdge: max(g.crop.x1 - g.crop.x0, g.crop.y1 - g.crop.y0),
                       inner: NormalizedRect(x: (fx0 - ix0) / iw, y: (fy0 - iy0) / ih,
                                             width: (fx1 - fx0) / iw, height: (fy1 - fy0) / ih),
-                      region: r, cropInstance: g.cropInstance, regionCrop: regionCrop)
+                      region: r, cropNode: g.cropNode, regionCrop: regionCrop)
     }
 
     /// The source pixels a layout needs, resampled, and the warp that makes the region's
@@ -310,34 +349,74 @@ public enum RegionRender {
     }
 
     /// Prepares an already cut-out region for the current edit.
-    public static func prepare(cutOut: CutOut, layout: Layout, history: EditHistory,
+    public static func prepare(cutOut: CutOut, layout: Layout, graph: EditGraph,
                                context: RenderContext) -> PreparedRegion {
         let actual = Double(cutOut.width) / Double(layout.regionWidth)
         var context = context
         context.scale *= Float(actual)
         context.wholeImageLongEdge = Float(Double(layout.wholeLongEdge) * actual)
         context.wholeCroppedLongEdge = Float(Double(layout.croppedLongEdge) * actual)
-        var history = history
-        if let crop = layout.cropInstance {
+        var graph = graph
+        if let crop = layout.cropNode {
             if let c = layout.regionCrop {
                 // Crop the region where the photo's crop cuts into it.
                 var m = CropModule()
                 (m.left, m.top) = (Float(c.x), Float(c.y))
                 (m.right, m.bottom) = (Float(c.maxX), Float(c.maxY))
-                history.update(m, multiPriority: crop.multiPriority)
+                graph.nodes[crop]?.settings = m.settings
             } else {
-                history.setEnabled(false, for: crop)
+                graph.nodes[crop]?.enabled = false
             }
         }
         // The cut-out's own warp does their work.
-        for w in layout.warps { history.setEnabled(false, for: w.instance) }
-        return PreparedRegion(image: cutOut.image, warp: cutOut.warp, history: history, context: context, inner: layout.inner, region: layout.region)
+        for w in layout.warps { graph.nodes[w.node]?.enabled = false }
+        return PreparedRegion(image: cutOut.image, warp: cutOut.warp, graph: graph, context: context, inner: layout.inner, region: layout.region)
     }
 
     /// Prepares `region` of the finished photo for rendering at `scale` output pixels per
     /// pixel of `source` (at most 1). Returns nil for an empty region.
-    public static func prepare(source: ImageBuffer, history: EditHistory, context: RenderContext,
+    public static func prepare(source: ImageBuffer, graph: EditGraph, context: RenderContext,
                                region: NormalizedRect, scale: Double) -> PreparedRegion? {
+        guard let layout = layout(sourceWidth: source.width, sourceHeight: source.height, graph: graph,
+                                  context: context, region: region, scale: scale) else { return nil }
+        return prepare(cutOut: cutOut(source, layout), layout: layout, graph: graph, context: context)
+    }
+}
+
+/// The same for an edit that's still darktable's history, until the apps hold graphs (#132).
+public extension RegionRender {
+    private static func graph(_ history: EditHistory, _ context: RenderContext) -> EditGraph {
+        Pipeline.graph(history, isRaw: context.sceneReferred)
+    }
+
+    static func outputSize(sourceWidth: Int, sourceHeight: Int, history: EditHistory, context: RenderContext) -> (width: Int, height: Int) {
+        outputSize(sourceWidth: sourceWidth, sourceHeight: sourceHeight, graph: graph(history, context), context: context)
+    }
+
+    static func shape(_ history: EditHistory, context: RenderContext) -> Shape { shape(graph(history, context), context: context) }
+
+    static func layout(sourceWidth: Int, sourceHeight: Int, history: EditHistory, context: RenderContext,
+                       region: NormalizedRect, scale: Double) -> Layout? {
+        layout(sourceWidth: sourceWidth, sourceHeight: sourceHeight, graph: graph(history, context), context: context, region: region, scale: scale)
+    }
+
+    static func prepare(cutOut: CutOut, layout: Layout, history: EditHistory, context: RenderContext) -> PreparedRegion {
+        let graph = graph(history, context), instances = graph.darktableInstances(graph.path())
+        var region = prepare(cutOut: cutOut, layout: layout, graph: graph, context: context), history = history
+        for id in layout.warps.map(\.node) + [layout.cropNode].compactMap({ $0 }) {
+            guard let node = region.graph.nodes[id], let instance = instances[id] else { continue }
+            if node.enabled, let crop = try? CropModule(settings: node.settings) {
+                history.update(crop, multiPriority: instance.multiPriority)
+            } else {
+                history.setEnabled(false, for: instance)
+            }
+        }
+        region.changedHistory = history
+        return region
+    }
+
+    static func prepare(source: ImageBuffer, history: EditHistory, context: RenderContext,
+                        region: NormalizedRect, scale: Double) -> PreparedRegion? {
         guard let layout = layout(sourceWidth: source.width, sourceHeight: source.height, history: history,
                                   context: context, region: region, scale: scale) else { return nil }
         return prepare(cutOut: cutOut(source, layout), layout: layout, history: history, context: context)

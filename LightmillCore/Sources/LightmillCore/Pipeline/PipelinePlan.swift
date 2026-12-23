@@ -1,0 +1,176 @@
+import Foundation
+
+extension PipelinePlan {
+    /// The steps that render a graph, followed back from the output through its links. For a
+    /// graph that has been resolved.
+    ///
+    /// Any graph renders. Where a node can't do what its links ask:
+    /// - **One that's off, deleted, unknown or unreadable** passes on what it takes.
+    /// - **A tool whose mask can't be used doesn't run**, and the notes say so: its change over
+    ///   the whole photo would be worse than none. That's when the mask's own node is one of
+    ///   those above, so that a picture arrives in its place; and for a tool that moves
+    ///   pixels, where before and after can't be mixed.
+    /// - **A mask where a picture belongs** stands for the picture it was made from.
+    /// - **An input with no link** takes the photo.
+    ///
+    /// Warps that follow one another become one step (`WarpChain`), so the photo is resampled
+    /// once.
+    ///
+    /// - Parameters:
+    ///   - warp: a region's (`PreparedRegion.warp`), to run right after Denoise if that comes
+    ///     before all geometry, and first of all if not.
+    ///   - types, tool: every tool there is.
+    init(_ given: EditGraph, sceneReferred: Bool, camera: CameraInfo?, warp: PixelWarp? = nil,
+         types: [ToolID: ToolType] = ToolType.standard,
+         tool: (ToolID) -> (any Tool.Type)? = { ModuleRegistry.type(for: $0) }) {
+        var graph = given
+        let instances = graph.darktableInstances(graph.path())
+        func instance(_ id: NodeID) -> ModuleInstanceID {
+            id == .blueMapping ? ModuleInstanceID(operation: "colorin")
+                : graph.nodes[id]!.imported?.item?.instance ?? instances[id] ?? ModuleInstanceID(operation: graph.nodes[id]!.tool.rawValue)
+        }
+
+        // What runs, and as what. The rest is switched off, in this copy of the graph.
+        var running: [NodeID: (module: any EditModule, type: ToolType)] = [:], read: [NodeID: any DarktableModule] = [:]
+        for id in EditGraph.upstream(of: .output, in: graph.links) {
+            guard let node = graph.nodes[id], node.isOn else { continue }
+            if let type = types[node.tool], let module = try? tool(node.tool)?.init(settings: node.settings) {
+                running[id] = ((module as? LensModule)?.forPhoto(camera) ?? module, type)
+                read[id] = module as? any DarktableModule
+            } else {
+                graph.nodes[id]!.enabled = false
+            }
+        }
+        var notes = given.notes(camera: camera, read: read)
+        var types = types
+        if let warp {
+            let still = graph.path().prefix { running[$0]?.type.movesPixels != true }
+            graph.insertRegion(after: still.last { running[$0]?.module is DenoiseModule } ?? .photo)
+            types[.region] = ToolType(movesPixels: true)
+            running[.region] = (RegionWarp(warp), types[.region]!)
+        }
+        let links = graph.links, masked = links.filter { $0.input == Link.mask }.map(\.to)
+        let photo = PictureType(.color(sceneReferred ? .scene : .display))
+        var checked = graph.check(photo: photo, tools: types)
+        while true {
+            let unusable = Set(checked.problems.filter { $0.kind == .pictureForMask }.map(\.node).filter { running[$0] != nil }
+                + masked.filter { running[$0]?.type.movesPixels == true })
+            if unusable.isEmpty { break }
+            for id in unusable.sorted() {
+                running[id] = nil
+                graph.nodes[id]!.enabled = false
+                notes.append(RenderNote(instance: instance(id), kind: .moduleMissing, detail: localized("its mask can't be used; skipped")))
+            }
+            // Those after it get something else now.
+            checked = graph.check(photo: photo, tools: types)
+        }
+        var moves: [NodeID: (undo: [NodeID], apply: [NodeID])] = [:]
+        for case let (id, .maskInAnotherFrame(undo, apply)) in checked.problems.map({ ($0.node, $0.kind) }) { moves[id] = (undo, apply) }
+
+        let inputs = Dictionary(grouping: links, by: \.to).mapValues { Dictionary($0.map { ($0.input, $0.from) }, uniquingKeysWith: min) }
+        var steps: [NodeID: PipelineStep] = [:], order: [NodeID] = [], geometry: [NodeID: PipelineStep] = [:]
+        var results: [NodeID: NodeID] = [.photo: .photo]
+
+        /// The node whose step makes what this one gives, once that step and those before it
+        /// are there.
+        func result(_ id: NodeID) -> NodeID {
+            if let known = results[id] { return known }
+            results[id] = .photo // For a cycle, which a resolved graph doesn't have.
+            let image = inputs[id]?[Link.image], mask = inputs[id]?[Link.mask]
+            guard let (module, type) = running[id] else {
+                results[id] = image.map(picture) ?? mask.map(result) ?? .photo
+                return results[id]!
+            }
+            let opacity = graph.nodes[id]!.opacity
+            var step = PipelineStep(instance: instance(id), module: module, opacity: opacity < 1 ? opacity : nil, node: id,
+                                    type: checked.types[id]!, makesMask: type.gives == .mask)
+            if image == nil, let mask, type.changesMasks {
+                step.image = result(mask)
+            } else {
+                step.image = (image ?? mask).map(picture) ?? .photo
+                if let mask {
+                    let (undo, apply) = moves[id] ?? ([], []), frame = steps[step.image]?.type.frame ?? []
+                    step.mask = PipelineStep.MaskInput(node: result(mask), shared: frame.dropLast(apply.count), undo: undo, apply: apply)
+                    if steps[step.mask!.node]?.type.pixels != .mask { // Only in a cycle.
+                        results[id] = step.image
+                        return step.image
+                    }
+                }
+            }
+            if type.movesPixels { geometry[id] = PipelineStep(instance: step.instance, module: module, opacity: nil) }
+            if let before = steps[step.image], let joined = WarpChain.joining(before, step) { step = joined }
+            steps[id] = step
+            order.append(id)
+            results[id] = id
+            return id
+        }
+        /// The same for a picture: a mask stands for the one it was made from.
+        func picture(_ id: NodeID) -> NodeID {
+            var at = result(id)
+            while let step = steps[at], step.type.pixels == .mask { at = step.image }
+            return at
+        }
+
+        // Without those that only a joined step or a mask's picture needed.
+        var needed: Set = [inputs[.output]?[Link.image].map(picture) ?? .photo]
+        for step in order.reversed().map({ steps[$0]! }) where needed.contains(step.node) {
+            needed.insert(step.image)
+            if let mask = step.mask { needed.insert(mask.node) }
+        }
+        self.init(steps: order.filter(needed.contains).map { steps[$0]! }, notes: notes, geometry: geometry)
+    }
+
+    // MARK: Masks in another frame
+
+    /// A mask as it lies on the picture it's for: looked up once, through everything that
+    /// only one of them has been through. Outside of what the mask was made on it's 0.
+    ///
+    /// - Parameter photo: what the steps start from, which every frame begins with.
+    func moved(_ mask: ImageBuffer, _ input: PipelineStep.MaskInput, photo: ImageBuffer, context: RenderContext) -> ImageBuffer {
+        guard !input.undo.isEmpty || !input.apply.isEmpty else { return mask }
+        var size = (width: photo.width, height: photo.height)
+        func through(_ nodes: [NodeID]) -> [PixelGeometry] {
+            nodes.compactMap { node in
+                guard let step = geometry[node]?.geometry(inputWidth: size.width, inputHeight: size.height, context: context) else { return nil }
+                size = step.outputSize ?? size
+                return step
+            }
+        }
+        _ = through(input.shared)
+        let shared = size
+        let undo = through(input.undo.reversed())
+        size = shared
+        let apply = through(input.apply)
+        return mask.warped(width: size.width, height: size.height) { x, y in
+            var p = (x: x, y: y)
+            for step in apply.reversed() { p = step.input(p) }
+            for step in undo { p = step.output(p) }
+            return p
+        }
+    }
+}
+
+private extension ToolID { static let region = ToolID("region") }
+private extension NodeID { static let region = NodeID(.region) }
+
+extension EditGraph {
+    /// Puts the place for a region's warp after a node on the path, or after the photo.
+    fileprivate mutating func insertRegion(after before: NodeID) {
+        let path = [.photo] + path() + [.output]
+        let after = path[path.firstIndex(of: before)! + 1]
+        nodes[.region] = Node(tool: .region, priority: 0, settings: ToolSettings(version: 1))
+        links = links.subtracting([Link(from: before, to: after)]).union([Link(from: before, to: .region), Link(from: .region, to: after)])
+    }
+}
+
+/// A region's warp, which does what the edit's own warps would.
+struct RegionWarp: EditModule {
+    static let displayName = WarpChain.displayName
+    var warp = PixelWarp(width: 0, height: 0) { x, y in WarpSample((x, y)) }
+
+    init() {}
+    init(_ warp: PixelWarp) { self.warp = warp }
+
+    func process(_ image: inout ImageBuffer, context: RenderContext) { image = image.warped(warp) }
+    static func == (a: RegionWarp, b: RegionWarp) -> Bool { false } // It can't be told.
+}

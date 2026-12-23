@@ -30,19 +30,45 @@ public struct RenderResult: Sendable {
     }
 }
 
-/// One module to run, with what the pipeline worked out about it.
+/// One step of a render: a tool with its settings, what it works on and how it's mixed in.
 public struct PipelineStep: @unchecked Sendable {
+    /// The darktable module it is, or was imported from.
     public let instance: ModuleInstanceID
     public let module: any EditModule
-    /// Uniform blend opacity (0…1), or nil for full strength.
+    /// How much of its change to keep (0…1), or nil for all of it.
     public let opacity: Float?
+    /// The node whose result it makes: what later steps know it by.
+    public var node = NodeID.output
+    /// The node whose result it changes, or the photo.
+    public var image = NodeID.photo
+    /// How much of its change to keep, for each pixel.
+    public var mask: MaskInput?
+    /// What its result is.
+    public var type = PictureType(.color(.scene))
+    /// It makes a mask from a picture: with less opacity, or through another mask, there's
+    /// less of the mask, and not a bit of the picture in it.
+    public var makesMask = false
+
+    /// A mask a step takes, and how to move it into the frame of the step's picture.
+    public struct MaskInput: Sendable {
+        /// The node whose result it is.
+        public var node: NodeID
+        /// The geometry both have been through, what only the mask has been through (last
+        /// first), and what only the picture has (`GraphProblem.Kind.maskInAnotherFrame`).
+        public var shared: [NodeID] = [], undo: [NodeID] = [], apply: [NodeID] = []
+    }
 }
 
-/// What to run for an edit, and what the user should be told about it. Shared by the CPU
-/// and GPU renderers so they make the same decisions.
+/// What to run for an edit, and what the user should be told about it: worked out from the
+/// edit's graph and the photo, for one render. Shared by the CPU and GPU renderers so they
+/// make the same decisions. Nothing stores or edits it.
 public struct PipelinePlan: Sendable {
+    /// Each comes after the steps it takes results from. The last one's result is the
+    /// finished photo; with no steps, that's the photo itself.
     public var steps: [PipelineStep]
     public var notes: [RenderNote]
+    /// The nodes that move pixels, each on its own, for moving masks between frames.
+    public var geometry: [NodeID: PipelineStep] = [:]
 
     /// Whether the render needs `RenderContext.noise`.
     public var measuresNoise: Bool { steps.contains { ($0.module as? DenoiseModule)?.isActive == true } }
@@ -52,154 +78,107 @@ public struct PipelinePlan: Sendable {
     /// Denoise takes most of a render's time on the GPU, so the GPU renderer keeps what they
     /// make while later steps change.
     public var leading: Int {
-        let geometry = steps.firstIndex { $0.module is FlipModule || $0.module is CropModule || $0.module is WarpChain || $0.module is any WarpModule }
-        return steps[..<(geometry ?? steps.count)].lastIndex { $0.module is DenoiseModule }.map { $0 + 1 } ?? 0
+        steps.prefix { $0.type.frame.isEmpty }.lastIndex { $0.module is DenoiseModule }.map { $0 + 1 } ?? 0
+    }
+
+    /// The steps the finished photo itself goes through, without those that make masks.
+    var path: [PipelineStep] {
+        var path: [PipelineStep] = [], at = steps.last?.node
+        for step in steps.reversed() where step.node == at {
+            path.append(step)
+            at = step.image
+        }
+        return path.reversed()
     }
 }
 
-/// Runs an edit's modules over a decoded, scene-referred image.
+/// Renders an edit of a decoded, scene-referred image.
 public enum Pipeline {
-    /// The steps that render `history`. `sceneReferred` is whether the input is a raw
-    /// (`RenderContext.sceneReferred`): only those get default tone mapping when the edit
-    /// has none.
-    /// `camera`: the photo's camera and lens, for lens corrections whose settings weren't
-    /// set for this photo (`LensModule.hasBeenSet`), which darktable takes from the photo.
+    /// What to run for a graph (`PipelinePlan.init`), one that has been resolved.
+    ///
+    /// - Parameters:
+    ///   - sceneReferred: whether the photo is a raw (`RenderContext.sceneReferred`).
+    ///   - camera: the photo's camera and lens, for a Lens Correction that leaves them to the
+    ///     photo (`LensModule.hasBeenSet`).
+    public static func plan(_ graph: EditGraph, sceneReferred: Bool = true, camera: CameraInfo? = nil) -> PipelinePlan {
+        let key = PlanKey(graph: graph, sceneReferred: sceneReferred, camera: camera, lensProfiles: LensProfiles.shared.revision)
+        return plans.value(for: key) { PipelinePlan(graph, sceneReferred: sceneReferred, camera: camera) }
+    }
+
+    /// Everything a plan depends on. Each frame of a drag asks for the same plan several times:
+    /// for the picture's size, its shape and the render.
+    private struct PlanKey: Equatable {
+        var graph: EditGraph
+        var sceneReferred: Bool
+        var camera: CameraInfo?
+        var lensProfiles: Int
+    }
+    private static let plans = Recent<PlanKey, PipelinePlan>(limit: 4)
+
+    /// The same for an edit that's still darktable's history, which is made a graph first.
+    /// Until the apps hold graphs (#132).
     public static func plan(_ history: EditHistory, sceneReferred: Bool = true, camera: CameraInfo? = nil) -> PipelinePlan {
-        var steps: [PipelineStep] = []
-        var notes: [RenderNote] = []
-        var hasDisplayTransform = false
-        let pipe = history.pipe.filter(\.enabled)
-
-        // A sigmoid item, on or off, takes over from a converted tone mapper (AgX).
-        let hasSigmoid = history.current(ModuleInstanceID(operation: SigmoidModule.operation)) != nil
-        for item in pipe {
-            if ToneMappingConversion.converted.contains(item.operation) {
-                guard !hasSigmoid, let conversion = ToneMappingConversion.convert(item) else { continue }
-                notes.append(RenderNote(instance: item.instance, kind: .partial, detail: conversion.detail))
-                steps.append(PipelineStep(instance: item.instance, module: conversion.module, opacity: nil))
-                hasDisplayTransform = true
-                continue
-            }
-            if item.operation == ShadowsHighlightsConversion.operation {
-                // Shadows & highlights: Tone Equalizer's job, before tone mapping (where
-                // darktable runs it after, on display values).
-                if let t = steps.lastIndex(where: { $0.module is SigmoidModule }),
-                   let sigmoid = steps[t].module as? SigmoidModule,
-                   let conversion = ShadowsHighlightsConversion.convert(item, toneMapping: sigmoid) {
-                    notes.append(RenderNote(instance: item.instance, kind: .partial, detail: conversion.detail))
-                    steps.insert(PipelineStep(instance: item.instance, module: conversion.module, opacity: nil), at: t)
-                } else if ShadowsHighlightsConversion.settings(item) != nil {
-                    notes.append(RenderNote(instance: item.instance, kind: .moduleMissing,
-                                            detail: localized("shadows & highlights needs tone mapping before it to convert; skipped")))
-                }
-                continue
-            }
-            if item.operation == PrimariesConversion.operation {
-                // rgb primaries: a colour mix, which is Color Calibration's job.
-                if let conversion = PrimariesConversion.convert(item, workingSpace: darktableWorkingSpace(pipe)) {
-                    notes.append(RenderNote(instance: item.instance, kind: .partial, detail: conversion.detail))
-                    steps.append(PipelineStep(instance: item.instance, module: conversion.module, opacity: nil))
-                }
-                continue
-            }
-            if ModuleRegistry.handledByDecoder.contains(item.operation) {
-                if let note = ModuleRegistry.decoderNote(item) { notes.append(note) }
-                continue
-            }
-            let module: any EditModule
-            do {
-                guard let decoded = try ModuleRegistry.decode(item) else {
-                    if ModuleRegistry.displayTransforms.contains(item.operation) {
-                        notes.append(RenderNote(instance: item.instance, kind: .substituted,
-                                                detail: localized("\(item.operation) isn't in Lightmill yet; using Tone Mapping (sigmoid) instead")))
-                    } else {
-                        notes.append(RenderNote(instance: item.instance, kind: .moduleMissing,
-                                                detail: localized("\(item.operation) isn't in Lightmill yet; skipped")))
-                    }
-                    continue
-                }
-                if let lens = decoded as? LensModule, !lens.hasBeenSet, let camera, let db = LensProfiles.shared.database {
-                    module = lens.forPhoto(camera, database: db)
-                } else {
-                    module = decoded
-                }
-            } catch {
-                notes.append(RenderNote(instance: item.instance, kind: .unreadable, detail: "\(error)"))
-                continue
-            }
-
-            if ModuleRegistry.displayTransforms.contains(item.operation) { hasDisplayTransform = true }
-            for feature in module.unsupportedFeatures {
-                notes.append(RenderNote(instance: item.instance, kind: .partial, detail: localized("\(feature) not supported yet")))
-            }
-            let blend = BlendSettings(darktable: item.blendParams)?.uniformOpacity()
-            if let unsupported = blend?.unsupported {
-                notes.append(RenderNote(instance: item.instance, kind: .partial,
-                                        detail: localized("\(unsupported) not supported yet; applied to the whole image")))
-            }
-            steps.append(PipelineStep(instance: item.instance, module: module, opacity: blend?.opacity))
-        }
-
-        // A raw edit with no tone mapping at all (some darktable edits) gets the default so
-        // it's viewable. One that has tone mapping switched off (a JPEG's defaults, or the
-        // user's choice) is left without, and so is a photo developed elsewhere: darktable
-        // shows a JPEG or HEIC as it is, and its edits of them have no tone mapping.
-        let choseNone = history.pipe.contains { !$0.enabled && ModuleRegistry.displayTransforms.contains($0.operation) }
-        if !hasDisplayTransform && !choseNone && sceneReferred {
-            let id = ModuleInstanceID(operation: SigmoidModule.operation)
-            steps.append(PipelineStep(instance: id, module: SigmoidModule.smooth, opacity: nil))
-            if !pipe.contains(where: { ModuleRegistry.displayTransforms.contains($0.operation) }) {
-                notes.append(RenderNote(instance: id, kind: .substituted,
-                                        detail: localized("no tone mapping in this edit; added the default so the image is viewable")))
-            }
-        }
-        steps = balancingAsShotForBlueMapping(steps, pipe: pipe)
-        return PipelinePlan(steps: WarpChain.merged(steps), notes: notes)
+        plan(graph(history, isRaw: sceneReferred), sceneReferred: sceneReferred, camera: camera)
     }
 
-    /// darktable's input profile has a "blue mapping" option (on in 19 of the user's 1,002
-    /// edits, with a linear Rec.709 working space; the working space alone changes
-    /// nothing measurable). Measured with darktable-cli, raw stages and the input profile
-    /// only, linear Rec.2020 out: turning it on is an exact linear map of the whole
-    /// photo (fits a 3×3 matrix to 0.002 %) that depends on the photo's as-shot white
-    /// balance: grey × (0.81, 0.92, 1.25) on a shot whose camera balance was (1.59, 1,
-    /// 1.82), × (0.74, 0.86, 1.44) on one at (1.48, 1, 2.02). That is darktable keeping
-    /// the camera's as-shot balance on top of its reference balance. Lightmill does the same
-    /// by balancing to the as-shot light first; on the edit that showed it, b* went from
-    /// 13.3 off to 0.1.
-    static func balancingAsShotForBlueMapping(_ steps: [PipelineStep], pipe: [HistoryItem]) -> [PipelineStep] {
-        guard let colorin = pipe.last(where: { $0.operation == "colorin" }), colorin.enabled,
-              Self.colorinBlueMapping(colorin) else { return steps }
-        var balance = ColorCalibrationModule()
-        balance.illuminant = ColorCalibrationModule.Illuminant.asShot.rawValue
-        let id = ModuleInstanceID(operation: "colorin")
-        return [PipelineStep(instance: id, module: balance, opacity: nil)] + steps
+    /// `EditGraph(darktable:)`, once for a history that's asked for several times (`plan`).
+    static func graph(_ history: EditHistory, isRaw: Bool) -> EditGraph {
+        graphs.value(for: GraphKey(history: history, isRaw: isRaw)) { EditGraph(darktable: history, isRaw: isRaw) }
     }
+    private struct GraphKey: Equatable {
+        var history: EditHistory
+        var isRaw: Bool
+    }
+    private static let graphs = Recent<GraphKey, EditGraph>(limit: 4)
 
     /// Renders on the CPU. This is the reference implementation.
     ///
     /// - Parameter warp: a region's (`PreparedRegion.warp`), in place of the edit's own warps.
-    public static func render(_ source: ImageBuffer, warp: PixelWarp? = nil, history: EditHistory,
+    public static func render(_ source: ImageBuffer, warp: PixelWarp? = nil, graph: EditGraph,
                               context: RenderContext = RenderContext()) -> RenderResult {
-        let plan = plan(history, sceneReferred: context.sceneReferred, camera: context.camera)
-        var context = context
-        if context.noise == nil, plan.measuresNoise { context.noise = DenoiseModule.estimate(source, scale: context.scale) }
-        var image = source
-        for step in plan.steps[..<plan.leading] { run(step, on: &image, context: context) }
-        if let warp { image = image.warped(warp) }
-        for step in plan.steps[plan.leading...] { run(step, on: &image, context: context) }
-        return RenderResult(image: image, notes: plan.notes)
+        render(source, plan: PipelinePlan(graph, sceneReferred: context.sceneReferred, camera: context.camera, warp: warp), context: context)
     }
 
-    /// Runs one step on the CPU, including its blend opacity.
-    public static func run(_ step: PipelineStep, on image: inout ImageBuffer, context: RenderContext) {
-        guard let opacity = step.opacity else {
+    public static func render(_ source: ImageBuffer, warp: PixelWarp? = nil, history: EditHistory,
+                              context: RenderContext = RenderContext()) -> RenderResult {
+        render(source, warp: warp, graph: graph(history, isRaw: context.sceneReferred), context: context)
+    }
+
+    static func render(_ source: ImageBuffer, plan: PipelinePlan, context: RenderContext) -> RenderResult {
+        var context = context
+        if context.noise == nil, plan.measuresNoise { context.noise = DenoiseModule.estimate(source, scale: context.scale) }
+        // Each result is kept until its last use, and there it's changed in place: an edit
+        // without masks works in one buffer.
+        var lastUse: [NodeID: Int] = [:]
+        for (i, step) in plan.steps.enumerated() {
+            lastUse[step.image] = i
+            if let mask = step.mask { lastUse[mask.node] = i }
+        }
+        var results: [NodeID: ImageBuffer] = [.photo: source]
+        func take(_ node: NodeID, for i: Int) -> ImageBuffer { lastUse[node] == i ? results.removeValue(forKey: node)! : results[node]! }
+        for (i, step) in plan.steps.enumerated() {
+            let mask = step.mask.map { plan.moved(take($0.node, for: i), $0, photo: source, context: context) }
+            var image = take(step.image, for: i)
+            run(step, on: &image, mask: mask, context: context)
+            results[step.node] = image
+        }
+        return RenderResult(image: results[plan.steps.last?.node ?? .photo]!, notes: plan.notes)
+    }
+
+    /// Runs one step on the CPU, and mixes the picture before and after it by its opacity and
+    /// its mask. A picture that changed size can't be mixed.
+    public static func run(_ step: PipelineStep, on image: inout ImageBuffer, mask: ImageBuffer? = nil, context: RenderContext) {
+        guard step.opacity != nil || mask != nil else {
             step.module.process(&image, context: context)
             return
         }
-        let before = image
+        let before = step.makesMask ? ImageBuffer(width: image.width, height: image.height) : image
         step.module.process(&image, context: context)
-        if before.width == image.width && before.height == image.height {
+        guard before.width == image.width && before.height == image.height else { return }
+        if let mask {
+            guard mask.width == image.width && mask.height == image.height else { return image = before }
+            blendInPlace(&image, under: before, mask: mask, opacity: step.opacity ?? 1)
+        } else if let opacity = step.opacity {
             blendInPlace(&image, under: before, opacity: opacity)
         }
     }
@@ -215,6 +194,38 @@ public enum Pipeline {
                 }
             }
         }
+    }
+
+    /// result = before + (after − before) · mask · opacity. They have the same size.
+    static func blendInPlace(_ after: inout ImageBuffer, under before: ImageBuffer, mask: ImageBuffer, opacity: Float) {
+        let n = after.pixels.count
+        after.pixels.withUnsafeMutableBufferPointer { a in
+            before.pixels.withUnsafeBufferPointer { b in
+                mask.pixels.withUnsafeBufferPointer { m in
+                    let ap = a.baseAddress!, bp = b.baseAddress!, mp = m.baseAddress!
+                    Parallel.forChunks(count: n) { range in
+                        // A mask is the first of a pixel's four numbers.
+                        for i in range { ap[i] = bp[i] + (ap[i] - bp[i]) * clamp(mp[i & ~3], 0, 1) * opacity }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The last few values worked out, by what they were worked out from.
+final class Recent<Key: Equatable, Value>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var entries: [(key: Key, value: Value)] = []
+    private let limit: Int
+
+    init(limit: Int) { self.limit = limit }
+
+    func value(for key: Key, _ make: () -> Value) -> Value {
+        if let known = lock.withLock({ entries.first { $0.key == key } }) { return known.value }
+        let value = make()
+        lock.withLock { entries = [(key, value)] + entries.prefix(limit - 1) }
+        return value
     }
 }
 

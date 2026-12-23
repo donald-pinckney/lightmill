@@ -132,6 +132,12 @@ public struct LensModule: WarpModule, Tool, Hashable {
         return m
     }
 
+    /// These settings, or what they are for the photo if they leave the lens to it.
+    func forPhoto(_ camera: CameraInfo?) -> LensModule {
+        guard !hasBeenSet, let camera, let db = LensProfiles.shared.database else { return self }
+        return forPhoto(camera, database: db)
+    }
+
     // MARK: Profile
 
     /// The profile at this photo's settings, from the database in use; nil if there's no

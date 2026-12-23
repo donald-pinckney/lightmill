@@ -87,7 +87,7 @@ final class CompactImageTests: XCTestCase {
 extension RegionRenderTests {
     /// True zoom from the compactly held original looks the same as from floats.
     func testRegionFromCompactSourceMatches() throws {
-        let src = source()
+        let src = Self.source()
         let history = edit(orientation: 6, crop: (0.1, 0.1, 0.9, 0.9))
         let region = NormalizedRect(x: 0.3, y: 0.25, width: 0.4, height: 0.35)
         let layout = try XCTUnwrap(RegionRender.layout(sourceWidth: src.width, sourceHeight: src.height, history: history,

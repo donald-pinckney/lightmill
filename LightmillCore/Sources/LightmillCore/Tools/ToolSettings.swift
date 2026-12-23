@@ -49,7 +49,11 @@ public enum SettingValue: Equatable, Sendable, Codable {
 
     /// A `Float`, as the shortest number that reads back as exactly the same one, so 0.7 is
     /// stored as 0.7 and not as 0.699999988079071.
-    public init(_ value: Float) { self = .number(Double("\(value)") ?? Double(value)) }
+    public init(_ value: Float) {
+        // A whole number is the shortest already.
+        let isWhole = value == value.rounded() && abs(value) < 16_777_216
+        self = .number(isWhole ? Double(value) : Double("\(value)") ?? Double(value))
+    }
 
     /// The number as a `Float`, exactly the one it was made from.
     public var float: Float? {

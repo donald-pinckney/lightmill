@@ -4,7 +4,7 @@ import XCTest
 /// True zoom: a region rendered on its own matches the same pixels of a whole render.
 final class RegionRenderTests: XCTestCase {
     /// Texture and hard edges, so the tone equalizer's guided filter has something to do.
-    func source(width: Int = 150, height: Int = 100) -> ImageBuffer {
+    static func source(width: Int = 150, height: Int = 100) -> ImageBuffer {
         var img = ImageBuffer(width: width, height: height)
         for y in 0..<height {
             for x in 0..<width {
@@ -47,7 +47,7 @@ final class RegionRenderTests: XCTestCase {
                                   straighten: RotatePerspectiveModule? = nil, lens: LensModule? = nil,
                                   size: (Int, Int) = (150, 100), tolerance: Float = 1e-4,
                                   file: StaticString = #filePath, line: UInt = #line) throws {
-        let src = source(width: size.0, height: size.1)
+        let src = Self.source(width: size.0, height: size.1)
         let history = edit(orientation: orientation, crop: crop, localContrast: localContrast, straighten: straighten, lens: lens)
         // The photo's noise, as the decoder measures it (raws are denoised by default).
         let context = RenderContext().with { $0.noise = DenoiseModule.estimate(src) }
@@ -143,7 +143,7 @@ final class RegionRenderTests: XCTestCase {
 
     /// At a reduced scale the region still lines up with a downscaled whole render.
     func testRegionAtReducedScale() throws {
-        let src = source(width: 300, height: 200)
+        let src = Self.source(width: 300, height: 200)
         let history = edit(orientation: 6, crop: nil)
         let region = NormalizedRect(x: 0.25, y: 0.3, width: 0.5, height: 0.4)
         let noise = DenoiseModule.estimate(src)
