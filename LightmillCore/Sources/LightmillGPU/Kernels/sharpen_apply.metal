@@ -71,7 +71,7 @@ float lcLuminance_0(float l_0)
 }
 
 
-#line 708
+#line 741
 struct KernelContext_0
 {
     packed_float4 device* entryPointParams_image_0;
@@ -81,91 +81,91 @@ struct KernelContext_0
 };
 
 
-#line 708
+#line 741
 [[kernel]] void sharpen_apply(uint3 id_1 [[thread_position_in_grid]], packed_float4 device* entryPointParams_image_1 [[buffer(0)]], float device* entryPointParams_lightness_1 [[buffer(1)]], float device* entryPointParams_blurred_1 [[buffer(2)]], float device* entryPointParams_p_1 [[buffer(3)]])
 {
 
-#line 708
+#line 741
     thread KernelContext_0 kernelContext_0;
 
-#line 708
+#line 741
     (&kernelContext_0)->entryPointParams_image_0 = entryPointParams_image_1;
 
-#line 708
+#line 741
     (&kernelContext_0)->entryPointParams_lightness_0 = entryPointParams_lightness_1;
 
-#line 708
+#line 741
     (&kernelContext_0)->entryPointParams_blurred_0 = entryPointParams_blurred_1;
 
-#line 708
+#line 741
     (&kernelContext_0)->entryPointParams_p_0 = entryPointParams_p_1;
 
-#line 714
+#line 747
     thread uint i_1;
 
-#line 714
+#line 747
     bool _S5 = outside_0(id_1, entryPointParams_p_1, &i_1);
 
-#line 714
+#line 747
     if(_S5)
     {
 
-#line 714
+#line 747
         return;
     }
 
-#line 715
+#line 748
     float device* _S6 = (&kernelContext_0)->entryPointParams_lightness_0+i_1;
 
-#line 715
+#line 748
     float l_1 = *_S6;
     float d_0 = *_S6 - *((&kernelContext_0)->entryPointParams_blurred_0+i_1);
     float excess_0 = abs(d_0) - (&kernelContext_0)->entryPointParams_p_0[int(3)];
     if(excess_0 <= 0.0f)
     {
 
-#line 718
+#line 751
         return;
     }
 
-#line 719
+#line 752
     float _S7 = (&kernelContext_0)->entryPointParams_p_0[int(2)];
 
-#line 719
+#line 752
     float _S8;
 
-#line 719
+#line 752
     if(d_0 > 0.0f)
     {
 
-#line 719
+#line 752
         _S8 = excess_0;
 
-#line 719
+#line 752
     }
     else
     {
 
-#line 719
+#line 752
         _S8 = - excess_0;
 
-#line 719
+#line 752
     }
 
-#line 719
+#line 752
     float s_0 = l_1 + _S7 * _S8;
     float before_0 = lcLuminance_0(l_1);
     if(before_0 <= 9.99999997475242708e-07f)
     {
 
-#line 721
+#line 754
         return;
     }
 
-#line 721
+#line 754
     float4 _S9 = float4(*((&kernelContext_0)->entryPointParams_image_0+i_1)) ;
 
-#line 721
+#line 754
     *((&kernelContext_0)->entryPointParams_image_0+i_1) = packed_float4(float4(_S9.xyz * float3((lcLuminance_0(max(s_0, 0.0f)) / before_0)) , _S9.w)) ;
 
 

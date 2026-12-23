@@ -3,313 +3,321 @@
 #include <metal_texture>
 using namespace metal;
 
-#line 905 "Shaders/Kernels.slang"
-float4 cubicWeights_0(float t_0)
+#line 946 "Shaders/Kernels.slang"
+bool isInside_0(int2 k_0, float2 t_0, int w_0, int h_0, float edge_0)
 {
-    float t2_0 = t_0 * t_0;
+    int _S1 = k_0.x;
 
-#line 907
-    float t3_0 = t2_0 * t_0;
-    float _S1 = 0.5f * t_0;
+#line 948
+    float _S2 = t_0.x;
 
-#line 908
-    return float4(-0.5f * t3_0 + t2_0 - _S1, 1.5f * t3_0 - 2.5f * t2_0 + 1.0f, -1.5f * t3_0 + 2.0f * t2_0 + _S1, 0.5f * t3_0 - 0.5f * t2_0);
+#line 948
+    float _S3 = - edge_0;
+
+#line 948
+    bool _S4;
+
+#line 948
+    if((float(_S1) + _S2) > _S3)
+    {
+
+#line 948
+        _S4 = (float(k_0.y) + t_0.y) > _S3;
+
+#line 948
+    }
+    else
+    {
+
+#line 948
+        _S4 = false;
+
+#line 948
+    }
+    if(_S4)
+    {
+
+#line 949
+        _S4 = (float(_S1 - (w_0 - int(1))) + _S2) < edge_0;
+
+#line 949
+    }
+    else
+    {
+
+#line 949
+        _S4 = false;
+
+#line 949
+    }
+
+#line 949
+    if(_S4)
+    {
+
+#line 949
+        _S4 = (float(k_0.y - (h_0 - int(1))) + t_0.y) < edge_0;
+
+#line 949
+    }
+    else
+    {
+
+#line 949
+        _S4 = false;
+
+#line 949
+    }
+
+#line 948
+    return _S4;
 }
 
 
+#line 938
+float4 cubicWeights_0(float t_1)
+{
+    float t2_0 = t_1 * t_1;
+
+#line 940
+    float t3_0 = t2_0 * t_1;
+    float _S5 = 0.5f * t_1;
+
+#line 941
+    return float4(-0.5f * t3_0 + t2_0 - _S5, 1.5f * t3_0 - 2.5f * t2_0 + 1.0f, -1.5f * t3_0 + 2.0f * t2_0 + _S5, 0.5f * t3_0 - 0.5f * t2_0);
+}
 
 
-float sampleBicubic_0(float device* src_0, int w_0, int h_0, float edge_0, int2 at_0, float2 offset_0)
+#line 955
+float sampleBicubic_0(float device* src_0, int w_1, int h_1, float edge_1, int2 at_0, float2 offset_0)
 {
     float2 whole_0 = floor(offset_0);
-    float2 t_1 = offset_0 - whole_0;
-    int2 k_0 = at_0 + int2(whole_0);
-
-    int _S2 = k_0.x;
-
-#line 920
-    float _S3 = t_1.x;
-
-#line 920
-    float _S4 = - edge_0;
-
-#line 920
-    bool _S5;
-
-#line 920
-    if((float(_S2) + _S3) > _S4)
+    float2 t_2 = offset_0 - whole_0;
+    int2 k_1 = at_0 + int2(whole_0);
+    if(!isInside_0(k_1, t_2, w_1, h_1, edge_1))
     {
 
-#line 920
-        _S5 = (float(k_0.y) + t_1.y) > _S4;
-
-#line 920
-    }
-    else
-    {
-
-#line 920
-        _S5 = false;
-
-#line 920
-    }
-    if(_S5)
-    {
-
-#line 921
-        _S5 = (float(_S2 - (w_0 - int(1))) + _S3) < edge_0;
-
-#line 921
-    }
-    else
-    {
-
-#line 921
-        _S5 = false;
-
-#line 921
-    }
-
-#line 921
-    if(_S5)
-    {
-
-#line 921
-        _S5 = (float(k_0.y - (h_0 - int(1))) + t_1.y) < edge_0;
-
-#line 921
-    }
-    else
-    {
-
-#line 921
-        _S5 = false;
-
-#line 921
-    }
-
-#line 920
-    if(!_S5)
-    {
-
-#line 921
+#line 960
         return 0.0f;
     }
 
-#line 922
-    float4 _S6 = cubicWeights_0(_S3);
+#line 961
+    float4 _S6 = cubicWeights_0(t_2.x);
 
-#line 922
-    float4 _S7 = cubicWeights_0(t_1.y);
+#line 961
+    float4 _S7 = cubicWeights_0(t_2.y);
 
-#line 922
+#line 961
     float lo_0 = 0.0f;
 
-#line 922
+#line 961
     float hi_0 = 0.0f;
 
-#line 922
+#line 961
     int j_0 = int(0);
 
-#line 922
+#line 961
     float acc_0 = 0.0f;
 
     for(;;)
     {
 
-#line 924
+#line 963
         if(j_0 < int(4))
         {
         }
         else
         {
 
-#line 924
+#line 963
             break;
         }
 
-#line 925
-        int _S8 = clamp(k_0.y - int(1) + j_0, int(0), h_0 - int(1)) * w_0;
+#line 964
+        int _S8 = clamp(k_1.y - int(1) + j_0, int(0), h_1 - int(1)) * w_1;
 
-#line 925
+#line 964
         float lo_1 = lo_0;
 
-#line 925
+#line 964
         float hi_1 = hi_0;
 
-#line 925
+#line 964
         int i_0 = int(0);
         for(;;)
         {
 
-#line 926
+#line 965
             if(i_0 < int(4))
             {
             }
             else
             {
 
-#line 926
+#line 965
                 break;
             }
 
-#line 927
-            float device* _S9 = src_0+(_S8 + clamp(_S2 - int(1) + i_0, int(0), w_0 - int(1)));
+#line 966
+            float device* _S9 = src_0+(_S8 + clamp(k_1.x - int(1) + i_0, int(0), w_1 - int(1)));
 
-#line 927
+#line 966
             float v_0 = *_S9;
             float acc_1 = acc_0 + _S6[i_0] * _S7[j_0] * *_S9;
             bool _S10 = i_0 == int(1);
 
-#line 929
+#line 968
+            bool _S11;
+
+#line 968
             if(_S10)
             {
 
-#line 929
-                _S5 = true;
+#line 968
+                _S11 = true;
 
-#line 929
+#line 968
             }
             else
             {
 
-#line 929
-                _S5 = i_0 == int(2);
+#line 968
+                _S11 = i_0 == int(2);
 
-#line 929
+#line 968
             }
 
-#line 929
-            bool _S11;
+#line 968
+            bool _S12;
 
-#line 929
-            if(_S5)
+#line 968
+            if(_S11)
             {
 
-#line 929
+#line 968
                 if(j_0 == int(1))
                 {
 
-#line 929
-                    _S11 = true;
+#line 968
+                    _S12 = true;
 
-#line 929
+#line 968
                 }
                 else
                 {
 
-#line 929
-                    _S11 = j_0 == int(2);
+#line 968
+                    _S12 = j_0 == int(2);
 
-#line 929
+#line 968
                 }
 
-#line 929
+#line 968
             }
             else
             {
 
-#line 929
-                _S11 = false;
+#line 968
+                _S12 = false;
 
-#line 929
+#line 968
             }
 
-#line 929
-            if(_S11)
+#line 968
+            if(_S12)
             {
 
-#line 929
+#line 968
                 bool first_0;
                 if(_S10)
                 {
 
-#line 930
+#line 969
                     first_0 = j_0 == int(1);
 
-#line 930
+#line 969
                 }
                 else
                 {
 
-#line 930
+#line 969
                     first_0 = false;
 
-#line 930
+#line 969
                 }
 
-#line 930
-                float _S12;
-                if(first_0)
-                {
-
-#line 931
-                    _S12 = v_0;
-
-#line 931
-                }
-                else
-                {
-
-#line 931
-                    _S12 = min(lo_1, v_0);
-
-#line 931
-                }
-
-#line 931
+#line 969
                 float _S13;
                 if(first_0)
                 {
 
-#line 932
+#line 970
                     _S13 = v_0;
 
-#line 932
+#line 970
                 }
                 else
                 {
 
-#line 932
-                    _S13 = max(hi_1, v_0);
+#line 970
+                    _S13 = min(lo_1, v_0);
 
-#line 932
+#line 970
                 }
 
-#line 932
-                lo_1 = _S12;
+#line 970
+                float _S14;
+                if(first_0)
+                {
 
-#line 932
-                hi_1 = _S13;
+#line 971
+                    _S14 = v_0;
 
-#line 929
+#line 971
+                }
+                else
+                {
+
+#line 971
+                    _S14 = max(hi_1, v_0);
+
+#line 971
+                }
+
+#line 971
+                lo_1 = _S13;
+
+#line 971
+                hi_1 = _S14;
+
+#line 968
             }
 
-#line 926
+#line 965
             i_0 = i_0 + int(1);
 
-#line 926
+#line 965
             acc_0 = acc_1;
 
-#line 926
+#line 965
         }
 
-#line 924
-        int _S14 = j_0 + int(1);
+#line 963
+        int _S15 = j_0 + int(1);
 
-#line 924
+#line 963
         lo_0 = lo_1;
 
-#line 924
+#line 963
         hi_0 = hi_1;
 
-#line 924
-        j_0 = _S14;
+#line 963
+        j_0 = _S15;
 
-#line 924
+#line 963
     }
 
-#line 936
+#line 975
     return min(max(acc_0, lo_0), hi_0);
 }
 
@@ -317,25 +325,25 @@ float sampleBicubic_0(float device* src_0, int w_0, int h_0, float edge_0, int2 
 #line 16
 bool outside_0(uint3 id_0, float device* p_0, uint thread* i_1)
 {
-    uint w_1 = uint(p_0[int(0)]);
+    uint w_2 = uint(p_0[int(0)]);
 
 #line 18
-    uint h_1 = uint(p_0[int(1)]);
-    uint _S15 = id_0.y;
+    uint h_2 = uint(p_0[int(1)]);
+    uint _S16 = id_0.y;
 
 #line 19
-    uint _S16 = id_0.x;
+    uint _S17 = id_0.x;
 
 #line 19
-    *i_1 = _S15 * w_1 + _S16;
+    *i_1 = _S16 * w_2 + _S17;
 
 #line 19
-    bool _S17;
-    if(_S16 >= w_1)
+    bool _S18;
+    if(_S17 >= w_2)
     {
 
 #line 20
-        _S17 = true;
+        _S18 = true;
 
 #line 20
     }
@@ -343,105 +351,105 @@ bool outside_0(uint3 id_0, float device* p_0, uint thread* i_1)
     {
 
 #line 20
-        _S17 = _S15 >= h_1;
+        _S18 = _S16 >= h_2;
 
 #line 20
     }
 
 #line 20
-    return _S17;
+    return _S18;
 }
 
 
-#line 941
+#line 990
 void lookUp_0(packed_float4 device* grid_0, int2 at_1, int spacing_0, int columns_0, bool split_0, float4 thread* green_0, float4 thread* others_0)
 {
     int2 cell_0 = at_1 / int2(spacing_0) ;
-    int _S18 = cell_0.x;
+    int _S19 = cell_0.x;
 
-#line 944
-    float _S19 = float(spacing_0);
+#line 993
+    float _S20 = float(spacing_0);
 
-#line 944
-    float4 _S20 = cubicWeights_0(float(at_1.x - _S18 * spacing_0) / _S19);
-    int _S21 = cell_0.y;
+#line 993
+    float4 _S21 = cubicWeights_0(float(at_1.x - _S19 * spacing_0) / _S20);
+    int _S22 = cell_0.y;
 
-#line 945
-    float4 _S22 = cubicWeights_0(float(at_1.y - _S21 * spacing_0) / _S19);
-    float4 _S23 = float4(0.0f) ;
+#line 994
+    float4 _S23 = cubicWeights_0(float(at_1.y - _S22 * spacing_0) / _S20);
+    float4 _S24 = float4(0.0f) ;
 
-#line 946
-    *green_0 = _S23;
+#line 995
+    *green_0 = _S24;
 
-#line 946
-    *others_0 = _S23;
+#line 995
+    *others_0 = _S24;
 
-#line 946
+#line 995
     int b_0 = int(0);
     for(;;)
     {
 
-#line 947
+#line 996
         if(b_0 < int(4))
         {
         }
         else
         {
 
-#line 947
+#line 996
             break;
         }
 
-#line 947
+#line 996
         int a_0 = int(0);
         for(;;)
         {
 
-#line 948
+#line 997
             if(a_0 < int(4))
             {
             }
             else
             {
 
-#line 948
+#line 997
                 break;
             }
 
-#line 949
-            int node_0 = int(2) * ((_S21 + b_0) * columns_0 + _S18 + a_0);
+#line 998
+            int node_0 = int(2) * ((_S22 + b_0) * columns_0 + _S19 + a_0);
 
-#line 949
-            float4 _S24 = float4((_S20[a_0] * _S22[b_0])) ;
+#line 998
+            float4 _S25 = float4((_S21[a_0] * _S23[b_0])) ;
 
-            *green_0 = *green_0 + _S24 * float4(*(grid_0+node_0)) ;
+            *green_0 = *green_0 + _S25 * float4(*(grid_0+node_0)) ;
             if(split_0)
             {
 
-#line 952
-                *others_0 = *others_0 + _S24 * float4(*(grid_0+(node_0 + int(1)))) ;
+#line 1001
+                *others_0 = *others_0 + _S25 * float4(*(grid_0+(node_0 + int(1)))) ;
 
-#line 952
+#line 1001
             }
 
-#line 948
+#line 997
             a_0 = a_0 + int(1);
 
-#line 948
+#line 997
         }
 
-#line 947
+#line 996
         b_0 = b_0 + int(1);
 
-#line 947
+#line 996
     }
 
-#line 955
+#line 1004
     return;
 }
 
 
-#line 982
+#line 1041
 struct KernelContext_0
 {
     float device* entryPointParams_src_0;
@@ -451,56 +459,56 @@ struct KernelContext_0
 };
 
 
-#line 982
+#line 1041
 [[kernel]] void warp_mask(uint3 id_1 [[thread_position_in_grid]], float device* entryPointParams_src_1 [[buffer(0)]], packed_float4 device* entryPointParams_grid_1 [[buffer(1)]], float device* entryPointParams_dst_1 [[buffer(2)]], float device* entryPointParams_p_1 [[buffer(3)]])
 {
 
-#line 982
+#line 1041
     thread KernelContext_0 kernelContext_0;
 
-#line 982
+#line 1041
     (&kernelContext_0)->entryPointParams_src_0 = entryPointParams_src_1;
 
-#line 982
+#line 1041
     (&kernelContext_0)->entryPointParams_grid_0 = entryPointParams_grid_1;
 
-#line 982
+#line 1041
     (&kernelContext_0)->entryPointParams_dst_0 = entryPointParams_dst_1;
 
-#line 982
+#line 1041
     (&kernelContext_0)->entryPointParams_p_0 = entryPointParams_p_1;
 
-#line 988
+#line 1047
     thread uint i_2;
 
-#line 988
-    bool _S25 = outside_0(id_1, entryPointParams_p_1, &i_2);
+#line 1047
+    bool _S26 = outside_0(id_1, entryPointParams_p_1, &i_2);
 
-#line 988
-    if(_S25)
+#line 1047
+    if(_S26)
     {
 
-#line 988
+#line 1047
         return;
     }
 
-#line 989
+#line 1048
     int2 at_2 = int2(int(id_1.x), int(id_1.y));
     thread float4 from_0;
 
-#line 990
+#line 1049
     thread float4 unused_0;
 
-#line 990
+#line 1049
     lookUp_0((&kernelContext_0)->entryPointParams_grid_0, at_2, int((&kernelContext_0)->entryPointParams_p_0[int(4)]), int((&kernelContext_0)->entryPointParams_p_0[int(5)]), false, &from_0, &unused_0);
 
-    float device* _S26 = (&kernelContext_0)->entryPointParams_dst_0+i_2;
+    float device* _S27 = (&kernelContext_0)->entryPointParams_dst_0+i_2;
 
-#line 992
-    float _S27 = sampleBicubic_0((&kernelContext_0)->entryPointParams_src_0, int((&kernelContext_0)->entryPointParams_p_0[int(2)]), int((&kernelContext_0)->entryPointParams_p_0[int(3)]), (&kernelContext_0)->entryPointParams_p_0[int(6)], at_2, from_0.xy);
+#line 1051
+    float _S28 = sampleBicubic_0((&kernelContext_0)->entryPointParams_src_0, int((&kernelContext_0)->entryPointParams_p_0[int(2)]), int((&kernelContext_0)->entryPointParams_p_0[int(3)]), (&kernelContext_0)->entryPointParams_p_0[int(6)], at_2, from_0.xy);
 
-#line 992
-    *_S26 = _S27;
+#line 1051
+    *_S27 = _S28;
     return;
 }
 

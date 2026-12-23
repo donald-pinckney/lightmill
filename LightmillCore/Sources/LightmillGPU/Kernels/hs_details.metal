@@ -45,12 +45,12 @@ bool outside_0(uint3 id_0, float device* p_0, uint thread* i_0)
 }
 
 
-#line 570
+#line 603
 float hsCurve_0(float device* curve_0, float x_0, float end_0, float perEV_0)
 {
     float inside_0 = clamp(x_0, - end_0, end_0);
 
-#line 572
+#line 605
     float t_0 = (inside_0 + end_0) * perEV_0;
     uint _S4 = min(uint(t_0), uint(2.0f * end_0 * perEV_0) - 1U);
     return mix(*(curve_0+_S4), *(curve_0+(_S4 + 1U)), t_0 - float(_S4)) + (x_0 - inside_0);
@@ -69,7 +69,7 @@ void nearestReferences_0(float t_1, int references_0, int thread* s_0, float2 th
 }
 
 
-#line 580
+#line 613
 struct Reference_0
 {
     float brightness_0;
@@ -80,29 +80,29 @@ struct Reference_0
 };
 
 
-#line 580
+#line 613
 Reference_0 Reference_x24init_0(float brightness_1, float kept_1, float center_1, float above_1, float below_1)
 {
 
-#line 580
+#line 613
     thread Reference_0 _S6;
 
-#line 580
+#line 613
     (&_S6)->brightness_0 = brightness_1;
 
-#line 580
+#line 613
     (&_S6)->kept_0 = kept_1;
 
-#line 580
+#line 613
     (&_S6)->center_0 = center_1;
 
-#line 580
+#line 613
     (&_S6)->above_0 = above_1;
 
-#line 580
+#line 613
     (&_S6)->below_0 = below_1;
 
-#line 580
+#line 613
     return _S6;
 }
 
@@ -117,44 +117,44 @@ float hsRemap_0(const Reference_0 thread* r_0, float x_1, float curved_0)
 {
     float d_0 = x_1 - r_0->brightness_0;
 
-#line 592
+#line 625
     float _S7;
     if((abs(d_0)) <= (r_0->kept_0))
     {
 
-#line 593
+#line 626
         _S7 = r_0->center_0 + d_0;
 
-#line 593
+#line 626
     }
     else
     {
 
-#line 593
+#line 626
         if(d_0 > 0.0f)
         {
 
-#line 593
+#line 626
             _S7 = r_0->above_0;
 
-#line 593
+#line 626
         }
         else
         {
 
-#line 593
+#line 626
             _S7 = r_0->below_0;
 
-#line 593
+#line 626
         }
 
-#line 593
+#line 626
         _S7 = curved_0 + _S7;
 
-#line 593
+#line 626
     }
 
-#line 593
+#line 626
     return _S7;
 }
 
@@ -263,7 +263,7 @@ float expand_0(float device* coarse_0, int cw_0, int ch_0, int plane_1, int x_2,
 }
 
 
-#line 627
+#line 660
 struct KernelContext_0
 {
     float device* entryPointParams_guide_0;
@@ -274,105 +274,105 @@ struct KernelContext_0
 };
 
 
-#line 627
+#line 660
 [[kernel]] void hs_details(uint3 id_1 [[thread_position_in_grid]], float device* entryPointParams_guide_1 [[buffer(0)]], float device* entryPointParams_coarse_1 [[buffer(1)]], float device* entryPointParams_details_1 [[buffer(2)]], float device* entryPointParams_curve_1 [[buffer(3)]], float device* entryPointParams_p_1 [[buffer(4)]])
 {
 
-#line 627
+#line 660
     thread KernelContext_0 kernelContext_0;
 
-#line 627
+#line 660
     (&kernelContext_0)->entryPointParams_guide_0 = entryPointParams_guide_1;
 
-#line 627
+#line 660
     (&kernelContext_0)->entryPointParams_coarse_0 = entryPointParams_coarse_1;
 
-#line 627
+#line 660
     (&kernelContext_0)->entryPointParams_details_0 = entryPointParams_details_1;
 
-#line 627
+#line 660
     (&kernelContext_0)->entryPointParams_curve_0 = entryPointParams_curve_1;
 
-#line 627
+#line 660
     (&kernelContext_0)->entryPointParams_p_0 = entryPointParams_p_1;
 
-#line 634
+#line 667
     thread uint i_1;
 
-#line 634
+#line 667
     bool _S12 = outside_0(id_1, entryPointParams_p_1, &i_1);
 
-#line 634
+#line 667
     if(_S12)
     {
 
-#line 634
+#line 667
         return;
     }
     float device* _S13 = (&kernelContext_0)->entryPointParams_guide_0+i_1;
 
-#line 636
+#line 669
     float x_3 = *_S13;
 
-#line 636
+#line 669
     float _S14 = hsCurve_0((&kernelContext_0)->entryPointParams_curve_0, *_S13, (&kernelContext_0)->entryPointParams_p_0[int(8)], (&kernelContext_0)->entryPointParams_p_0[int(9)]);
 
-#line 635
+#line 668
     thread int s_1;
 
-#line 635
+#line 668
     thread float2 weights_1;
 
     nearestReferences_0((clamp(x_3, (&kernelContext_0)->entryPointParams_p_0[int(5)], (&kernelContext_0)->entryPointParams_p_0[int(6)]) - (&kernelContext_0)->entryPointParams_p_0[int(5)]) * (&kernelContext_0)->entryPointParams_p_0[int(7)], int((&kernelContext_0)->entryPointParams_p_0[int(4)]), &s_1, &weights_1);
 
-#line 637
+#line 670
     int k_0 = int(0);
 
-#line 637
+#line 670
     float v_2 = 0.0f;
 
     for(;;)
     {
 
-#line 639
+#line 672
         if(k_0 < int(2))
         {
         }
         else
         {
 
-#line 639
+#line 672
             break;
         }
 
-#line 639
+#line 672
         int _S15 = k_0;
         if((weights_1[_S15]) > 0.0f)
         {
 
-#line 641
+#line 674
             float _S16 = weights_1[_S15];
 
-#line 641
+#line 674
             thread Reference_0 _S17 = hsReference_0((&kernelContext_0)->entryPointParams_p_0, int(1) + s_1 + k_0);
 
-#line 641
+#line 674
             float _S18 = hsRemap_0(&_S17, x_3, _S14);
             float _S19 = expand_0((&kernelContext_0)->entryPointParams_coarse_0, int((&kernelContext_0)->entryPointParams_p_0[int(2)]), int((&kernelContext_0)->entryPointParams_p_0[int(3)]), int(1) + s_1 + k_0, int(id_1.x), int(id_1.y));
 
-#line 642
+#line 675
             v_2 = v_2 + _S16 * (_S18 - _S19);
 
-#line 640
+#line 673
         }
 
-#line 639
+#line 672
         k_0 = k_0 + int(1);
 
-#line 639
+#line 672
     }
 
-#line 645
+#line 678
     *((&kernelContext_0)->entryPointParams_details_0+i_1) = v_2;
     return;
 }

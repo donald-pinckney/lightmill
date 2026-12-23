@@ -230,7 +230,7 @@ public struct DenoiseModule: Tool {
 
     public func process(_ image: inout ImageBuffer, context: RenderContext) {
         guard isActive, image.width > 1, image.height > 1 else { return }
-        let noise = (context.noise ?? Self.estimate(image, scale: context.scale)).at(scale: context.scale)
+        let scale = context.pixelScale ?? context.scale, noise = (context.noise ?? Self.estimate(image, scale: scale)).at(scale: scale)
         let w = image.width, h = image.height, n = w * h
         // Y, U/g, V/g, with g the brightness colour is relative to, kept in acc's fourth
         // float for the way back.
@@ -250,7 +250,7 @@ public struct DenoiseModule: Tool {
         for j in 0..<Self.levels {
             let coarse = Self.atrous(c, width: w, height: h, step: 1 << j)
             Self.shrink(fine: c, coarse: coarse, into: &acc, noise: noise, level: j,
-                        k: thresholds(level: j, scale: context.scale), floor: floor)
+                        k: thresholds(level: j, scale: scale), floor: floor)
             c = coarse
         }
         image.pixels.withUnsafeMutableBufferPointer { px in

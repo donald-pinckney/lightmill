@@ -659,7 +659,7 @@ final class EditSession {
         let image = full.image, context = full.context
         // Output pixels per original pixel; at most 1 (beyond that the GPU magnifies).
         let scale = min(1, request.photoWidthOnScreen / Double(max(output.width, 1)))
-        let renderer = library.renderer, original = "\(sourceID)-original"
+        let renderer = library.renderer, original = originalID
         detailTask = Task {
             do {
                 try await renderer.renderDetail(image, context: context, sourceID: original, graph: key.graph,
@@ -676,6 +676,17 @@ final class EditSession {
                 self.renderDetail()
             }
         }
+    }
+
+    /// Names the full-resolution original for `RenderService.renderDetail`.
+    private var originalID: String { "\(sourceID)-original" }
+
+    /// When the photo closes: saves the edit, and lets go of what only zooming in needed.
+    func close() {
+        saveNow()
+        pendingDetail = false
+        let renderer = library.renderer, original = originalID
+        Task { await renderer.closeDetail(sourceID: original) }
     }
 
     private func loadFullResolution() {

@@ -55,7 +55,8 @@ actor RenderService {
     }
 
     /// The cut-out source for the last detail layout, so moving a slider while zoomed in
-    /// doesn't cut it out of the full-resolution photo again.
+    /// doesn't cut it out of the full-resolution photo again. The small copy of the photo in it,
+    /// if the edit needs one, is used again for other layouts too, as long as the zoom stays.
     private var detailSource: (key: String, layout: RegionRender.Layout, cutOut: RegionRender.CutOut)?
 
     /// Renders the visible part of the photo from the full-resolution original into the
@@ -72,29 +73,47 @@ actor RenderService {
         guard let layout = RegionRender.layout(sourceWidth: full.width, sourceHeight: full.height,
                                                graph: graph, context: context, region: piece.region, scale: scale) else { return }
         let cutOut: RegionRender.CutOut
-        if let cached = detailSource, cached.key == sourceID, cached.layout == layout {
+        let cached = detailSource?.key == sourceID ? detailSource : nil
+        if let cached, cached.layout == layout {
             cutOut = cached.cutOut
         } else {
-            cutOut = RegionRender.cutOut(full, layout)
+            cutOut = RegionRender.cutOut(full, layout, small: cached?.cutOut.small)
             detailSource = (sourceID, layout, cutOut)
         }
         let prepared = RegionRender.prepare(cutOut: cutOut, layout: layout, graph: graph, context: context)
-        // Keyed by the layout too, so the cut-out stays on the GPU while sliders move.
-        _ = try renderToSurface(prepared.image, warp: prepared.warp, graph: prepared.graph, context: prepared.context,
-                                sourceKey: "\(sourceID)|\(layout.hashValue)", surface: surface) { texture in
-            surface.present(texture, region: prepared.region, inner: prepared.inner, for: piece)
+        try render(to: surface, present: { surface.present($0, region: prepared.region, inner: prepared.inner, for: piece) }) { gpu, deliver in
+            // Keyed by the layout too, so the cut-out stays on the GPU while sliders move.
+            try gpu.renderDisplay(prepared, space: .displayP3, sourceKey: Self.detailKey(sourceID, layout), smallKey: Self.smallKey(sourceID), deliver: deliver)
         }
     }
 
-    private func renderToSurface(_ image: ImageBuffer, warp: PixelWarp? = nil, graph: EditGraph,
-                                 context: RenderContext, sourceKey: String?,
+    private static func detailKey(_ sourceID: String, _ layout: RegionRender.Layout) -> String { "\(sourceID)|\(layout.hashValue)" }
+    private static func smallKey(_ sourceID: String) -> String { "\(sourceID)|small" }
+
+    /// Lets go of what `renderDetail` keeps, when the photo closes. The next detail makes it
+    /// again.
+    func closeDetail(sourceID: String) {
+        guard let detail = detailSource, detail.key == sourceID else { return }
+        for key in [Self.detailKey(sourceID, detail.layout), Self.smallKey(sourceID)] { gpu?.forget(sourceKey: key) }
+        detailSource = nil
+    }
+
+    private func renderToSurface(_ image: ImageBuffer, graph: EditGraph, context: RenderContext, sourceKey: String?,
                                  surface: PreviewSurface, present: (MTLTexture) -> Void) throws -> [RenderNote] {
+        try render(to: surface, present: present) { gpu, deliver in
+            try gpu.renderDisplay(image, graph: graph, context: context, space: .displayP3, sourceKey: sourceKey, deliver: deliver)
+        }
+    }
+
+    /// Runs a render that ends in one of the surface's textures.
+    @discardableResult
+    private func render(to surface: PreviewSurface, present: (MTLTexture) -> Void,
+                        _ run: (GPURenderer, (GPUBuffer, Int, Int) throws -> Void) throws -> (width: Int, height: Int, notes: [RenderNote])) throws -> [RenderNote] {
         guard let gpu, let metal = gpu.backend as? MetalBackend else {
             throw PhotoFileError(errorDescription: String(localized: "The preview needs Metal."))
         }
         var target: MTLTexture?
-        let result = try gpu.renderDisplay(image, warp: warp, graph: graph, context: context, space: .displayP3,
-                                           sourceKey: sourceKey) { encoded, width, height in
+        let result = try run(gpu) { encoded, width, height in
             let texture = try surface.nextTexture(width: width, height: height)
             try metal.copy(encoded, width: width, height: height, to: texture)
             target = texture

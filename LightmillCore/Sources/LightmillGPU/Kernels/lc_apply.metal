@@ -71,7 +71,7 @@ float lcLuminance_0(float l_0)
 }
 
 
-#line 544
+#line 577
 struct KernelContext_0
 {
     packed_float4 device* entryPointParams_image_0;
@@ -81,52 +81,52 @@ struct KernelContext_0
 };
 
 
-#line 544
+#line 577
 [[kernel]] void lc_apply(uint3 id_1 [[thread_position_in_grid]], packed_float4 device* entryPointParams_image_1 [[buffer(0)]], float device* entryPointParams_before_1 [[buffer(1)]], float device* entryPointParams_after_1 [[buffer(2)]], float device* entryPointParams_p_1 [[buffer(3)]])
 {
 
-#line 544
+#line 577
     thread KernelContext_0 kernelContext_0;
 
-#line 544
+#line 577
     (&kernelContext_0)->entryPointParams_image_0 = entryPointParams_image_1;
 
-#line 544
+#line 577
     (&kernelContext_0)->entryPointParams_before_0 = entryPointParams_before_1;
 
-#line 544
+#line 577
     (&kernelContext_0)->entryPointParams_after_0 = entryPointParams_after_1;
 
-#line 544
+#line 577
     (&kernelContext_0)->entryPointParams_p_0 = entryPointParams_p_1;
 
-#line 550
+#line 583
     thread uint i_1;
 
-#line 550
+#line 583
     bool _S5 = outside_0(id_1, entryPointParams_p_1, &i_1);
 
-#line 550
+#line 583
     if(_S5)
     {
 
-#line 550
+#line 583
         return;
     }
 
-#line 551
+#line 584
     float y0_0 = lcLuminance_0(*((&kernelContext_0)->entryPointParams_before_0+i_1));
     if(y0_0 <= 9.99999997475242708e-07f)
     {
 
-#line 552
+#line 585
         return;
     }
 
-#line 552
+#line 585
     float4 _S6 = float4(*((&kernelContext_0)->entryPointParams_image_0+i_1)) ;
 
-#line 552
+#line 585
     *((&kernelContext_0)->entryPointParams_image_0+i_1) = packed_float4(float4(_S6.xyz * float3((lcLuminance_0(max(*((&kernelContext_0)->entryPointParams_after_0+i_1), 0.0f)) / y0_0)) , _S6.w)) ;
 
 

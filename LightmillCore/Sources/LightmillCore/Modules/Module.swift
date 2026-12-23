@@ -26,6 +26,10 @@ public struct RenderContext: Hashable, Sendable {
     /// region render Crop is off, so they can't tell from the buffer. Nil: the buffer is
     /// what they'd see in a whole render.
     public var wholeCroppedLongEdge: Float?
+    /// Set for a small copy of the photo made of single pixels (`SmallCopy`): the scale they were
+    /// taken at. They have as much noise as at that scale, while an ordinary picture as small as
+    /// the copy would have less.
+    package var pixelScale: Float?
     /// The input is scene-referred: a raw, light as the sensor recorded it, which needs
     /// tone mapping to be seen. False for photos developed elsewhere (JPEG, HEIC, PNG,
     /// TIFF), which are display-referred already: an edit without tone mapping leaves them

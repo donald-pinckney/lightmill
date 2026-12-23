@@ -13,7 +13,7 @@ public enum GPUKernel: String, CaseIterable, Sendable {
     case teqAB = "teq_ab", teqRefine = "teq_refine", teqApply = "teq_apply"
     case colorbalance
     case encode8
-    case pyrDown = "pyr_down", pyrUp = "pyr_up", lapDetails = "lap_details"
+    case pyrDown = "pyr_down", pyrUp = "pyr_up", lapDetails = "lap_details", lapChange = "lap_change", lapCoarsest = "lap_coarsest"
     case lcLightness = "lc_lightness", lcRemapDown = "lc_remap_down", lcDetails = "lc_details", lcApply = "lc_apply"
     case hsBrightness = "hs_brightness", hsRemapDown = "hs_remap_down", hsDetails = "hs_details", hsApply = "hs_apply"
     case gaussH = "gauss_h", gaussV = "gauss_v", sharpenApply = "sharpen_apply"
@@ -27,7 +27,7 @@ public enum GPUKernel: String, CaseIterable, Sendable {
         case .exposure, .matrix3, .sigmoid, .teqAB, .colorbalance: return 2
         case .copy4, .move4, .boxH, .boxV, .teqRefine, .teqApply, .encode8: return 3
         case .lcLightness, .hsBrightness, .pyrDown, .lcRemapDown, .gaussH, .gaussV, .dnAtrousH, .dnAtrousV, .ceqApply: return 3
-        case .mix4, .warp, .warpMask, .teqMask, .pyrUp, .lcDetails, .lcApply, .hsRemapDown, .hsApply, .sharpenApply, .dnForward, .dnRelative, .dnShrink, .dnFinish: return 4
+        case .mix4, .warp, .lapChange, .lapCoarsest, .warpMask, .teqMask, .pyrUp, .lcDetails, .lcApply, .hsRemapDown, .hsApply, .sharpenApply, .dnForward, .dnRelative, .dnShrink, .dnFinish: return 4
         case .lapDetails, .hsDetails: return 5
         }
     }

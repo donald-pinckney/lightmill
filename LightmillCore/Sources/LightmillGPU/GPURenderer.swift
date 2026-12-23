@@ -22,6 +22,29 @@ public final class GPUFrame {
     private var scratch: [String: GPUBuffer] = [:]
     private var freeScratch: [GPUBuffer] = []
 
+    /// `CoarseLevels`, on the GPU.
+    enum Coarse {
+        case tell(level: Int, Change, andNothingElse: Bool)
+        case take(Change, at: SmallCopy.Place, level: Int)
+    }
+    /// What a filter did to one level of its pyramid.
+    struct Change {
+        let buffer: GPUBuffer
+        let width, height: Int
+    }
+    /// How the module's pyramid ends, if not as in a whole render.
+    fileprivate(set) var coarse: Coarse?
+    /// What the filters told, for each node: kept until a render needs larger ones.
+    private var changes: [NodeID: GPUBuffer] = [:]
+
+    /// Where a filter tells what it did to `level` of the picture.
+    fileprivate func change(of node: NodeID, level: Int) throws -> Change {
+        // As the levels of a pyramid are: halved and rounded up.
+        let w = (width - 1) >> level + 1, h = (height - 1) >> level + 1
+        if (changes[node]?.byteCount ?? 0) < w * h * 4 { changes[node] = try backend.makeBuffer(byteCount: w * h * 4) }
+        return Change(buffer: changes[node]!, width: w, height: h)
+    }
+
     init(backend: GPUBackend, width: Int, height: Int) throws {
         self.backend = backend
         self.width = width
@@ -170,8 +193,8 @@ public final class GPURenderer {
     /// dragging, a sharper one after, and the zoomed-in detail); a much smaller picture,
     /// like a thumbnail, gets its own.
     private var frames: [GPUFrame] = []
-    /// The last pictures kept, latest first: the editor's quick and sharp previews, and the
-    /// zoomed-in detail.
+    /// The last pictures kept, latest first: the editor's quick and sharp previews, the
+    /// zoomed-in detail, and the small copy of the photo that it's rendered with.
     private var kept: [Kept] = []
     /// The one that the render under way is making.
     private var made: Kept?
@@ -215,12 +238,18 @@ public final class GPURenderer {
         var dropped: GPUBuffer?
         if let i = kept.firstIndex(where: { $0.source == source }) {
             dropped = kept.remove(at: i).picture.onGPU
-        } else if kept.count >= 3 {
+        } else if kept.count >= 4 {
             dropped = kept.removeLast().picture.onGPU
         }
         if let dropped, dropped.byteCount >= byteCount, dropped.byteCount <= 4 * byteCount { return dropped }
         return try backend.makeBuffer(byteCount: byteCount)
     }
+
+    /// Lets go of what's kept of a photo, by the `sourceKey` it was rendered with.
+    public func forget(sourceKey: String) { kept.removeAll { $0.source == sourceKey } }
+
+    /// The photos something is kept of, latest first.
+    var keptSources: [String] { kept.map(\.source) }
 
     /// Waits for the render. Only then is the picture it kept there for the next one: a render
     /// that failed may never have made it.
@@ -258,6 +287,27 @@ public final class GPURenderer {
         let image = try job.onCPU(job.run(sourceKey: nil))
         lastStats = job.stats
         return RenderResult(image: image, notes: plan.notes)
+    }
+
+    /// Renders a piece of a photo, as `Pipeline.render` does.
+    public func render(_ region: PreparedRegion, planning: Pipeline.Planning = { Pipeline.plan($0, for: $1, warp: $2) }) throws -> RenderResult {
+        let job = try job(for: region, planning: planning, smallKey: nil), image = try job.onCPU(job.run(sourceKey: nil))
+        lastStats = job.stats
+        return RenderResult(image: image, notes: job.plan.notes)
+    }
+
+    /// A piece's render, once that of the small copy it takes its coarse levels from is done.
+    private func job(for region: PreparedRegion, planning: Pipeline.Planning, smallKey: String?) throws -> Job {
+        let job = Job(renderer: self, source: region.image, plan: planning(region.graph, region.context, region.warp), context: region.context)
+        guard let small = region.small else { return job }
+        // They share a frame: the small one fits in the piece's, and isn't larger by much if
+        // the piece is tiny.
+        let first = Job(renderer: self, source: small.image, plan: small.plan(planning), context: small.context, frame: try job.frame())
+        first.tells = Set(small.places.keys)
+        _ = try first.run(sourceKey: smallKey)
+        try finish()
+        for (node, change) in first.changes { job.takes[node] = .take(change, at: small.places[node]!, level: small.level) }
+        return job
     }
 
     /// Renders for the screen: the edit, then 8-bit encoding into `space`, on the GPU.
@@ -300,10 +350,31 @@ public final class GPURenderer {
         return (encoded.width, encoded.height, plan.notes)
     }
 
-    /// Queues the render and the 8-bit encoding, without submitting them.
+    /// The same for a piece of a photo.
+    ///
+    /// - Parameters:
+    ///   - sourceKey: names the piece's `image`: the photo and where the piece is.
+    ///   - smallKey: names the photo, for the small copy that the piece may come with. That one
+    ///     doesn't change while the view moves over the photo.
+    @discardableResult
+    public func renderDisplay(_ region: PreparedRegion, space: OutputEncoder.Space, sourceKey: String? = nil, smallKey: String? = nil,
+                              planning: Pipeline.Planning = { Pipeline.plan($0, for: $1, warp: $2) },
+                              deliver: (_ encoded: GPUBuffer, _ width: Int, _ height: Int) throws -> Void)
+        throws -> (width: Int, height: Int, notes: [RenderNote]) {
+        let job = try job(for: region, planning: planning, smallKey: smallKey)
+        let encoded = try encodeDisplay(job, space: space, sourceKey: sourceKey)
+        try deliver(encoded.buffer, encoded.width, encoded.height)
+        try finish()
+        return (encoded.width, encoded.height, job.plan.notes)
+    }
+
     private func encodeDisplay(_ source: ImageBuffer, plan: PipelinePlan, context: RenderContext, space: OutputEncoder.Space,
                                sourceKey: String?) throws -> (buffer: GPUBuffer, width: Int, height: Int) {
-        let job = Job(renderer: self, source: source, plan: plan, context: context)
+        try encodeDisplay(Job(renderer: self, source: source, plan: plan, context: context), space: space, sourceKey: sourceKey)
+    }
+
+    /// Queues the render and the 8-bit encoding, without submitting them.
+    private func encodeDisplay(_ job: Job, space: OutputEncoder.Space, sourceKey: String?) throws -> (buffer: GPUBuffer, width: Int, height: Int) {
         let picture = try job.run(sourceKey: sourceKey), f = try job.frame()
         f.resize(width: picture.width, height: picture.height)
         f.releaseScratch()
@@ -323,9 +394,17 @@ public final class GPURenderer {
         var stats = Stats()
         var backend: GPUBackend { renderer.backend }
         private var ownFrame: GPUFrame?
+        private let sharesFrame: Bool
+        /// The nodes whose filters tell what they do, and what they told.
+        var tells: Set<NodeID> = []
+        private(set) var changes: [NodeID: GPUFrame.Change] = [:]
+        /// The nodes whose filters take their coarsest levels from there.
+        var takes: [NodeID: GPUFrame.Coarse] = [:]
 
-        init(renderer: GPURenderer, source: ImageBuffer, plan: PipelinePlan, context: RenderContext) {
+        /// - Parameter frame: another render's, to work in.
+        init(renderer: GPURenderer, source: ImageBuffer, plan: PipelinePlan, context: RenderContext, frame: GPUFrame? = nil) {
             (self.renderer, self.source, self.plan, self.context) = (renderer, source, plan, context)
+            (ownFrame, sharesFrame) = (frame, frame != nil)
         }
 
         /// The frame it works in, if anything runs on the GPU.
@@ -346,7 +425,7 @@ public final class GPURenderer {
             var keep: (node: NodeID, source: String, key: Int)?
             if let sourceKey {
                 // What an export of the whole photo needed isn't kept while editing goes on.
-                renderer.frames.removeAll { $0.capacity > 8 * max(source.width * source.height, 1 << 18) }
+                if !sharesFrame { renderer.frames.removeAll { $0.capacity > 8 * max(source.width * source.height, 1 << 18) } }
                 let node = plan.kept, key = plan.keys(photo: photoKey(sourceKey))[node]!
                 if let kept = renderer.kept(key) {
                     stats.reusedSource = true
@@ -359,7 +438,7 @@ public final class GPURenderer {
             }
             // Denoise needs the photo's noise. The decoder's measurement normally comes in the
             // context; without one it's measured here, once per picture kept.
-            if context.noise == nil, plan.measuresNoise { context.noise = DenoiseModule.estimate(source, scale: context.scale) }
+            if context.noise == nil, plan.measuresNoise { context.noise = DenoiseModule.estimate(source, scale: context.pixelScale ?? context.scale) }
             /// From here on, what's kept is that result. The renderer has it too, so no step
             /// changes it in place.
             func keepIfAsked(_ node: NodeID) throws {
@@ -408,7 +487,15 @@ public final class GPURenderer {
                 picture.onCPU = nil
                 f.releaseScratch()
                 f.work(on: picture.onGPU!, width: picture.width, height: picture.height)
+                f.coarse = takes[step.node]
+                if tells.contains(step.node) {
+                    let level = SmallCopy.unusedLevels, change = try f.change(of: step.node, level: level)
+                    changes[step.node] = change
+                    // Nothing needs the picture that the last one makes.
+                    f.coarse = .tell(level: level, change, andNothingElse: step.node == plan.result)
+                }
                 try module.encode(on: f, context: context)
+                f.coarse = nil
                 if mixes, let before {
                     let maskBuffer = try mask.map { try self.mask($0, step.mask!) }
                     try f.run(.mix4, [picture.onGPU!, before.onGPU!, maskBuffer ?? before.onGPU!], [step.opacity ?? 1, mask == nil ? 0 : 1])
@@ -492,7 +579,7 @@ public final class GPURenderer {
                 let grid = WarpGrid(w)
                 try f.run(.warp, [input, f.table(grid.values), result.onGPU!],
                           [Float(picture.width), Float(picture.height), Float(grid.spacing), Float(grid.columns),
-                           Float(ImageBuffer.warpEdge), grid.splitsColors ? 1 : 0])
+                           Float(ImageBuffer.warpEdge), grid.splitsColors ? 1 : 0, context.pixelScale == nil ? 0 : 1])
             }
             stats.gpuSteps += 1
             return result

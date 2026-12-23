@@ -114,7 +114,7 @@ struct MacDevelopView: View {
             await DebugLaunch.photoLoaded(session) { showingOriginal = true }
             #endif
         }
-        .onDisappear { session.saveNow(); session.cropEditing = false }
+        .onDisappear { session.close(); session.cropEditing = false }
         .onChange(of: library.cloud.generation) { session.reloadFromStore() }
         .onChange(of: inspector.editRequest) { _, request in
             guard let request else { return }

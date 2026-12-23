@@ -57,7 +57,7 @@ void nearestReferences_0(float t_0, int references_0, int thread* s_0, float2 th
 }
 
 
-#line 493
+#line 526
 float lcRemap_0(float x_0, float g_0, float gain_0, float sigma_0)
 {
     float d_0 = x_0 - g_0;
@@ -169,7 +169,7 @@ float expand_0(float device* coarse_0, int cw_0, int ch_0, int plane_0, int x_1,
 }
 
 
-#line 524
+#line 557
 struct KernelContext_0
 {
     float device* entryPointParams_guide_0;
@@ -179,91 +179,91 @@ struct KernelContext_0
 };
 
 
-#line 524
+#line 557
 [[kernel]] void lc_details(uint3 id_1 [[thread_position_in_grid]], float device* entryPointParams_guide_1 [[buffer(0)]], float device* entryPointParams_coarse_1 [[buffer(1)]], float device* entryPointParams_details_1 [[buffer(2)]], float device* entryPointParams_p_1 [[buffer(3)]])
 {
 
-#line 524
+#line 557
     thread KernelContext_0 kernelContext_0;
 
-#line 524
+#line 557
     (&kernelContext_0)->entryPointParams_guide_0 = entryPointParams_guide_1;
 
-#line 524
+#line 557
     (&kernelContext_0)->entryPointParams_coarse_0 = entryPointParams_coarse_1;
 
-#line 524
+#line 557
     (&kernelContext_0)->entryPointParams_details_0 = entryPointParams_details_1;
 
-#line 524
+#line 557
     (&kernelContext_0)->entryPointParams_p_0 = entryPointParams_p_1;
 
-#line 530
+#line 563
     thread uint i_1;
 
-#line 530
+#line 563
     bool _S9 = outside_0(id_1, entryPointParams_p_1, &i_1);
 
-#line 530
+#line 563
     if(_S9)
     {
 
-#line 530
+#line 563
         return;
     }
 
-#line 531
+#line 564
     thread int s_1;
 
-#line 531
+#line 564
     thread float2 weights_1;
     nearestReferences_0((clamp(*((&kernelContext_0)->entryPointParams_guide_0+i_1), (&kernelContext_0)->entryPointParams_p_0[int(5)], (&kernelContext_0)->entryPointParams_p_0[int(6)]) - (&kernelContext_0)->entryPointParams_p_0[int(5)]) * (&kernelContext_0)->entryPointParams_p_0[int(7)], int((&kernelContext_0)->entryPointParams_p_0[int(4)]), &s_1, &weights_1);
 
-#line 532
+#line 565
     int k_0 = int(0);
 
-#line 532
+#line 565
     float v_2 = 0.0f;
 
     for(;;)
     {
 
-#line 534
+#line 567
         if(k_0 < int(2))
         {
         }
         else
         {
 
-#line 534
+#line 567
             break;
         }
 
-#line 534
+#line 567
         int _S10 = k_0;
         if((weights_1[_S10]) > 0.0f)
         {
 
-#line 536
+#line 569
             float _S11 = weights_1[_S10];
 
-#line 536
+#line 569
             float _S12 = lcRemap_0(*((&kernelContext_0)->entryPointParams_guide_0+i_1), (&kernelContext_0)->entryPointParams_p_0[int(5)] + float(s_1 + k_0) / (&kernelContext_0)->entryPointParams_p_0[int(7)], (&kernelContext_0)->entryPointParams_p_0[int(8)], (&kernelContext_0)->entryPointParams_p_0[int(9)]);
             float _S13 = expand_0((&kernelContext_0)->entryPointParams_coarse_0, int((&kernelContext_0)->entryPointParams_p_0[int(2)]), int((&kernelContext_0)->entryPointParams_p_0[int(3)]), s_1 + k_0, int(id_1.x), int(id_1.y));
 
-#line 537
+#line 570
             v_2 = v_2 + _S11 * (_S12 - _S13);
 
-#line 535
+#line 568
         }
 
-#line 534
+#line 567
         k_0 = k_0 + int(1);
 
-#line 534
+#line 567
     }
 
-#line 540
+#line 573
     *((&kernelContext_0)->entryPointParams_details_0+i_1) = v_2;
     return;
 }
