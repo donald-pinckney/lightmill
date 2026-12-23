@@ -14,9 +14,9 @@ phone app.
 
 | The library | Culling |
 |---|---|
-| ![An album of raw photos, with ratings and a reject from culling](docs/screenshots/mac-library.webp) | ![One photo at a time, with a filmstrip of the queue and its marks](docs/screenshots/mac-culling.webp) |
-| **Develop, with Saturation nudged from the keyboard** | **The command palette (⌘K)** |
-| ![The photo, the colour grading tools, and the active control's readout](docs/screenshots/mac-develop.webp) | ![The command palette finding every saturation control](docs/screenshots/mac-palette.webp) |
+| ![An album of raw photos, with one rejected in culling dimmed](docs/screenshots/mac-library.webp) | ![One photo at a time, with a filmstrip of the queue and its marks](docs/screenshots/mac-culling.webp) |
+| **Develop, with Saturation nudged from the keyboard** | **Finding any setting by name (⌘K)** |
+| ![The photo beside the color grading tools, with Saturation selected and the keys that change it below](docs/screenshots/mac-develop.webp) | ![The search at the bottom of the panel with sat typed, listing every saturation control as a slider](docs/screenshots/mac-palette.webp) |
 
 On iPhone: the library, the editor's dial, and culling with a thumb.
 
