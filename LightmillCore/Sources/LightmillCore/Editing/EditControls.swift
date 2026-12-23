@@ -82,8 +82,10 @@ public struct EditControl: Identifiable {
     /// Other names people type: "ev", "wb", "kelvin", "vib".
     public let aliases: [String]
     public let group: ToolGroup
-    /// The darktable operation of the module it belongs to.
-    public let operation: String
+    /// The tool it belongs to, and which node of it: the panel's, unless a second one gets
+    /// sliders of its own.
+    public let tool: ToolID
+    public var node: NodeID
     public let moduleName: String
     public let range: ClosedRange<Float>
     /// The control's value when its module has default settings. Sliders, the Edited view
@@ -101,10 +103,10 @@ public struct EditControl: Identifiable {
     var wraps = false
     /// How far two values can be apart and still be the same setting (see `differs`).
     var tolerance: Float = 1e-6
-    let read: (EditHistory, RenderContext) -> Float
-    let write: (inout EditHistory, Float, RenderContext) -> Void
+    let read: (EditGraph, NodeID, RenderContext) -> Float
+    let write: (inout EditGraph, NodeID, Float, RenderContext) -> Void
     /// Finishes `reset`, once the control has its starting value.
-    var afterReset: (_ history: inout EditHistory, _ start: EditHistory, RenderContext) -> Void = { _, _, _ in }
+    var afterReset: (_ edit: inout EditGraph, _ start: EditGraph, NodeID, RenderContext) -> Void = { _, _, _, _ in }
 
     /// Whether it's a control for a photo like this one.
     public func applies(to photo: RenderContext) -> Bool {
@@ -130,11 +132,11 @@ public struct EditControl: Identifiable {
 
     /// The value in an edit of the photo `context` describes: white balance's As Shot is a
     /// different light on each photo.
-    public func value(in history: EditHistory, context: RenderContext) -> Float { read(history, context) }
+    public func value(in edit: EditGraph, context: RenderContext) -> Float { read(edit, node, context) }
 
-    /// Sets the value, held to the range; records a history item as a slider would.
-    public func set(_ value: Float, in history: inout EditHistory, context: RenderContext) {
-        write(&history, min(max(value, range.lowerBound), range.upperBound), context)
+    /// Sets the value, held to the range, and switches its tool on, as its slider does.
+    public func set(_ value: Float, in edit: inout EditGraph, context: RenderContext) {
+        write(&edit, node, min(max(value, range.lowerBound), range.upperBound), context)
     }
 
     /// Whether two values are different settings, rather than one worked out twice.
@@ -142,10 +144,10 @@ public struct EditControl: Identifiable {
 
     /// Puts the control back where the photo started. Once the whole light is, white
     /// balance is the start's own setting again (As Shot, say), not its numbers.
-    public func reset(in history: inout EditHistory, to start: EditHistory, context: RenderContext) {
+    public func reset(in edit: inout EditGraph, to start: EditGraph, context: RenderContext) {
         let target = value(in: start, context: context)
-        if differs(value(in: history, context: context), target) { set(target, in: &history, context: context) }
-        afterReset(&history, start, context)
+        if differs(value(in: edit, context: context), target) { set(target, in: &edit, context: context) }
+        afterReset(&edit, start, node, context)
     }
 
     public func format(_ value: Float) -> String { words?(value) ?? display.format(value) }
@@ -156,15 +158,19 @@ public struct EditControl: Identifiable {
 
 extension EditControl {
     /// A control over one stored setting: `id` is its name in the tool's `format`.
-    static func field<M: DarktableModule>(_ type: M.Type, _ key: WritableKeyPath<M, Float>, _ name: String, id: String,
-                                     group: ToolGroup, range: ClosedRange<Float>, default def: Float = 0,
-                                     display: ValueDisplay, aliases: [String] = [], words: ((Float) -> String)? = nil,
-                                     rawOnly: Bool = false, needsColor: Bool = false) -> EditControl {
-        EditControl(id: M.tool.rawValue + "." + id, title: name, aliases: aliases, group: group, operation: M.operation,
-                    moduleName: M.displayName, range: range, defaultValue: def, display: display, words: words,
+    static func field<M: Tool>(_ type: M.Type, _ key: WritableKeyPath<M, Float>, _ name: String, id: String,
+                               group: ToolGroup, range: ClosedRange<Float>, default def: Float = 0,
+                               display: ValueDisplay, aliases: [String] = [], words: ((Float) -> String)? = nil,
+                               rawOnly: Bool = false, needsColor: Bool = false) -> EditControl {
+        EditControl(id: M.tool.rawValue + "." + id, title: name, aliases: aliases, group: group, tool: M.tool,
+                    node: NodeID(M.tool), moduleName: M.displayName, range: range, defaultValue: def, display: display, words: words,
                     rawOnly: rawOnly, needsColor: needsColor,
-                    read: { h, _ in (h.settings(M.self) ?? M())[keyPath: key] },
-                    write: { h, v, _ in var m = h.settings(M.self) ?? M(); m[keyPath: key] = v; h.update(m) })
+                    read: { edit, node, _ in edit.settings(M.self, of: node)[keyPath: key] },
+                    write: { edit, node, value, _ in
+                        var m = edit.settings(M.self, of: node)
+                        m[keyPath: key] = value
+                        edit.update(m, of: node)
+                    })
     }
 }
 
@@ -207,25 +213,25 @@ public enum EditControls {
     }()
 
     /// Other names for modules, as people type them.
-    public static let moduleAliases: [String: [String]] = [
-        ExposureModule.operation: ["exposure"],
-        SigmoidModule.operation: ["tone mapping", "tonemap", "sigmoid", "filmic"],
-        ToneEqualizerModule.operation: ["tone eq", "tone equalizer", "zones", "equalizer"],
-        LocalContrastModule.operation: ["local contrast", "clarity"],
-        ColorCalibrationModule.operation: ["white balance", "wb", "calibration"],
-        ColorEqualizerModule.operation: ["mixer", "color mixer", "colour mixer", "hsl"],
-        ColorBalanceRGBModule.operation: ["grade", "grading", "color grading", "colour grading"],
-        DenoiseModule.operation: ["denoise", "noise reduction", "nr"],
-        SharpenModule.operation: ["sharpen", "sharpening"],
+    public static let moduleAliases: [ToolID: [String]] = [
+        ExposureModule.tool: ["exposure"],
+        SigmoidModule.tool: ["tone mapping", "tonemap", "sigmoid", "filmic"],
+        ToneEqualizerModule.tool: ["tone eq", "tone equalizer", "zones", "equalizer"],
+        LocalContrastModule.tool: ["local contrast", "clarity"],
+        ColorCalibrationModule.tool: ["white balance", "wb", "calibration"],
+        ColorEqualizerModule.tool: ["mixer", "color mixer", "colour mixer", "hsl"],
+        ColorBalanceRGBModule.tool: ["grade", "grading", "color grading", "colour grading"],
+        DenoiseModule.tool: ["denoise", "noise reduction", "nr"],
+        SharpenModule.tool: ["sharpen", "sharpening"],
     ]
 
     public static func controls(in group: ToolGroup) -> [EditControl] { all.filter { $0.group == group } }
 
-    public static func controls(of operation: String) -> [EditControl] { all.filter { $0.operation == operation } }
+    public static func controls(of tool: ToolID) -> [EditControl] { all.filter { $0.tool == tool } }
 
-    /// Whether a module does nothing on a photo like this one: a gray one has no color to change.
-    public static func isUnavailable(_ operation: String, for photo: RenderContext) -> Bool {
-        photo.isGray && ModuleRegistry.type(for: operation).map { $0.init().onGray() == nil } ?? false
+    /// Whether a tool does nothing on a photo like this one: a gray one has no color to change.
+    public static func isUnavailable(_ tool: ToolID, for photo: RenderContext) -> Bool {
+        photo.isGray && ModuleRegistry.type(for: tool).map { $0.init().onGray() == nil } ?? false
     }
 
     // MARK: Light
@@ -292,26 +298,26 @@ public enum EditControls {
                              default def: Float, display: ValueDisplay, tolerance: Float, aliases: [String]) -> EditControl {
         typealias M = ColorCalibrationModule
         return EditControl(
-            id: M.tool.rawValue + "." + id, title: name, aliases: aliases, group: .color, operation: M.operation,
+            id: M.tool.rawValue + "." + id, title: name, aliases: aliases, group: .color, tool: M.tool, node: NodeID(M.tool),
             moduleName: M.displayName, range: range, defaultValue: def, display: display, words: nil, rawOnly: false,
             needsColor: true, tolerance: tolerance,
-            read: { h, context in Float((h.settings(M.self) ?? M()).whiteBalance(context: context)[keyPath: key]) },
-            write: { h, v, context in
-                var m = h.settings(M.self) ?? M()
+            read: { edit, node, context in Float(edit.settings(M.self, of: node).whiteBalance(context: context)[keyPath: key]) },
+            write: { edit, node, value, context in
+                var m = edit.settings(M.self, of: node)
                 var light = m.whiteBalance(context: context)
-                light[keyPath: key] = Double(v)
+                light[keyPath: key] = Double(value)
                 m.setWhiteBalance(light)
-                h.update(m)
+                edit.update(m, of: node)
             },
-            afterReset: { h, start, context in
-                guard h.current(ModuleInstanceID(operation: M.operation)) != nil,
-                      ![temperature, tint].contains(where: { $0.differs($0.value(in: h, context: context), $0.value(in: start, context: context)) }),
-                      var m = h.settings(M.self), let original = start.settings(M.self) else { return }
+            afterReset: { edit, start, node, context in
+                guard edit.nodes[node] != nil, start.nodes[node] != nil,
+                      ![temperature, tint].contains(where: { $0.differs($0.read(edit, node, context), $0.read(start, node, context)) }) else { return }
+                var m = edit.settings(M.self, of: node)
+                let now = m, original = start.settings(M.self, of: node)
                 m.illuminant = original.illuminant; m.temperature = original.temperature
                 m.x = original.x; m.y = original.y
-                m.fluorescentType = original.fluorescentType; m.ledType = original.ledType
                 m.adaptation = original.adaptation
-                if m != h.settings(M.self) { h.update(m) }
+                if m != now { edit.update(m, of: node) }
             })
     }
 
@@ -328,6 +334,9 @@ public enum EditControls {
     static let mixerDisplay = ValueDisplay(scale: 100, offset: 1, decimals: 0, unit: "%")
 
     static let color: [EditControl] = [temperature, tint] + mixer
+
+    /// The Color Mixer's three for one of its colors.
+    public static func mixer(color: Int) -> [EditControl] { Array(mixer[color * 3..<color * 3 + 3]) }
 
     static let mixer: [EditControl] = (0..<8).flatMap { (i: Int) -> [EditControl] in
         let n = ColorEqualizerModule.nodeNames[i], color = ColorEqualizerModule.nodeKeys[i]

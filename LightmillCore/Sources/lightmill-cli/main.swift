@@ -113,10 +113,8 @@ case "render":
     let input = try PFM.read(Data(contentsOf: URL(fileURLWithPath: args[0])))
     var image = input
     if let max = option("--max").flatMap(Int.init) { image = image.fitting(maxEdge: max) }
-    var history = EditHistory.sceneReferredDefaults()
-    if let xmp = option("--xmp") {
-        history = try XMPSidecar(data: Data(contentsOf: URL(fileURLWithPath: xmp))).history
-    }
+    let edit = try option("--xmp").map { EditGraph(darktable: try XMPSidecar(data: Data(contentsOf: URL(fileURLWithPath: $0))).history, isRaw: true) }
+        ?? .defaults(isRaw: true)
     var context = RenderContext(scale: Float(image.width) / Float(input.width))
     if let k = option("--kelvin").flatMap(Double.init) {
         context.asShotIlluminant = k < 4000 ? Chromaticity.planckian(kelvin: k) : Chromaticity.daylight(kelvin: k)
@@ -126,12 +124,12 @@ case "render":
     if args.contains("--gpu") {
         guard let backend = GPUBackends.makeDefault() else { fail("no GPU backend available") }
         let renderer = GPURenderer(backend: backend)
-        _ = try renderer.render(image, history: history, context: context)  // warm up: compile kernels
+        _ = try renderer.render(image, graph: edit, context: context)  // warm up: compile kernels
         start = Date()
-        result = try renderer.render(image, history: history, context: context)
+        result = try renderer.render(image, graph: edit, context: context)
         print("GPU: \(backend.deviceName)")
     } else {
-        result = Pipeline.render(image, history: history, context: context)
+        result = Pipeline.render(image, graph: edit, context: context)
     }
     let ms = Int(Date().timeIntervalSince(start) * 1000)
     let space: OutputEncoder.Space = args.contains("--p3") ? .displayP3 : .sRGB
@@ -160,9 +158,9 @@ case "raw":
     start = Date()
     let developed: RenderResult
     if args.contains("--gpu"), let backend = GPUBackends.makeDefault() {
-        developed = try GPURenderer(backend: backend).render(image, history: .sceneReferredDefaults(), context: context)
+        developed = try GPURenderer(backend: backend).render(image, graph: .defaults(isRaw: true), context: context)
     } else {
-        developed = Pipeline.render(image, history: .sceneReferredDefaults(), context: context)
+        developed = Pipeline.render(image, graph: .defaults(isRaw: true), context: context)
     }
     let renderMs = Int(Date().timeIntervalSince(start) * 1000)
     start = Date()
@@ -366,14 +364,15 @@ case "develop":
         print("  camera: \(c.make) \(c.model), lens \(c.lens.isEmpty ? "unknown" : c.lens) at \(c.focalLength) mm f/\(c.aperture)")
     }
     print("  exposure compensation \(context.exposureBias) EV, highlight preservation \(context.highlightPreservation) EV")
-    var history = try option("--xmp").map { try XMPSidecar(data: Data(contentsOf: URL(fileURLWithPath: $0))).history }
-        ?? .defaults(isRaw: context.sceneReferred)
+    // Changed as the apps change it.
+    var document = EditDocument(try option("--xmp").map {
+        EditGraph(darktable: try XMPSidecar(data: Data(contentsOf: URL(fileURLWithPath: $0))).history, isRaw: context.sceneReferred)
+    } ?? .defaults(isRaw: context.sceneReferred), isRaw: context.sceneReferred)
     // Turn modules off, to find which one causes something: --without denoise,local_contrast
     if let off = option("--without")?.split(separator: ",").map(String.init) {
-        for i in history.items.indices {
-            let operation = history.items[i].operation
-            let tool = ModuleRegistry.type(for: operation)?.tool.rawValue
-            if off.contains(operation) || tool.map(off.contains) == true { history.items[i].enabled = false }
+        for (id, node) in document.graph.nodes where off.contains(node.tool.rawValue)
+            || ModuleRegistry.type(for: node.tool).map({ off.contains($0.operation) }) == true || node.imported?.item.map({ off.contains($0.operation) }) == true {
+            document.change { $0.setEnabled(false, id) }
         }
     }
     // Set controls, as a slider would: --set color_grading.saturation=0.2,exposure.exposure=1
@@ -382,17 +381,19 @@ case "develop":
         guard parts.count == 2, let control = EditControls.control(parts[0]), let value = Float(parts[1]) else {
             fail("--set: \(setting) (expected id=value, with an id from EditControls)")
         }
-        control.set(value, in: &history, context: context)
+        document.change(control.node) { control.set(value, in: &$0, context: context) }
     }
-    print("  light: " + [EditControls.temperature, EditControls.tint].map { "\($0.title.lowercased()) \($0.format($0.value(in: history, context: context)))" }.joined(separator: ", "))
+    print("  light: " + [EditControls.temperature, EditControls.tint].map { "\($0.title.lowercased()) \($0.format($0.value(in: document.graph, context: context)))" }.joined(separator: ", "))
     if args.contains("--correct-lens") {
         guard let db = LensProfiles.shared.database else { fail("--correct-lens needs --lens-db") }
         guard let lens = LensModule(photo: decoded, database: db) else { fail("no lens profile for this photo") }
-        history.update(lens)
+        document.change { $0.update(lens) }
         print("  lens correction: \(lens.lens), zoomed ×\(lens.scale)")
     }
-    for item in history.pipe where item.operation == ExposureModule.operation && item.enabled {
-        if let e = try? ModuleRegistry.decode(item) as? ExposureModule, e.mode == 1 {
+    let edit = document.graph
+    for id in edit.path() where edit.nodes[id]?.tool == .exposure && edit.isEnabled(id) {
+        let e = edit.settings(ExposureModule.self, of: id)
+        if e.mode == 1 {
             print(String(format: "  automatic exposure %+.3f EV (the raw's %.2fth percentile at %.2f EV)",
                          e.effectiveExposure(context), e.deflickerPercentile, context.rawLevels?.level(atPercentile: e.deflickerPercentile) ?? .nan))
         }
@@ -400,9 +401,9 @@ case "develop":
     start = Date()
     let developed: RenderResult
     if args.contains("--gpu"), let backend = GPUBackends.makeDefault() {
-        developed = try GPURenderer(backend: backend).render(source, history: history, context: context)
+        developed = try GPURenderer(backend: backend).render(source, graph: edit, context: context)
     } else {
-        developed = Pipeline.render(source, history: history, context: context)
+        developed = Pipeline.render(source, graph: edit, context: context)
     }
     print("developed \(developed.image.width)×\(developed.image.height) in \(Int(Date().timeIntervalSince(start) * 1000)) ms")
     for note in developed.notes { print("  note: \(note)") }
@@ -460,7 +461,7 @@ case "survey":
             let graph = EditGraph(darktable: history, isRaw: isRaw)
             nodes += graph.nodes.count
             nodesWithOriginal += graph.nodes.values.filter { $0.imported?.item != nil }.count
-            let plan = Pipeline.plan(history, sceneReferred: isRaw)
+            let plan = Pipeline.plan(graph, sceneReferred: isRaw)
             if plan.notes.isEmpty { exact += 1 }
             var seen = Set<String>()
             for note in plan.notes {
@@ -533,19 +534,19 @@ case "xmp":
 case "example-xmp":
     // A hand-made edit for trying the modules: recover the sky, lift the shadows, warm grade.
     guard let out = args.first else { usage() }
-    var h = EditHistory.sceneReferredDefaults()
+    var edit = EditGraph.defaults(isRaw: true)
     var teq = ToneEqualizerModule()
     teq.gains = [0.6, 0.8, 1.0, 0.9, 0.5, 0, -0.6, -1.4, -1.8]
-    h.update(teq)
+    edit.update(teq)
     var cb = ColorBalanceRGBModule()
     cb.chroma.global = 0.15
     cb.vibrance = 0.2
     cb.contrast = 0.1
     cb.highlights = .init(luminance: 0, chroma: 0.06, hue: 60)
     cb.shadows = .init(luminance: 0, chroma: 0.05, hue: 220)
-    h.update(cb)
+    edit.update(cb)
     var sidecar = XMPSidecar()
-    sidecar.setHistory(h)
+    sidecar.setHistory(EditHistory(edit))
     sidecar.setRating(4, rejected: false)
     try sidecar.data().write(to: URL(fileURLWithPath: out))
     print("wrote \(out)")

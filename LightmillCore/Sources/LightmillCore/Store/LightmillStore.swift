@@ -416,7 +416,7 @@ public final class LightmillStore {
         Set((s ?? "").split(separator: ",").compactMap { Int($0) })
     }
 
-    // MARK: Edits
+    // MARK: Edits (as darktable's; the apps' are in EditStorage.swift)
 
     /// The current edit of a photo. Includes this device's undo history when it's still
     /// consistent with the synced state; changes that arrived from other devices are
@@ -424,8 +424,7 @@ public final class LightmillStore {
     public func edit(for photoID: String) throws -> EditHistory {
         let synced = try syncedInstances(photoID)
         let order = try pipeOrder(photoID)
-        if let data = try db.query("SELECT history FROM local_history WHERE photo_id = ?", [.text(photoID)]).first?["history"]?.data,
-           var local = try? decoder.decode(EditHistory.self, from: data) {
+        if let data = try localHistory(photoID), var local = try? decoder.decode(EditHistory.self, from: data) {
             let current = Dictionary(local.resolved.map { ($0.instance, $0) }, uniquingKeysWith: { $1 })
             let remote = Dictionary(synced.map { ($0.instance, $0) }, uniquingKeysWith: { $1 })
             if current == remote {
@@ -448,6 +447,15 @@ public final class LightmillStore {
     /// Saves an edit. Only module instances that changed are written (and synced), so
     /// concurrent edits to different modules on different devices both survive.
     public func saveEdit(_ history: EditHistory, for photoID: String) throws {
+        try save(history, local: encoder.encode(history), for: photoID)
+    }
+
+    func localHistory(_ photoID: String) throws -> Data? {
+        try db.query("SELECT history FROM local_history WHERE photo_id = ?", [.text(photoID)]).first?["history"]?.data
+    }
+
+    /// `local`: this device's undo steps, for `local_history`.
+    func save(_ history: EditHistory, local: Data, for photoID: String) throws {
         try db.transaction {
             let existing = Dictionary(try syncedInstances(photoID).map { ($0.instance, $0) }, uniquingKeysWith: { $1 })
             let resolved = history.resolved
@@ -485,7 +493,7 @@ public final class LightmillStore {
                 }
             }
             try db.query("INSERT OR REPLACE INTO local_history (photo_id, history) VALUES (?, ?)",
-                         [.text(photoID), .blob(try encoder.encode(history))])
+                         [.text(photoID), .blob(local)])
         }
     }
 

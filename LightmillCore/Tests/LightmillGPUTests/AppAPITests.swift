@@ -8,21 +8,24 @@ import XCTest
 /// The app itself can only be built with Xcode.
 final class AppAPITests: XCTestCase {
     func testEditSessionCalls() throws {
-        var history = EditHistory.sceneReferredDefaults()
-        var exposure = history.settings(ExposureModule.self, multiPriority: 0) ?? ExposureModule()
+        var document = EditDocument(isRaw: true)
+        var exposure = document.graph.settings(ExposureModule.self)
         exposure.exposure = 1
-        history.update(exposure, multiPriority: 0)
-        history.setEnabled(false, for: ModuleInstanceID(operation: ExposureModule.operation, multiPriority: 0))
-        if let type = ModuleRegistry.type(for: "toneequal") {
-            history.record(type.init().historyItem(multiPriority: 0))
-        }
-        XCTAssertNotNil(history.current(ModuleInstanceID(operation: "toneequal")))
-        history.end -= 1
-        history.end += 1
-        _ = history.items.count
-
-        var before = EditHistory.sceneReferredDefaults()
-        before.update(history.settings(FlipModule.self) ?? FlipModule())
+        document.change(NodeID(.exposure)) { $0.update(exposure) }
+        document.change(NodeID(.exposure)) { $0.setEnabled(false, NodeID(.exposure)) }
+        document.change { $0.setEnabled(true, NodeID(.toneEqualizer)) }
+        XCTAssertTrue(document.graph.isEnabled(NodeID(.toneEqualizer)))
+        document.undo()
+        XCTAssertTrue(document.canRedo)
+        document.redo()
+        XCTAssertTrue(document.graph.differs(NodeID(.exposure), from: document.start))
+        let command = EditCommand.reset(control: "exposure.exposure")
+        document.change(command.node) { [start = document.start] in $0.apply(command, start: start, context: RenderContext()) }
+        document.reset([NodeID(.exposure), NodeID(.crop)])
+        document.paste(.defaults(isRaw: true))
+        document.resetAll()
+        XCTAssertTrue(document.canUndo)
+        XCTAssertTrue(document.graph.changedControls(from: document.start, context: RenderContext()).isEmpty)
     }
 
     /// Every engine call the organisation screens make (App/Shared/Model/Library+Organisation,
@@ -160,9 +163,9 @@ final class AppAPITests: XCTestCase {
         ctx.asShotIlluminant = Chromaticity.daylight(kelvin: 5200)
         ctx.scale = 0.5
         let image = ImageBuffer(width: 8, height: 8, pixels: [Float](repeating: 0.2, count: 8 * 8 * 4))
-        let history = EditHistory.sceneReferredDefaults()
+        let graph = EditGraph.defaults(isRaw: true)
         let gpu = GPUBackends.makeDefault().map(GPURenderer.init(backend:))
-        let result = try gpu?.render(image, history: history, context: ctx) ?? Pipeline.render(image, history: history, context: ctx)
+        let result = try gpu?.render(image, graph: graph, context: ctx) ?? Pipeline.render(image, graph: graph, context: ctx)
         _ = OutputEncoder.rgba8(result.image, space: .displayP3)
         _ = PNGWriter.encode(result.image, space: .displayP3, sixteenBit: true)
         for note in result.notes {
@@ -183,8 +186,9 @@ final class AppAPITests: XCTestCase {
         try store.addPhoto(info)
         try store.addOriginal(.device(id: store.deviceID, locator: Data()), for: info.id)
         try store.registerDevice(name: "Test", platform: "linux")
-        try store.saveEdit(.sceneReferredDefaults(), for: info.id)
-        _ = try store.edit(for: info.id)
+        XCTAssertFalse(try store.hasEdit(info.id))
+        try store.save(EditDocument(isRaw: true), for: info.id)
+        XCTAssertEqual(try store.document(for: info.id).graph, try store.graph(for: info.id))
         try store.setRating(3, for: info.id)
         try store.setRejected(false, for: info.id)
         try store.setColorLabels([1], for: info.id)

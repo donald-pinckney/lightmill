@@ -40,15 +40,14 @@ extension EditGraph {
             }
             original?.enabled = node.isOn
 
-            guard let now = try? ModuleRegistry.type(for: node.tool)?.init(settings: node.settings) else {
+            guard let written = Self.written(node, multiPriority: instance.multiPriority) else {
                 // Not one of our tools, or its settings are from a newer Lightmill.
                 if let original { kept.append(original); order.append(original.instance) }
                 if !node.tool.isDarktables { note(localized("this version of Lightmill can't write \(node.tool.rawValue) for darktable; left out")) }
                 continue
             }
-            var item: HistoryItem
             if node.imported?.converted != nil {
-                if node.opacity == 1, isAsImported(node, now) {
+                if node.opacity == 1, written.asImported {
                     if let original {
                         kept.append(original)
                         // Import moved shadows & highlights, so its place here isn't darktable's.
@@ -64,25 +63,10 @@ extension EditGraph {
                     for i in raw.indices where Pipeline.colorinBlueMapping(raw[i]) { raw[i].params.replaceSubrange(524..<528, with: Data(count: 4)) }
                     if !node.isOn { continue }
                 }
-                item = now.historyItem(for: node, multiPriority: instance.multiPriority)
-            } else if let original, isAsImported(node, now) {
-                item = original
-            } else {
-                let written = now.keeping(original)
-                if !written.isHeldByDarktable { note(localized("darktable can't hold some of its settings")) }
-                item = written.historyItem(for: node, multiPriority: instance.multiPriority)
-                if let original {
-                    (item.blendVersion, item.blendParams) = (original.blendVersion, original.blendParams)
-                    (item.multiName, item.multiNameHandEdited) = (original.multiName, original.multiNameHandEdited)
-                }
             }
-            if node.opacity != item.uniformOpacity {
-                if let blend = BlendSettings.setting(opacity: node.opacity, in: item.blendParams) {
-                    item.blendParams = blend
-                } else if node.isOn {
-                    note(localized("its opacity isn't written for darktable, where it applies fully"))
-                }
-            }
+            if !written.holdsSettings { note(localized("darktable can't hold some of its settings")) }
+            if !written.holdsOpacity { note(localized("its opacity isn't written for darktable, where it applies fully")) }
+            let item = written.item
             tools.append(item)
             order.append(instance)
         }
@@ -107,8 +91,58 @@ extension EditGraph {
         return (EditHistory(items: items, order: Self.moduleOrder(imported?.order ?? .v50, running: order.filter { seen.insert($0).inserted })), notes)
     }
 
+    /// A node of one of our tools as an item. What a conversion came from is up to the caller.
+    private struct Written {
+        var item: HistoryItem
+        /// Whether its settings are what they were at import.
+        var asImported: Bool
+        /// Whether darktable's format holds them, and the node's opacity.
+        var holdsSettings = true, holdsOpacity = true
+    }
+
+    /// Nil if it isn't one of our tools, or its settings can't be read.
+    private static func written(_ node: Node, multiPriority: Int32) -> Written? {
+        items.value(for: ItemKey(node: node, multiPriority: multiPriority)) { write(node, multiPriority) }
+    }
+    /// A slider changes one node, and the others needn't be written again for each frame, or
+    /// for each step when the undo steps are saved.
+    private static let items = Recent<ItemKey, Written?>(limit: 40)
+    private struct ItemKey: Equatable {
+        var node: Node
+        var multiPriority: Int32
+    }
+
+    private static func write(_ node: Node, _ multiPriority: Int32) -> Written? {
+        guard let now = try? ModuleRegistry.type(for: node.tool)?.init(settings: node.settings) else { return nil }
+        let original = node.imported?.converted == nil ? node.imported?.item : nil
+        var result: Written
+        if var original, isAsImported(node, now) {
+            if node.name != original.givenName { (original.multiName, original.multiNameHandEdited) = (node.name ?? "", node.name != nil) }
+            original.enabled = node.isOn
+            result = Written(item: original, asImported: true)
+        } else {
+            let module = now.keeping(original)
+            result = Written(item: module.historyItem(for: node, multiPriority: multiPriority), asImported: isAsImported(node, now),
+                             holdsSettings: module.isHeldByDarktable)
+            if let original {
+                (result.item.blendVersion, result.item.blendParams) = (original.blendVersion, original.blendParams)
+                if node.name == original.givenName {
+                    (result.item.multiName, result.item.multiNameHandEdited) = (original.multiName, original.multiNameHandEdited)
+                }
+            }
+        }
+        if node.opacity != result.item.uniformOpacity {
+            if let blend = BlendSettings.setting(opacity: node.opacity, in: result.item.blendParams) {
+                result.item.blendParams = blend
+            } else if node.isOn {
+                result.holdsOpacity = false
+            }
+        }
+        return result
+    }
+
     /// Whether a node's settings, now read as `module`, are what they were at import.
-    func isAsImported(_ node: Node, _ module: any DarktableModule) -> Bool {
+    static func isAsImported(_ node: Node, _ module: any DarktableModule) -> Bool {
         guard let imported = node.imported else { return false }
         let then = imported.converted.map { try? type(of: module).init(settings: $0).settings } ?? imported.item.flatMap { try? ModuleRegistry.decode($0)?.settings }
         return then == module.settings
@@ -199,7 +233,7 @@ extension EditGraph {
                 continue
             }
             if node.imported?.converted != nil {
-                guard isAsImported(node, module) else { continue }
+                guard Self.isAsImported(node, module) else { continue }
                 if let item, let detail = Self.conversion(of: item, toneMapping: .smooth, workingSpace: .rec2020)?.detail {
                     note(item.instance, .partial, detail)
                 } else if id == NodeID(.toneMapping), !path.contains(where: {

@@ -263,15 +263,15 @@ final class OrganisationTests: XCTestCase {
 
         // Saving Lightmill's defaults (as import does) isn't an edit; changing them is;
         // going back to the defaults clears it.
-        try s.saveEdit(.sceneReferredDefaults(), for: p[0])
+        try s.saveEdit(.defaults(isRaw: true), for: p[0])
         XCTAssertEqual(try ids(s, PhotoQuery(all: [.edited(true)])), [])
-        var h = EditHistory.sceneReferredDefaults()
+        var h = EditHistory.defaults(isRaw: true)
         var e = ExposureModule(); e.exposure = 1.5
         h.update(e)
         try s.saveEdit(h, for: p[0])
         XCTAssertEqual(try ids(s, PhotoQuery(all: [.edited(true)])), [p[0]])
         XCTAssertNotNil(try s.editTime(for: p[0]))
-        try s.saveEdit(.sceneReferredDefaults(), for: p[0])
+        try s.saveEdit(.defaults(isRaw: true), for: p[0])
         XCTAssertEqual(try ids(s, PhotoQuery(all: [.edited(true)])), [])
     }
 
@@ -941,7 +941,7 @@ final class OrganisationTests: XCTestCase {
         XCTAssertEqual(try store.importStatus(info.id), .inLibrary)
         // Rated, edited, keyworded, in an album, then trashed and deleted for good…
         try store.setRating(4, for: info.id)
-        var edit = EditHistory.sceneReferredDefaults(); var e = ExposureModule(); e.exposure = 2; edit.update(e)
+        var edit = EditHistory.defaults(isRaw: true); var e = ExposureModule(); e.exposure = 2; edit.update(e)
         try store.saveEdit(edit, for: info.id)
         let keyword = try store.addKeyword(path: ["places", "iceland"], to: [info.id])
         let album = try store.createAlbum("Trip")

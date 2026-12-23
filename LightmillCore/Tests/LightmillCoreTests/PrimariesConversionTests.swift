@@ -31,13 +31,13 @@ final class PrimariesConversionTests: XCTestCase {
 
     func testPlannedAsColorCalibration() {
         let h = EditHistory(items: [item([0, 0, 0, 1, 0, 1.153, 0, 1])], order: .v50)
-        let plan = Pipeline.plan(h, sceneReferred: false)
+        let plan = Pipeline.plan(EditGraph(darktable: h, isRaw: false), sceneReferred: false)
         let mix = plan.steps.first { $0.instance.operation == "primaries" }?.module as? ColorCalibrationModule
         XCTAssertNotNil(mix)
         XCTAssertEqual(mix?.blue[1] ?? 0, -0.04323, accuracy: 1e-3, "Rec.2020, with no input profile saying otherwise")
         XCTAssertTrue(plan.notes.contains { $0.detail.contains("rgb primaries converted") })
         // Neutral settings: nothing to do.
-        let neutral = Pipeline.plan(EditHistory(items: [item([0, 0, 0, 1, 0, 1, 0, 1])], order: .v50), sceneReferred: false)
+        let neutral = Pipeline.plan(EditGraph(darktable: EditHistory(items: [item([0, 0, 0, 1, 0, 1, 0, 1])], order: .v50), isRaw: false), sceneReferred: false)
         XCTAssertFalse(neutral.steps.contains { $0.instance.operation == "primaries" })
         // Hue isn't carried over, and the note says so.
         let hue = PrimariesConversion.convert(item([0, 0, 0.3, 1, 0, 1, 0, 1]))

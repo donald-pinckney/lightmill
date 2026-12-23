@@ -12,7 +12,7 @@ final class GraphRenderTests: XCTestCase {
     // MARK: As before
 
     func assertSamePlan(_ history: EditHistory, _ context: RenderContext, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
-        let plan = Pipeline.plan(history, sceneReferred: context.sceneReferred, camera: context.camera)
+        let plan = Pipeline.plan(EditGraph(darktable: history, isRaw: context.sceneReferred), sceneReferred: context.sceneReferred, camera: context.camera)
         let before = FrozenPipeline.plan(history, sceneReferred: context.sceneReferred, camera: context.camera)
         XCTAssertEqual(plan.notes, before.notes, what, file: file, line: line)
         XCTAssertEqual(plan.steps.map(\.instance), before.steps.map(\.instance), what, file: file, line: line)
@@ -33,7 +33,7 @@ final class GraphRenderTests: XCTestCase {
 
     func assertAsBefore(_ history: EditHistory, _ context: RenderContext, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
         assertSamePlan(history, context, what, file: file, line: line)
-        assertIdentical(Pipeline.render(Self.source, history: history, context: context).image,
+        assertIdentical(Pipeline.render(Self.source, graph: EditGraph(darktable: history, isRaw: context.sceneReferred), context: context).image,
                         FrozenPipeline.render(Self.source, history: history, context: context).image, what, file: file, line: line)
     }
 
@@ -78,7 +78,7 @@ final class GraphRenderTests: XCTestCase {
         (lens.camera, lens.lens, lens.hasBeenSet) = ("", "", false)
         let history = EditHistory(items: [lens.historyItem()]), camera = Self.context().camera, profiles = LensProfiles.shared.database
         func check(_ camera: CameraInfo?) -> [RenderNote] {
-            let plan = Pipeline.plan(history, sceneReferred: false, camera: camera)
+            let plan = Pipeline.plan(EditGraph(darktable: history, isRaw: false), sceneReferred: false, camera: camera)
             XCTAssertEqual(plan.notes, FrozenPipeline.plan(history, sceneReferred: false, camera: camera).notes)
             return plan.notes
         }
@@ -97,7 +97,7 @@ final class GraphRenderTests: XCTestCase {
         dark.exposure = .nan
         let history = EditHistory(items: [dark.historyItem(), DarktableGraphTests.toneItem])
         XCTAssertEqual(FrozenPipeline.plan(history).steps.map(\.instance.operation), ["exposure", "sigmoid"])
-        let plan = Pipeline.plan(history)
+        let plan = Pipeline.plan(EditGraph(darktable: history, isRaw: true))
         XCTAssertEqual(plan.steps.map(\.instance.operation), ["sigmoid"])
         XCTAssertEqual(plan.notes.map(\.kind), [.unreadable])
     }
@@ -520,7 +520,7 @@ final class GraphRenderTests: XCTestCase {
                 .enumerated().filter { $0.offset % 4 != 3 }.map(\.element).sorted()
             return (Double(levels.reduce(0, +)) / Double(levels.count), levels[levels.count * 99 / 100])
         }
-        let standing = EditGraph(darktable: .sceneReferredDefaults(), isRaw: true)
+        let standing = EditGraph(darktable: .defaults(isRaw: true), isRaw: true)
         var straightened = standing
         straightened.nodes["rotate_perspective"] = TestGraphs.node(TestGraphs.turned.autoCropped(width: 1024, height: 684))
         for graph in [standing, straightened] {

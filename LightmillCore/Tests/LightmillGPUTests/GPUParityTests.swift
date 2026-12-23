@@ -131,8 +131,8 @@ final class GPUParityTests: XCTestCase {
         }
         var h = EditHistory(items: [DenoiseModule().historyItem()], order: .v50)
         h.record(SigmoidModule().historyItem(enabled: false))
-        let cpu = Pipeline.render(noisy, history: h).image
-        let gpu = try renderer.render(noisy, history: h).image
+        let cpu = Pipeline.render(noisy, graph: EditGraph(darktable: h, isRaw: true)).image
+        let gpu = try renderer.render(noisy, graph: EditGraph(darktable: h, isRaw: true)).image
         assertMatches(gpu, cpu, tolerance: 1e-3)
     }
 
@@ -226,14 +226,14 @@ final class GPUParityTests: XCTestCase {
     // MARK: Renderer
 
     func testFullEditMatchesCPUWithTwoTransfers() throws {
-        var h = EditHistory.sceneReferredDefaults()
+        var h = EditGraph.defaults(isRaw: true)
         var teq = ToneEqualizerModule()
         teq.gains = [0.6, 0.8, 1.0, 0.9, 0.5, 0, -0.6, -1.4, -1.8]
         h.update(teq)
         let src = TestScene.make(width: 150, height: 100, illuminantKelvin: 3200)
         let ctx = RenderContext(asShotIlluminant: Chromaticity.planckian(kelvin: 3200))
-        let gpu = try renderer.render(src, history: h, context: ctx)
-        let cpu = Pipeline.render(src, history: h, context: ctx)
+        let gpu = try renderer.render(src, graph: h, context: ctx)
+        let cpu = Pipeline.render(src, graph: h, context: ctx)
         assertMatches(gpu.image, cpu.image, tolerance: 5e-4)
         XCTAssertEqual(gpu.notes, cpu.notes)
         // Everything runs on the GPU (this photo isn't turned, so orientation does nothing).
@@ -257,8 +257,8 @@ final class GPUParityTests: XCTestCase {
         h.update(cb)
         h.update(SigmoidModule())
         let src = image()
-        let gpu = try renderer.render(src, history: h)
-        let cpu = Pipeline.render(src, history: h)
+        let gpu = try renderer.render(src, graph: EditGraph(darktable: h, isRaw: true))
+        let cpu = Pipeline.render(src, graph: EditGraph(darktable: h, isRaw: true))
         assertMatches(gpu.image, cpu.image)
         // Up for exposure, down for the blend, up again, down at the end.
         XCTAssertEqual(renderer.lastStats.cpuSteps, 1)
@@ -275,15 +275,15 @@ final class GPUParityTests: XCTestCase {
         h.record(item)
         h.update(SigmoidModule())
         let src = image()
-        assertMatches(try renderer.render(src, history: h).image, Pipeline.render(src, history: h).image)
+        assertMatches(try renderer.render(src, graph: EditGraph(darktable: h, isRaw: true)).image, Pipeline.render(src, graph: EditGraph(darktable: h, isRaw: true)).image)
     }
 
     func testFrameIsReusedAcrossRenders() throws {
-        let h = EditHistory.sceneReferredDefaults()
+        let h = EditGraph.defaults(isRaw: true)
         let src = image()
-        _ = try renderer.render(src, history: h)
+        _ = try renderer.render(src, graph: h)
         let first = try renderer.frame(width: src.width, height: src.height)
-        _ = try renderer.render(src, history: h)
+        _ = try renderer.render(src, graph: h)
         XCTAssertTrue(first === (try renderer.frame(width: src.width, height: src.height)))
     }
 
@@ -339,7 +339,7 @@ final class GPUParityTests: XCTestCase {
         }
         h.update(SigmoidModule())
         let src = image(width: 8, height: 8)
-        assertMatches(try renderer.render(src, history: h).image, Pipeline.render(src, history: h).image, tolerance: 1e-3)
+        assertMatches(try renderer.render(src, graph: EditGraph(darktable: h, isRaw: true)).image, Pipeline.render(src, graph: EditGraph(darktable: h, isRaw: true)).image, tolerance: 1e-3)
     }
 
     func testBackendDescribesItself() {
@@ -354,7 +354,7 @@ final class GPULifetimeTests: XCTestCase {
         guard var backend = GPUBackends.makeDefault() else { throw XCTSkip("no GPU backend") }
         var renderer: GPURenderer? = GPURenderer(backend: backend)
         let frameBuffer = try backend.makeBuffer(byteCount: 64)
-        _ = try renderer!.render(ImageBuffer(width: 4, height: 4), history: EditHistory.sceneReferredDefaults())
+        _ = try renderer!.render(ImageBuffer(width: 4, height: 4), graph: EditGraph.defaults(isRaw: true))
         backend = GPUBackends.makeDefault()!   // drop our reference to the first backend
         renderer = nil                          // …and the renderer, which held it
         XCTAssertEqual(frameBuffer.byteCount, 64)  // a buffer from the first backend is still fine

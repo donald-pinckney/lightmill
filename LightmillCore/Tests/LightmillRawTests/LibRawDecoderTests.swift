@@ -153,7 +153,7 @@ final class LibRawDecoderTests: XCTestCase {
         var denoised = raw.image
         DenoiseModule().process(&denoised, context: raw.context)   // brightness too, which the defaults leave
         for (name, image) in [("defaults", raw.image), ("with Denoise", denoised)] {
-            let out = Pipeline.render(image, history: .sceneReferredDefaults(), context: raw.context).image
+            let out = Pipeline.render(image, graph: .defaults(isRaw: true), context: raw.context).image
             var worst: Float = 0
             for y in 0..<out.height { for x in 0..<out.width {
                 let v = out.rgb(x, y)
@@ -176,10 +176,10 @@ final class LibRawDecoderTests: XCTestCase {
         let metadata = ProxyMetadata(fullWidth: raw.fullWidth, fullHeight: raw.fullHeight, context: raw.context)
         let proxy = try ProxyCodec.decode(ProxyCodec.encode(Proxy(from: raw.image, metadata: metadata, maxEdge: 128)))
         for (image, context) in [(raw.image, raw.context), (proxy.image, proxy.renderContext)] {
-            func render(_ change: (inout EditHistory) -> Void) -> ImageBuffer {
-                var history = EditHistory.sceneReferredDefaults()
-                change(&history)
-                return Pipeline.render(image, graph: EditGraph(darktable: history, isRaw: true), context: context).image
+            func render(_ change: (inout EditGraph) -> Void) -> ImageBuffer {
+                var graph = EditGraph.defaults(isRaw: true)
+                change(&graph)
+                return Pipeline.render(image, graph: graph, context: context).image
             }
             func colored(_ image: ImageBuffer) -> Int {
                 let bytes = OutputEncoder.rgba8(image)
@@ -433,7 +433,7 @@ final class LibRawDecoderTests: XCTestCase {
         dng.scene = quadrantScene(dng.width, dng.height)
         dng.orientation = 6
         let raw = try decode(dng)
-        let result = Pipeline.render(raw.image, history: .sceneReferredDefaults(), context: raw.context)
+        let result = Pipeline.render(raw.image, graph: .defaults(isRaw: true), context: raw.context)
         XCTAssertEqual(result.image.width, 96, "rotated by the orientation module")
         XCTAssertEqual(result.image.height, 128)
         XCTAssertTrue(result.notes.isEmpty, "\(result.notes)")

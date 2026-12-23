@@ -472,15 +472,3 @@ public final class GPURenderer {
         }
     }
 }
-
-/// The same for an edit that's still darktable's history, until the apps hold graphs (#132).
-public extension GPURenderer {
-    func render(_ source: ImageBuffer, history: EditHistory, context: RenderContext = RenderContext()) throws -> RenderResult {
-        try render(source, graph: Pipeline.graph(history, isRaw: context.sceneReferred), context: context)
-    }
-
-    func renderDisplay(_ source: ImageBuffer, history: EditHistory, context: RenderContext = RenderContext(),
-                       space: OutputEncoder.Space, sourceKey: String? = nil) throws -> DisplayImage {
-        try renderDisplay(source, graph: Pipeline.graph(history, isRaw: context.sceneReferred), context: context, space: space, sourceKey: sourceKey)
-    }
-}

@@ -92,6 +92,7 @@ public enum TestGraphs {
     }
 
     public static let bright: ExposureModule = { var e = ExposureModule(); e.exposure = 1.5; return e }()
+    public static let cropped: CropModule = { var c = CropModule(); c.left = 0.1; c.top = 0.2; return c }()
     public static let turned: RotatePerspectiveModule = {
         var m = RotatePerspectiveModule()
         m.rotation = 5; m.lensShiftV = 0.1; m.shear = 0.02

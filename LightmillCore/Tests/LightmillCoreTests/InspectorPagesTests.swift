@@ -61,6 +61,28 @@ final class InspectorPagesTests: XCTestCase {
         }
     }
 
+    /// The Mac's pages draw each tool's sliders, and these in their own way. Together that's
+    /// every control, or the search would go to one that isn't there (#145).
+    func testEveryControlIsDrawn() {
+        let mixer = (0..<8).map(EditControls.mixer(color:))
+        for (color, controls) in mixer.enumerated() {
+            let name = ColorEqualizerModule.nodeKeys[color]
+            XCTAssertEqual(controls.map(\.id), ["hue", "saturation", "brightness"].map { "color_mixer.\(name).\($0)" })
+            var pages = InspectorPages(page: .group(.color))
+            pages.mixerColor = color
+            XCTAssertEqual(showing(pages), ["color_calibration.temperature", "color_calibration.tint"] + controls.map(\.id))
+        }
+        func of(_ tool: ToolID) -> [String] { EditControls.controls(of: tool).map(\.id).sorted() }
+        XCTAssertEqual(of(.colorMixer), mixer.joined().map(\.id).sorted())
+        XCTAssertEqual(of(.toneEqualizer), (EditControls.zones + EditControls.mask).map(\.id).sorted())
+        let wheels = [EditControls.shadowsWheel, EditControls.midtonesWheel, EditControls.highlightsWheel].flatMap { [$0.hue, $0.strength] }
+        XCTAssertEqual(of(.colorGrading), (EditControls.gradeSliders + wheels).map(\.id).sorted())
+        // The other tools' are drawn by tool, on the page of their group.
+        let pages: [ToolGroup: Set<ToolID>] = [.light: [.exposure, .toneMapping], .tone: [.toneEqualizer, .localContrast], .color: [.colorCalibration, .colorMixer],
+                                               .grade: [.colorGrading], .detail: [.denoise, .sharpening], .geometry: []]
+        for group in ToolGroup.allCases { XCTAssertEqual(Set(EditControls.controls(in: group).map(\.tool)), pages[group], "\(group)") }
+    }
+
     func testStaysOnEditedForAControlThatIsThere() {
         var pages = InspectorPages(page: .edited)
         pages.reveal(EditControls.zones[2], changed: [EditControls.exposure, EditControls.zones[2]], photo: RenderContext())

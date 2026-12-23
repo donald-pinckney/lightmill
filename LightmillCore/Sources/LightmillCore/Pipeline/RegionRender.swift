@@ -374,35 +374,6 @@ public enum RegionRender {
     }
 }
 
-/// The same for an edit that's still darktable's history, until the apps hold graphs (#132).
-public extension RegionRender {
-    private static func graph(_ history: EditHistory, _ context: RenderContext) -> EditGraph {
-        Pipeline.graph(history, isRaw: context.sceneReferred)
-    }
-
-    static func outputSize(sourceWidth: Int, sourceHeight: Int, history: EditHistory, context: RenderContext) -> (width: Int, height: Int) {
-        outputSize(sourceWidth: sourceWidth, sourceHeight: sourceHeight, graph: graph(history, context), context: context)
-    }
-
-    static func shape(_ history: EditHistory, context: RenderContext) -> Shape { shape(graph(history, context), context: context) }
-
-    static func layout(sourceWidth: Int, sourceHeight: Int, history: EditHistory, context: RenderContext,
-                       region: NormalizedRect, scale: Double) -> Layout? {
-        layout(sourceWidth: sourceWidth, sourceHeight: sourceHeight, graph: graph(history, context), context: context, region: region, scale: scale)
-    }
-
-    static func prepare(cutOut: CutOut, layout: Layout, history: EditHistory, context: RenderContext) -> PreparedRegion {
-        prepare(cutOut: cutOut, layout: layout, graph: graph(history, context), context: context)
-    }
-
-    static func prepare(source: ImageBuffer, history: EditHistory, context: RenderContext,
-                        region: NormalizedRect, scale: Double) -> PreparedRegion? {
-        guard let layout = layout(sourceWidth: source.width, sourceHeight: source.height, history: history,
-                                  context: context, region: region, scale: scale) else { return nil }
-        return prepare(cutOut: cutOut(source, layout), layout: layout, history: history, context: context)
-    }
-}
-
 public extension ImageBuffer {
     /// A rectangle of the image, as its own buffer.
     func cropped(x: Int, y: Int, width w: Int, height h: Int) -> ImageBuffer {

@@ -27,8 +27,8 @@ final class DisplayRenderTests: XCTestCase {
         return img
     }
 
-    func edit(exposure: Float, orientation: Int32 = 0) -> EditHistory {
-        var h = EditHistory.sceneReferredDefaults()
+    func edit(exposure: Float, orientation: Int32 = 0) -> EditGraph {
+        var h = EditGraph.defaults(isRaw: true)
         var e = ExposureModule()
         e.exposure = exposure
         h.update(e)
@@ -39,7 +39,7 @@ final class DisplayRenderTests: XCTestCase {
     }
 
     /// Straightened by the dial (cropped to the photo) on a photo of `image()`'s size.
-    func straightened(_ degrees: Float) -> EditHistory {
+    func straightened(_ degrees: Float) -> EditGraph {
         var h = edit(exposure: 0.4)
         var m = RotatePerspectiveModule()
         m.rotation = degrees
@@ -51,15 +51,15 @@ final class DisplayRenderTests: XCTestCase {
     func testAFailedRenderIsForgotten() throws {
         struct Failure: Error {}
         let src = image(), h = straightened(3)
-        XCTAssertThrowsError(try renderer.renderDisplay(src, graph: Pipeline.graph(h, isRaw: true), space: .sRGB, sourceKey: "p") { _, _, _ in throw Failure() })
-        assertMatchesCPU(try renderer.renderDisplay(src, history: h, space: .sRGB, sourceKey: "p"), src, h, space: .sRGB)
+        XCTAssertThrowsError(try renderer.renderDisplay(src, graph: h, space: .sRGB, sourceKey: "p") { _, _, _ in throw Failure() })
+        assertMatchesCPU(try renderer.renderDisplay(src, graph: h, space: .sRGB, sourceKey: "p"), src, h, space: .sRGB)
         XCTAssertFalse(renderer.lastStats.reusedSource)
     }
 
     /// Within one code value of the CPU's encoding of the CPU render, for every pixel.
-    func assertMatchesCPU(_ display: GPURenderer.DisplayImage, _ source: ImageBuffer, _ history: EditHistory,
+    func assertMatchesCPU(_ display: GPURenderer.DisplayImage, _ source: ImageBuffer, _ graph: EditGraph,
                           space: OutputEncoder.Space, file: StaticString = #filePath, line: UInt = #line) {
-        let cpu = Pipeline.render(source, history: history)
+        let cpu = Pipeline.render(source, graph: graph)
         XCTAssertEqual(display.width, cpu.image.width, file: file, line: line)
         XCTAssertEqual(display.height, cpu.image.height, file: file, line: line)
         let expected = OutputEncoder.rgba8(cpu.image, space: space)
@@ -73,19 +73,19 @@ final class DisplayRenderTests: XCTestCase {
         let src = image()
         for space in OutputEncoder.Space.allCases {
             let h = edit(exposure: 0.5)
-            assertMatchesCPU(try renderer.renderDisplay(src, history: h, space: space), src, h, space: space)
+            assertMatchesCPU(try renderer.renderDisplay(src, graph: h, space: space), src, h, space: space)
         }
     }
 
     func testSourceStaysOnTheGPUWhileEditing() throws {
         let src = image()
-        _ = try renderer.renderDisplay(src, history: edit(exposure: 0.2), space: .displayP3, sourceKey: "photo@64")
+        _ = try renderer.renderDisplay(src, graph: edit(exposure: 0.2), space: .displayP3, sourceKey: "photo@64")
         XCTAssertFalse(renderer.lastStats.reusedSource)
 
         // A slider moving: same photo, new settings. Nothing is uploaded.
         for ev in [0.4, 0.9, -0.3] as [Float] {
             let h = edit(exposure: ev)
-            let out = try renderer.renderDisplay(src, history: h, space: .displayP3, sourceKey: "photo@64")
+            let out = try renderer.renderDisplay(src, graph: h, space: .displayP3, sourceKey: "photo@64")
             XCTAssertTrue(renderer.lastStats.reusedSource)
             XCTAssertEqual(renderer.lastStats.transfers, 0)
             assertMatchesCPU(out, src, h, space: .displayP3)
@@ -93,7 +93,7 @@ final class DisplayRenderTests: XCTestCase {
 
         // Neither does turning, straightening or cropping it, a dial's step at a time.
         for (i, h) in [edit(exposure: 0.4, orientation: 6), straightened(1), straightened(1.5), straightened(9)].enumerated() {
-            let out = try renderer.renderDisplay(src, history: h, space: .displayP3, sourceKey: "photo@64")
+            let out = try renderer.renderDisplay(src, graph: h, space: .displayP3, sourceKey: "photo@64")
             XCTAssertTrue(renderer.lastStats.reusedSource)
             XCTAssertEqual(renderer.lastStats.transfers, 0)
             XCTAssertEqual(renderer.lastStats.cpuSteps, 0)
@@ -106,36 +106,36 @@ final class DisplayRenderTests: XCTestCase {
         var d = DenoiseModule()
         d.color = 0.9
         denoised.update(d)
-        let out = try renderer.renderDisplay(src, history: denoised, space: .displayP3, sourceKey: "photo@64")
+        let out = try renderer.renderDisplay(src, graph: denoised, space: .displayP3, sourceKey: "photo@64")
         XCTAssertFalse(renderer.lastStats.reusedSource)
         assertMatchesCPU(out, src, denoised, space: .displayP3)
-        denoised.setEnabled(false, for: ModuleInstanceID(operation: DenoiseModule.operation))
-        assertMatchesCPU(try renderer.renderDisplay(src, history: denoised, space: .displayP3, sourceKey: "photo@64"),
+        denoised.setEnabled(false, NodeID(.denoise))
+        assertMatchesCPU(try renderer.renderDisplay(src, graph: denoised, space: .displayP3, sourceKey: "photo@64"),
                          src, denoised, space: .displayP3)
 
         // A different photo (or size) under another key is never mixed up with this one.
         let other = image(width: 64, height: 40).resampled(maxEdge: 32)
-        _ = try renderer.renderDisplay(other, history: edit(exposure: 0.4), space: .displayP3, sourceKey: "other@32")
+        _ = try renderer.renderDisplay(other, graph: edit(exposure: 0.4), space: .displayP3, sourceKey: "other@32")
         XCTAssertFalse(renderer.lastStats.reusedSource)
     }
 
     /// The editor alternates a quick small preview and a sharp big one; both stay ready.
     func testTwoSizesBothStayCached() throws {
         let big = image(), small = image().resampled(maxEdge: 32)
-        _ = try renderer.renderDisplay(big, history: edit(exposure: 0), space: .sRGB, sourceKey: "p@big")
-        _ = try renderer.renderDisplay(small, history: edit(exposure: 0), space: .sRGB, sourceKey: "p@small")
-        _ = try renderer.renderDisplay(big, history: edit(exposure: 1), space: .sRGB, sourceKey: "p@big")
+        _ = try renderer.renderDisplay(big, graph: edit(exposure: 0), space: .sRGB, sourceKey: "p@big")
+        _ = try renderer.renderDisplay(small, graph: edit(exposure: 0), space: .sRGB, sourceKey: "p@small")
+        _ = try renderer.renderDisplay(big, graph: edit(exposure: 1), space: .sRGB, sourceKey: "p@big")
         XCTAssertTrue(renderer.lastStats.reusedSource)
-        _ = try renderer.renderDisplay(small, history: edit(exposure: 1), space: .sRGB, sourceKey: "p@small")
+        _ = try renderer.renderDisplay(small, graph: edit(exposure: 1), space: .sRGB, sourceKey: "p@small")
         XCTAssertTrue(renderer.lastStats.reusedSource)
     }
 
     /// A JPEG's edit has no GPU modules at all; it still renders and encodes correctly.
     func testAllCPUEditStillEncodes() throws {
         let src = image()
-        let h = EditHistory.displayReferredDefaults()
-        assertMatchesCPU(try renderer.renderDisplay(src, history: h, space: .sRGB, sourceKey: "jpeg"), src, h, space: .sRGB)
-        assertMatchesCPU(try renderer.renderDisplay(src, history: h, space: .sRGB), src, h, space: .sRGB)
+        let h = EditGraph.defaults(isRaw: false)
+        assertMatchesCPU(try renderer.renderDisplay(src, graph: h, space: .sRGB, sourceKey: "jpeg"), src, h, space: .sRGB)
+        assertMatchesCPU(try renderer.renderDisplay(src, graph: h, space: .sRGB), src, h, space: .sRGB)
     }
 }
 
@@ -145,9 +145,9 @@ extension DisplayRenderTests {
     func testDeliveredPixelsMatchTheReadback() throws {
         let src = image()
         let h = edit(exposure: 0.6)
-        let expected = try renderer.renderDisplay(src, history: h, space: .displayP3)
+        let expected = try renderer.renderDisplay(src, graph: h, space: .displayP3)
         var delivered: (GPUBuffer, Int, Int)?
-        let out = try renderer.renderDisplay(src, graph: Pipeline.graph(h, isRaw: true), space: .displayP3, sourceKey: "p") { buffer, w, h in
+        let out = try renderer.renderDisplay(src, graph: h, space: .displayP3, sourceKey: "p") { buffer, w, h in
             delivered = (buffer, w, h)
         }
         let (buffer, w, hgt) = try XCTUnwrap(delivered)
@@ -168,7 +168,7 @@ extension DisplayRenderTests {
         te.gains = [1, 0.5, 0, -0.5, -1, -0.5, 0, 0.5, 1]
         te.blending = 15
         h.update(te)
-        let prepared = try XCTUnwrap(RegionRender.prepare(source: src, history: h, context: RenderContext(),
+        let prepared = try XCTUnwrap(RegionRender.prepare(source: src, graph: h, context: RenderContext(),
                                                           region: NormalizedRect(x: 0.3, y: 0.3, width: 0.3, height: 0.3),
                                                           scale: 1))
         XCTAssertNotNil(prepared.context.wholeImageLongEdge)

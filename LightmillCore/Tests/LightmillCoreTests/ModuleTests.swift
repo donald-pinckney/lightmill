@@ -457,7 +457,7 @@ final class ModuleTests: XCTestCase {
     func testPipelineAddsToneMappingWhenMissingAndReportsIt() {
         var h = EditHistory()
         h.update(ExposureModule())
-        let r = Pipeline.render(sampleImage(), history: h)
+        let r = Pipeline.render(sampleImage(), graph: EditGraph(darktable: h, isRaw: true))
         XCTAssertTrue(r.notes.contains { $0.kind == .substituted })
         XCTAssertLessThanOrEqual(r.image.pixels.max()!, 1.0001)
     }
@@ -468,20 +468,20 @@ final class ModuleTests: XCTestCase {
         var h = EditHistory()
         h.update(FlipModule())
         let image = sampleImage()
-        let display = Pipeline.render(image, history: h, context: RenderContext().with { $0.sceneReferred = false })
+        let display = Pipeline.render(image, graph: EditGraph(darktable: h, isRaw: false), context: RenderContext().with { $0.sceneReferred = false })
         XCTAssertTrue(display.notes.isEmpty, "\(display.notes)")
         XCTAssertEqual(display.image.pixels, image.pixels, "left exactly as it was")
-        XCTAssertFalse(Pipeline.plan(h, sceneReferred: false).steps.contains { $0.module is SigmoidModule })
-        XCTAssertTrue(Pipeline.plan(h, sceneReferred: true).steps.contains { $0.module is SigmoidModule }, "raws still get it")
+        XCTAssertFalse(Pipeline.plan(EditGraph(darktable: h, isRaw: false), sceneReferred: false).steps.contains { $0.module is SigmoidModule })
+        XCTAssertTrue(Pipeline.plan(EditGraph(darktable: h, isRaw: true), sceneReferred: true).steps.contains { $0.module is SigmoidModule }, "raws still get it")
     }
 
     /// Modules darktable runs before Lightmill's pipeline starts are only silent when
     /// Lightmill's decoder really does the same: otherwise the user is told.
     func testRawStageModulesAreReportedUnlessTheDecoderMatches() {
         func notes(_ item: HistoryItem) -> [RenderNote] {
-            var h = EditHistory.sceneReferredDefaults()
+            var h = EditHistory.defaults(isRaw: true)
             h.record(item)
-            return Pipeline.plan(h).notes.filter { $0.instance.operation == item.operation }
+            return Pipeline.plan(EditGraph(darktable: h, isRaw: true)).notes.filter { $0.instance.operation == item.operation }
         }
         func blob(_ ints: [Int32], floats: [Float] = []) -> Data {
             var w = BlobWriter()
@@ -521,10 +521,10 @@ final class ModuleTests: XCTestCase {
     }
 
     func testPipelineReportsUnknownModulesAndKeepsGoing() {
-        var h = EditHistory.sceneReferredDefaults()
+        var h = EditHistory.defaults(isRaw: true)
         h.record(HistoryItem(operation: "diffuse", moduleVersion: 2, params: Data(count: 40)))
         h.record(HistoryItem(operation: "filmicrgb", moduleVersion: 6, params: Data(count: 40)))
-        let r = Pipeline.render(sampleImage(), history: h)
+        let r = Pipeline.render(sampleImage(), graph: EditGraph(darktable: h, isRaw: true))
         XCTAssertTrue(r.notes.contains { $0.instance.operation == "diffuse" && $0.kind == .moduleMissing })
         XCTAssertTrue(r.notes.contains { $0.instance.operation == "filmicrgb" && $0.kind == .substituted })
     }
@@ -535,8 +535,8 @@ final class ModuleTests: XCTestCase {
         h.update(m, enabled: false)
         h.update(SigmoidModule())
         var reference = EditHistory(); reference.update(SigmoidModule())
-        XCTAssertEqual(Pipeline.render(sampleImage(), history: h).image,
-                       Pipeline.render(sampleImage(), history: reference).image)
+        XCTAssertEqual(Pipeline.render(sampleImage(), graph: EditGraph(darktable: h, isRaw: true)).image,
+                       Pipeline.render(sampleImage(), graph: EditGraph(darktable: reference, isRaw: true)).image)
     }
 
     func testUniformOpacityBlends() {
@@ -551,8 +551,8 @@ final class ModuleTests: XCTestCase {
         var direct = EditHistory()
         var half = ExposureModule(); half.exposure = log2(1.5)  // 50 % of ×2 is ×1.5
         direct.update(half); direct.update(sig)
-        let a = Pipeline.render(sampleImage(), history: h).image
-        let b = Pipeline.render(sampleImage(), history: direct).image
+        let a = Pipeline.render(sampleImage(), graph: EditGraph(darktable: h, isRaw: true)).image
+        let b = Pipeline.render(sampleImage(), graph: EditGraph(darktable: direct, isRaw: true)).image
         for i in stride(from: 0, to: a.pixels.count, by: 37) { XCTAssertClose(a.pixels[i], b.pixels[i], tolerance: 1e-4) }
     }
 

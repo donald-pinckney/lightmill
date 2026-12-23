@@ -88,14 +88,14 @@ extension RegionRenderTests {
     /// True zoom from the compactly held original looks the same as from floats.
     func testRegionFromCompactSourceMatches() throws {
         let src = Self.source()
-        let history = edit(orientation: 6, crop: (0.1, 0.1, 0.9, 0.9))
+        let graph = edit(orientation: 6, crop: (0.1, 0.1, 0.9, 0.9))
         let region = NormalizedRect(x: 0.3, y: 0.25, width: 0.4, height: 0.35)
-        let layout = try XCTUnwrap(RegionRender.layout(sourceWidth: src.width, sourceHeight: src.height, history: history,
+        let layout = try XCTUnwrap(RegionRender.layout(sourceWidth: src.width, sourceHeight: src.height, graph: graph,
                                                        context: RenderContext(), region: region, scale: 1))
-        let fromFloats = RegionRender.prepare(cutOut: RegionRender.cutOut(src, layout), layout: layout, history: history,
+        let fromFloats = RegionRender.prepare(cutOut: RegionRender.cutOut(src, layout), layout: layout, graph: graph,
                                               context: RenderContext())
         let fromHalves = RegionRender.prepare(cutOut: RegionRender.cutOut(CompactImage(src), layout), layout: layout,
-                                              history: history, context: RenderContext())
+                                              graph: graph, context: RenderContext())
         let a = Pipeline.render(fromFloats.image, warp: fromFloats.warp, graph: fromFloats.graph, context: fromFloats.context).image
         let b = Pipeline.render(fromHalves.image, warp: fromHalves.warp, graph: fromHalves.graph, context: fromHalves.context).image
         XCTAssertEqual(a.width, b.width)
