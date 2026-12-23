@@ -98,6 +98,13 @@ final class EditSession {
         var lensProfiles: Int
     }
     private var lastShown: Shown?
+    /// What the before view was last rendered from.
+    private struct Before: Equatable {
+        var graph: EditGraph
+        var sourceID: UUID
+    }
+    private var lastBefore: Before?
+    private var beforeTask: Task<Void, Never>?
     private var detailTask: Task<Void, Never>?
     private var pendingDetail = false
     /// The original at full resolution, loaded the first time the view zooms in past the
@@ -256,7 +263,7 @@ final class EditSession {
             await use(decoded)
             isLoading = false
             request(.full)
-            await renderBefore()
+            renderBefore()
         } catch {
             self.error = error.localizedDescription
             Log.editor.error("\(String(describing: error), privacy: .public)")
@@ -543,22 +550,28 @@ final class EditSession {
         lastShown = nil
     }
 
-    /// The "before" view: the photo's default develop (for a raw, not the raw data).
-    private func renderBefore() async {
-        guard let decoded else { return }
-        var before = start
-        before.update(settings(FlipModule.self))
-        do {
-            if let surface {
-                _ = try await library.renderer.renderToSurface(decoded, id: photoID, graph: before, sourceKey: nil,
-                                                               surface: surface, slot: .before)
-                surfaceHasOriginal = true
-            } else {
-                original = try await library.renderer.renderImage(decoded, graph: before).0
+    /// Renders the before view if it has changed: the photo's default develop (for a raw, not
+    /// the raw data), turned as the edit is.
+    private func renderBefore() {
+        guard beforeTask == nil else { return }
+        beforeTask = Task {
+            // Again if the photo was turned meanwhile.
+            while let decoded, case let now = Before(graph: document.before, sourceID: sourceID), now != lastBefore {
+                lastBefore = now
+                do {
+                    if let surface {
+                        _ = try await library.renderer.renderToSurface(decoded, id: photoID, graph: now.graph, sourceKey: nil,
+                                                                       surface: surface, slot: .before)
+                        surfaceHasOriginal = true
+                    } else {
+                        original = try await library.renderer.renderImage(decoded, graph: now.graph).0
+                    }
+                } catch {
+                    self.error = error.localizedDescription
+                    Log.editor.error("\(String(describing: error), privacy: .public)")
+                }
             }
-        } catch {
-            self.error = error.localizedDescription
-            Log.editor.error("\(String(describing: error), privacy: .public)")
+            beforeTask = nil
         }
     }
 
@@ -578,6 +591,7 @@ final class EditSession {
         guard now != lastShown else { return renderDetail() }
         lastShown = now
         if zoomedIn { renderDetail() } else { request(.interactive) }
+        renderBefore()
         settleTask?.cancel()
         settleTask = Task { [weak self] in
             try? await Task.sleep(for: Self.settleDelay)

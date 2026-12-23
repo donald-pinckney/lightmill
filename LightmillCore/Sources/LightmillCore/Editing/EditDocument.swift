@@ -48,6 +48,15 @@ public struct EditDocument: Sendable {
     /// Where the photo's develop started, and what Reset goes back to.
     public var start: EditGraph { .defaults(isRaw: isRaw) }
 
+    /// What the before view shows: where the photo's develop started, turned as the photo
+    /// is now.
+    public var before: EditGraph {
+        var before = start
+        before.update(graph.settings(FlipModule.self))
+        before.setEnabled(graph.isEnabled(NodeID(.orientation)), NodeID(.orientation))
+        return before
+    }
+
     // MARK: Changing it
 
     /// Makes a change, as one step for Undo.
