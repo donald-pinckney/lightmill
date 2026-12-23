@@ -323,13 +323,8 @@ final class SavedLibraryTests: XCTestCase {
             XCTAssertEqual(try rows(url, tables), before)
             try check(try open(url))
         }
-        // No copy, no upgrade.
-        let folder = dir.appendingPathComponent("full"), url = folder.appendingPathComponent("lightmill.db")
-        try FileManager.default.createDirectory(at: folder.appendingPathComponent("lightmill-version-2.db.unfinished/x"), withIntermediateDirectories: true)
-        try FileManager.default.copyItem(at: try savedLibrary(), to: url)
-        let before = try Data(contentsOf: url)
-        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path) }
+        // No copy, no upgrade: here the copy's name would be too long for a file.
+        let url = try savedLibrary(name: String(repeating: "x", count: 235)), before = try Data(contentsOf: url)
         XCTAssertThrowsError(try open(url)) {
             guard case StoreError.upgradeFailed(from: 2, _)? = $0 as? StoreError else { return XCTFail("\($0)") }
         }
