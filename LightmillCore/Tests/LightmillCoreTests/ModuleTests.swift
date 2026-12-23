@@ -333,7 +333,7 @@ final class ModuleTests: XCTestCase {
     func testToneEqualizerOnAFlatImageAppliesItsZoneGain() {
         var m = ToneEqualizerModule()
         m.gains = Array(repeating: 0, count: 9)
-        m.gains[6] = 1  // −2 EV zone
+        m.gains[6] = 0.5  // −2 EV zone
         let w = m.curveWeights()
         // The default estimator is the Euclidean norm, as darktable's: a grey of 0.25
         // reads √3 × 0.25, about −1.21 EV.

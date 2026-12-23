@@ -386,7 +386,8 @@ final class DarktableGraphTests: XCTestCase {
 
     /// The stored bytes, the same on macOS and Linux. If this fails, an edit imported now
     /// isn't the same as one imported before, and two devices upgrading one library can
-    /// disagree: `convertModulesToGraphs` needs its own copy of the old code then.
+    /// disagree: `convertModulesToGraphs` needs its own copy of the old code then, once a
+    /// release has that upgrade (alpha 4 does not).
     func testConvertedEditsArePinned() throws {
         let pinned = ["raw defaults", "other defaults", "every tool", "agx", "agx and sigmoid off", "no tone mapping, local contrast", "shadhi, white point",
                       "blue mapping and primaries", "instances", "custom order with instances", "unknown", "too short", "blended: masked"]

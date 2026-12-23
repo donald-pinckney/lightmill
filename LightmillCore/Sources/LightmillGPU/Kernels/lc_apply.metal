@@ -42,36 +42,36 @@ bool outside_0(uint3 id_0, float device* p_0, uint thread* i_0)
 }
 
 
-#line 394
+#line 400
 float lcLuminance_0(float l_0)
 {
 
-#line 394
+#line 400
     float _S4;
 
     if(l_0 > 0.079999998211860657f)
     {
 
-#line 396
+#line 402
         _S4 = pow((l_0 + 0.15999999642372131f) / 1.1599999666213989f, 3.0f);
 
-#line 396
+#line 402
     }
     else
     {
 
-#line 396
+#line 402
         _S4 = l_0 * 100.0f * 27.0f / 24389.0f;
 
-#line 396
+#line 402
     }
 
-#line 396
+#line 402
     return _S4;
 }
 
 
-#line 577
+#line 583
 struct KernelContext_0
 {
     packed_float4 device* entryPointParams_image_0;
@@ -81,52 +81,52 @@ struct KernelContext_0
 };
 
 
-#line 577
+#line 583
 [[kernel]] void lc_apply(uint3 id_1 [[thread_position_in_grid]], packed_float4 device* entryPointParams_image_1 [[buffer(0)]], float device* entryPointParams_before_1 [[buffer(1)]], float device* entryPointParams_after_1 [[buffer(2)]], float device* entryPointParams_p_1 [[buffer(3)]])
 {
 
-#line 577
+#line 583
     thread KernelContext_0 kernelContext_0;
 
-#line 577
+#line 583
     (&kernelContext_0)->entryPointParams_image_0 = entryPointParams_image_1;
 
-#line 577
+#line 583
     (&kernelContext_0)->entryPointParams_before_0 = entryPointParams_before_1;
 
-#line 577
+#line 583
     (&kernelContext_0)->entryPointParams_after_0 = entryPointParams_after_1;
 
-#line 577
+#line 583
     (&kernelContext_0)->entryPointParams_p_0 = entryPointParams_p_1;
 
-#line 583
+#line 589
     thread uint i_1;
 
-#line 583
+#line 589
     bool _S5 = outside_0(id_1, entryPointParams_p_1, &i_1);
 
-#line 583
+#line 589
     if(_S5)
     {
 
-#line 583
+#line 589
         return;
     }
 
-#line 584
+#line 590
     float y0_0 = lcLuminance_0(*((&kernelContext_0)->entryPointParams_before_0+i_1));
     if(y0_0 <= 9.99999997475242708e-07f)
     {
 
-#line 585
+#line 591
         return;
     }
 
-#line 585
+#line 591
     float4 _S6 = float4(*((&kernelContext_0)->entryPointParams_image_0+i_1)) ;
 
-#line 585
+#line 591
     *((&kernelContext_0)->entryPointParams_image_0+i_1) = packed_float4(float4(_S6.xyz * float3((lcLuminance_0(max(*((&kernelContext_0)->entryPointParams_after_0+i_1), 0.0f)) / y0_0)) , _S6.w)) ;
 
 

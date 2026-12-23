@@ -15,6 +15,7 @@ extension ToneEqualizerModule: DarktableModule {
         contrastBoost = try r.f32(); exposureBoost = try r.f32()
         details = try r.i32(); method = try r.i32(); iterations = try r.i32()
         try r.finish()
+        canInvert = wouldInvert
     }
 
     public func darktableBlob() -> Data {

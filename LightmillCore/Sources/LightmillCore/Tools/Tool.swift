@@ -12,12 +12,16 @@ public protocol Tool: EditModule {
     static var format: [ToolSetting<Self>] { get }
     /// Turns each older version's values into the next one's: the first is from version 1.
     static var upgrades: [SettingsUpgrade] { get }
+    /// Called when someone has changed the settings, once they're all set. Not for settings that
+    /// are only read, copied or put back.
+    mutating func settle()
 }
 
 public typealias SettingsUpgrade = (inout [String: SettingValue]) throws -> Void
 
 public extension Tool {
     static var upgrades: [SettingsUpgrade] { [] }
+    mutating func settle() {}
     static var settingsVersion: Int { upgrades.count + 1 }
 
     /// The settings as they're stored: every one of them, also those at their defaults, so

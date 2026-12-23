@@ -192,8 +192,9 @@ final class SavedLibraryTests: XCTestCase {
     static let edits = ["edits", "edit_nodes", "edit_links"], oldEdits = ["module_instances", "photo_pipe", "local_history"]
 
     /// Two devices upgrading the same library have to get the same rows, whichever version of
-    /// Lightmill each upgrades with. If this fails because import changed, don't replace the
-    /// files: `convertModulesToGraphs` needs its own copy of what import did.
+    /// Lightmill each upgrades with. If this fails because import changed, and a release has this
+    /// upgrade (alpha 4 doesn't), don't replace the files: `convertModulesToGraphs` needs its own
+    /// copy of what import did.
     func testUpgradedEditsArePinned() throws {
         for version in Self.saved {
             var upgraded: [String] = []

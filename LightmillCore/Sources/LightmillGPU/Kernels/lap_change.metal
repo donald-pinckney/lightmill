@@ -42,7 +42,7 @@ bool outside_0(uint3 id_0, float device* p_0, uint thread* i_0)
 }
 
 
-#line 493
+#line 499
 struct KernelContext_0
 {
     float device* entryPointParams_before_0;
@@ -52,40 +52,40 @@ struct KernelContext_0
 };
 
 
-#line 493
+#line 499
 [[kernel]] void lap_change(uint3 id_1 [[thread_position_in_grid]], float device* entryPointParams_before_1 [[buffer(0)]], float device* entryPointParams_after_1 [[buffer(1)]], float device* entryPointParams_change_1 [[buffer(2)]], float device* entryPointParams_p_1 [[buffer(3)]])
 {
 
-#line 493
+#line 499
     thread KernelContext_0 kernelContext_0;
 
-#line 493
+#line 499
     (&kernelContext_0)->entryPointParams_before_0 = entryPointParams_before_1;
 
-#line 493
+#line 499
     (&kernelContext_0)->entryPointParams_after_0 = entryPointParams_after_1;
 
-#line 493
+#line 499
     (&kernelContext_0)->entryPointParams_change_0 = entryPointParams_change_1;
 
-#line 493
+#line 499
     (&kernelContext_0)->entryPointParams_p_0 = entryPointParams_p_1;
 
-#line 499
+#line 505
     thread uint i_1;
 
-#line 499
+#line 505
     bool _S4 = outside_0(id_1, entryPointParams_p_1, &i_1);
 
-#line 499
+#line 505
     if(_S4)
     {
 
-#line 499
+#line 505
         return;
     }
 
-#line 500
+#line 506
     *((&kernelContext_0)->entryPointParams_change_0+i_1) = *((&kernelContext_0)->entryPointParams_after_0+i_1) - *((&kernelContext_0)->entryPointParams_before_0+i_1);
     return;
 }

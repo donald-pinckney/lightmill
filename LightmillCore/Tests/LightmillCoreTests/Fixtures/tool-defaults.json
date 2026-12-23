@@ -229,6 +229,7 @@
   },
   "tone_equalizer" : {
     "brightness_measure" : "euclidean_norm",
+    "can_invert" : false,
     "curve_smoothness" : 1.4142135,
     "edge_detection" : 1,
     "mask_contrast" : 0,
@@ -236,7 +237,7 @@
     "mask_passes" : 1,
     "mask_smoothing" : 5,
     "preserve_details" : true,
-    "version" : 1,
+    "version" : 2,
     "zones" : {
       "-1" : 0,
       "-2" : 0,
