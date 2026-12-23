@@ -1,4 +1,5 @@
 import XCTest
+import LightmillTestSupport
 @testable import LightmillCore
 
 /// True zoom: a region rendered on its own matches the same pixels of a whole render.
@@ -44,11 +45,18 @@ final class RegionRenderTests: XCTestCase {
 
     func assertRegionMatchesWhole(orientation: Int32, crop: (Float, Float, Float, Float)?,
                                   pixels: (x: Int, y: Int, w: Int, h: Int), localContrast: Bool = false,
-                                  straighten: RotatePerspectiveModule? = nil, lens: LensModule? = nil,
+                                  tones: HighlightsShadowsModule? = nil, straighten: RotatePerspectiveModule? = nil, lens: LensModule? = nil,
                                   size: (Int, Int) = (150, 100), tolerance: Float = 1e-4,
                                   file: StaticString = #filePath, line: UInt = #line) throws {
+        var graph = edit(orientation: orientation, crop: crop, localContrast: localContrast, straighten: straighten, lens: lens)
+        if let tones { graph.update(tones) }
+        try assertRegionMatchesWhole(graph, pixels: pixels, size: size, tolerance: tolerance, file: file, line: line)
+    }
+
+    @discardableResult
+    func assertRegionMatchesWhole(_ graph: EditGraph, pixels: (x: Int, y: Int, w: Int, h: Int), size: (Int, Int), tolerance: Float,
+                                  file: StaticString = #filePath, line: UInt = #line) throws -> PreparedRegion {
         let src = Self.source(width: size.0, height: size.1)
-        let graph = edit(orientation: orientation, crop: crop, localContrast: localContrast, straighten: straighten, lens: lens)
         // The photo's noise, as the decoder measures it (raws are denoised by default).
         let context = RenderContext().with { $0.noise = DenoiseModule.estimate(src) }
         let whole = Pipeline.render(src, graph: graph, context: context).image
@@ -75,6 +83,7 @@ final class RegionRenderTests: XCTestCase {
             }
         }
         XCTAssertLessThan(worst, tolerance, "largest difference \(worst)", file: file, line: line)
+        return prepared
     }
 
     /// Straightened (rotation and perspective, cropped to the photo), with orientation and a
@@ -118,6 +127,44 @@ final class RegionRenderTests: XCTestCase {
         // A crop whose corner is off local contrast's grid (13, 37 px), region inside it.
         try assertRegionMatchesWhole(orientation: 6, crop: (0.04, 0.077, 0.9, 0.95), pixels: (101, 77, 60, 40),
                                      localContrast: true, size: (480, 320))
+    }
+
+    /// Highlights & Shadows runs before Crop, so its pyramid starts at the photo's corner, and
+    /// Local Contrast's at the crop's: a region has both.
+    func testRegionWithHighlightsAndShadows() throws {
+        let tones = HighlightsShadowsTests.tones(-1, 1, 0.5, -0.5)
+        for localContrast in [false, true] {
+            try assertRegionMatchesWhole(orientation: 0, crop: nil, pixels: (180, 130, 90, 60), localContrast: localContrast, tones: tones,
+                                         size: (480, 320), tolerance: 2e-3)
+            // A crop whose corner is on neither grid.
+            for orientation: Int32 in [0, 6] {
+                try assertRegionMatchesWhole(orientation: orientation, crop: (0.27, 0.153, 0.93, 0.95), pixels: (101, 77, 60, 40),
+                                             localContrast: localContrast, tones: tones, size: (480, 320), tolerance: 2e-3)
+            }
+            var m = RotatePerspectiveModule()
+            m.rotation = 3.5; m.lensShiftV = 0.08
+            m = m.autoCropped(width: 480, height: 320)
+            for crop in [nil, (0.27, 0.153, 0.93, 0.95)] as [(Float, Float, Float, Float)?] {
+                try assertRegionMatchesWhole(orientation: 0, crop: crop, pixels: (101, 77, 60, 40), localContrast: localContrast, tones: tones,
+                                             straighten: m, size: (480, 320), tolerance: 2e-3)
+            }
+        }
+    }
+
+    /// Far from the photo's corner, the region is cut out on one grid and cropped to the other.
+    /// The photo is long, so that the filters don't reach the corner from there.
+    func testRegionOnBothGrids() throws {
+        var local = LocalContrastModule(), crop = CropModule()
+        local.detail = 0.8
+        (crop.left, crop.top, crop.right, crop.bottom) = (0.04, 0.04, 0.97, 0.97)
+        let tones = HighlightsShadowsTests.tones(-1, 1)
+        for tools in [[tones], [local], [tones, local]] as [[any Tool]] {
+            let graph = TestGraphs.graph([TestGraphs.bright, crop, SigmoidModule.smooth] + tools)
+            let wide = try assertRegionMatchesWhole(graph, pixels: (900, 60, 50, 50), size: (1024, 200), tolerance: 1e-4)
+            XCTAssertLessThan(wide.image.width, 1000, "it isn't cut out from the photo's corner")
+            let tall = try assertRegionMatchesWhole(graph, pixels: (60, 900, 50, 50), size: (200, 1024), tolerance: 1e-4)
+            XCTAssertLessThan(tall.image.height, 1000)
+        }
     }
 
     func testRegionMatchesWholeRender() throws {

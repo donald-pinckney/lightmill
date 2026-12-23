@@ -212,7 +212,7 @@ extension EditGraph {
     public func notes(camera: CameraInfo? = nil) -> [RenderNote] { notes(camera: camera, read: [:]) }
 
     /// `read`: the settings that have been read already.
-    func notes(camera: CameraInfo?, read: [NodeID: any DarktableModule]) -> [RenderNote] {
+    func notes(camera: CameraInfo?, read: [NodeID: any Tool]) -> [RenderNote] {
         let path = path(), instances = darktableInstances(path)
         var notes: [ModuleInstanceID: [RenderNote]] = [:], last: [RenderNote] = []
         for item in imported?.items ?? [] where item.enabled { notes[item.instance] = ModuleRegistry.decoderNote(item).map { [$0] } }
@@ -223,15 +223,17 @@ extension EditGraph {
             func note(_ instance: ModuleInstanceID, _ kind: RenderNote.Kind, _ detail: String) {
                 notes[instance, default: []].append(RenderNote(instance: instance, kind: kind, detail: detail))
             }
-            guard let type = ModuleRegistry.type(for: node.tool) else {
+            guard let type = ModuleRegistry.tool(for: node.tool) else {
                 if let skipped = item.map(Self.note(skipping:)) ?? Self.missing(instance) { notes[instance, default: []].append(skipped) }
                 continue
             }
-            let module: any DarktableModule
-            do { module = try read[id] ?? type.init(settings: node.settings) } catch {
+            let tool: any Tool
+            do { tool = try read[id] ?? type.init(settings: node.settings) } catch {
                 note(instance, .unreadable, "\(error)")
                 continue
             }
+            // darktable has nothing that it could differ from.
+            guard let module = tool as? any DarktableModule else { continue }
             if node.imported?.converted != nil {
                 guard Self.isAsImported(node, module) else { continue }
                 if let item, let detail = Self.conversion(of: item, toneMapping: .smooth, workingSpace: .rec2020)?.detail {

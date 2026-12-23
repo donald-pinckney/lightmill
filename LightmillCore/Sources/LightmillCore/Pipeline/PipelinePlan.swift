@@ -25,7 +25,7 @@ extension PipelinePlan {
     ///   - types, tool: every tool there is.
     package init(_ given: EditGraph, sceneReferred: Bool, isGray: Bool = false, camera: CameraInfo?, warp: PixelWarp? = nil,
          types: [ToolID: ToolType] = ToolType.standard,
-         tool: (ToolID) -> (any Tool.Type)? = { ModuleRegistry.type(for: $0) }) {
+         tool: (ToolID) -> (any Tool.Type)? = { ModuleRegistry.tool(for: $0) }) {
         var graph = given
         let instances = graph.darktableInstances(graph.path())
         func instance(_ id: NodeID) -> ModuleInstanceID {
@@ -34,12 +34,12 @@ extension PipelinePlan {
         }
 
         // What runs, and as what. The rest is switched off, in this copy of the graph.
-        var running: [NodeID: (module: any EditModule, type: ToolType)] = [:], read: [NodeID: any DarktableModule] = [:]
+        var running: [NodeID: (module: any EditModule, type: ToolType)] = [:], read: [NodeID: any Tool] = [:]
         for id in EditGraph.upstream(of: .output, in: graph.links) {
             guard let node = graph.nodes[id], node.isOn else { continue }
             if let type = types[node.tool], let module = try? tool(node.tool)?.init(settings: node.settings) {
                 running[id] = ((module as? LensModule)?.forPhoto(camera) ?? module, type)
-                read[id] = module as? any DarktableModule
+                read[id] = module
             } else {
                 graph.nodes[id]!.enabled = false
             }

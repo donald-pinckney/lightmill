@@ -73,7 +73,7 @@ extension EditGraph {
         if var node = nodes[id] {
             (node.enabled, node.deleted) = (enabled, enabled ? false : node.deleted)
             insert(node, as: id)
-        } else if let type = ModuleRegistry.type(for: ToolID(rawValue: id.rawValue)) {
+        } else if let type = ModuleRegistry.tool(for: ToolID(rawValue: id.rawValue)) {
             update(type.init())
         }
     }
@@ -83,12 +83,12 @@ extension EditGraph {
     /// darktable's blending, are kept.
     public mutating func reset(_ id: NodeID, to start: EditGraph) {
         let initial = start.nodes[id]
-        guard var node = nodes[id] ?? initial, let type = ModuleRegistry.type(for: node.tool),
+        guard var node = nodes[id] ?? initial, let type = ModuleRegistry.tool(for: node.tool),
               let tool = initial.map({ try? type.init(settings: $0.settings) }) ?? type.init() else { return }
         node.settings = tool.settings
         (node.enabled, node.deleted) = (initial?.isOn ?? false, false)
         // The settings only darktable has go back too. A conversion's original is kept whole.
-        if node.imported?.converted == nil, let item = node.imported?.item {
+        if node.imported?.converted == nil, let item = node.imported?.item, let tool = tool as? any DarktableModule {
             node.imported = DarktableItem(tool.historyItem(enabled: node.enabled, multiPriority: item.multiPriority, carryingOver: item))
         }
         insert(node, as: id)

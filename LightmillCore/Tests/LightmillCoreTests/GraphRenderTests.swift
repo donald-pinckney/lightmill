@@ -491,12 +491,12 @@ final class GraphRenderTests: XCTestCase {
     /// of Crop that the region expects. True for every tool in Lightmill's order.
     func testRegionsKnowEveryFilterInTheStandardOrder() {
         var tools: [ToolID: any Tool] = [:]
-        for tool in ToolFormatTests.edited { tools[type(of: tool).tool] = tool }
+        for tool in ToolFormatTests.edited + [HighlightsShadowsTests.tones(-1)] as [any Tool] { tools[type(of: tool).tool] = tool }
         XCTAssertEqual(Set(tools.keys), Set(Base.standardTools))
         var graph = TestGraphs.graph(Array(tools.values))
         XCTAssertEqual(RegionRender.misplaced(Pipeline.plan(graph)), [])
-        graph.rewire(["local_contrast", "crop", "tone_equalizer", "sharpening"])
-        XCTAssertEqual(RegionRender.misplaced(Pipeline.plan(graph)), ["local_contrast", "tone_equalizer"])
+        graph.rewire(["local_contrast", "crop", "highlights_shadows", "tone_equalizer", "sharpening"])
+        XCTAssertEqual(RegionRender.misplaced(Pipeline.plan(graph)), ["local_contrast", "highlights_shadows", "tone_equalizer"])
         graph.nodes["crop"]!.enabled = false
         XCTAssertEqual(RegionRender.misplaced(Pipeline.plan(graph)), [], "without a crop it's all the same")
         // One that isn't known yet.

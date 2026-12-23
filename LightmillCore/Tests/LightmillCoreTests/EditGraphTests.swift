@@ -19,6 +19,7 @@ final class EditGraphTests: XCTestCase {
 
     // MARK: The standard pipeline
 
+    /// darktable's order, and after Exposure the one tool darktable doesn't have.
     func testTheStandardOrderIsTodays() throws {
         let operations: [ToolID: String] = [
             .exposure: "exposure", .toneMapping: "sigmoid", .toneEqualizer: "toneequal", .localContrast: "bilat",
@@ -27,17 +28,18 @@ final class EditGraphTests: XCTestCase {
             .orientation: "flip", .crop: "crop",
         ]
         let items = operations.values.map { HistoryItem(operation: $0, moduleVersion: 1, params: Data()) }
-        XCTAssertEqual(try Base.standardTools.map { try XCTUnwrap(operations[$0]) }, EditHistory(items: items).pipe.map(\.operation))
+        XCTAssertEqual(Base.standardTools.filter { operations[$0] == nil }, [.highlightsShadows])
+        XCTAssertEqual(Base.standardTools.compactMap { operations[$0] }, EditHistory(items: items).pipe.map(\.operation))
         XCTAssertEqual(EditGraph().path(), Base.standardTools.map { NodeID($0) })
     }
 
     /// Priorities are stored in edits, so they never change.
     func testPrioritiesArePinned() {
         XCTAssertEqual(Base.standardTools.map(\.rawValue), [
-            "denoise", "lens_correction", "rotate_perspective", "orientation", "exposure", "tone_equalizer", "crop",
-            "color_calibration", "sharpening", "color_mixer", "color_grading", "tone_mapping", "local_contrast",
+            "denoise", "lens_correction", "rotate_perspective", "orientation", "exposure", "highlights_shadows", "tone_equalizer",
+            "crop", "color_calibration", "sharpening", "color_mixer", "color_grading", "tone_mapping", "local_contrast",
         ])
-        XCTAssertEqual(Base.standardTools.map { Base.priority(of: $0) }, (1...13).map(Double.init))
+        XCTAssertEqual(Base.standardTools.map { Base.priority(of: $0) }, [1, 2, 3, 4, 5, 5.5, 6, 7, 8, 9, 10, 11, 12, 13])
         XCTAssertNil(Base.priority(of: ToolID(rawValue: "from_the_future")))
     }
 
@@ -62,8 +64,8 @@ final class EditGraphTests: XCTestCase {
         let id = NodeID.random(.exposure)
         graph.insert(exposure, as: id)
         XCTAssertEqual(graph.path().firstIndex(of: id), graph.path().firstIndex(of: "exposure").map { $0 + 1 })
-        XCTAssertEqual(graph.added, [Link(from: "exposure", to: id), Link(from: id, to: "tone_equalizer")])
-        XCTAssertEqual(graph.removed, [Link(from: "exposure", to: "tone_equalizer")])
+        XCTAssertEqual(graph.added, [Link(from: "exposure", to: id), Link(from: id, to: "highlights_shadows")])
+        XCTAssertEqual(graph.removed, [Link(from: "exposure", to: "highlights_shadows")])
         XCTAssertNotEqual(id, NodeID.random(.exposure))
     }
 
@@ -158,10 +160,10 @@ final class EditGraphTests: XCTestCase {
     func testWhatANewerVersionAddedIsKept() throws {
         let json = """
         {"added":[{"from":"glow","input":"halo","to":"film-1"},{"from":"exposure","input":"image","to":"film-1"},\
-        {"from":"film-1","input":"image","to":"tone_equalizer"}],"base":{"standard":1},"created_by":{"build":[7,null]},"nodes":{"film-1":\
-        {"blend":{"mode":"soft"},"color_label":3,"enabled":true,"opacity":0.7,"priority":5.5,\
+        {"from":"film-1","input":"image","to":"highlights_shadows"}],"base":{"standard":1},"created_by":{"build":[7,null]},"nodes":{"film-1":\
+        {"blend":{"mode":"soft"},"color_label":3,"enabled":true,"opacity":0.7,"priority":5.2,\
         "settings":{"stock":{"grain":[0.1,true]},"version":4},"tool":"film_look"}},\
-        "removed":[{"from":"exposure","input":"image","to":"tone_equalizer"}],"version":1}
+        "removed":[{"from":"exposure","input":"image","to":"highlights_shadows"}],"version":1}
         """
         let graph = try JSONDecoder().decode(EditGraph.self, from: Data(json.utf8))
         XCTAssertEqual(graph.nodes["film-1"]?.tool.rawValue, "film_look")

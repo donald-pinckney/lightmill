@@ -83,6 +83,16 @@ final class GPUParityTests: XCTestCase {
         try compare(m, context: RenderContext().with { $0.wholeImageLongEdge = 4000 }, input: image(width: 300, height: 200))
     }
 
+    func testHighlightsAndShadows() throws {
+        for (highlights, shadows, whites, blacks) in [(-1, 1, 0, 0), (1, -1, 0.5, -0.5), (-1, 1, -1, 1), (0, 0, 1, -1)] as [(Float, Float, Float, Float)] {
+            var m = HighlightsShadowsModule()
+            (m.highlights, m.shadows, m.whites, m.blacks) = (highlights, shadows, whites, blacks)
+            try compare(m)
+            try compare(m, input: image(width: 333, height: 211))
+            try compare(m, context: RenderContext().with { $0.wholeImageLongEdge = 4000 }, input: image(width: 300, height: 200))
+        }
+    }
+
     func testSharpen() throws {
         var m = SharpenModule()
         m.radius = 2.5; m.amount = 0.8; m.threshold = 0.3
@@ -312,6 +322,9 @@ final class GPUParityTests: XCTestCase {
         var contrast = (LocalContrastModule(), LocalContrastModule())
         contrast.0.detail = 0.6; contrast.1.detail = -0.3
         try check("Local Contrast", contrast.0, contrast.1)
+        var tones = (HighlightsShadowsModule(), HighlightsShadowsModule())
+        tones.0.highlights = -1; tones.1.shadows = 1
+        try check("Highlights & Shadows", tones.0, tones.1)
         var light = (ColorCalibrationModule(), ColorCalibrationModule())
         light.0.red = [1.1, -0.05, -0.05, 0]; light.1.blue = [0.1, 0, 0.9, 0]
         try check("White Balance & Color", light.0, light.1)
@@ -327,7 +340,7 @@ final class GPUParityTests: XCTestCase {
         var tone = (SigmoidModule.smooth, SigmoidModule())
         tone.1.contrast = 1.1
         try check("Tone Mapping", tone.0, tone.1)
-        XCTAssertEqual(checked, Set(Base.standardTools.filter { ModuleRegistry.type(for: $0) is any GPUModule.Type }))
+        XCTAssertEqual(checked, Set(Base.standardTools.filter { ModuleRegistry.tool(for: $0) is any GPUModule.Type }))
     }
 
     func testManyDispatchesInOneBatch() throws {

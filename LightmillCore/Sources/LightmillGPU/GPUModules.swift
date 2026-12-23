@@ -100,51 +100,87 @@ extension ColorBalanceRGBModule: GPUModule {
     }
 }
 
-extension LocalContrastModule: GPUModule {
-    /// The same filter as `process`, a pyramid level per buffer (see Kernels.slang).
-    public func encode(on frame: GPUFrame, context: RenderContext) throws {
-        let w = frame.width, h = frame.height
-        guard detail != 0, w > 1, h > 1 else { return }
-        let levels = Self.levels(longEdge: context.wholeCroppedLongEdge ?? context.wholeImageLongEdge ?? Float(max(w, h)))
-        var sizes = [(w, h)]
+extension GPUFrame {
+    /// `LocalLaplacian.apply`, a pyramid level per buffer (see Kernels.slang): the input is
+    /// `guide`, and its result is in the buffer that's returned.
+    ///
+    /// - Parameters:
+    ///   - averages: queues what makes the picture whose averages are the coarsest level. The
+    ///     input itself if nil.
+    ///   - remap: queues what remaps the input around a reference value into a buffer.
+    func apply(_ filter: LocalLaplacian, to guide: GPUBuffer, levels: Int, averages: ((GPUBuffer) throws -> Void)? = nil,
+               remap: (_ reference: Float, _ result: GPUBuffer) throws -> Void) throws -> GPUBuffer {
+        var sizes = [(width, height)]
         while sizes.count < levels { let (a, b) = sizes[sizes.count - 1]; sizes.append(((a + 1) / 2, (b + 1) / 2)) }
-        func buffer(_ name: String, _ level: Int) throws -> GPUBuffer {
-            try frame.scratch("lc.\(name)\(level)", floats: sizes[level].0 * sizes[level].1)
+        func buffers(_ name: String, _ levels: Range<Int>) throws -> [GPUBuffer] {
+            try levels.map { try scratch("lap.\(name)\($0)", floats: sizes[$0].0 * sizes[$0].1) }
         }
-        let lum = RGBSpace.rec2020.luminance
-        // The guide: the input's lightness and its Gaussian pyramid.
-        let guide = try (0..<levels).map { try buffer("g", $0) }
-        try frame.run(.lcLightness, [frame.image, guide[0]], [lum.x, lum.y, lum.z])
-        for l in 1..<levels {
-            try frame.run(.pyrDown, [guide[l - 1], guide[l]], [Float(sizes[l - 1].0), Float(sizes[l - 1].1)],
-                          width: sizes[l].0, height: sizes[l].1)
-        }
-        // For each reference lightness: remap, its pyramid, and its Laplacian coefficients
-        // where the guide is near that lightness.
-        let remapped = try (0..<levels).map { try buffer("r", $0) }
-        let output = try (0..<(levels - 1)).map { try buffer("o", $0) }
-        let k = Self.samples
-        let gain = 1 + Self.detailGain * detail
-        for s in 0..<k {
-            try frame.run(.lcRemap, [guide[0], remapped[0]], [Float(s) / Float(k - 1), gain, Self.sigma])
+        /// Fills the levels after the first.
+        func gaussian(_ pyramid: [GPUBuffer]) throws {
             for l in 1..<levels {
-                try frame.run(.pyrDown, [remapped[l - 1], remapped[l]], [Float(sizes[l - 1].0), Float(sizes[l - 1].1)],
-                              width: sizes[l].0, height: sizes[l].1)
-            }
-            for l in 0..<(levels - 1) {
-                try frame.run(.lcAccumulate, [guide[l], remapped[l], remapped[l + 1], output[l]],
-                              [Float(sizes[l + 1].0), Float(sizes[l + 1].1), Float(s), Float(k), s == 0 ? 1 : 0],
-                              width: sizes[l].0, height: sizes[l].1)
+                try run(.pyrDown, [pyramid[l - 1], pyramid[l]], [Float(sizes[l - 1].0), Float(sizes[l - 1].1)], width: sizes[l].0, height: sizes[l].1)
             }
         }
-        // Collapse, from the guide's coarsest level (the input's own).
+        let guide = [guide] + (try buffers("guide", 1..<levels))
+        try gaussian(guide)
+        // For each reference: remap, its pyramid, and its Laplacian coefficients where the
+        // guide is near that value.
+        let remapped = try buffers("remapped", 0..<levels), output = try buffers("output", 0..<(levels - 1))
+        for s in 0..<filter.count {
+            try remap(filter.reference(s), remapped[0])
+            try gaussian(remapped)
+            for l in 0..<(levels - 1) {
+                try run(.lapAccumulate, [guide[l], remapped[l], remapped[l + 1], output[l]],
+                        [Float(sizes[l + 1].0), Float(sizes[l + 1].1), Float(s), filter.first, filter.last, filter.perUnit],
+                        width: sizes[l].0, height: sizes[l].1)
+            }
+        }
         var coarse = guide[levels - 1]
+        if let averages {
+            try averages(remapped[0])
+            try gaussian(remapped)
+            coarse = remapped[levels - 1]
+        }
+        // Collapse, from the coarsest level.
         for l in stride(from: levels - 2, through: 0, by: -1) {
-            try frame.run(.pyrUp, [coarse, output[l], output[l]], [Float(sizes[l + 1].0), Float(sizes[l + 1].1)],
-                          width: sizes[l].0, height: sizes[l].1)
+            try run(.pyrUp, [coarse, output[l], output[l]], [Float(sizes[l + 1].0), Float(sizes[l + 1].1)], width: sizes[l].0, height: sizes[l].1)
             coarse = output[l]
         }
-        try frame.run(.lcApply, [frame.image, guide[0], output[0]])
+        return coarse
+    }
+}
+
+extension LocalContrastModule: GPUModule {
+    /// The same filter as `process`.
+    public func encode(on frame: GPUFrame, context: RenderContext) throws {
+        guard detail != 0, frame.width > 1, frame.height > 1 else { return }
+        let levels = Self.filter.levels(longEdge: Self.longEdge(width: frame.width, height: frame.height, context: context))
+        let lum = RGBSpace.rec2020.luminance, gain = 1 + Self.detailGain * detail
+        let before = try frame.scratch("lap.guide0", floatsPerPixel: 1)
+        try frame.run(.lcLightness, [frame.image, before], [lum.x, lum.y, lum.z])
+        let after = try frame.apply(Self.filter, to: before, levels: levels) { reference, result in
+            try frame.run(.lcRemap, [before, result], [reference, gain, Self.sigma])
+        }
+        try frame.run(.lcApply, [frame.image, before, after])
+    }
+}
+
+extension HighlightsShadowsModule: GPUModule {
+    /// The same filter as `process`.
+    public func encode(on frame: GPUFrame, context: RenderContext) throws {
+        guard !isNeutral, frame.width > 1, frame.height > 1 else { return }
+        let levels = Self.filter.levels(longEdge: Self.longEdge(width: frame.width, height: frame.height, context: context))
+        let lum = RGBSpace.rec2020.luminance, curve = curve
+        let table = try frame.table(curve.table), before = try frame.scratch("lap.guide0", floatsPerPixel: 1)
+        try frame.run(.hsBrightness, [frame.image, before], [lum.x, lum.y, lum.z, Self.middleGray, Self.darkest])
+        func remap(_ reference: Float, _ kept: Float, _ center: Float, _ above: Float, _ below: Float, _ result: GPUBuffer) throws {
+            try frame.run(.hsRemap, [before, result, table], [reference, kept, center, above, below, Curve.end, Curve.perEV])
+        }
+        let after = try frame.apply(Self.filter, to: before, levels: levels, averages: { try remap(0, 0, 0, 0, 0, $0) }) {
+            let r = Remap(curve, around: $0)
+            try remap(r.reference, r.kept, r.center, r.above, r.below, $1)
+        }
+        try frame.run(.hsApply, [frame.image, before, after])
     }
 }
 

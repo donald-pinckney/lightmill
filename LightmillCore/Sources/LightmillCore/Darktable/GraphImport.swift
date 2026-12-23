@@ -27,7 +27,7 @@ extension EditGraph {
             agx = (item.instance, node)
         }
 
-        let standard = Base.standardTools.map { ModuleInstanceID(operation: ModuleRegistry.type(for: $0)!.operation) }
+        let standard = Base.standardTools.compactMap { ModuleRegistry.type(for: $0).map { ModuleInstanceID(operation: $0.operation) } }
         for instance in PipeOrder.sorted(Array(Set(items.keys).union(standard)), by: history.order) {
             let operation = instance.operation, number = instance.multiPriority == 0 ? "" : "#\(instance.multiPriority)"
             let type = ModuleRegistry.type(for: operation)
@@ -103,6 +103,12 @@ extension EditGraph {
             }
         }
 
+        // The tools that aren't darktable modules are there too, off, where the rule puts them.
+        for id in Base.standardTools.filter({ ModuleRegistry.type(for: $0) == nil }).map({ NodeID($0) }) {
+            let before = path.lastIndex { Self.place($0, in: nodes) < Self.place(id, in: nodes) }
+            path.insert(id, at: before.map { $0 + 1 } ?? 0)
+        }
+
         let raw = pipe.filter { ModuleRegistry.handledByDecoder.contains($0.operation) }
         let standardBase = Base.standard(Base.currentStandard)
         self.init(base: path == standardBase.nodes ? standardBase : .list(path), nodes: nodes,
@@ -165,7 +171,8 @@ private extension Base {
     /// Between the standard tools a darktable module runs between in its v5.0 order.
     static func priority(besideDarktables operation: String) -> Double {
         let index = PipeOrder.v50Index[operation] ?? .max
-        return Double(standardTools.filter { PipeOrder.v50Index[ModuleRegistry.type(for: $0)!.operation]! <= index }.count) + 0.5
+        let modules = standardTools.compactMap { ModuleRegistry.type(for: $0) }
+        return Double(modules.filter { PipeOrder.v50Index[$0.operation]! <= index }.count) + 0.5
     }
 }
 

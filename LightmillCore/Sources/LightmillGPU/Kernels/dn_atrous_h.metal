@@ -3,7 +3,7 @@
 #include <metal_texture>
 using namespace metal;
 
-#line 572 "Shaders/Kernels.slang"
+#line 614 "Shaders/Kernels.slang"
 constant array<float, int(5)> DN_TAPS_0 = { { 0.0625f, 0.25f, 0.375f, 0.25f, 0.0625f } };
 
 #line 16
@@ -45,7 +45,7 @@ bool outside_0(uint3 id_0, float device* p_0, uint thread* i_0)
 }
 
 
-#line 613
+#line 655
 struct KernelContext_0
 {
     packed_float4 device* entryPointParams_src_0;
@@ -54,76 +54,76 @@ struct KernelContext_0
 };
 
 
-#line 613
+#line 655
 [[kernel]] void dn_atrous_h(uint3 id_1 [[thread_position_in_grid]], packed_float4 device* entryPointParams_src_1 [[buffer(0)]], packed_float4 device* entryPointParams_dst_1 [[buffer(1)]], float device* entryPointParams_p_1 [[buffer(2)]])
 {
 
-#line 613
+#line 655
     thread KernelContext_0 kernelContext_0;
 
-#line 613
+#line 655
     (&kernelContext_0)->entryPointParams_src_0 = entryPointParams_src_1;
 
-#line 613
+#line 655
     (&kernelContext_0)->entryPointParams_dst_0 = entryPointParams_dst_1;
 
-#line 613
+#line 655
     (&kernelContext_0)->entryPointParams_p_0 = entryPointParams_p_1;
 
-#line 618
+#line 660
     thread uint i_1;
 
-#line 618
+#line 660
     bool _S4 = outside_0(id_1, entryPointParams_p_1, &i_1);
 
-#line 618
+#line 660
     if(_S4)
     {
 
-#line 618
+#line 660
         return;
     }
 
-#line 619
+#line 661
     int w_1 = int((&kernelContext_0)->entryPointParams_p_0[int(0)]);
 
-#line 619
+#line 661
     int _S5 = int((&kernelContext_0)->entryPointParams_p_0[int(2)]);
     uint _S6 = id_1.y * uint(w_1);
     float4 _S7 = float4(0.0f) ;
 
-#line 621
+#line 663
     int k_0 = int(-2);
 
-#line 621
+#line 663
     float4 a_0 = _S7;
     for(;;)
     {
 
-#line 622
+#line 664
         if(k_0 <= int(2))
         {
         }
         else
         {
 
-#line 622
+#line 664
             break;
         }
 
-#line 622
+#line 664
         float4 a_1 = a_0 + float4(DN_TAPS_0[k_0 + int(2)])  * float4(*((&kernelContext_0)->entryPointParams_src_0+(_S6 + uint(clamp(int(id_1.x) + k_0 * _S5, int(0), w_1 - int(1)))))) ;
 
-#line 622
+#line 664
         k_0 = k_0 + int(1);
 
-#line 622
+#line 664
         a_0 = a_1;
 
-#line 622
+#line 664
     }
 
-#line 622
+#line 664
     *((&kernelContext_0)->entryPointParams_dst_0+i_1) = packed_float4(a_0) ;
 
     return;

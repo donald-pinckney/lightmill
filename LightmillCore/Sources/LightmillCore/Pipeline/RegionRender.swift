@@ -97,9 +97,10 @@ public enum RegionRender {
         /// How far the filters look after the warps, and before them (Denoise): the most that
         /// any way from the photo to the output needs.
         var reach: Int, sourceReach: Int
-        /// The region's oriented origin snaps to multiples of this, so pyramid filters
-        /// (local contrast) sample the same grid as in a whole render.
-        var alignment: Int
+        /// Pyramid filters sample the same grid as in a whole render if the picture they get
+        /// starts at a multiple of this: from the crop's corner for those after Crop (Local
+        /// Contrast), and from the photo's for those before it (Highlights & Shadows).
+        var cropAlignment: Int, photoAlignment: Int
     }
 
     static func geometry(sourceWidth w: Int, sourceHeight h: Int, plan: PipelinePlan, context: RenderContext) -> Geometry {
@@ -137,17 +138,22 @@ public enum RegionRender {
         let margin = plan.steps.last.flatMap { margins[$0.node] } ?? (0, 0)
         // Local contrast runs after Crop: its grid starts at the crop's corner, and its
         // depth comes from the cropped photo.
-        let alignment = plan.steps.contains { $0.module is LocalContrastModule }
-            ? 1 << (LocalContrastModule.levels(longEdge: Float(max(crop.x1 - crop.x0, crop.y1 - crop.y0))) - 1) : 1
+        let cropAlignment = plan.steps.contains { $0.module is LocalContrastModule }
+            ? LocalContrastModule.filter.spacing(longEdge: Float(max(crop.x1 - crop.x0, crop.y1 - crop.y0))) : 1
+        // Highlights & Shadows runs before it, on the whole photo.
+        let photoAlignment = plan.steps.contains { $0.module is HighlightsShadowsModule }
+            ? HighlightsShadowsModule.filter.spacing(longEdge: Float(max(ow, oh))) : 1
         return Geometry(warps: warps, warped: (ww, wh), orientation: orientation, oriented: (ow, oh), crop: crop,
-                        cropNode: cropNode, reach: margin.after, sourceReach: margin.before, alignment: alignment)
+                        cropNode: cropNode, reach: margin.after, sourceReach: margin.before,
+                        cropAlignment: cropAlignment, photoAlignment: photoAlignment)
     }
 
     /// The filters that a region doesn't show quite as a whole render does, because of where
     /// they are in this edit. Local Contrast takes its size and its grid from the cropped
-    /// photo, Tone Equalizer its size from the whole one: true in Lightmill's order, but an
-    /// edit from darktable can have its own. Sharpen and Denoise look equally far in any
-    /// photo. A new tool whose `reach` isn't 0 is reported until it's added here.
+    /// photo, Highlights & Shadows both from the whole one, and Tone Equalizer its size: true
+    /// in Lightmill's order, but an edit from darktable can have its own. Sharpen and Denoise
+    /// look equally far in any photo. A new tool whose `reach` isn't 0 is reported until it's
+    /// added here.
     static func misplaced(_ plan: PipelinePlan) -> [NodeID] {
         let crops = Set(plan.steps.filter { $0.module is CropModule }.map(\.node))
         return plan.steps.filter { step in
@@ -156,7 +162,7 @@ public enum RegionRender {
             switch step.module {
             case is SharpenModule, is DenoiseModule: return false
             case is LocalContrastModule: return !isAfterCrop
-            case is ToneEqualizerModule: return isAfterCrop
+            case is ToneEqualizerModule, is HighlightsShadowsModule: return isAfterCrop
             default: return true
             }
         }.map(\.node)
@@ -234,14 +240,17 @@ public enum RegionRender {
         // The region in oriented source pixels, then widened by the filters' reach.
         let fx0 = Double(g.crop.x0) + r.x * cw, fy0 = Double(g.crop.y0) + r.y * ch
         let fx1 = Double(g.crop.x0) + r.maxX * cw, fy1 = Double(g.crop.y0) + r.maxY * ch
-        // The origin on the alignment grid that starts at the crop's corner (the nearest
-        // grid line inside the photo if the margin would reach past its edge).
-        func snapped(_ v: Int, _ origin: Int) -> Int {
-            let a = g.alignment
+        // Where the picture after Crop starts: on the grid from the crop's corner (the nearest
+        // grid line inside the photo if the margin would reach past its edge). What's cut out
+        // starts there too, or before it, on the grid from the photo's corner; then the
+        // region's Crop takes off the rest.
+        func starts(_ v: Int, _ origin: Int) -> (cut: Int, crop: Int) {
+            let a = g.cropAlignment
             let k = Int((Double(v - g.reach - origin) / Double(a)).rounded(.down))
-            return max(origin + k * a, origin % a)
+            let crop = max(origin + k * a, origin % a), cut = crop / g.photoAlignment * g.photoAlignment
+            return (cut, g.cropNode == nil ? cut : max(crop, origin))
         }
-        let ex0 = snapped(Int(fx0.rounded(.down)), g.crop.x0), ey0 = snapped(Int(fy0.rounded(.down)), g.crop.y0)
+        let (ex0, cx0) = starts(Int(fx0.rounded(.down)), g.crop.x0), (ey0, cy0) = starts(Int(fy0.rounded(.down)), g.crop.y0)
         let ex1 = min(g.oriented.w, Int(fx1.rounded(.up)) + g.reach)
         let ey1 = min(g.oriented.h, Int(fy1.rounded(.up)) + g.reach)
         guard ex1 > ex0, ey1 > ey0 else { return nil }
@@ -281,7 +290,7 @@ public enum RegionRender {
         let s = min(max(scale, 1e-4), 1)
         let ew = Double(ex1 - ex0), eh = Double(ey1 - ey0)
         // The part of the rectangle inside the crop (oriented pixels).
-        let ix0 = Double(max(g.crop.x0, ex0)), iy0 = Double(max(g.crop.y0, ey0))
+        let ix0 = Double(cx0), iy0 = Double(cy0)
         let ix1 = Double(min(g.crop.x1, ex1)), iy1 = Double(min(g.crop.y1, ey1))
         let iw = ix1 - ix0, ih = iy1 - iy0
         let regionCrop: NormalizedRect? = (iw == ew && ih == eh) ? nil

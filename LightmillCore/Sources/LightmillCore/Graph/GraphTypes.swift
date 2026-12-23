@@ -74,6 +74,7 @@ public struct ToolType: Equatable, Sendable {
         .rotatePerspective: ToolType(movesPixels: true),
         .orientation: ToolType(movesPixels: true),
         .exposure: ToolType(takesScene: true),
+        .highlightsShadows: ToolType(takesScene: true),
         .toneEqualizer: ToolType(takesScene: true),
         .crop: ToolType(movesPixels: true),
         .colorCalibration: ToolType(takesScene: true),

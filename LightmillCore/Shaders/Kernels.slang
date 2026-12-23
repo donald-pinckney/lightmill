@@ -370,13 +370,14 @@ KERNEL void encode8(uint3 id : SV_DispatchThreadID,
 }
 
 // ---------------------------------------------------------------------------------------
-// Local contrast: a fast local Laplacian filter on lightness. Mirrors LocalContrastModule
-// (LightmillCore). Pyramid levels are single-channel buffers of their own sizes; p[0], p[1]
-// are always the size of the level the kernel writes.
+// The fast local Laplacian filter, on one channel, for Local Contrast (lc_*) and Highlights &
+// Shadows (hs_*). Mirrors LocalLaplacian and the two modules (LightmillCore). Pyramid levels
+// are single-channel buffers of their own sizes; p[0], p[1] are always the size of the level
+// the kernel writes.
 //
-// Sequence: lc_lightness; pyr_down per level (the guide pyramid); then for each of K
-// reference lightnesses: lc_remap, pyr_down per level, lc_accumulate per level; then
-// pyr_up from the coarsest level down (collapse); lc_apply.
+// Sequence: lc_lightness or hs_brightness; pyr_down per level (the guide pyramid); then for
+// each reference value: lc_remap or hs_remap, pyr_down per level, lap_accumulate per level;
+// then pyr_up from the coarsest level down (collapse); lc_apply or hs_apply.
 
 static const float LC_TAPS[5] = { 1.0 / 16.0, 4.0 / 16.0, 6.0 / 16.0, 4.0 / 16.0, 1.0 / 16.0 };
 
@@ -461,10 +462,10 @@ KERNEL void lc_remap(uint3 id : SV_DispatchThreadID,
     dst[i] = g + d * (1.0 + (gain - 1.0) * exp(-d * d / (2.0 * sigma * sigma)));
 }
 
-/// out (+)= weight of sample s at the guide's lightness × (fine − expand(coarse)), the
-/// remapped image's Laplacian at this level. Assigns for the first sample.
-///                                                       p: w, h, cw, ch, s, K, first
-KERNEL void lc_accumulate(uint3 id : SV_DispatchThreadID,
+/// out (+)= weight of reference s at the guide's value × (fine − expand(coarse)), the
+/// remapped image's Laplacian at this level. Assigns for the first reference. The references
+/// go from `from` to `to`, `perUnit` for each 1.        p: w, h, cw, ch, s, from, to, perUnit
+KERNEL void lap_accumulate(uint3 id : SV_DispatchThreadID,
                           uniform RWStructuredBuffer<float> guide,
                           uniform RWStructuredBuffer<float> fine,
                           uniform RWStructuredBuffer<float> coarse,
@@ -472,10 +473,10 @@ KERNEL void lc_accumulate(uint3 id : SV_DispatchThreadID,
                           uniform StructuredBuffer<float> p)
 {
     uint i; if (outside(id, p, i)) return;
-    float t = clamp(guide[i], 0.0, 1.0) * (p[5] - 1.0);
+    float t = (clamp(guide[i], p[5], p[6]) - p[5]) * p[7];
     float w = max(0.0, 1.0 - abs(t - p[4]));
     float add = w > 0.0 ? w * (fine[i] - lcExpand(coarse, int(p[2]), int(p[3]), int(id.x), int(id.y))) : 0.0;
-    output[i] = (p[6] > 0.5 ? 0.0 : output[i]) + add;
+    output[i] = (p[4] < 0.5 ? 0.0 : output[i]) + add;
 }
 
 /// image ·= Y(after) / Y(before), lightness in, lightness out.           p: w, h
@@ -491,6 +492,47 @@ KERNEL void lc_apply(uint3 id : SV_DispatchThreadID,
     float k = lcLuminance(max(after[i], 0.0)) / y0;
     float4 c = image[i];
     image[i] = float4(c.xyz * k, c.w);
+}
+
+/// EV from middle gray of the pixel's luminance.       p: w, h, lum r, g, b, gray, darkest
+KERNEL void hs_brightness(uint3 id : SV_DispatchThreadID,
+                          uniform RWStructuredBuffer<float4> image,
+                          uniform RWStructuredBuffer<float> brightness,
+                          uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    float3 c = image[i].xyz;
+    brightness[i] = log2(max(p[2] * c.x + p[3] * c.y + p[4] * c.z, p[6]) / p[5]);
+}
+
+/// dst = src through the curve, but differences up to `kept` from the reference stay as they
+/// are. The curve is a table from −end to end, and rises by 1 beyond it. With kept = 0 at
+/// middle gray, that's the curve itself.
+///                              p: w, h, reference, kept, center, above, below, end, perEV
+KERNEL void hs_remap(uint3 id : SV_DispatchThreadID,
+                     uniform RWStructuredBuffer<float> src,
+                     uniform RWStructuredBuffer<float> dst,
+                     uniform RWStructuredBuffer<float> curve,
+                     uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    float x = src[i], d = x - p[2], end = p[7], perEV = p[8];
+    if (abs(d) <= p[3]) { dst[i] = p[4] + d; return; }
+    float inside = clamp(x, -end, end), t = (inside + end) * perEV;
+    uint k = min(uint(t), uint(2.0 * end * perEV) - 1);
+    dst[i] = lerp(curve[k], curve[k + 1], t - float(k)) + (x - inside) + (d > 0.0 ? p[5] : p[6]);
+}
+
+/// image ·= 2^(after − before), both in EV.                              p: w, h
+KERNEL void hs_apply(uint3 id : SV_DispatchThreadID,
+                     uniform RWStructuredBuffer<float4> image,
+                     uniform RWStructuredBuffer<float> before,
+                     uniform RWStructuredBuffer<float> after,
+                     uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    float4 c = image[i];
+    image[i] = float4(c.xyz * exp2(after[i] - before[i]), c.w);
 }
 
 // ---------------------------------------------------------------------------------------

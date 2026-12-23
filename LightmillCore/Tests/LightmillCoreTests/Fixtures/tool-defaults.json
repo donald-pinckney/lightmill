@@ -148,6 +148,13 @@
     "mode" : "manual",
     "version" : 1
   },
+  "highlights_shadows" : {
+    "blacks" : 0,
+    "highlights" : 0,
+    "shadows" : 0,
+    "version" : 1,
+    "whites" : 0
+  },
   "lens_correction" : {
     "aperture" : 0,
     "camera" : "",

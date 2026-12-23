@@ -350,14 +350,14 @@ final class DarktableGraphTests: XCTestCase {
         XCTAssertEqual(path(raw + [Self.primaries()]), inserting("color_calibration#primaries", before: "sharpening"))
         XCTAssertEqual(path(raw + [Self.colorin(blueMapping: true)]), ["color_calibration#colorin"] + standard)
         XCTAssertEqual(path(raw + [Self.item("hazeremoval", 3, [1])]), inserting("darktable.hazeremoval", before: "rotate_perspective"))
-        XCTAssertEqual(path(raw + [Self.with(exposure) { $0.multiPriority = 2 }]), inserting("exposure#2", before: "tone_equalizer"))
+        XCTAssertEqual(path(raw + [Self.with(exposure) { $0.multiPriority = 2 }]), inserting("exposure#2", before: "highlights_shadows"))
         // The default tone mapping goes in its place, or after what's rendered.
         XCTAssertEqual(path([exposure]), standard)
         XCTAssertEqual(path([LocalContrastModule().historyItem()]), standard.dropLast(2) + ["local_contrast", "tone_mapping"])
         // Tools the edit doesn't use are where they'd go today if they were turned on.
         XCTAssertEqual(path(raw, ModuleOrder(version: 0, iopList: "sigmoid,0,exposure,0")),
-                       ["denoise", "lens_correction", "rotate_perspective", "orientation", "tone_mapping", "exposure", "tone_equalizer",
-                        "crop", "color_calibration", "sharpening", "color_mixer", "color_grading", "local_contrast"])
+                       ["denoise", "lens_correction", "rotate_perspective", "orientation", "tone_mapping", "exposure", "highlights_shadows",
+                        "tone_equalizer", "crop", "color_calibration", "sharpening", "color_mixer", "color_grading", "local_contrast"])
     }
 
     /// Two nodes added later, by the rule, end up where they would in a standard edit.
@@ -408,7 +408,9 @@ final class DarktableGraphTests: XCTestCase {
         let history = EditHistory(items: items)
         let before = graph(items)
         for tool in Base.standardTools {
-            let id = NodeID(tool), type = try XCTUnwrap(ModuleRegistry.type(for: tool))
+            // One that isn't a darktable module has no item.
+            guard let type = ModuleRegistry.type(for: tool) else { XCTAssertEqual(tool, .highlightsShadows); continue }
+            let id = NodeID(tool)
             for (name, value) in try XCTUnwrap(before.nodes[id]).settings.values {
                 guard case .number(let old) = value else { continue }
                 var graph = before
