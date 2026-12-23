@@ -99,7 +99,7 @@ final class GrayPhotoTests: XCTestCase {
 
     /// Every other tool keeps gray gray, straightened and cropped too.
     func testOtherToolsKeepItGray() {
-        for tool in ToolFormatTests.edited where !(tool is ColorBalanceRGBModule) {
+        for tool in ToolFormatTests.edited + [HighlightsShadowsTests.tones(-1, 1)] as [any Tool] where !(tool is ColorBalanceRGBModule) {
             XCTAssertLessThan(color(render(TestGraphs.graph([tool]))), 1e-5, "\(type(of: tool))")
         }
         XCTAssertLessThan(color(render(TestGraphs.graph([Self.contrast]))), 1e-5)

@@ -84,7 +84,7 @@ final class EditDocumentTests: XCTestCase {
     /// A tool that isn't on the way to the photo shows as off, and goes back in its place.
     func testAToolThatIsntOnThePathIsOff() {
         var graph = EditGraph.defaults(isRaw: true)
-        graph.connect("orientation", "tone_equalizer")
+        graph.connect("orientation", "highlights_shadows")
         XCTAssertFalse(graph.path().contains("exposure"))
         XCTAssertFalse(graph.isEnabled("exposure"))
         let settings = graph.nodes["exposure"]!.settings

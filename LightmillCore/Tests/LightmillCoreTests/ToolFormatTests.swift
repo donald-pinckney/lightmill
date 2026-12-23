@@ -9,7 +9,7 @@ final class ToolFormatTests: XCTestCase {
     }
     override func tearDown() { LensProfiles.shared.database = nil }
 
-    let tools = ModuleRegistry.all
+    let tools = ModuleRegistry.tools
 
     /// Through JSON and the tool, and back the same.
     func assertRoundTrip<T: Tool>(_ type: T.Type, _ settings: ToolSettings, file: StaticString = #filePath, line: UInt = #line) throws {

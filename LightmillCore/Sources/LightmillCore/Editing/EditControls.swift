@@ -231,7 +231,7 @@ public enum EditControls {
 
     /// Whether a tool does nothing on a photo like this one: a gray one has no color to change.
     public static func isUnavailable(_ tool: ToolID, for photo: RenderContext) -> Bool {
-        photo.isGray && ModuleRegistry.type(for: tool).map { $0.init().onGray() == nil } ?? false
+        photo.isGray && ModuleRegistry.tool(for: tool).map { $0.init().onGray() == nil } ?? false
     }
 
     // MARK: Light

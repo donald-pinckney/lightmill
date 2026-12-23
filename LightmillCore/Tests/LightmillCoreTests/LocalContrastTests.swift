@@ -38,6 +38,19 @@ final class LocalContrastTests: XCTestCase {
         XCTAssertEqual(m.unsupportedFeatures.count, 2)
     }
 
+    /// The filter is shared, and a change to it for another tool mustn't change this one.
+    func testItsPicturesStayTheSame() {
+        var m = LocalContrastModule()
+        m.detail = 0.6
+        var img = photo(texture: 0.05, edge: true)
+        m.process(&img, context: RenderContext())
+        let want: [(x: Int, y: Int, green: Float)] = [
+            (3, 5, 0.058477774), (60, 80, 0.04478548), (126, 40, 0.04277891), (127, 90, 0.024630291),
+            (128, 91, 0.57443315), (131, 17, 0.5614685), (200, 100, 0.5627086), (255, 159, 0.70223135),
+        ]
+        for (x, y, green) in want { XCTAssertEqual(img.rgb(x, y).y, green, accuracy: 1e-5, "\(x), \(y)") }
+    }
+
     func testNoDetailChangesNothing() {
         var m = LocalContrastModule()
         m.detail = 0

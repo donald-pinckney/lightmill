@@ -183,4 +183,10 @@ public enum Oklab {
 
 func clamp<T: Comparable>(_ v: T, _ lo: T, _ hi: T) -> T { min(max(v, lo), hi) }
 
+/// From 0 at `a` to 1 at `b`, level at both ends.
+func smoothstep(_ a: Float, _ b: Float, _ x: Float) -> Float {
+    let t = clamp((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+}
+
 func mix(_ a: Float, _ b: Float, _ t: Float) -> Float { a + (b - a) * t }

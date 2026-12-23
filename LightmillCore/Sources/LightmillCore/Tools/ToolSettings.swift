@@ -27,6 +27,7 @@ public struct ToolID: RawRepresentable, Hashable, Sendable, Codable, Comparable,
     public static let rotatePerspective = ToolID("rotate_perspective")
     public static let orientation = ToolID("orientation")
     public static let exposure = ToolID("exposure")
+    public static let highlightsShadows = ToolID("highlights_shadows")
     public static let toneEqualizer = ToolID("tone_equalizer")
     public static let crop = ToolID("crop")
     public static let colorCalibration = ToolID("color_calibration")

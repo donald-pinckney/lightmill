@@ -133,8 +133,9 @@ public enum Base: Equatable, Sendable {
     /// store the priorities, so they never change: a tool added between two others gets a
     /// number between theirs.
     private static let priorities: KeyValuePairs<ToolID, Double> = [
-        .denoise: 1, .lensCorrection: 2, .rotatePerspective: 3, .orientation: 4, .exposure: 5, .toneEqualizer: 6, .crop: 7,
-        .colorCalibration: 8, .sharpening: 9, .colorMixer: 10, .colorGrading: 11, .toneMapping: 12, .localContrast: 13,
+        .denoise: 1, .lensCorrection: 2, .rotatePerspective: 3, .orientation: 4, .exposure: 5, .highlightsShadows: 5.5,
+        .toneEqualizer: 6, .crop: 7, .colorCalibration: 8, .sharpening: 9, .colorMixer: 10, .colorGrading: 11, .toneMapping: 12,
+        .localContrast: 13,
     ]
     public static let standardTools: [ToolID] = priorities.map(\.key)
     public static let currentStandard = 1
@@ -197,7 +198,9 @@ public struct EditGraph: Equatable, Sendable {
 
     /// A node's place in the standard order. A node whose tool isn't known at all (its row
     /// hasn't arrived yet) goes last.
-    func place(_ id: NodeID) -> (Double, NodeID) {
+    func place(_ id: NodeID) -> (Double, NodeID) { Self.place(id, in: nodes) }
+
+    static func place(_ id: NodeID, in nodes: [NodeID: Node]) -> (Double, NodeID) {
         (nodes[id]?.priority ?? Base.priority(of: ToolID(rawValue: id.rawValue)) ?? .infinity, id)
     }
 

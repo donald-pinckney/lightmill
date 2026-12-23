@@ -9,9 +9,9 @@ final class StoredNamesTests: XCTestCase {
     }
 
     func testToolsKeepTheirNames() {
-        XCTAssertEqual(ModuleRegistry.all.map { $0.tool.rawValue }.sorted(), [
-            "color_calibration", "color_grading", "color_mixer", "crop", "denoise", "exposure", "lens_correction", "local_contrast",
-            "orientation", "rotate_perspective", "sharpening", "tone_equalizer", "tone_mapping",
+        XCTAssertEqual(ModuleRegistry.tools.map { $0.tool.rawValue }.sorted(), [
+            "color_calibration", "color_grading", "color_mixer", "crop", "denoise", "exposure", "highlights_shadows", "lens_correction",
+            "local_contrast", "orientation", "rotate_perspective", "sharpening", "tone_equalizer", "tone_mapping",
         ])
     }
 

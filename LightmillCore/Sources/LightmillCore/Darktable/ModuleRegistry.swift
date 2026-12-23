@@ -1,7 +1,14 @@
 import Foundation
 
-/// The modules Lightmill implements.
+/// The tools Lightmill has, and the darktable modules they stand for.
 public enum ModuleRegistry {
+    /// Every tool, also those darktable has no module for.
+    public static let tools: [any Tool.Type] = all + [HighlightsShadowsModule.self]
+    private static let toolsByID: [ToolID: any Tool.Type] = Dictionary(uniqueKeysWithValues: tools.map { ($0.tool, $0) })
+
+    public static func tool(for tool: ToolID) -> (any Tool.Type)? { toolsByID[tool] }
+
+    /// The tools that are darktable modules too.
     public static let all: [any DarktableModule.Type] = [
         DenoiseModule.self,
         LensModule.self,
@@ -24,6 +31,7 @@ public enum ModuleRegistry {
     private static let byTool: [ToolID: any DarktableModule.Type] = Dictionary(uniqueKeysWithValues: all.map { ($0.tool, $0) })
 
     public static func type(for operation: String) -> (any DarktableModule.Type)? { byOperation[operation] }
+    /// Nil for a tool that isn't a darktable module.
     public static func type(for tool: ToolID) -> (any DarktableModule.Type)? { byTool[tool] }
 
     public static func decode(_ item: HistoryItem) throws -> (any DarktableModule)? {

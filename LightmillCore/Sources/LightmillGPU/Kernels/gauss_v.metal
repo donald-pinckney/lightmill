@@ -42,16 +42,16 @@ bool outside_0(uint3 id_0, float device* p_0, uint thread* i_0)
 }
 
 
-#line 501
+#line 543
 float gaussTap_0(int k_0, float sigma_0)
 {
 
-#line 501
+#line 543
     return exp(- float(k_0 * k_0) / (2.0f * sigma_0 * sigma_0));
 }
 
 
-#line 524
+#line 566
 struct KernelContext_0
 {
     float device* entryPointParams_src_0;
@@ -60,88 +60,88 @@ struct KernelContext_0
 };
 
 
-#line 524
+#line 566
 [[kernel]] void gauss_v(uint3 id_1 [[thread_position_in_grid]], float device* entryPointParams_src_1 [[buffer(0)]], float device* entryPointParams_dst_1 [[buffer(1)]], float device* entryPointParams_p_1 [[buffer(2)]])
 {
 
-#line 524
+#line 566
     thread KernelContext_0 kernelContext_0;
 
-#line 524
+#line 566
     (&kernelContext_0)->entryPointParams_src_0 = entryPointParams_src_1;
 
-#line 524
+#line 566
     (&kernelContext_0)->entryPointParams_dst_0 = entryPointParams_dst_1;
 
-#line 524
+#line 566
     (&kernelContext_0)->entryPointParams_p_0 = entryPointParams_p_1;
 
-#line 529
+#line 571
     thread uint i_1;
 
-#line 529
+#line 571
     bool _S4 = outside_0(id_1, entryPointParams_p_1, &i_1);
 
-#line 529
+#line 571
     if(_S4)
     {
 
-#line 529
+#line 571
         return;
     }
 
-#line 530
+#line 572
     int _S5 = int((&kernelContext_0)->entryPointParams_p_0[int(0)]);
 
-#line 530
+#line 572
     int _S6 = int((&kernelContext_0)->entryPointParams_p_0[int(1)]);
 
-#line 530
+#line 572
     int r_0 = int((&kernelContext_0)->entryPointParams_p_0[int(2)]);
     float _S7 = (&kernelContext_0)->entryPointParams_p_0[int(3)];
     int _S8 = int(id_1.y);
 
-#line 532
+#line 574
     int k_1 = - r_0;
 
-#line 532
+#line 574
     float acc_0 = 0.0f;
 
-#line 532
+#line 574
     float norm_0 = 0.0f;
 
     for(;;)
     {
 
-#line 534
+#line 576
         if(k_1 <= r_0)
         {
         }
         else
         {
 
-#line 534
+#line 576
             break;
         }
 
-#line 535
+#line 577
         float t_0 = gaussTap_0(k_1, _S7);
         float acc_1 = acc_0 + t_0 * *((&kernelContext_0)->entryPointParams_src_0+(uint(clamp(_S8 + k_1, int(0), _S6 - int(1))) * uint(_S5) + id_1.x));
         float norm_1 = norm_0 + t_0;
 
-#line 534
+#line 576
         k_1 = k_1 + int(1);
 
-#line 534
+#line 576
         acc_0 = acc_1;
 
-#line 534
+#line 576
         norm_0 = norm_1;
 
-#line 534
+#line 576
     }
 
-#line 539
+#line 581
     *((&kernelContext_0)->entryPointParams_dst_0+i_1) = acc_0 / norm_0;
     return;
 }
