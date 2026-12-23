@@ -200,7 +200,7 @@ extension EditGraph {
             // Another node can stand for the same darktable module here: AgX is Tone Mapping
             // in one edit, and only kept in one whose Tone Mapping was changed.
             if let module = node.imported?.item?.instance {
-                for (other, its) in nodes where other != id && its.imported?.item?.instance == module { nodes[other] = nil }
+                for (other, its) in nodes where other != id && its.imported?.item?.instance == module { remove(other) }
             }
             insert(node, as: id)
         }
