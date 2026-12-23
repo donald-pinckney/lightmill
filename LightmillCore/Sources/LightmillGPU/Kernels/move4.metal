@@ -42,7 +42,7 @@ bool outside_0(uint3 id_0, float device* p_0, uint thread* i_0)
 }
 
 
-#line 724
+#line 728
 struct KernelContext_0
 {
     packed_float4 device* entryPointParams_src_0;
@@ -51,43 +51,43 @@ struct KernelContext_0
 };
 
 
-#line 724
+#line 728
 [[kernel]] void move4(uint3 id_1 [[thread_position_in_grid]], packed_float4 device* entryPointParams_src_1 [[buffer(0)]], packed_float4 device* entryPointParams_dst_1 [[buffer(1)]], float device* entryPointParams_p_1 [[buffer(2)]])
 {
 
-#line 724
+#line 728
     thread KernelContext_0 kernelContext_0;
 
-#line 724
+#line 728
     (&kernelContext_0)->entryPointParams_src_0 = entryPointParams_src_1;
 
-#line 724
+#line 728
     (&kernelContext_0)->entryPointParams_dst_0 = entryPointParams_dst_1;
 
-#line 724
+#line 728
     (&kernelContext_0)->entryPointParams_p_0 = entryPointParams_p_1;
 
-#line 729
+#line 733
     thread uint i_1;
 
-#line 729
+#line 733
     bool _S4 = outside_0(id_1, entryPointParams_p_1, &i_1);
 
-#line 729
+#line 733
     if(_S4)
     {
 
-#line 729
+#line 733
         return;
     }
 
-#line 730
+#line 734
     int x_0 = int(id_1.x);
 
-#line 730
+#line 734
     int y_0 = int(id_1.y);
 
-#line 730
+#line 734
     *((&kernelContext_0)->entryPointParams_dst_0+i_1) = packed_float4(float4(*((&kernelContext_0)->entryPointParams_src_0+((int((&kernelContext_0)->entryPointParams_p_0[int(4)]) + x_0 * int((&kernelContext_0)->entryPointParams_p_0[int(6)]) + y_0 * int((&kernelContext_0)->entryPointParams_p_0[int(8)])) * int((&kernelContext_0)->entryPointParams_p_0[int(2)]) + (int((&kernelContext_0)->entryPointParams_p_0[int(3)]) + x_0 * int((&kernelContext_0)->entryPointParams_p_0[int(5)]) + y_0 * int((&kernelContext_0)->entryPointParams_p_0[int(7)]))))) ) ;
 
 

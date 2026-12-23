@@ -33,15 +33,19 @@ KERNEL void copy4(uint3 id : SV_DispatchThreadID,
     dst[i] = src[i];
 }
 
-/// image = before + (image − before) · opacity          p: w, h, opacity
+/// image = before + (image − before) · mask · opacity. Without a mask (masked = 0) any
+/// buffer can stand in for it.                         p: w, h, opacity, masked
 KERNEL void mix4(uint3 id : SV_DispatchThreadID,
                  uniform RWStructuredBuffer<float4> image,
                  uniform RWStructuredBuffer<float4> before,
+                 uniform RWStructuredBuffer<float> mask,
                  uniform StructuredBuffer<float> p)
 {
     uint i; if (outside(id, p, i)) return;
     float4 b = before[i];
-    image[i] = b + (image[i] - b) * p[2];
+    float4 change = image[i] - b;
+    if (p[3] != 0.0) change *= clamp(mask[i], 0.0, 1.0);
+    image[i] = b + change * p[2];
 }
 
 // ---------------------------------------------------------------------------------------
@@ -741,20 +745,22 @@ float4 cubicWeights(float t)
 }
 
 /// src at `at` + `offset` (ImageBuffer.sampleBicubic): bicubic, kept within the four
-/// nearest pixels' range, and 0 more than `edge` past the image.
-float4 sampleBicubic(RWStructuredBuffer<float4> src, int w, int h, float edge, int2 at, float2 offset)
+/// nearest pixels' range, and 0 more than `edge` past the image. Of a picture (N = 4) or of
+/// a mask (N = 1).
+vector<float, N> sampleBicubic<let N : int>(RWStructuredBuffer<vector<float, N>> src, int w, int h, float edge, int2 at, float2 offset)
 {
     float2 whole = floor(offset);
     float2 t = offset - whole;
     int2 k = at + int2(whole);
-    if (float(k.x) + t.x <= -edge || float(k.y) + t.y <= -edge
-        || float(k.x - (w - 1)) + t.x >= edge || float(k.y - (h - 1)) + t.y >= edge) return float4(0.0);
+    // Put so that not a number, for a mask that isn't there, is outside too.
+    if (!(float(k.x) + t.x > -edge && float(k.y) + t.y > -edge
+          && float(k.x - (w - 1)) + t.x < edge && float(k.y - (h - 1)) + t.y < edge)) return vector<float, N>(0.0);
     float4 wx = cubicWeights(t.x), wy = cubicWeights(t.y);
-    float4 acc = float4(0.0), lo = float4(0.0), hi = float4(0.0);
+    vector<float, N> acc = 0.0, lo = 0.0, hi = 0.0;
     for (int j = 0; j < 4; j++) {
         int row = clamp(k.y - 1 + j, 0, h - 1) * w;
         for (int i = 0; i < 4; i++) {
-            float4 v = src[row + clamp(k.x - 1 + i, 0, w - 1)];
+            vector<float, N> v = src[row + clamp(k.x - 1 + i, 0, w - 1)];
             acc += wx[i] * wy[j] * v;
             if ((i == 1 || i == 2) && (j == 1 || j == 2)) {
                 bool first = i == 1 && j == 1;
@@ -764,6 +770,24 @@ float4 sampleBicubic(RWStructuredBuffer<float4> src, int w, int h, float edge, i
         }
     }
     return min(max(acc, lo), hi);
+}
+
+/// What the grid (WarpGrid) says for a pixel: how far away green comes from (x, y) and the
+/// gain, and if they `split`, how far from green red (x, y) and blue (z, w) come from.
+void lookUp(RWStructuredBuffer<float4> grid, int2 at, int spacing, int columns, bool split, out float4 green, out float4 others)
+{
+    int2 cell = at / spacing;
+    float4 wx = cubicWeights(float(at.x - cell.x * spacing) / float(spacing));
+    float4 wy = cubicWeights(float(at.y - cell.y * spacing) / float(spacing));
+    green = float4(0.0); others = float4(0.0);
+    for (int b = 0; b < 4; b++) {
+        for (int a = 0; a < 4; a++) {
+            int node = 2 * ((cell.y + b) * columns + cell.x + a);
+            float k = wx[a] * wy[b];
+            green += k * grid[node];
+            if (split) others += k * grid[node + 1];
+        }
+    }
 }
 
 /// Every dst pixel looked up in src, where the grid (WarpGrid) says, times its gain.
@@ -776,25 +800,30 @@ KERNEL void warp(uint3 id : SV_DispatchThreadID,
                  uniform StructuredBuffer<float> p)
 {
     uint i; if (outside(id, p, i)) return;
-    int w = int(p[2]), h = int(p[3]), spacing = int(p[4]), columns = int(p[5]);
+    int w = int(p[2]), h = int(p[3]);
     int2 at = int2(int(id.x), int(id.y));
-    int2 cell = at / spacing;
-    float4 wx = cubicWeights(float(at.x - cell.x * spacing) / float(spacing));
-    float4 wy = cubicWeights(float(at.y - cell.y * spacing) / float(spacing));
     bool split = p[7] != 0.0;
-    float4 green = float4(0.0), others = float4(0.0);
-    for (int b = 0; b < 4; b++) {
-        for (int a = 0; a < 4; a++) {
-            int node = 2 * ((cell.y + b) * columns + cell.x + a);
-            float k = wx[a] * wy[b];
-            green += k * grid[node];
-            if (split) others += k * grid[node + 1];
-        }
-    }
+    float4 green, others;
+    lookUp(grid, at, int(p[4]), int(p[5]), split, green, others);
     float4 v = sampleBicubic(src, w, h, p[6], at, green.xy);
     if (split) {
         v.x = sampleBicubic(src, w, h, p[6], at, green.xy + others.xy).x;
         v.z = sampleBicubic(src, w, h, p[6], at, green.xy + others.zw).z;
     }
     dst[i] = float4(v.xyz * green.z, v.w);
+}
+
+/// The same for a mask, which has one number a pixel, and no gain or colors.
+///                     p: w, h, src width, src height, grid spacing, grid columns, edge
+KERNEL void warp_mask(uint3 id : SV_DispatchThreadID,
+                      uniform RWStructuredBuffer<float1> src,
+                      uniform RWStructuredBuffer<float4> grid,
+                      uniform RWStructuredBuffer<float1> dst,
+                      uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    int2 at = int2(int(id.x), int(id.y));
+    float4 from, unused;
+    lookUp(grid, at, int(p[4]), int(p[5]), false, from, unused);
+    dst[i] = sampleBicubic(src, int(p[2]), int(p[3]), p[6], at, from.xy);
 }

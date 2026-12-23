@@ -70,14 +70,15 @@ public struct PipelinePlan: Sendable {
     /// The nodes that move pixels, each on its own, for moving masks between frames.
     public var geometry: [NodeID: PipelineStep] = [:]
 
+    /// The node whose result is the finished photo.
+    package var result: NodeID { steps.last?.node ?? .photo }
+
     /// Whether the render needs `RenderContext.noise`.
     public var measuresNoise: Bool { steps.contains { ($0.module as? DenoiseModule)?.isActive == true } }
 
     /// How many steps, up to and including Denoise, come before the photo's geometry. They
     /// see the photo as decoded, whatever is straightened, cropped or adjusted after them.
-    /// Denoise takes most of a render's time on the GPU, so the GPU renderer keeps what they
-    /// make while later steps change.
-    public var leading: Int {
+    var leading: Int {
         steps.prefix { $0.type.frame.isEmpty }.lastIndex { $0.module is DenoiseModule }.map { $0 + 1 } ?? 0
     }
 
@@ -90,6 +91,59 @@ public struct PipelinePlan: Sendable {
         }
         return path.reversed()
     }
+
+    /// The node whose result the GPU renderer keeps while later steps change: Denoise, which
+    /// takes most of a render's time there, if it comes before the photo's geometry. If not,
+    /// the photo.
+    package var kept: NodeID {
+        path.prefix { $0.type.frame.isEmpty }.last { $0.module is DenoiseModule }?.node ?? .photo
+    }
+
+    /// The last of the steps that takes each result: there it can be changed in place.
+    package static func lastUse(in steps: [PipelineStep]) -> [NodeID: Int] {
+        var lastUse: [NodeID: Int] = [:]
+        for (i, step) in steps.enumerated() {
+            lastUse[step.image] = i
+            if let mask = step.mask { lastUse[mask.node] = i }
+        }
+        return lastUse
+    }
+
+    /// The steps that `node`'s result needs, if `known`'s is there already.
+    package static func needed(for node: NodeID, of steps: [PipelineStep], knowing known: NodeID = .photo) -> [PipelineStep] {
+        var needed: Set = [node], result: [PipelineStep] = []
+        for step in steps.reversed() where needed.contains(step.node) && step.node != known {
+            result.append(step)
+            needed.insert(step.image)
+            if let mask = step.mask { needed.insert(mask.node) }
+        }
+        return result.reversed()
+    }
+
+    /// A key for each result: two with the same key are the same picture. It's a hash of the
+    /// tool that makes it, its settings, how much of its change is kept, and the keys of what
+    /// it takes. So a setting changes the keys of its own step and those after it.
+    ///
+    /// - Parameter photo: the photo's own key, which has to cover everything about it that a
+    ///   tool can use (`RenderContext`). Keys are only good while the app runs: `Hasher`
+    ///   gives others the next time.
+    package func keys(photo: Int) -> [NodeID: Int] {
+        var keys: [NodeID: Int] = [.photo: photo]
+        for step in steps {
+            var hasher = Hasher()
+            hasher.combine(ObjectIdentifier(type(of: step.module)))
+            hasher.combine(step.module)
+            hasher.combine(step.opacity)
+            hasher.combine(keys[step.image])
+            if let mask = step.mask {
+                hasher.combine(keys[mask.node])
+                hasher.combine(mask.undo.count)
+                hasher.combine(mask.apply.count)
+            }
+            keys[step.node] = hasher.finalize()
+        }
+        return keys
+    }
 }
 
 /// Renders an edit of a decoded, scene-referred image.
@@ -100,7 +154,10 @@ public enum Pipeline {
     ///   - sceneReferred: whether the photo is a raw (`RenderContext.sceneReferred`).
     ///   - camera: the photo's camera and lens, for a Lens Correction that leaves them to the
     ///     photo (`LensModule.hasBeenSet`).
-    public static func plan(_ graph: EditGraph, sceneReferred: Bool = true, camera: CameraInfo? = nil) -> PipelinePlan {
+    ///   - warp: a region's (`PreparedRegion.warp`), in place of the edit's own warps.
+    public static func plan(_ graph: EditGraph, sceneReferred: Bool = true, camera: CameraInfo? = nil, warp: PixelWarp? = nil) -> PipelinePlan {
+        // A warp can't be compared with the last one's.
+        if let warp { return PipelinePlan(graph, sceneReferred: sceneReferred, camera: camera, warp: warp) }
         let key = PlanKey(graph: graph, sceneReferred: sceneReferred, camera: camera, lensProfiles: LensProfiles.shared.revision)
         return plans.value(for: key) { PipelinePlan(graph, sceneReferred: sceneReferred, camera: camera) }
     }
@@ -121,8 +178,9 @@ public enum Pipeline {
         plan(graph(history, isRaw: sceneReferred), sceneReferred: sceneReferred, camera: camera)
     }
 
-    /// `EditGraph(darktable:)`, once for a history that's asked for several times (`plan`).
-    static func graph(_ history: EditHistory, isRaw: Bool) -> EditGraph {
+    /// `EditGraph(darktable:)`, once for a history that's asked for several times. Until the
+    /// apps hold graphs (#132).
+    public static func graph(_ history: EditHistory, isRaw: Bool) -> EditGraph {
         graphs.value(for: GraphKey(history: history, isRaw: isRaw)) { EditGraph(darktable: history, isRaw: isRaw) }
     }
     private struct GraphKey: Equatable {
@@ -136,7 +194,7 @@ public enum Pipeline {
     /// - Parameter warp: a region's (`PreparedRegion.warp`), in place of the edit's own warps.
     public static func render(_ source: ImageBuffer, warp: PixelWarp? = nil, graph: EditGraph,
                               context: RenderContext = RenderContext()) -> RenderResult {
-        render(source, plan: PipelinePlan(graph, sceneReferred: context.sceneReferred, camera: context.camera, warp: warp), context: context)
+        render(source, plan: plan(graph, sceneReferred: context.sceneReferred, camera: context.camera, warp: warp), context: context)
     }
 
     public static func render(_ source: ImageBuffer, warp: PixelWarp? = nil, history: EditHistory,
@@ -144,25 +202,21 @@ public enum Pipeline {
         render(source, warp: warp, graph: graph(history, isRaw: context.sceneReferred), context: context)
     }
 
-    static func render(_ source: ImageBuffer, plan: PipelinePlan, context: RenderContext) -> RenderResult {
+    package static func render(_ source: ImageBuffer, plan: PipelinePlan, context: RenderContext) -> RenderResult {
         var context = context
         if context.noise == nil, plan.measuresNoise { context.noise = DenoiseModule.estimate(source, scale: context.scale) }
         // Each result is kept until its last use, and there it's changed in place: an edit
         // without masks works in one buffer.
-        var lastUse: [NodeID: Int] = [:]
-        for (i, step) in plan.steps.enumerated() {
-            lastUse[step.image] = i
-            if let mask = step.mask { lastUse[mask.node] = i }
-        }
+        let lastUse = PipelinePlan.lastUse(in: plan.steps)
         var results: [NodeID: ImageBuffer] = [.photo: source]
         func take(_ node: NodeID, for i: Int) -> ImageBuffer { lastUse[node] == i ? results.removeValue(forKey: node)! : results[node]! }
         for (i, step) in plan.steps.enumerated() {
-            let mask = step.mask.map { plan.moved(take($0.node, for: i), $0, photo: source, context: context) }
+            let mask = step.mask.map { plan.moved(take($0.node, for: i), $0, photo: (source.width, source.height), context: context) }
             var image = take(step.image, for: i)
             run(step, on: &image, mask: mask, context: context)
             results[step.node] = image
         }
-        return RenderResult(image: results[plan.steps.last?.node ?? .photo]!, notes: plan.notes)
+        return RenderResult(image: results[plan.result]!, notes: plan.notes)
     }
 
     /// Runs one step on the CPU, and mixes the picture before and after it by its opacity and
@@ -184,7 +238,7 @@ public enum Pipeline {
     }
 
     /// result = before + (after − before) · opacity
-    static func blendInPlace(_ after: inout ImageBuffer, under before: ImageBuffer, opacity: Float) {
+    package static func blendInPlace(_ after: inout ImageBuffer, under before: ImageBuffer, opacity: Float) {
         let n = after.pixels.count
         after.pixels.withUnsafeMutableBufferPointer { a in
             before.pixels.withUnsafeBufferPointer { b in
@@ -197,7 +251,7 @@ public enum Pipeline {
     }
 
     /// result = before + (after − before) · mask · opacity. They have the same size.
-    static func blendInPlace(_ after: inout ImageBuffer, under before: ImageBuffer, mask: ImageBuffer, opacity: Float) {
+    package static func blendInPlace(_ after: inout ImageBuffer, under before: ImageBuffer, mask: ImageBuffer, opacity: Float) {
         let n = after.pixels.count
         after.pixels.withUnsafeMutableBufferPointer { a in
             before.pixels.withUnsafeBufferPointer { b in

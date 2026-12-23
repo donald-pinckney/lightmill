@@ -42,7 +42,7 @@ bool outside_0(uint3 id_0, float device* p_0, uint thread* i_0)
 }
 
 
-#line 210
+#line 214
 struct KernelContext_0
 {
     float device* entryPointParams_mask_0;
@@ -51,43 +51,43 @@ struct KernelContext_0
 };
 
 
-#line 210
+#line 214
 [[kernel]] void teq_refine(uint3 id_1 [[thread_position_in_grid]], float device* entryPointParams_mask_1 [[buffer(0)]], packed_float2 device* entryPointParams_pair_1 [[buffer(1)]], float device* entryPointParams_p_1 [[buffer(2)]])
 {
 
-#line 210
+#line 214
     thread KernelContext_0 kernelContext_0;
 
-#line 210
+#line 214
     (&kernelContext_0)->entryPointParams_mask_0 = entryPointParams_mask_1;
 
-#line 210
+#line 214
     (&kernelContext_0)->entryPointParams_pair_0 = entryPointParams_pair_1;
 
-#line 210
+#line 214
     (&kernelContext_0)->entryPointParams_p_0 = entryPointParams_p_1;
 
-#line 215
+#line 219
     thread uint i_1;
 
-#line 215
+#line 219
     bool _S4 = outside_0(id_1, entryPointParams_p_1, &i_1);
 
-#line 215
+#line 219
     if(_S4)
     {
 
-#line 215
+#line 219
         return;
     }
 
-#line 215
+#line 219
     float2 _S5 = float2(*((&kernelContext_0)->entryPointParams_pair_0+i_1)) ;
 
     float q_0 = _S5.x * *((&kernelContext_0)->entryPointParams_mask_0+i_1) + _S5.y;
     *((&kernelContext_0)->entryPointParams_mask_0+i_1) = q_0;
 
-#line 218
+#line 222
     *((&kernelContext_0)->entryPointParams_pair_0+i_1) = packed_float2(float2(q_0, q_0 * q_0)) ;
 
     return;

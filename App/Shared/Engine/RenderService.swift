@@ -48,8 +48,8 @@ actor RenderService {
     func renderToSurface(_ photo: DecodedPhoto, id: String, history: EditHistory, sourceKey: String?,
                          surface: PreviewSurface, slot: PreviewSurface.Slot) throws -> [RenderNote] {
         let subject = PreviewSurface.Slots.Subject(photo: id, shape: RegionRender.shape(history, context: photo.context))
-        return try renderToSurface(photo.image, history: history, context: photo.context, sourceKey: sourceKey,
-                                   surface: surface) { texture in
+        return try renderToSurface(photo.image, graph: Pipeline.graph(history, isRaw: photo.context.sceneReferred), context: photo.context,
+                                   sourceKey: sourceKey, surface: surface) { texture in
             surface.present(texture, in: slot, of: subject)
         }
     }
@@ -80,20 +80,20 @@ actor RenderService {
         }
         let prepared = RegionRender.prepare(cutOut: cutOut, layout: layout, history: history, context: context)
         // Keyed by the layout too, so the cut-out stays on the GPU while sliders move.
-        _ = try renderToSurface(prepared.image, warp: prepared.warp, history: prepared.history, context: prepared.context,
+        _ = try renderToSurface(prepared.image, warp: prepared.warp, graph: prepared.graph, context: prepared.context,
                                 sourceKey: "\(sourceID)|\(layout.hashValue)", surface: surface) { texture in
             surface.present(texture, region: prepared.region, inner: prepared.inner, for: piece)
         }
     }
 
-    private func renderToSurface(_ image: ImageBuffer, warp: PixelWarp? = nil, history: EditHistory,
+    private func renderToSurface(_ image: ImageBuffer, warp: PixelWarp? = nil, graph: EditGraph,
                                  context: RenderContext, sourceKey: String?,
                                  surface: PreviewSurface, present: (MTLTexture) -> Void) throws -> [RenderNote] {
         guard let gpu, let metal = gpu.backend as? MetalBackend else {
             throw PhotoFileError(errorDescription: String(localized: "The preview needs Metal."))
         }
         var target: MTLTexture?
-        let result = try gpu.renderDisplay(image, warp: warp, history: history, context: context, space: .displayP3,
+        let result = try gpu.renderDisplay(image, warp: warp, graph: graph, context: context, space: .displayP3,
                                            sourceKey: sourceKey) { encoded, width, height in
             let texture = try surface.nextTexture(width: width, height: height)
             try metal.copy(encoded, width: width, height: height, to: texture)

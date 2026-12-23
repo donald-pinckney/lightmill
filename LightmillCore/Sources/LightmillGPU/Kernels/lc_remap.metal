@@ -42,7 +42,7 @@ bool outside_0(uint3 id_0, float device* p_0, uint thread* i_0)
 }
 
 
-#line 449
+#line 453
 struct KernelContext_0
 {
     float device* entryPointParams_src_0;
@@ -51,40 +51,40 @@ struct KernelContext_0
 };
 
 
-#line 449
+#line 453
 [[kernel]] void lc_remap(uint3 id_1 [[thread_position_in_grid]], float device* entryPointParams_src_1 [[buffer(0)]], float device* entryPointParams_dst_1 [[buffer(1)]], float device* entryPointParams_p_1 [[buffer(2)]])
 {
 
-#line 449
+#line 453
     thread KernelContext_0 kernelContext_0;
 
-#line 449
+#line 453
     (&kernelContext_0)->entryPointParams_src_0 = entryPointParams_src_1;
 
-#line 449
+#line 453
     (&kernelContext_0)->entryPointParams_dst_0 = entryPointParams_dst_1;
 
-#line 449
+#line 453
     (&kernelContext_0)->entryPointParams_p_0 = entryPointParams_p_1;
 
-#line 454
+#line 458
     thread uint i_1;
 
-#line 454
+#line 458
     bool _S4 = outside_0(id_1, entryPointParams_p_1, &i_1);
 
-#line 454
+#line 458
     if(_S4)
     {
 
-#line 454
+#line 458
         return;
     }
 
-#line 455
+#line 459
     float g_0 = (&kernelContext_0)->entryPointParams_p_0[int(2)];
 
-#line 455
+#line 459
     float sigma_0 = (&kernelContext_0)->entryPointParams_p_0[int(4)];
     float d_0 = *((&kernelContext_0)->entryPointParams_src_0+i_1) - g_0;
     *((&kernelContext_0)->entryPointParams_dst_0+i_1) = g_0 + d_0 * (1.0f + ((&kernelContext_0)->entryPointParams_p_0[int(3)] - 1.0f) * exp(- d_0 * d_0 / (2.0f * sigma_0 * sigma_0)));

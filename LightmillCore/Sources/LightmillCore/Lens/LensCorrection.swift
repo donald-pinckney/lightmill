@@ -36,7 +36,7 @@ public struct LensCorrection: Sendable, Hashable {
 
     public func hash(into h: inout Hasher) {
         h.combine(distortion); h.combine(tca?.red); h.combine(tca?.blue); h.combine(vignetting)
-        h.combine(calibrationCrop); h.combine(cameraCrop); h.combine(aspectRatio)
+        h.combine(calibrationCrop); h.combine(cameraCrop); h.combine(aspectRatio); h.combine(centerX); h.combine(centerY)
     }
 
     public init(distortion: [Double]? = nil, tca: (red: [Double], blue: [Double])? = nil, vignetting: [Double]? = nil,

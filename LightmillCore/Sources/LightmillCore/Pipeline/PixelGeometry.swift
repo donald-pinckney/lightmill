@@ -9,7 +9,7 @@ public enum PixelGeometry: Sendable {
     case warp(PixelWarp)
 
     /// Nil if it's the input's.
-    var outputSize: (width: Int, height: Int)? {
+    package var outputSize: (width: Int, height: Int)? {
         switch self {
         case .nothing: return nil
         case .move(let move): return (move.width, move.height)

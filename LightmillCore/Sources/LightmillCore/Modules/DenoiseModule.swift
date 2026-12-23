@@ -10,7 +10,7 @@ import Foundation
 /// Measured once, on the decoded photo at `scale` (1: full size), and carried to smaller
 /// renders by `at(scale:)`: measuring a small preview instead would take fine texture for
 /// noise, since shrinking a photo leaves its texture and averages its noise away.
-public struct NoiseProfile: Sendable, Equatable, Codable {
+public struct NoiseProfile: Sendable, Hashable, Codable {
     public var a: [SIMD3<Float>]
     public var b: [SIMD3<Float>]
     /// The render scale the levels were measured at.

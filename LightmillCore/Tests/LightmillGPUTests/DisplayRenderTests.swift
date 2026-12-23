@@ -51,7 +51,7 @@ final class DisplayRenderTests: XCTestCase {
     func testAFailedRenderIsForgotten() throws {
         struct Failure: Error {}
         let src = image(), h = straightened(3)
-        XCTAssertThrowsError(try renderer.renderDisplay(src, history: h, space: .sRGB, sourceKey: "p") { _, _, _ in throw Failure() })
+        XCTAssertThrowsError(try renderer.renderDisplay(src, graph: Pipeline.graph(h, isRaw: true), space: .sRGB, sourceKey: "p") { _, _, _ in throw Failure() })
         assertMatchesCPU(try renderer.renderDisplay(src, history: h, space: .sRGB, sourceKey: "p"), src, h, space: .sRGB)
         XCTAssertFalse(renderer.lastStats.reusedSource)
     }
@@ -147,7 +147,7 @@ extension DisplayRenderTests {
         let h = edit(exposure: 0.6)
         let expected = try renderer.renderDisplay(src, history: h, space: .displayP3)
         var delivered: (GPUBuffer, Int, Int)?
-        let out = try renderer.renderDisplay(src, history: h, space: .displayP3, sourceKey: "p") { buffer, w, h in
+        let out = try renderer.renderDisplay(src, graph: Pipeline.graph(h, isRaw: true), space: .displayP3, sourceKey: "p") { buffer, w, h in
             delivered = (buffer, w, h)
         }
         let (buffer, w, hgt) = try XCTUnwrap(delivered)
@@ -172,14 +172,14 @@ extension DisplayRenderTests {
                                                           region: NormalizedRect(x: 0.3, y: 0.3, width: 0.3, height: 0.3),
                                                           scale: 1))
         XCTAssertNotNil(prepared.context.wholeImageLongEdge)
-        let display = try renderer.renderDisplay(prepared.image, history: prepared.history, context: prepared.context,
+        let display = try renderer.renderDisplay(prepared.image, graph: prepared.graph, context: prepared.context,
                                                  space: .sRGB)
-        assertMatchesCPUContext(display, prepared.image, prepared.history, prepared.context)
+        assertMatchesCPUContext(display, prepared.image, prepared.graph, prepared.context)
     }
 
-    func assertMatchesCPUContext(_ display: GPURenderer.DisplayImage, _ source: ImageBuffer, _ history: EditHistory,
+    func assertMatchesCPUContext(_ display: GPURenderer.DisplayImage, _ source: ImageBuffer, _ graph: EditGraph,
                                  _ context: RenderContext, file: StaticString = #filePath, line: UInt = #line) {
-        let expected = OutputEncoder.rgba8(Pipeline.render(source, history: history, context: context).image, space: .sRGB)
+        let expected = OutputEncoder.rgba8(Pipeline.render(source, graph: graph, context: context).image, space: .sRGB)
         var worst = 0
         for i in 0..<min(display.rgba.count, expected.count) { worst = max(worst, abs(Int(display.rgba[i]) - Int(expected[i]))) }
         XCTAssertEqual(display.rgba.count, expected.count, file: file, line: line)

@@ -1,4 +1,5 @@
 @testable import LightmillCore
+import LightmillTestSupport
 import XCTest
 
 /// The CPU rendering a graph: as before the graph for an edit without masks, and with them.
@@ -103,81 +104,11 @@ final class GraphRenderTests: XCTestCase {
 
     // MARK: Masks
 
-    /// Stands in for real masks, which come later: how bright the picture is, averaged over
-    /// `radius` pixels each way, as a soft step around `threshold`.
-    struct BrightnessMask: Tool {
-        static let displayName = "Test mask"
-        static let tool = GraphTypesTests.maskTool
-        static let format: [ToolSetting<Self>] = [.number("threshold", \.threshold), .number("radius", \.radius)]
-        var threshold: Float = 0.2, radius: Float = 0
-
-        func reach(longEdge: Float) -> Int { Int(radius) }
-        func process(_ image: inout ImageBuffer, context: RenderContext) {
-            let (w, h, r) = (image.width, image.height, Int(radius))
-            var light = (0..<w * h).map { image.pixels[4 * $0 + 1] }
-            func average(_ count: Int, _ step: Int, _ start: (Int) -> Int, _ lines: Int) {
-                let from = light
-                for line in 0..<lines {
-                    for i in 0..<count {
-                        let near = max(0, i - r)...min(count - 1, i + r)
-                        light[start(line) + i * step] = near.reduce(0) { $0 + from[start(line) + $1 * step] } / Float(near.count)
-                    }
-                }
-            }
-            if r > 0 { average(w, 1, { $0 * w }, h); average(h, w, { $0 }, w) }
-            // Only the first of a pixel's numbers is the mask; the rest are never read.
-            image.pixels = light.flatMap { [$0 / ($0 + threshold), .nan, .nan, .nan] }
-        }
-    }
-
-    /// The other half of a mask.
-    struct InverseMask: Tool {
-        static let displayName = "Test inverse"
-        static let tool = GraphTypesTests.feather
-        static let format: [ToolSetting<Self>] = []
-        func process(_ image: inout ImageBuffer, context: RenderContext) {
-            for i in stride(from: 0, to: image.pixels.count, by: 4) { image.pixels[i] = 1 - image.pixels[i] }
-        }
-    }
-
-    static let masks: [ToolID: any Tool.Type] = [BrightnessMask.tool: BrightnessMask.self, InverseMask.tool: InverseMask.self]
-    static let types = ToolType.standard.merging([BrightnessMask.tool: ToolType(gives: .mask), InverseMask.tool: ToolType(changesMasks: true)]) { a, _ in a }
-
-    static func plan(_ graph: EditGraph, _ context: RenderContext, warp: PixelWarp? = nil) -> PipelinePlan {
-        PipelinePlan(graph, sceneReferred: context.sceneReferred, camera: context.camera, warp: warp, types: types) { masks[$0] ?? ModuleRegistry.type(for: $0) }
-    }
-
     static func render(_ graph: EditGraph, _ source: ImageBuffer = source, _ context: RenderContext = context()) -> RenderResult {
-        Pipeline.render(source, plan: plan(graph, context), context: context)
-    }
-
-    static func node(_ tool: any Tool) -> Node {
-        Node(tool: type(of: tool).tool, priority: Base.priority(of: type(of: tool).tool) ?? 0, settings: tool.settings)
-    }
-
-    /// These tools on, in the standard order.
-    static func graph(_ tools: [any Tool]) -> EditGraph {
-        EditGraph(nodes: Dictionary(uniqueKeysWithValues: tools.map { (NodeID(type(of: $0).tool), node($0)) }))
+        Pipeline.render(source, plan: TestGraphs.plan(graph, context), context: context)
     }
 
     static func edited<T: Tool>(_ type: T.Type) -> T { ToolFormatTests.edited.compactMap { $0 as? T }.first! }
-    static let bright: ExposureModule = { var e = ExposureModule(); e.exposure = 1.5; return e }()
-    static let turned: RotatePerspectiveModule = {
-        var m = RotatePerspectiveModule()
-        m.rotation = 5; m.lensShiftV = 0.1; m.shear = 0.02
-        m.cropLeft = 0.12; m.cropRight = 0.9; m.cropTop = 0.1; m.cropBottom = 0.85
-        return m
-    }()
-
-    /// `graph` with a mask made from what `source` gives, on `node`.
-    static func masking(_ node: NodeID, from source: NodeID, _ mask: BrightnessMask = BrightnessMask(), in graph: EditGraph) -> EditGraph {
-        var graph = graph
-        graph.nodes["mask"] = self.node(mask)
-        graph.connect(source, "mask")
-        graph.connect("mask", node, Link.mask)
-        return graph
-    }
-
     /// before + (after − before) · mask · opacity, by hand.
     func mixed(_ before: ImageBuffer, _ after: ImageBuffer, _ mask: ImageBuffer, _ opacity: Float = 1) -> ImageBuffer {
         var result = after
@@ -192,11 +123,11 @@ final class GraphRenderTests: XCTestCase {
     }
 
     func testAMaskedExposureBeforeCrop() {
-        var graph = Self.masking("exposure", from: "orientation", in: Self.graph([FlipModule(), Self.bright, Self.edited(CropModule.self), SigmoidModule.smooth]))
+        var graph = TestGraphs.masking("exposure", from: "orientation", in: TestGraphs.graph([FlipModule(), TestGraphs.bright, Self.edited(CropModule.self), SigmoidModule.smooth]))
         for opacity in [1, 0.4] as [Float] {
             graph.nodes["exposure"]!.opacity = opacity
             let before = run([FlipModule()], on: Self.source)
-            let want = mixed(before, run([Self.bright], on: before), run([BrightnessMask()], on: before), opacity)
+            let want = mixed(before, run([TestGraphs.bright], on: before), run([BrightnessMask()], on: before), opacity)
             let result = Self.render(graph)
             assertIdentical(result.image, run([Self.edited(CropModule.self), SigmoidModule.smooth], on: want), "opacity \(opacity)")
             XCTAssertEqual(result.notes, [])
@@ -206,16 +137,16 @@ final class GraphRenderTests: XCTestCase {
     /// Exposure after Crop, with a mask made before it: the mask is cropped too.
     func testAMaskedExposureAfterCrop() {
         let crop = Self.edited(CropModule.self)
-        var graph = Self.graph([FlipModule(), Self.bright, crop, SigmoidModule.smooth])
+        var graph = TestGraphs.graph([FlipModule(), TestGraphs.bright, crop, SigmoidModule.smooth])
         graph.rewire(["orientation", "crop", "exposure", "tone_mapping"])
-        graph = Self.masking("exposure", from: "orientation", in: graph)
+        graph = TestGraphs.masking("exposure", from: "orientation", in: graph)
         let turned = run([FlipModule()], on: Self.source), before = run([crop], on: turned)
-        let want = mixed(before, run([Self.bright], on: before), run([BrightnessMask(), crop], on: turned))
+        let want = mixed(before, run([TestGraphs.bright], on: before), run([BrightnessMask(), crop], on: turned))
         assertIdentical(Self.render(graph).image, run([SigmoidModule.smooth], on: want))
         // Made from the photo itself, it's turned and cropped.
         graph.connect(.photo, "mask")
         let mask = run([BrightnessMask(), FlipModule(), crop], on: Self.source)
-        assertIdentical(Self.render(graph).image, run([SigmoidModule.smooth], on: mixed(before, run([Self.bright], on: before), mask)))
+        assertIdentical(Self.render(graph).image, run([SigmoidModule.smooth], on: mixed(before, run([TestGraphs.bright], on: before), mask)))
     }
 
     /// A mask made on the photo as decoded, and one made on the picture where it's used, are
@@ -224,10 +155,10 @@ final class GraphRenderTests: XCTestCase {
         let source = Self.smooth(width: 240, height: 160)
         var lens = Self.edited(LensModule.self)
         lens.corrections = 5 // Vignetting would change how bright the picture is.
-        for tools in [[Self.turned], [lens], [lens, Self.turned]] as [[any Tool]] {
-            let graph = Self.graph(tools + [FlipModule(), Self.bright])
-            let early = Self.render(Self.masking("exposure", from: .photo, in: graph), source).image
-            let late = Self.render(Self.masking("exposure", from: "orientation", in: graph), source).image
+        for tools in [[TestGraphs.turned], [lens], [lens, TestGraphs.turned]] as [[any Tool]] {
+            let graph = TestGraphs.graph(tools + [FlipModule(), TestGraphs.bright])
+            let early = Self.render(TestGraphs.masking("exposure", from: .photo, in: graph), source).image
+            let late = Self.render(TestGraphs.masking("exposure", from: "orientation", in: graph), source).image
             let unmasked = Self.render(graph, source).image
             XCTAssertLessThan(Self.difference(early, late), 0.02, "\(tools.count)")
             XCTAssertGreaterThan(Self.difference(unmasked, late), 0.1)
@@ -263,34 +194,34 @@ final class GraphRenderTests: XCTestCase {
     /// step, and its pixels the same as without them.
     func testAMaskBetweenTwoWarps() {
         let lens = Self.edited(LensModule.self)
-        let graph = Self.graph([lens, Self.turned, Self.bright])
-        let masked = Self.masking("exposure", from: "lens_correction", in: graph)
-        let plan = Self.plan(masked, Self.context())
+        let graph = TestGraphs.graph([lens, TestGraphs.turned, TestGraphs.bright])
+        let masked = TestGraphs.masking("exposure", from: "lens_correction", in: graph)
+        let plan = TestGraphs.plan(masked, Self.context())
         XCTAssertEqual(plan.path.map(\.node), ["rotate_perspective", "exposure"])
         XCTAssertEqual((plan.path[0].module as? WarpChain)?.parts.map(\.node), ["lens_correction", "rotate_perspective"])
         XCTAssertEqual(Set(plan.steps.map(\.node)), ["lens_correction", "rotate_perspective", "mask", "exposure"])
         XCTAssertEqual(plan.steps.last?.mask?.apply, ["rotate_perspective"])
         var off = masked
         off.nodes["exposure"]!.opacity = 0
-        assertIdentical(Self.render(off).image, Self.render(Self.graph([lens, Self.turned])).image)
+        assertIdentical(Self.render(off).image, Self.render(TestGraphs.graph([lens, TestGraphs.turned])).image)
     }
 
     /// A mask from a branch that was cropped and turned its own way: that's undone, and there's
     /// no mask outside of what it saw.
     func testAMaskFromAnotherFrameIsUndone() throws {
         let crop = Self.edited(CropModule.self)
-        for tool in [crop, Self.turned, FlipModule(orientation: 5), Self.edited(LensModule.self)] as [any Tool] {
-            var graph = Self.graph([Self.bright])
-            graph.nodes["other"] = Self.node(tool)
+        for tool in [crop, TestGraphs.turned, FlipModule(orientation: 5), Self.edited(LensModule.self)] as [any Tool] {
+            var graph = TestGraphs.graph([TestGraphs.bright])
+            graph.nodes["other"] = TestGraphs.node(tool)
             graph.connect(.photo, "other")
-            graph = Self.masking("exposure", from: "other", in: graph)
-            let plan = Self.plan(graph, Self.context())
+            graph = TestGraphs.masking("exposure", from: "other", in: graph)
+            let plan = TestGraphs.plan(graph, Self.context())
             XCTAssertEqual(plan.steps.last?.mask?.undo, ["other"])
             // White where the mask has been, and black outside.
             let size = try XCTUnwrap(plan.geometry["other"]?.geometry(inputWidth: 40, inputHeight: 28, context: Self.context()))
             let (w, h) = size.outputSize ?? (40, 28)
             let white = ImageBuffer(width: w, height: h, fill: SIMD4(repeating: 1))
-            let moved = plan.moved(white, plan.steps.last!.mask!, photo: Self.source, context: Self.context())
+            let moved = plan.moved(white, plan.steps.last!.mask!, photo: (40, 28), context: Self.context())
             XCTAssertEqual([moved.width, moved.height], [40, 28])
             for y in 0..<28 {
                 for x in 0..<40 {
@@ -307,30 +238,30 @@ final class GraphRenderTests: XCTestCase {
             }
         }
         // Undone and applied: a crop on each side.
-        var graph = Self.graph([Self.bright, crop])
+        var graph = TestGraphs.graph([TestGraphs.bright, crop])
         graph.rewire(["crop", "exposure"])
-        graph.nodes["other"] = Self.node(FlipModule(orientation: 3))
+        graph.nodes["other"] = TestGraphs.node(FlipModule(orientation: 3))
         graph.connect(.photo, "other")
-        graph = Self.masking("exposure", from: "other", in: graph)
+        graph = TestGraphs.masking("exposure", from: "other", in: graph)
         let before = run([crop], on: Self.source)
-        assertIdentical(Self.render(graph).image, mixed(before, run([Self.bright], on: before), run([BrightnessMask(), crop], on: Self.source)))
+        assertIdentical(Self.render(graph).image, mixed(before, run([TestGraphs.bright], on: before), run([BrightnessMask(), crop], on: Self.source)))
     }
 
     func testMasksMadeFromMasks() {
-        var graph = Self.masking("exposure", from: .photo, in: Self.graph([Self.bright]))
-        graph.nodes["inverse"] = Self.node(InverseMask())
+        var graph = TestGraphs.masking("exposure", from: .photo, in: TestGraphs.graph([TestGraphs.bright]))
+        graph.nodes["inverse"] = TestGraphs.node(InverseMask())
         graph.connect("mask", "inverse", Link.mask)
         graph.connect("inverse", "exposure", Link.mask)
-        let after = run([Self.bright], on: Self.source), mask = run([BrightnessMask()], on: Self.source)
+        let after = run([TestGraphs.bright], on: Self.source), mask = run([BrightnessMask()], on: Self.source)
         assertIdentical(Self.render(graph).image, mixed(Self.source, after, run([InverseMask()], on: mask)))
 
         // Less of the mask, by its opacity and through another mask, and nothing of the picture.
-        graph = Self.masking("exposure", from: .photo, in: Self.graph([Self.bright]))
+        graph = TestGraphs.masking("exposure", from: .photo, in: TestGraphs.graph([TestGraphs.bright]))
         graph.nodes["mask"]!.opacity = 0.5
         var half = mask
         for i in stride(from: 0, to: half.pixels.count, by: 4) { half.pixels[i] *= 0.5 }
         assertIdentical(Self.render(graph).image, mixed(Self.source, after, half))
-        graph.nodes["within"] = Self.node(BrightnessMask(threshold: 1))
+        graph.nodes["within"] = TestGraphs.node(BrightnessMask(threshold: 1))
         graph.connect(.photo, "within")
         graph.connect("within", "mask", Link.mask)
         let within = run([BrightnessMask(threshold: 1)], on: Self.source)
@@ -341,8 +272,8 @@ final class GraphRenderTests: XCTestCase {
     // MARK: Graphs with problems
 
     func testAToolWhoseMaskCantBeUsedDoesntRun() {
-        let without = Self.render(Self.graph([SigmoidModule.smooth])).image
-        let graph = Self.masking("exposure", from: "orientation", in: Self.graph([Self.bright, SigmoidModule.smooth]))
+        let without = Self.render(TestGraphs.graph([SigmoidModule.smooth])).image
+        let graph = TestGraphs.masking("exposure", from: "orientation", in: TestGraphs.graph([TestGraphs.bright, SigmoidModule.smooth]))
         func check(_ what: String, _ change: (inout EditGraph) -> Void) {
             var graph = graph
             change(&graph)
@@ -359,37 +290,37 @@ final class GraphRenderTests: XCTestCase {
         check("a picture") { $0.connect("orientation", "exposure", Link.mask) }
         check("a mask through one that's off") {
             $0.nodes["mask"]!.enabled = false
-            $0.nodes["inverse"] = Self.node(InverseMask())
+            $0.nodes["inverse"] = TestGraphs.node(InverseMask())
             $0.connect("mask", "inverse", Link.mask)
             $0.connect("inverse", "exposure", Link.mask)
         }
         // A tool that moves pixels can't be mixed with what was there before.
-        let turned = Self.masking("rotate_perspective", from: .photo, in: Self.graph([Self.turned, SigmoidModule.smooth]))
+        let turned = TestGraphs.masking("rotate_perspective", from: .photo, in: TestGraphs.graph([TestGraphs.turned, SigmoidModule.smooth]))
         assertIdentical(Self.render(turned).image, without)
         // One that isn't connected isn't said anything about.
-        var loose = Self.graph([SigmoidModule.smooth])
-        loose.nodes["loose"] = Self.node(Self.bright)
+        var loose = TestGraphs.graph([SigmoidModule.smooth])
+        loose.nodes["loose"] = TestGraphs.node(TestGraphs.bright)
         loose.connect(.photo, "loose", Link.mask)
         XCTAssertEqual(Self.render(loose).notes, [])
     }
 
     func testAMaskWhereAPictureBelongsIsThePictureItWasMadeFrom() {
-        let want = Self.render(Self.graph([Self.bright, SigmoidModule.smooth])).image
-        var graph = Self.graph([Self.bright, SigmoidModule.smooth])
-        graph.nodes["mask"] = Self.node(BrightnessMask())
+        let want = Self.render(TestGraphs.graph([TestGraphs.bright, SigmoidModule.smooth])).image
+        var graph = TestGraphs.graph([TestGraphs.bright, SigmoidModule.smooth])
+        graph.nodes["mask"] = TestGraphs.node(BrightnessMask())
         graph.connect("exposure", "mask")
         graph.connect("mask", "tone_equalizer")
         assertIdentical(Self.render(graph).image, want)
         graph.connect("mask", .output)
-        assertIdentical(Self.render(graph).image, run([Self.bright], on: Self.source))
+        assertIdentical(Self.render(graph).image, run([TestGraphs.bright], on: Self.source))
         // Only a mask, and no picture.
-        graph = Self.masking("exposure", from: .photo, in: Self.graph([Self.bright]))
+        graph = TestGraphs.masking("exposure", from: .photo, in: TestGraphs.graph([TestGraphs.bright]))
         let masked = Self.render(graph).image
         graph.links = graph.links.filter { !($0.to == "exposure" && $0.input == Link.image) }
         assertIdentical(Self.render(graph).image, masked)
         // Nothing at all.
         graph.links = graph.links.filter { $0.to != "exposure" }
-        assertIdentical(Self.render(graph).image, run([Self.bright], on: Self.source))
+        assertIdentical(Self.render(graph).image, run([TestGraphs.bright], on: Self.source))
         graph.links = []
         assertIdentical(Self.render(graph).image, Self.source)
     }
@@ -398,29 +329,66 @@ final class GraphRenderTests: XCTestCase {
     func testAnyGraphRenders() {
         var random = SeededRandom(132), masked = 0
         let source = sampleImage(width: 12, height: 9)
+        let tools: [any Tool] = [TestGraphs.bright, Self.edited(CropModule.self), TestGraphs.turned, FlipModule(orientation: 5), Self.edited(LensModule.self),
+                                 BrightnessMask(), BrightnessMask(), InverseMask(), SigmoidModule.smooth, SharpenModule()]
         for _ in 0..<3000 {
-            var graph = EditGraph()
-            let tools: [any Tool] = [Self.bright, Self.edited(CropModule.self), Self.turned, FlipModule(orientation: 5), Self.edited(LensModule.self),
-                                     BrightnessMask(), BrightnessMask(), InverseMask(), SigmoidModule.smooth, SharpenModule()]
-            let ids = (0..<Int.random(in: 1...10, using: &random)).map { NodeID("n\($0)") }
-            for id in ids {
-                graph.nodes[id] = Self.node(tools.randomElement(using: &random)!)
-                graph.nodes[id]!.enabled = Int.random(in: 0..<8, using: &random) > 0
-                graph.nodes[id]!.opacity = Bool.random(using: &random) ? 1 : 0.5
-            }
-            // Mostly from earlier ones, and mostly a mask where one belongs.
-            graph.links = Set(ids.indices.flatMap { i -> [Link] in
-                [Link.image, Link.mask].filter { _ in Int.random(in: 0..<5, using: &random) > 0 }.map { input in
-                    let masks = ids[..<i].filter { Self.masks[graph.nodes[$0]!.tool] != nil }, earlier = input == Link.mask && !masks.isEmpty ? masks : [i > 0 ? ids[i - 1] : .photo]
-                    let from = (Int.random(in: 0..<10, using: &random) == 0 ? ids : earlier).randomElement(using: &random)!
-                    return Link(from: from, to: ids[i], input: input)
-                }
-            } + [Link(from: ids.last!, to: .output)])
-            let plan = Self.plan(graph, Self.context()), image = Pipeline.render(source, plan: plan, context: Self.context()).image
+            let graph = TestGraphs.random(tools, &random)
+            let plan = TestGraphs.plan(graph, Self.context()), image = Pipeline.render(source, plan: plan, context: Self.context()).image
             if plan.steps.contains(where: { $0.mask != nil }) { masked += 1 }
             XCTAssertFalse(image.pixels.contains { !$0.isFinite }, "\(graph.links.sorted())")
         }
         XCTAssertGreaterThan(masked, 100)
+    }
+
+    // MARK: Keys
+
+    /// The nodes whose results have another key than in the first graph.
+    private func changed(_ before: EditGraph, _ after: EditGraph) -> Set<NodeID> {
+        let a = TestGraphs.plan(before, Self.context()).keys(photo: 1), b = TestGraphs.plan(after, Self.context()).keys(photo: 1)
+        return Set(b.filter { a[$0.key] != $0.value }.keys)
+    }
+
+    func testAChangeGivesNewKeysToItsStepAndThoseAfterIt() {
+        let graph = TestGraphs.masking("sharpening", from: "exposure", in: TestGraphs.graph(
+            [DenoiseModule(), TestGraphs.bright, Self.edited(CropModule.self), SharpenModule(), SigmoidModule.smooth]))
+        XCTAssertEqual(changed(graph, graph), [])
+        func check(_ want: Set<NodeID>, _ what: String, line: UInt = #line, _ change: (inout EditGraph) -> Void) {
+            var after = graph
+            change(&after)
+            XCTAssertEqual(changed(graph, after), want, what, line: line)
+        }
+        let all: Set<NodeID> = ["denoise", "exposure", "crop", "mask", "sharpening", "tone_mapping"]
+        check(["tone_mapping"], "the last step") { $0.nodes["tone_mapping"]!.settings.values["contrast"] = .number(2) }
+        check(["sharpening", "tone_mapping"], "opacity") { $0.nodes["sharpening"]!.opacity = 0.5 }
+        check(["mask", "sharpening", "tone_mapping"], "the mask") { $0.nodes["mask"]!.settings.values["threshold"] = .number(0.4) }
+        check(all.subtracting(["denoise"]), "what the mask is made from") { $0.nodes["exposure"]!.settings.values["exposure"] = .number(0.4) }
+        check(all, "the first step") { $0.nodes["denoise"]!.settings.values["color"] = .number(0.4) }
+        check(["mask", "sharpening", "tone_mapping"], "where the mask comes from") { $0.connect("denoise", "mask") }
+        check([], "a node that's off") {
+            $0.nodes["color_grading"] = TestGraphs.node(Self.edited(ColorBalanceRGBModule.self))
+            $0.nodes["color_grading"]!.enabled = false
+        }
+        check([], "a name") { $0.nodes["exposure"]!.name = "Sky" }
+        check(["color_grading", "tone_mapping"], "a node that's on") { $0.nodes["color_grading"] = TestGraphs.node(Self.edited(ColorBalanceRGBModule.self)) }
+        // The photo.
+        let keys = TestGraphs.plan(graph, Self.context())
+        XCTAssertTrue(zip(keys.keys(photo: 1).sorted { $0.key < $1.key }, keys.keys(photo: 2).sorted { $0.key < $1.key }).allSatisfy { $0.value != $1.value })
+    }
+
+    /// The GPU keeps the photo after Denoise, if that sees it as decoded.
+    func testWhatsKeptIsTheResultOfDenoise() {
+        let graph = TestGraphs.graph([DenoiseModule(), TestGraphs.turned, TestGraphs.bright])
+        XCTAssertEqual(TestGraphs.plan(graph, Self.context()).kept, "denoise")
+        let masked = TestGraphs.masking("denoise", from: .photo, in: graph), plan = TestGraphs.plan(masked, Self.context())
+        XCTAssertEqual(plan.kept, "denoise")
+        // With it there, neither it nor its mask runs again; another tool's mask from the photo does.
+        XCTAssertEqual(PipelinePlan.needed(for: plan.result, of: plan.steps, knowing: "denoise").map(\.node), ["rotate_perspective", "exposure"])
+        let other = TestGraphs.plan(TestGraphs.masking("exposure", from: .photo, in: graph), Self.context())
+        XCTAssertEqual(PipelinePlan.needed(for: other.result, of: other.steps, knowing: "denoise").map(\.node).sorted(), ["exposure", "mask", "rotate_perspective"])
+        var late = graph
+        late.rewire(["rotate_perspective", "denoise", "exposure"])
+        XCTAssertEqual(TestGraphs.plan(late, Self.context()).kept, .photo)
+        XCTAssertEqual(TestGraphs.plan(TestGraphs.graph([TestGraphs.bright]), Self.context()).kept, .photo)
     }
 
     // MARK: Memory
@@ -438,10 +406,10 @@ final class GraphRenderTests: XCTestCase {
 
     func testAnEditWithoutMasksWorksInOneBuffer() {
         let ids: [NodeID] = ["a", "b", "c", "d"]
-        var graph = EditGraph(base: .list(ids), nodes: Dictionary(uniqueKeysWithValues: ids.map { ($0, Self.node(Probe())) }))
+        var graph = EditGraph(base: .list(ids), nodes: Dictionary(uniqueKeysWithValues: ids.map { ($0, TestGraphs.node(Probe())) }))
         func buffers() -> Int {
             Probe.seen = []
-            let plan = PipelinePlan(graph, sceneReferred: true, camera: nil, types: Self.types.merging([Probe.tool: ToolType()]) { a, _ in a }) {
+            let plan = PipelinePlan(graph, sceneReferred: true, camera: nil, types: TestGraphs.types.merging([Probe.tool: ToolType()]) { a, _ in a }) {
                 $0 == Probe.tool ? Probe.self : BrightnessMask.self
             }
             _ = Pipeline.render(Self.source, plan: plan, context: Self.context())
@@ -449,7 +417,7 @@ final class GraphRenderTests: XCTestCase {
             return Set(Probe.seen).count
         }
         XCTAssertEqual(buffers(), 1)
-        graph = Self.masking("d", from: "b", in: graph)
+        graph = TestGraphs.masking("d", from: "b", in: graph)
         XCTAssertGreaterThan(buffers(), 1, "b's result is kept for the mask")
     }
 
@@ -462,13 +430,13 @@ final class GraphRenderTests: XCTestCase {
         let whole = Self.render(graph, source, context).image
         let region = NormalizedRect(x: Double(pixels.x) / Double(whole.width), y: Double(pixels.y) / Double(whole.height),
                                     width: Double(pixels.w) / Double(whole.width), height: Double(pixels.h) / Double(whole.height))
-        let layout = try XCTUnwrap(RegionRender.layout(sourceWidth: source.width, sourceHeight: source.height, plan: Self.plan(graph, context),
+        let layout = try XCTUnwrap(RegionRender.layout(sourceWidth: source.width, sourceHeight: source.height, plan: TestGraphs.plan(graph, context),
                                                        context: context, region: region, scale: 1), file: file, line: line)
         if graph.nodes["denoise"] == nil { // It looks 62 pixels far.
             XCTAssertLessThan(layout.sourceWidth * layout.sourceHeight, source.pixelCount / 2, what, file: file, line: line)
         }
         let prepared = RegionRender.prepare(cutOut: RegionRender.cutOut(source, layout), layout: layout, graph: graph, context: context)
-        let part = Pipeline.render(prepared.image, plan: Self.plan(prepared.graph, prepared.context, warp: prepared.warp), context: prepared.context).image
+        let part = Pipeline.render(prepared.image, plan: TestGraphs.plan(prepared.graph, prepared.context, warp: prepared.warp), context: prepared.context).image
         let ox = Int((prepared.inner.x * Double(part.width)).rounded()), oy = Int((prepared.inner.y * Double(part.height)).rounded())
         var worst: Float = 0
         for y in 0..<pixels.h {
@@ -481,42 +449,42 @@ final class GraphRenderTests: XCTestCase {
     }
 
     func testAZoomedInPieceMatches() throws {
-        let tools: [any Tool] = [FlipModule(), Self.bright, Self.edited(CropModule.self), SharpenModule(), SigmoidModule.smooth]
+        let tools: [any Tool] = [FlipModule(), TestGraphs.bright, Self.edited(CropModule.self), SharpenModule(), SigmoidModule.smooth]
         let wide = BrightnessMask(threshold: 0.2, radius: 5)
-        for (name, warps) in [("standing", []), ("straightened", [Self.turned])] as [(String, [any Tool])] {
-            let graph = Self.graph(warps + tools)
+        for (name, warps) in [("standing", []), ("straightened", [TestGraphs.turned])] as [(String, [any Tool])] {
+            let graph = TestGraphs.graph(warps + tools)
             try assertRegionMatches(graph, tolerance: 1e-3, name)
-            try assertRegionMatches(Self.masking("exposure", from: .photo, in: graph), tolerance: 2e-3, "\(name), masked")
+            try assertRegionMatches(TestGraphs.masking("exposure", from: .photo, in: graph), tolerance: 2e-3, "\(name), masked")
             // Before Crop and after it, each from before and right where it's used.
             for (node, source) in [("exposure", .photo), ("exposure", "orientation"), ("sharpening", .photo), ("sharpening", "crop")] as [(NodeID, NodeID)] {
-                try assertRegionMatches(Self.masking(node, from: source, wide, in: graph), tolerance: 2e-3, "\(name), \(node) from \(source)")
+                try assertRegionMatches(TestGraphs.masking(node, from: source, wide, in: graph), tolerance: 2e-3, "\(name), \(node) from \(source)")
             }
         }
         // Denoise, which runs before the region's warp.
-        let denoised = Self.graph([DenoiseModule(), Self.turned] + tools)
-        try assertRegionMatches(Self.masking("exposure", from: "denoise", wide, in: denoised), tolerance: 2e-3, "from Denoise")
-        try assertRegionMatches(Self.masking("denoise", from: .photo, wide, in: denoised), tolerance: 2e-3, "on Denoise")
+        let denoised = TestGraphs.graph([DenoiseModule(), TestGraphs.turned] + tools)
+        try assertRegionMatches(TestGraphs.masking("exposure", from: "denoise", wide, in: denoised), tolerance: 2e-3, "from Denoise")
+        try assertRegionMatches(TestGraphs.masking("denoise", from: .photo, wide, in: denoised), tolerance: 2e-3, "on Denoise")
     }
 
     /// A region's margin is what the longest way through the graph needs, not all of it.
     func testMarginsFollowTheGraph() {
         func margins(_ graph: EditGraph) -> [Int] {
-            let g = RegionRender.geometry(sourceWidth: 600, sourceHeight: 400, plan: Self.plan(graph, Self.context()), context: Self.context())
+            let g = RegionRender.geometry(sourceWidth: 600, sourceHeight: 400, plan: TestGraphs.plan(graph, Self.context()), context: Self.context())
             return [g.sourceReach, g.reach]
         }
         let sharpen = SharpenModule().reach(longEdge: 600), denoise = DenoiseModule().reach(longEdge: 600)
         var wide = BrightnessMask()
-        let graph = Self.graph([DenoiseModule(), Self.bright, SharpenModule()])
+        let graph = TestGraphs.graph([DenoiseModule(), TestGraphs.bright, SharpenModule()])
         XCTAssertEqual(margins(graph), [0, denoise + sharpen])
         for (radius, more) in [(1, 0), (denoise + 5, 5)] as [(Int, Int)] {
             wide.radius = Float(radius)
-            XCTAssertEqual(margins(Self.masking("exposure", from: .photo, wide, in: graph)), [0, denoise + sharpen + more], "beside Denoise")
+            XCTAssertEqual(margins(TestGraphs.masking("exposure", from: .photo, wide, in: graph)), [0, denoise + sharpen + more], "beside Denoise")
         }
         wide.radius = 7
-        XCTAssertEqual(margins(Self.masking("exposure", from: "denoise", wide, in: graph)), [0, denoise + 7 + sharpen])
-        let turned = Self.graph([DenoiseModule(), Self.turned, Self.bright, SharpenModule()])
+        XCTAssertEqual(margins(TestGraphs.masking("exposure", from: "denoise", wide, in: graph)), [0, denoise + 7 + sharpen])
+        let turned = TestGraphs.graph([DenoiseModule(), TestGraphs.turned, TestGraphs.bright, SharpenModule()])
         XCTAssertEqual(margins(turned), [denoise, sharpen])
-        XCTAssertEqual(margins(Self.masking("exposure", from: "rotate_perspective", wide, in: turned)), [denoise, 7 + sharpen])
+        XCTAssertEqual(margins(TestGraphs.masking("exposure", from: "rotate_perspective", wide, in: turned)), [denoise, 7 + sharpen])
     }
 
     /// What a region relies on: each filter that takes its size from the photo is on the side
@@ -525,7 +493,7 @@ final class GraphRenderTests: XCTestCase {
         var tools: [ToolID: any Tool] = [:]
         for tool in ToolFormatTests.edited { tools[type(of: tool).tool] = tool }
         XCTAssertEqual(Set(tools.keys), Set(Base.standardTools))
-        var graph = Self.graph(Array(tools.values))
+        var graph = TestGraphs.graph(Array(tools.values))
         XCTAssertEqual(RegionRender.misplaced(Pipeline.plan(graph)), [])
         graph.rewire(["local_contrast", "crop", "tone_equalizer", "sharpening"])
         XCTAssertEqual(RegionRender.misplaced(Pipeline.plan(graph)), ["local_contrast", "tone_equalizer"])
@@ -534,8 +502,8 @@ final class GraphRenderTests: XCTestCase {
         // One that isn't known yet.
         var wide = BrightnessMask()
         wide.radius = 3
-        graph = Self.masking("exposure", from: .photo, wide, in: Self.graph([Self.bright, Self.edited(CropModule.self)]))
-        XCTAssertEqual(RegionRender.misplaced(Self.plan(graph, Self.context())), ["mask"])
+        graph = TestGraphs.masking("exposure", from: .photo, wide, in: TestGraphs.graph([TestGraphs.bright, Self.edited(CropModule.self)]))
+        XCTAssertEqual(RegionRender.misplaced(TestGraphs.plan(graph, Self.context())), ["mask"])
     }
 
     /// At half the size, a masked edit looks as it does at full size: within what the proxy
@@ -554,9 +522,9 @@ final class GraphRenderTests: XCTestCase {
         }
         let standing = EditGraph(darktable: .sceneReferredDefaults(), isRaw: true)
         var straightened = standing
-        straightened.nodes["rotate_perspective"] = Self.node(Self.turned.autoCropped(width: 1024, height: 684))
+        straightened.nodes["rotate_perspective"] = TestGraphs.node(TestGraphs.turned.autoCropped(width: 1024, height: 684))
         for graph in [standing, straightened] {
-            let masked = difference(Self.masking("exposure", from: .photo, in: graph))
+            let masked = difference(TestGraphs.masking("exposure", from: .photo, in: graph))
             XCTAssertLessThan(masked.mean, 1.5)
             XCTAssertLessThanOrEqual(masked.p99, max(8, difference(graph).p99))
         }

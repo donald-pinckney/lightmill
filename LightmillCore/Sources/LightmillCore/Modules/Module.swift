@@ -1,7 +1,7 @@
 import Foundation
 
 /// What a module needs to know about the image and the render, beyond its own settings.
-public struct RenderContext: Sendable {
+public struct RenderContext: Hashable, Sendable {
     /// Rendered pixels per full-resolution pixel. Spatial modules scale their radii by it,
     /// so a preview looks like the export.
     public var scale: Float
@@ -72,7 +72,7 @@ public struct CameraInfo: Sendable, Hashable, Codable {
 /// pipeline makes itself (`WarpChain`).
 ///
 /// Implementations aim to match darktable's intent, not its output bit for bit.
-public protocol EditModule: Sendable, Equatable {
+public protocol EditModule: Sendable, Hashable {
     /// Name shown in Lightmill.
     static var displayName: String { get }
 
@@ -94,8 +94,4 @@ public extension EditModule {
     /// module looks around each pixel. 0 for per-pixel modules. Rendering a region adds
     /// this much margin, so filters see the same neighbours they would in a whole render.
     func reach(longEdge: Float) -> Int { 0 }
-
-    /// Whether `other` is the same module with the same settings, for modules whose type
-    /// isn't known.
-    func isEqual(to other: any EditModule) -> Bool { other as? Self == self }
 }

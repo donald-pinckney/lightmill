@@ -1,4 +1,5 @@
 @testable import LightmillCore
+import LightmillTestSupport
 import XCTest
 
 /// darktable's edits as graphs, and back.
@@ -516,7 +517,7 @@ final class DarktableGraphTests: XCTestCase {
             let again = EditGraph(darktable: back, isRaw: true)
             let steps = Pipeline.plan(changed).steps, stepsAgain = Pipeline.plan(again).steps
             XCTAssertEqual(steps.count, stepsAgain.count)
-            for (a, b) in zip(steps, stepsAgain) { XCTAssertTrue(a.module.isEqual(to: b.module), "\(id): \(a.instance), \(b.instance)") }
+            for (a, b) in zip(steps, stepsAgain) { XCTAssertEqual(AnyHashable(a.module), AnyHashable(b.module), "\(id): \(a.instance), \(b.instance)") }
             XCTAssertEqual(back.order.version, id == "color_calibration#primaries" ? 4 : 0)
         }
         graph.nodes["color_calibration#colorin"]!.enabled = false

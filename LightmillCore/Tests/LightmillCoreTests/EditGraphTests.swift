@@ -1,4 +1,5 @@
 @testable import LightmillCore
+import LightmillTestSupport
 import XCTest
 
 /// A node of a made-up tool, for tests about structure.
@@ -10,16 +11,6 @@ extension EditGraph {
     /// A path of made-up nodes, each with its priority.
     init(path: [(id: NodeID, priority: Double)]) {
         self.init(base: .list(path.map(\.id)), nodes: Dictionary(uniqueKeysWithValues: path.map { ($0.id, testNode($0.priority)) }))
-    }
-
-    /// Takes a link to its input, in place of the one there.
-    mutating func connect(_ from: NodeID, _ to: NodeID, _ input: String = Link.image) {
-        links = links.filter { !($0.to == to && $0.input == input) }.union([Link(from: from, to: to, input: input)])
-    }
-
-    /// Puts nodes in this order, from `start` to `output`, as someone would by hand.
-    mutating func rewire(_ order: [NodeID], from start: NodeID = .photo, to output: NodeID = .output) {
-        for (from, to) in zip([start] + order, order + [output]) { connect(from, to) }
     }
 }
 
@@ -192,10 +183,6 @@ final class EditGraphTests: XCTestCase {
             }
         }
     }
-}
-
-extension NodeID: ExpressibleByStringLiteral {
-    public init(stringLiteral value: String) { self.init(value) }
 }
 
 extension EditGraph {
