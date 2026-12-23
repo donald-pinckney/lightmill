@@ -40,8 +40,10 @@ public struct ProxyMetadata: Codable, Equatable, Sendable {
         if madeWithDecoderRevision < Proxy.pixelRevision { return true }
         // Revision 9 knows JPEGs and the like with one gray channel, which only the file tells.
         if sceneReferred == false { return madeWithDecoderRevision < 9 }
+        // Revision 10 changed only what Apple's decoder makes, which doesn't say the camera.
+        if camera == nil { return madeWithDecoderRevision < 10 }
         // Revision 8 names the lens of raws that had none; nothing else changed.
-        return madeWithDecoderRevision < 8 && (camera?.lens ?? "").isEmpty
+        return madeWithDecoderRevision < 8 && camera?.lens.isEmpty == true
     }
 
     public init(fullWidth: Int, fullHeight: Int, exposureBias: Float = 0, fileOrientation: Int32 = 0,
@@ -105,7 +107,10 @@ public struct Proxy: Equatable, Sendable {
     ///   lens are remade (`ProxyMetadata.isOutdated`).
     /// - 9: 2026-12-23. JPEG, HEIC, PNG and TIFF: whether the file has one gray channel
     ///   (#149). Raws' proxies aren't remade.
-    public static let decoderRevision = 9
+    /// - 10: 2026-12-23. Raws developed by Apple's decoder: As Shot is the light the camera
+    ///   recorded, tint included, and D65 is neutral, which was a little green (#104). Only
+    ///   their proxies are remade.
+    public static let decoderRevision = 10
     /// The last revision that changed every photo's pixels: proxies from before it are all
     /// remade.
     static let pixelRevision = 7

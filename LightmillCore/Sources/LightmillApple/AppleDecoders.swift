@@ -238,13 +238,12 @@ enum AppleDecoding {
         let image: CIImage
         let fullSize: CGSize
         if let raw = CIRAWFilter(imageURL: url) {
-            // The camera's as-shot white balance, read before we neutralise it.
-            let asShotKelvin = Double(raw.neutralTemperature)
-            renderContext.asShotIlluminant = asShotKelvin < 4000
-                ? Chromaticity.planckian(kelvin: asShotKelvin) : Chromaticity.daylight(kelvin: asShotKelvin)
-
-            raw.neutralTemperature = 6504   // camera reference: D65 is neutral
-            raw.neutralTint = 0
+            // The light the camera recorded, read before we set our own. Not from Apple's
+            // temperature and tint: their tint is measured from the black body curve, so 0
+            // isn't D65, or any daylight.
+            let asShot = raw.neutralChromaticity
+            renderContext.asShotIlluminant = SIMD2(Double(asShot.x), Double(asShot.y))
+            raw.neutralChromaticity = CGPoint(x: RGBSpace.d65.x, y: RGBSpace.d65.y)   // camera reference: D65 is neutral
             raw.exposure = 0
             // A DNG's BaselineExposure, as the LibRaw path applies it (Samsung's Galaxy
             // Ultra DNGs are stored 3 EV dark; #16). Other raws' are Apple's own per-camera
