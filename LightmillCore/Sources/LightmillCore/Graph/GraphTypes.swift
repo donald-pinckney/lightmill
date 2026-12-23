@@ -56,15 +56,20 @@ public struct ToolType: Equatable, Sendable {
     /// It changes a mask (feathers it, say), which it takes by its mask input alone. Every
     /// other tool needs a picture: a tone curve means nothing on a mask.
     public var changesMasks = false
+    /// Its mask is drawn on the photo as decoded, and is in that frame, whatever picture the
+    /// tool is linked to.
+    public var isDrawn = false
     /// The settings that add color to a gray picture, unless they're 0. No other tool gives a
     /// gray picture color (`EditModule.onGray`).
     public var tints: [String] = []
 
-    public init(takesScene: Bool = false, gives: Result = .same, movesPixels: Bool = false, changesMasks: Bool = false, tints: [String] = []) {
+    public init(takesScene: Bool = false, gives: Result = .same, movesPixels: Bool = false, changesMasks: Bool = false, isDrawn: Bool = false,
+                tints: [String] = []) {
         self.takesScene = takesScene
         self.gives = gives
         self.movesPixels = movesPixels
         self.changesMasks = changesMasks
+        self.isDrawn = isDrawn
         self.tints = tints
     }
 
@@ -83,6 +88,8 @@ public struct ToolType: Equatable, Sendable {
         .colorGrading: ToolType(takesScene: true, tints: ["global.strength", "shadows.strength", "midtones.strength", "highlights.strength"]),
         .toneMapping: ToolType(takesScene: true, gives: .display),
         .localContrast: ToolType(),
+        .linearGradient: ToolType(gives: .mask, isDrawn: true),
+        .radialGradient: ToolType(gives: .mask, isDrawn: true),
     ]
 }
 
@@ -117,7 +124,9 @@ extension EditGraph {
             if let known = types[id] { return known }
             types[id] = photo // For a cycle, which a resolved graph doesn't have.
             let mask = inputs[id]?[Link.mask].map(type)
+            let tool = nodes[id].flatMap { $0.isOn ? tools[$0.tool] : nil }
             var image = inputs[id]?[Link.image].map(type)
+            if tool?.isDrawn == true { image = photo }
             func report(_ kind: GraphProblem.Kind) { problems[id, default: []].append(GraphProblem(node: id, kind: kind)) }
             if image?.pixels == .mask {
                 report(.maskForPicture)
@@ -125,7 +134,6 @@ extension EditGraph {
             }
             if let mask, mask.pixels != .mask { report(.pictureForMask) }
 
-            let tool = nodes[id].flatMap { $0.isOn ? tools[$0.tool] : nil }
             if image == nil, let mask, mask.pixels == .mask, let tool, !tool.changesMasks {
                 report(.maskForPicture)
                 image = PictureType(photo.pixels, frame: mask.frame)

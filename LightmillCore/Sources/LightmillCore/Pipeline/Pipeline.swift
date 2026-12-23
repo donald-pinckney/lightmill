@@ -49,13 +49,21 @@ public struct PipelineStep: @unchecked Sendable {
     /// less of the mask, and not a bit of the picture in it.
     public var makesMask = false
 
+    /// The gradient it makes, which is only drawn where a later step uses it (`PipelinePlan.drawn`).
+    /// Nil for any other step, and for a gradient through another mask.
+    package var drawn: (any GradientMask)? { mask == nil ? module as? any GradientMask : nil }
+
     /// A mask a step takes, and how to move it into the frame of the step's picture.
     public struct MaskInput: Sendable {
         /// The node whose result it is.
         public var node: NodeID
         /// The geometry both have been through, what only the mask has been through (last
         /// first), and what only the picture has (`GraphProblem.Kind.maskInAnotherFrame`).
-        public var shared: [NodeID] = [], undo: [NodeID] = [], apply: [NodeID] = []
+        public var shared: [NodeID], undo: [NodeID], apply: [NodeID]
+
+        package init(node: NodeID, shared: [NodeID] = [], undo: [NodeID] = [], apply: [NodeID] = []) {
+            (self.node, self.shared, self.undo, self.apply) = (node, shared, undo, apply)
+        }
     }
 }
 
@@ -99,11 +107,12 @@ public struct PipelinePlan: Sendable {
         path.prefix { $0.type.frame.isEmpty }.last { $0.module is DenoiseModule }?.node ?? .photo
     }
 
-    /// The last of the steps that takes each result: there it can be changed in place.
+    /// The last of the steps that takes each result: there it can be changed in place. A gradient
+    /// takes nothing from the photo it's drawn on.
     package static func lastUse(in steps: [PipelineStep]) -> [NodeID: Int] {
         var lastUse: [NodeID: Int] = [:]
         for (i, step) in steps.enumerated() {
-            lastUse[step.image] = i
+            if !(step.module is any GradientMask) { lastUse[step.image] = i }
             if let mask = step.mask { lastUse[mask.node] = i }
         }
         return lastUse
@@ -228,10 +237,13 @@ public enum Pipeline {
         // without masks works in one buffer.
         let lastUse = PipelinePlan.lastUse(in: plan.steps)
         var results: [NodeID: ImageBuffer] = [.photo: source]
-        func take(_ node: NodeID, for i: Int) -> ImageBuffer { lastUse[node] == i ? results.removeValue(forKey: node)! : results[node]! }
-        for (i, step) in plan.steps.enumerated() {
-            let mask = step.mask.map { plan.moved(take($0.node, for: i), $0, photo: (source.width, source.height), context: context) }
-            var image = take(step.image, for: i)
+        let photo = (source.width, source.height)
+        func take(_ node: NodeID, for i: Int) -> ImageBuffer {
+            (lastUse[node] == i ? results.removeValue(forKey: node) : results[node]) ?? plan.drawn(PipelineStep.MaskInput(node: node), photo: photo, context: context)!.image()
+        }
+        for (i, step) in plan.steps.enumerated() where step.drawn == nil {
+            let mask = step.mask.map { plan.drawn($0, photo: photo, context: context)?.image() ?? plan.moved(take($0.node, for: i), $0, photo: photo, context: context) }
+            var image = step.module is any GradientMask ? ImageBuffer(width: source.width, height: source.height) : take(step.image, for: i)
             if let change = run(step, on: &image, mask: mask, context: context, coarse: coarse[step.node]) { changes[step.node] = change }
             results[step.node] = image
         }

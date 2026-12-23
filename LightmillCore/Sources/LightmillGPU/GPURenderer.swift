@@ -163,6 +163,13 @@ private final class Picture {
     deinit { if let onGPU { frame?.giveBack(onGPU) } }
 }
 
+/// A mask for a step.
+private enum Mask {
+    case drawn(DrawnMask)
+    /// Another step's result, and how to move it.
+    case made(Picture, PipelineStep.MaskInput)
+}
+
 /// A module that can run on the GPU.
 public protocol GPUModule {
     func encode(on frame: GPUFrame, context: RenderContext) throws
@@ -170,8 +177,8 @@ public protocol GPUModule {
 
 /// Renders an edit on the GPU, by the same steps as the CPU (`PipelinePlan`). Modules without a
 /// GPU version run on the CPU, with the picture moved across only when it isn't there already, so
-/// a run of GPU modules stays on the GPU. That goes for everything that makes a mask, until there
-/// are tools for it.
+/// a run of GPU modules stays on the GPU. That goes for everything that makes a mask, but for the
+/// gradients, which are drawn on the GPU where they're used (`DrawnMask`).
 ///
 /// Each result is kept until its last use, and there it's changed in place: an edit without
 /// masks works in one buffer.
@@ -368,6 +375,36 @@ public final class GPURenderer {
         return (encoded.width, encoded.height, job.plan.notes)
     }
 
+    /// A node's mask as it lies on the finished photo (`Pipeline.mask`), for showing where it is.
+    /// It stays on the GPU, as with `renderDisplay`: `deliver` gets one float per pixel, 0…1.
+    /// Nil, and nothing is delivered, if the node gives no mask.
+    ///
+    /// - Parameters:
+    ///   - source: the photo, or a region's `image`.
+    ///   - warp: the region's.
+    @discardableResult
+    public func renderMask(of node: NodeID, photo source: ImageBuffer, warp: PixelWarp? = nil, graph: EditGraph, context: RenderContext = RenderContext(),
+                           planning: Pipeline.Planning = { Pipeline.plan($0, for: $1, warp: $2) },
+                           deliver: (_ mask: GPUBuffer, _ width: Int, _ height: Int) throws -> Void) throws -> (width: Int, height: Int)? {
+        guard let (plan, input) = Pipeline.plan(maskOf: node, graph, context: context, warp: warp, planning: planning) else { return nil }
+        let job = Job(renderer: self, source: source, plan: plan, context: context), photo = (source.width, source.height)
+        let mask: Mask, size: (width: Int, height: Int)
+        if let drawn = plan.drawn(input, photo: photo, context: context) {
+            (mask, size) = (.drawn(drawn), (drawn.width, drawn.height))
+        } else {
+            let made = try job.run(sourceKey: nil), moved = plan.move(input, photo: photo, context: context)
+            (mask, size) = (.made(made, input), (moved?.width ?? made.width, moved?.height ?? made.height))
+        }
+        made = nil // A render that failed can have left one.
+        let f = try job.frame()
+        f.resize(width: size.width, height: size.height)
+        f.releaseScratch()
+        try deliver(job.buffer(mask), size.width, size.height)
+        try finish()
+        lastStats = job.stats
+        return size
+    }
+
     private func encodeDisplay(_ source: ImageBuffer, plan: PipelinePlan, context: RenderContext, space: OutputEncoder.Space,
                                sourceKey: String?) throws -> (buffer: GPUBuffer, width: Int, height: Int) {
         try encodeDisplay(Job(renderer: self, source: source, plan: plan, context: context), space: space, sourceKey: sourceKey)
@@ -449,11 +486,16 @@ public final class GPURenderer {
             }
 
             let lastUse = PipelinePlan.lastUse(in: steps)
-            func take(_ node: NodeID, for i: Int) -> Picture { lastUse[node] == i ? results.removeValue(forKey: node)! : results[node]! }
+            func take(_ node: NodeID, for i: Int) -> Picture {
+                (lastUse[node] == i ? results.removeValue(forKey: node) : results[node])
+                    ?? Picture(plan.drawn(PipelineStep.MaskInput(node: node), photo: (source.width, source.height), context: context)!.image())
+            }
             try keepIfAsked(.photo)
-            for (i, step) in steps.enumerated() {
-                let mask = step.mask.map { take($0.node, for: i) }
-                var picture = take(step.image, for: i)
+            for (i, step) in steps.enumerated() where step.drawn == nil {
+                let mask = step.mask.map { input in
+                    plan.drawn(input, photo: (source.width, source.height), context: context).map(Mask.drawn) ?? .made(take(input.node, for: i), input)
+                }
+                var picture = step.module is any GradientMask ? Picture(ImageBuffer(width: source.width, height: source.height)) : take(step.image, for: i)
                 try run(step, on: &picture, mask: mask)
                 results[step.node] = picture
                 try keepIfAsked(step.node)
@@ -473,7 +515,7 @@ public final class GPURenderer {
         }
 
         /// Runs a step on a picture, which becomes its result.
-        private func run(_ step: PipelineStep, on picture: inout Picture, mask: Picture?) throws {
+        private func run(_ step: PipelineStep, on picture: inout Picture, mask: Mask?) throws {
             if let geometry = step.geometry(inputWidth: picture.width, inputHeight: picture.height, context: context) {
                 picture = try moved(picture, geometry)
             } else if let module = step.module as? GPUModule, step.type.pixels != .mask {
@@ -497,13 +539,18 @@ public final class GPURenderer {
                 try module.encode(on: f, context: context)
                 f.coarse = nil
                 if mixes, let before {
-                    let maskBuffer = try mask.map { try self.mask($0, step.mask!) }
+                    let maskBuffer = try mask.map { try self.buffer($0) }
                     try f.run(.mix4, [picture.onGPU!, before.onGPU!, maskBuffer ?? before.onGPU!], [step.opacity ?? 1, mask == nil ? 0 : 1])
                 }
                 stats.gpuSteps += 1
             } else {
                 var image = try onCPU(picture)
-                let mask = try mask.map { plan.moved(try onCPU($0), step.mask!, photo: (source.width, source.height), context: context) }
+                let mask = try mask.map { mask in
+                    switch mask {
+                    case .drawn(let drawn): drawn.image()
+                    case .made(let made, let input): plan.moved(try onCPU(made), input, photo: (source.width, source.height), context: context)
+                    }
+                }
                 Pipeline.run(step, on: &image, mask: mask, context: context)
                 picture = Picture(image)
                 stats.cpuSteps += 1
@@ -534,22 +581,31 @@ public final class GPURenderer {
             return image
         }
 
-        /// A mask's buffer, one float per pixel, moved into the frame of the picture that the
-        /// frame works on. Masks come from the CPU, where only the first of a pixel's four
-        /// numbers is the mask.
-        private func mask(_ mask: Picture, _ input: PipelineStep.MaskInput) throws -> GPUBuffer {
+        /// A mask's buffer, one float per pixel, in the frame of the picture that the frame works on.
+        func buffer(_ mask: Mask) throws -> GPUBuffer {
             let f = try frame()
-            if mask.onGPU == nil {
-                let pixels = mask.onCPU!.pixels
-                mask.onGPU = try f.table(stride(from: 0, to: pixels.count, by: 4).map { pixels[$0] })
-                stats.transfers += 1
+            switch mask {
+            case .drawn(let drawn):
+                precondition(drawn.width == f.width && drawn.height == f.height, "a mask of another size than its picture")
+                let buffer = try f.scratch("mask", floatsPerPixel: 1), g = drawn.gradient, grid = drawn.warp.map(WarpGrid.init)
+                try f.run(.gradient, [buffer, grid.map { try f.table($0.values) } ?? buffer],
+                          [g.origin.x, g.origin.y, g.right.x, g.right.y, g.down.x, g.down.y, g.softness, g.isRadial ? 1 : 0, g.isInverted ? 1 : 0, g.opacity,
+                           Float(grid?.spacing ?? 0), Float(grid?.columns ?? 0)])
+                return buffer
+            case .made(let made, let input):
+                // It comes from the CPU, where only the first of a pixel's four numbers is the mask.
+                if made.onGPU == nil {
+                    let pixels = made.onCPU!.pixels
+                    made.onGPU = try f.table(stride(from: 0, to: pixels.count, by: 4).map { pixels[$0] })
+                    stats.transfers += 1
+                }
+                guard let warp = plan.move(input, photo: (source.width, source.height), context: context) else { return made.onGPU! }
+                precondition(warp.width == f.width && warp.height == f.height, "a mask of another size than its picture")
+                let moved = try f.scratch("mask", floatsPerPixel: 1), grid = WarpGrid(warp)
+                try f.run(.warpMask, [made.onGPU!, f.table(grid.values), moved],
+                          [Float(made.width), Float(made.height), Float(grid.spacing), Float(grid.columns), Float(ImageBuffer.warpEdge)])
+                return moved
             }
-            guard let warp = plan.move(input, photo: (source.width, source.height), context: context) else { return mask.onGPU! }
-            precondition(warp.width == f.width && warp.height == f.height, "a mask of another size than its picture")
-            let moved = try f.scratch("mask", floatsPerPixel: 1), grid = WarpGrid(warp)
-            try f.run(.warpMask, [mask.onGPU!, f.table(grid.values), moved],
-                      [Float(mask.width), Float(mask.height), Float(grid.spacing), Float(grid.columns), Float(ImageBuffer.warpEdge)])
-            return moved
         }
 
         /// The same picture in this buffer too.

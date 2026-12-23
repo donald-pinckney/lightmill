@@ -74,7 +74,8 @@ public struct PreparedRegion: Sendable {
 /// (`wholeImageLongEdge`).
 ///
 /// A mask made from the photo as decoded is made from the cut-out, and follows the picture
-/// through the region's warp. Only the picture's own geometry is mapped back, not any that's
+/// through the region's warp. A gradient needs to know which part of the photo that is
+/// (`RenderContext.photoPart`). Only the picture's own geometry is mapped back, not any that's
 /// on a mask's branch alone: nothing makes such an edit.
 ///
 /// A filter that sizes itself from the whole photo has to run where this expects it, before
@@ -282,6 +283,8 @@ public enum RegionRender {
     public struct Layout: Hashable, Sendable {
         /// The source pixels to cut out (decoder orientation).
         public var sourceX, sourceY, sourceWidth, sourceHeight: Int
+        /// The same as fractions of the source.
+        var sourcePart: NormalizedRect
         /// The rectangle the edit runs on, after the warps (before Orientation): the
         /// source rectangle itself when nothing warps.
         public var regionX, regionY, regionWidth, regionHeight: Int
@@ -407,6 +410,8 @@ public enum RegionRender {
             return Layout.Small(size: coarse.size, level: coarse.level, places: places)
         }
         return Layout(sourceX: sx.0, sourceY: sy.0, sourceWidth: sx.1 - sx.0, sourceHeight: sy.1 - sy.0,
+                      sourcePart: NormalizedRect(x: Double(sx.0) / Double(sourceWidth), y: Double(sy.0) / Double(sourceHeight),
+                                                 width: Double(sx.1 - sx.0) / Double(sourceWidth), height: Double(sy.1 - sy.0) / Double(sourceHeight)),
                       regionX: rx.0, regionY: ry.0, regionWidth: rx.1 - rx.0, regionHeight: ry.1 - ry.0, warps: g.warps,
                       renderedLongEdge: renderedLongEdge,
                       wholeLongEdge: max(g.oriented.w, g.oriented.h),
@@ -483,6 +488,7 @@ public enum RegionRender {
         }
         var context = context
         context.scale *= Float(actual)
+        context.photoPart = layout.sourcePart
         context.wholeImageLongEdge = Float(Double(layout.wholeLongEdge) * actual)
         context.wholeCroppedLongEdge = Float(Double(layout.croppedLongEdge) * actual)
         var graph = graph

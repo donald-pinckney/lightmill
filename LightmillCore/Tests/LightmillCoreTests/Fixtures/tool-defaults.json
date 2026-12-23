@@ -174,12 +174,37 @@
     "vignetting" : true,
     "zoom" : 1
   },
+  "linear_gradient" : {
+    "end" : {
+      "x" : 0.5,
+      "y" : 0.5
+    },
+    "start" : {
+      "x" : 0.5,
+      "y" : 0
+    },
+    "version" : 1
+  },
   "local_contrast" : {
     "detail" : 0.25,
     "version" : 1
   },
   "orientation" : {
     "orientation" : "from_file",
+    "version" : 1
+  },
+  "radial_gradient" : {
+    "center" : {
+      "x" : 0.5,
+      "y" : 0.5
+    },
+    "feather" : 0.5,
+    "inverted" : false,
+    "radius" : {
+      "x" : 0.25,
+      "y" : 0.25
+    },
+    "rotation" : 0,
     "version" : 1
   },
   "rotate_perspective" : {

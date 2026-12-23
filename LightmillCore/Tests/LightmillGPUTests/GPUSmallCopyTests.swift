@@ -133,6 +133,27 @@ final class GPUSmallCopyTests: XCTestCase {
         try check(graph, "at half opacity")
     }
 
+    /// Through masks that are drawn on the photo.
+    func testThroughGradients() throws {
+        let filters: [any Tool] = [Self.tones, Self.local, SigmoidModule.smooth], straightened: [any Tool] = [Self.turn, FlipModule(orientation: 6), Self.crop]
+        for (name, geometry) in [("standing", []), ("straightened, turned and cropped", straightened)] as [(String, [any Tool])] {
+            for node in ["highlights_shadows", "local_contrast"] as [NodeID] {
+                for (i, mask) in GPUGradientTests.masks.enumerated() {
+                    let graph = GPUGradientTests.masking(node, mask, in: TestGraphs.graph(geometry + filters)), what = "\(name), \(node) through \(i)"
+                    try check(graph, what)
+                    // In the small copy it's the whole photo's.
+                    let small = try XCTUnwrap(region(Self.photo, graph, NormalizedRect(x: 0.4, y: 0.4, width: 0.2, height: 0.2)).small)
+                    let copy = try XCTUnwrap(Pipeline.mask(of: "mask", photo: small.image, graph: small.graph, context: small.context))
+                    let whole = try XCTUnwrap(Pipeline.mask(of: "mask", photo: Self.photo, graph: graph, context: Self.context))
+                    for (u, v) in [(0.1, 0.2), (0.4, 0.4), (0.5, 0.7), (0.9, 0.6)] {
+                        func value(_ mask: ImageBuffer) -> Float { mask.rgb(Int(u * Double(mask.width)), Int(v * Double(mask.height))).x }
+                        XCTAssertEqual(value(copy), value(whole), accuracy: 0.01, "\(what), \(u), \(v)")
+                    }
+                }
+            }
+        }
+    }
+
     /// Stripes are the hardest: a pixel says nothing about the area it stands for. They get wider
     /// limits, and would be off by 18 levels if the copy's pixels were evenly spaced.
     func testStripes() throws {
@@ -223,6 +244,7 @@ final class GPUSmallCopyTests: XCTestCase {
             for masked in [nil, "highlights_shadows", "local_contrast"] as [NodeID?] {
                 var graph = TestGraphs.graph(warps + [DenoiseModule(), Self.tones, Self.crop, Self.local, SigmoidModule.smooth])
                 if let masked { graph = TestGraphs.masking(masked, from: .photo, in: graph) }
+                if masked == "local_contrast" { graph.nodes["mask"] = TestGraphs.node(GPUGradientTests.radial) }
                 let region = try XCTUnwrap(RegionRender.prepare(source: photo, graph: graph, plan: TestGraphs.plan(graph, Self.context), context: Self.context,
                                                                 region: NormalizedRect(x: 0.3, y: 0.4, width: 0.2, height: 0.2), scale: 1, longest: 400))
                 XCTAssertTrue(region.small != nil)
