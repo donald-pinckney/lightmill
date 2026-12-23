@@ -17,21 +17,36 @@ public struct EditDocument: Sendable {
 
     public init(_ graph: EditGraph, isRaw: Bool) {
         self.isRaw = isRaw
-        self.graph = Self.storable(graph, isRaw: isRaw)
+        self.graph = graph
     }
 
     /// The edit of a photo that has none yet.
     public init(isRaw: Bool) { self.init(.defaults(isRaw: isRaw), isRaw: isRaw) }
 
+    /// An edit from darktable, which Undo takes back through its past steps: each item of
+    /// `history` is one. If it begins as a photo's develop does, that's where Undo stops.
+    ///
+    /// - Parameter graph: the edit, if it isn't just what `history` comes to.
+    public init(darktable history: EditHistory, isRaw: Bool, graph: EditGraph? = nil) {
+        func past(_ end: Int) -> EditHistory { EditHistory(items: history.items, end: end, order: history.order) }
+        func edit(_ end: Int) -> EditGraph { EditGraph(darktable: past(end), isRaw: isRaw) }
+        self.init(graph ?? edit(history.end), isRaw: isRaw)
+        let start = EditHistory.defaults(isRaw: isRaw).byInstance
+        let first = history.end >= start.count && past(start.count).byInstance == start ? start.count : 0
+        var last = edit(first)
+        for end in (first..<history.items.count).map({ $0 + 1 }) {
+            let next = edit(end)
+            // An item that comes to nothing here isn't a step.
+            if let step = Step(from: last, to: next) {
+                steps.append(step)
+                if end <= history.end { done += 1 }
+            }
+            last = next
+        }
+    }
+
     /// Where the photo's develop started, and what Reset goes back to.
     public var start: EditGraph { .defaults(isRaw: isRaw) }
-
-    /// The edit as the library gives it back. Its rows are darktable's modules until #133, so
-    /// an edit is kept to what those can hold: what's on screen is what's saved, and undoing
-    /// after opening it again compares the same nodes. Then this goes.
-    private static func storable(_ graph: EditGraph, isRaw: Bool) -> EditGraph {
-        EditGraph(darktable: EditHistory(graph), isRaw: isRaw)
-    }
 
     // MARK: Changing it
 
@@ -40,9 +55,10 @@ public struct EditDocument: Sendable {
     /// - Parameter node: the tool that's changing, if it's only one. Consecutive changes to it
     ///   are one step, so that dragging a slider is.
     public mutating func change(_ node: NodeID? = nil, _ change: (inout EditGraph) -> Void) {
+        // One from a newer Lightmill can hold what this one would lose.
+        guard !graph.isNewer else { return }
         var new = graph
         change(&new)
-        new = Self.storable(new, isRaw: isRaw)
         guard let step = Step(from: graph, to: new) else { return }
         steps.removeSubrange(done...)
         if let node, node == joining, let last = steps.popLast() {
@@ -65,7 +81,8 @@ public struct EditDocument: Sendable {
     /// Back to where the photo's develop started.
     public mutating func resetAll() {
         let start = start
-        change { $0 = start }
+        // The base an edit was made with stays, so its links go back, not the base.
+        change { ($0.nodes, $0.links, $0.imported) = (start.nodes, start.links, nil) }
     }
 
     /// Pastes another photo's edit over this one (`EditGraph.paste`).
@@ -82,7 +99,7 @@ public struct EditDocument: Sendable {
         let now = graph
         while done > 0, graph == now {
             done -= 1
-            graph = Self.storable(steps[done].reversed.applied(to: graph), isRaw: isRaw)
+            graph = steps[done].reversed.applied(to: graph)
         }
         joining = nil
     }
@@ -90,36 +107,25 @@ public struct EditDocument: Sendable {
     public mutating func redo() {
         let now = graph
         while done < steps.count, graph == now {
-            graph = Self.storable(steps[done].applied(to: graph), isRaw: isRaw)
+            graph = steps[done].applied(to: graph)
             done += 1
         }
         joining = nil
     }
 
-    /// The edit through its history, as this device had it: before the first step, and after
-    /// each one. Where another device changed something between two steps that change it too,
-    /// the edit before the second is here as well.
-    var states: [(edit: EditGraph, isStep: Bool)] {
-        var edit = steps.reversed().reduce(graph) { $1.reversed.applied(to: $0, always: true) }
-        var states = [(edit: edit, isStep: false)]
-        for step in steps {
-            let before = step.reversed.applied(to: edit, always: true)
-            if before != edit { states.append((before, false)) }
-            edit = step.applied(to: before, always: true)
-            states.append((edit, true))
-        }
-        return states
+    // MARK: Storing it
+
+    /// The steps, as this device keeps them beside the edit.
+    struct History: Codable, Equatable {
+        var steps: [Step] = []
+        var done = 0
     }
 
-    /// An edit, and this device's steps as `states` gives them, `current` being the last one
-    /// that isn't undone. One that comes to nothing in a graph isn't a step.
-    init(_ graph: EditGraph, isRaw: Bool, states: [(edit: EditGraph, isStep: Bool)], current: Int) {
+    var history: History { History(steps: steps, done: done) }
+
+    init(_ graph: EditGraph, isRaw: Bool, history: History) {
         self.init(graph, isRaw: isRaw)
-        for i in states.indices.dropFirst() where states[i].isStep {
-            guard let step = Step(from: states[i - 1].edit, to: states[i].edit) else { continue }
-            steps.append(step)
-            if i <= current { done += 1 }
-        }
+        (steps, done) = (history.steps, min(history.done, history.steps.count))
     }
 }
 
@@ -127,8 +133,8 @@ extension EditDocument {
     /// What one change did: the nodes it changed, before and after. A node that wasn't there
     /// is nil. The links, and what darktable's edit had that isn't a tool, are only here if
     /// they changed.
-    struct Step: Equatable, Sendable {
-        struct Change<Value: Equatable & Sendable>: Equatable, Sendable {
+    struct Step: Codable, Equatable, Sendable {
+        struct Change<Value: Codable & Equatable & Sendable>: Codable, Equatable, Sendable {
             var before: Value, after: Value
 
             /// Nil if they're the same.
@@ -171,15 +177,15 @@ extension EditDocument {
             return Step(nodes: nodes, links: join(links, next.links), imported: join(imported, next.imported))
         }
 
-        /// `graph` with the change made to all that's still as it was before it, or to
-        /// everything (`always`).
-        func applied(to graph: EditGraph, always: Bool = false) -> EditGraph {
+        /// `graph` with the change made to all that's still as it was before it.
+        func applied(to graph: EditGraph) -> EditGraph {
             var graph = graph
-            if let links, always || graph.links == links.before { graph.links = links.after }
-            if let imported, always || graph.imported == imported.before { graph.imported = imported.after }
-            for (id, node) in nodes where always || graph.nodes[id] == node.before {
-                // Inserting does nothing to the links of a node that's in its place already.
-                if let after = node.after { graph.insert(after, as: id) } else { graph.nodes[id] = nil }
+            if let imported, graph.imported == imported.before { graph.imported = imported.after }
+            let isRelinked = links.map { graph.links == $0.before } ?? false
+            if isRelinked { graph.links = links!.after }
+            for (id, node) in nodes where graph.nodes[id] == node.before {
+                // Its place is what the links just said, or else where its priority says.
+                if let after = node.after, !isRelinked { graph.insert(after, as: id) } else { graph.nodes[id] = node.after }
             }
             return graph
         }

@@ -71,7 +71,7 @@ public struct ModuleOrder: Equatable, Sendable, Codable {
     }
 }
 
-/// An image's full edit: the history stack, how much of it is applied, and the pipe order.
+/// An image's full edit in darktable: the history stack, how much of it is applied, and the pipe order.
 public struct EditHistory: Equatable, Sendable, Codable {
     public var items: [HistoryItem]
     /// Number of history items applied (darktable's `history_end`). Items past this are
@@ -99,9 +99,11 @@ public struct EditHistory: Equatable, Sendable, Codable {
         return firstSeen.compactMap { latest[$0] }
     }
 
+    var byInstance: [ModuleInstanceID: HistoryItem] { Dictionary(uniqueKeysWithValues: resolved.map { ($0.instance, $0) }) }
+
     /// The resolved stack sorted into pipe order.
     public var pipe: [HistoryItem] {
-        let stack = Dictionary(uniqueKeysWithValues: resolved.map { ($0.instance, $0) })
+        let stack = byInstance
         return PipeOrder.sorted(Array(stack.keys), by: order).map { stack[$0]! }
     }
 
@@ -115,14 +117,6 @@ public struct EditHistory: Equatable, Sendable, Codable {
         } else {
             items.append(item)
         }
-        end = items.count
-    }
-
-    /// Adds a step without merging into the top one, e.g. for a change that arrived from
-    /// another device, which should be undoable on its own.
-    public mutating func append(_ item: HistoryItem) {
-        items.removeSubrange(end...)
-        items.append(item)
         end = items.count
     }
 

@@ -7,6 +7,7 @@ public final class SQLiteDatabase {
         public let code: Int32
         public let message: String
         public var description: String { "SQLite error \(code): \(message)" }
+        var isDiskFull: Bool { code & 0xff == SQLITE_FULL }
     }
 
     public enum Value: Equatable {

@@ -5,7 +5,7 @@ import Foundation
 /// What every photo has gets a predictable id, so that two devices mean the same node by
 /// it: a standard tool's is its name (`exposure`), and an imported second one's is
 /// `exposure#1`. A node added in Lightmill gets a random one (`NodeID.random`).
-public struct NodeID: RawRepresentable, Hashable, Sendable, Codable, Comparable, CustomStringConvertible {
+public struct NodeID: RawRepresentable, Hashable, Sendable, Codable, CodingKeyRepresentable, Comparable, CustomStringConvertible {
     public let rawValue: String
 
     public init(rawValue: String) { self.rawValue = rawValue }
@@ -167,7 +167,9 @@ public struct EditGraph: Equatable, Sendable {
     /// The newest form this Lightmill reads.
     public static let currentVersion = 1
 
-    public private(set) var version = currentVersion
+    public internal(set) var version = currentVersion
+    /// Whether it's from a newer Lightmill: it's shown as well as it can be, and not changed.
+    public var isNewer: Bool { version > Self.currentVersion }
     /// The links the edit started with. It never changes.
     public let base: Base
     /// Nodes with something to say. A base tool that was never touched isn't here: it's off.
@@ -184,6 +186,13 @@ public struct EditGraph: Equatable, Sendable {
         self.base = base
         self.nodes = nodes
         self.imported = imported
+    }
+
+    /// Two are the same edit if they have the same nodes and links, whatever base each
+    /// started from.
+    public static func == (a: EditGraph, b: EditGraph) -> Bool {
+        a.version == b.version && a.nodes == b.nodes && a.imported == b.imported && a.unknown == b.unknown
+            && (a.base == b.base ? a.added == b.added && a.removed == b.removed : a.links == b.links)
     }
 
     /// Every link: the base's, with the edit's changes.

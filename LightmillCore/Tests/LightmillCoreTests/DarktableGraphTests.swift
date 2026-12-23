@@ -387,16 +387,15 @@ final class DarktableGraphTests: XCTestCase {
     }
 
     /// The stored bytes, the same on macOS and Linux. If this fails, an edit imported now
-    /// isn't the same as one imported before, and two devices upgrading one library (#133)
-    /// can disagree.
+    /// isn't the same as one imported before, and two devices upgrading one library can
+    /// disagree: `convertModulesToGraphs` needs its own copy of the old code then.
     func testConvertedEditsArePinned() throws {
         let pinned = ["raw defaults", "other defaults", "every tool", "agx", "agx and sigmoid off", "no tone mapping, local contrast", "shadhi, white point",
                       "blue mapping and primaries", "instances", "custom order with instances", "unknown", "too short", "blended: masked"]
         let edits = Dictionary(uniqueKeysWithValues: Self.histories.map { ($0.name, $0.history) })
         let lines = try pinned.map { "\"\($0)\": " + String(decoding: try EditGraph(darktable: XCTUnwrap(edits[$0]), isRaw: true).json(), as: UTF8.self) }
         let now = "{\n" + lines.joined(separator: ",\n") + "\n}\n"
-        let file = try XCTUnwrap(Bundle.module.url(forResource: "Fixtures", withExtension: nil)).appendingPathComponent("darktable-graphs.json")
-        XCTAssertTrue(try now == String(contentsOf: file, encoding: .utf8), "darktable-graphs.json would now be:\n\(now)")
+        try XCTAssertPinned(now, "darktable-graphs.json")
     }
 
     // MARK: Changed here, and written back

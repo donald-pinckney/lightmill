@@ -9,6 +9,7 @@ has a theme: one line naming what matters most in it.
 
 ## Unreleased
 
+- Lightmill upgrades your library the first time it opens, and keeps a copy of it from before. Don't go back to 0.1.0-alpha.3 or earlier after that: edits made there would be lost.
 - Undo takes back a pasted edit in one step, and Reset All can be undone.
 - In an edit from darktable without a tone mapping Lightmill can read, Tone Mapping's sliders show what the photo is shown with, and moving one no longer changes the others.
 - Photos with only a gray channel, from monochrome cameras or in grayscale JPEGs and TIFFs, stay gray: White Balance no longer tints them. Develop leaves out the tools that do nothing to them, and Color Grading can still tint them.

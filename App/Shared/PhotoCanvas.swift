@@ -140,6 +140,12 @@ struct PhotoCanvas: View {
                         .background(.ultraThinMaterial, in: Capsule())
                         .help("Edits made here apply to the original. Export runs on a device that has it.")
                 }
+                if session.graph.isNewer {
+                    Label("Edited with a newer version of Lightmill, which you need to change it. It may look different here.", systemImage: "lock.fill")
+                        .font(.caption)
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .background(.ultraThinMaterial, in: Capsule())
+                }
                 if let problem = session.knownProblem, !session.cropEditing {
                     // The whole line opens the issue that tracks the problem.
                     let line = HStack(spacing: 6) {

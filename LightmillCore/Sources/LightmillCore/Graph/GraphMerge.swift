@@ -37,7 +37,7 @@ extension EditGraph {
     ///    made from scratch) or a node on them also leads to another output, which would
     ///    change: the newest link wins.
     /// 3. **In a cycle**, the newest link goes. A picture input left with nothing takes the
-    ///    photo.
+    ///    photo, if its node still leads anywhere.
     public func resolved(_ clocks: GraphClocks = GraphClocks()) -> (graph: EditGraph, dropped: [DroppedLink]) {
         var links = links
         var dropped: [DroppedLink] = []
@@ -71,8 +71,10 @@ extension EditGraph {
             links.remove(link)
             dropped.append(DroppedLink(link: link, instead: link.input == Link.image ? .photo : nil))
         }
-        let fed = Set(links.map(Input.init))
-        for link in base.links.union(dropped.map(\.link)) where link.input == Link.image && !fed.contains(Input(link)) {
+        // A node that leads nowhere needs none: one that Reset All took out, say.
+        let fed = Set(links.map(Input.init)), leading = Set(links.map(\.from))
+        for link in base.links.union(dropped.map(\.link)) where link.input == Link.image && !fed.contains(Input(link))
+            && (leading.contains(link.to) || nodes[link.to] == nil && !base.nodes.contains(link.to)) {
             links.insert(Link(from: .photo, to: link.to))
         }
 

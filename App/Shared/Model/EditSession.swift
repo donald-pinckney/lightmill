@@ -703,7 +703,7 @@ final class EditSession {
     }
 
     func saveNow() {
-        guard !library.isReadOnly else { return }
+        guard !library.isReadOnly, !graph.isNewer else { return }
         saveTask?.cancel()
         library.save(document, for: photoID)
     }
