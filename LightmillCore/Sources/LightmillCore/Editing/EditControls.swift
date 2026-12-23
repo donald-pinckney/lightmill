@@ -174,7 +174,7 @@ public enum EditControls {
     /// The ids controls had until alpha 4, by darktable's names, and theirs now.
     static let renamed: [String: String] = {
         var ids = [
-            "sigmoid.contrast": "tone_mapping.contrast", "sigmoid.skew": "tone_mapping.skew", "sigmoid.hue": "tone_mapping.hue_preservation",
+            "exposure.black": "exposure.black_level", "sigmoid.contrast": "tone_mapping.contrast", "sigmoid.skew": "tone_mapping.skew", "sigmoid.hue": "tone_mapping.hue_preservation",
             "toneequal.blending": "tone_equalizer.mask_smoothing", "toneequal.feathering": "tone_equalizer.edge_detection",
             "toneequal.exposureBoost": "tone_equalizer.mask_exposure", "toneequal.contrastBoost": "tone_equalizer.mask_contrast",
             "bilat.detail": "local_contrast.detail",
@@ -222,7 +222,7 @@ public enum EditControls {
                                                    range: -4...4, display: .ev, aliases: ["ev", "brightness", "exp"])
     static let light: [EditControl] = [
         exposure,
-        .field(ExposureModule.self, \.black, localized("Black level"), id: "black", group: .light, range: -0.05...0.05,
+        .field(ExposureModule.self, \.black, localized("Black level"), id: "black_level", group: .light, range: -0.05...0.05,
                display: ValueDisplay(decimals: 3), aliases: ["black point"]),
         .field(SigmoidModule.self, \.contrast, localized("Contrast"), id: "contrast", group: .light, range: 0.5...3, default: 1.5,
                display: .plain, aliases: ["ctr"]),

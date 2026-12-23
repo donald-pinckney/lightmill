@@ -23,7 +23,7 @@ public struct ExposureModule: Tool {
     public static let tool = ToolID.exposure
     public static let format: [ToolSetting<Self>] = [
         .number("exposure", \.exposure),
-        .number("black", \.black),
+        .number("black_level", \.black),
         .flag("compensate_exposure_bias", \.compensateExposureBias),
         .flag("compensate_highlight_preservation", \.compensateHighlightPreservation),
         .choice("mode", \.mode, [("manual", 0), ("automatic", 1)], other: "manual"),

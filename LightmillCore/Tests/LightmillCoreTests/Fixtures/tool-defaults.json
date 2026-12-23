@@ -141,7 +141,7 @@
       "percentile" : 50,
       "target_level" : -4
     },
-    "black" : 0,
+    "black_level" : 0,
     "compensate_exposure_bias" : false,
     "compensate_highlight_preservation" : true,
     "exposure" : 0,
