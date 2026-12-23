@@ -190,7 +190,8 @@ public struct LensDatabase: Sendable {
     ///
     /// A camera with a fixed lens finds that lens whatever the name says. A name that
     /// doesn't have all of the database's words is matched by its focal lengths and
-    /// apertures (`lens(described:)`). Nil when it could be more than one lens.
+    /// apertures (`lens(described:)`). Nil when it could be more than one lens, or when the
+    /// database only has another version of it ("FE 70-200mm F2.8 GM OSS II").
     public func lens(named name: String, camera: CameraProfile? = nil, focal: Double? = nil) -> LensProfile? {
         let mounts = camera.map(self.mounts(for:))
         let fits: (LensProfile) -> Bool = { lens in
@@ -210,15 +211,18 @@ public struct LensDatabase: Sendable {
         // Only focal lengths and apertures: any word match would be with a lens that
         // happens to have a bare name too.
         if let description, description.isBare { return lens(described: description, camera: camera, focal: focal, fits: fits) }
-        let want = Self.tokens(name)
+        let want = Self.tokens(name), version = Self.version(name)
         guard !want.isEmpty else { return nil }
         var best: (score: Double, lens: LensProfile)?
         for lens in lenses where fits(lens) {
             if let focal, focal > 0, let range = lens.namedFocalRange, !range.contains(focal) { continue }
-            let have = Self.tokens(lens.model).subtracting(Self.tokens(lens.maker))
+            // An 18-200mm isn't the 18mm that has the same numbers in its name.
+            if let description, let range = lens.namedFocalRange, range != description.focal { continue }
+            // "EF 50mm f/1.8 MkII" is the camera's "EF50mm f/1.8 II": the version is compared.
+            let have = Self.tokens(lens.model).subtracting(Self.tokens(lens.maker)).subtracting(["mk", "mark", "mkii", "mkiii"])
             guard !have.isEmpty else { continue }
             // Every word of the database's name (less its maker) must be in the EXIF name.
-            guard have.isSubset(of: want) else { continue }
+            guard have.isSubset(of: want), Self.version(lens.model) == version else { continue }
             let score = Double(have.count) / Double(want.count)
             if score > (best?.score ?? 0) { best = (score, lens) }
         }
@@ -261,9 +265,8 @@ public struct LensDatabase: Sendable {
         guard let found = could.first(where: fits),
               could.allSatisfy({ $0.model.lowercased() == found.model.lowercased() || !(fits($0) || mayFit($0, camera)) })
         else { return nil }
-        // A second version, when the name doesn't say it's one: the first isn't listed.
-        let versions: Set<String> = ["ii", "iii", "iv", "mkii", "mkiii"]
-        guard Self.tokens(found.model).intersection(versions).isSubset(of: d.words) else { return nil }
+        // Another version than the name says: the one it says isn't listed.
+        guard Self.version(found.model) == d.version else { return nil }
         return found
     }
 
@@ -278,11 +281,26 @@ public struct LensDatabase: Sendable {
         return lenses.contains { $0.maker.lowercased() == maker && $0.mounts.contains(camera.mount) }
     }
 
+    /// Which version of a lens a name is for: 1 unless it says otherwise, as in "OSS II",
+    /// "Mark II", "MK2" or Tamron's "G2". What follows a "+" is a converter's.
+    static func version(_ name: String) -> Int {
+        let words = words(String(name.prefix { $0 != "+" }))
+        let numerals = ["ii": 2, "mkii": 2, "iii": 3, "mkiii": 3, "iv": 4]
+        for (before, word) in zip([""] + words, words) {
+            // Tamron's Di II and Di III are for smaller sensors and for mirrorless cameras.
+            if let version = numerals[word], before != "di" { return version }
+            if ["g", "mk", "mark"].contains(before), let version = Int(word), 2...3 ~= version { return version }
+        }
+        return 1
+    }
+
+    static func tokens(_ s: String) -> Set<String> { Set(words(s)) }
+
     /// Lowercased words, splitting letters from digits ("RF-S18-45mm" → rf, s, 18, 45, mm).
-    static func tokens(_ s: String) -> Set<String> {
-        var out: Set<String> = []
+    private static func words(_ s: String) -> [String] {
+        var out: [String] = []
         var current = "", kind = 0   // 1 letters, 2 digits
-        func flush() { if !current.isEmpty { out.insert(current) }; current = "" }
+        func flush() { if !current.isEmpty { out.append(current) }; current = "" }
         for ch in s.lowercased() {
             let k = ch.isLetter ? 1 : (ch.isNumber || ch == ".") ? 2 : 0
             if k == 0 { flush(); kind = 0; continue }
@@ -291,7 +309,7 @@ public struct LensDatabase: Sendable {
             current.append(ch)
         }
         flush()
-        return Set(out.map { $0.hasSuffix(".") ? String($0.dropLast()) : $0 })
+        return out.map { $0.hasSuffix(".") ? String($0.dropLast()) : $0 }
     }
 }
 
@@ -304,6 +322,7 @@ struct LensDescription: Hashable {
     var numbers: Set<Double>
     /// The name's other words, without the letters cameras add for any maker's lens.
     var words: Set<String>
+    var version: Int
     /// Nothing but focal lengths and apertures.
     var isBare: Bool
 
@@ -322,6 +341,7 @@ struct LensDescription: Hashable {
         numbers = [short, long, wide, parts[3] ?? wide]
         // Nikon's: G, D and E lenses and VR, which other makers' lenses claim too.
         words = LensDatabase.tokens(s.replacingCharacters(in: whole, with: " ")).subtracting(["g", "d", "e", "vr", "mm", "f"])
+        version = LensDatabase.version(name)
         isBare = words.isEmpty && whole.lowerBound == s.startIndex
     }
 }
