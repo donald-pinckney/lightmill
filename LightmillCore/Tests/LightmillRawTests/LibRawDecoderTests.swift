@@ -111,6 +111,7 @@ final class LibRawDecoderTests: XCTestCase {
                 XCTAssertEqual(raw.image.height, halfSize ? 49 : 97, label)
                 XCTAssertEqual(raw.fullWidth, 129, label)
                 XCTAssertNil(raw.context.asShotIlluminant, "gray has no white balance")
+                XCTAssertTrue(raw.context.isGray, label)
                 for (level, (x, y)) in zip(levels, [(32, 24), (96, 24), (32, 72), (96, 72)]) {
                     let v = raw.image.rgb(x / k, y / k)
                     XCTAssertClose(v, SIMD3(repeating: Float(level)), tolerance: 1e-3, "\(level), \(label)")
@@ -159,6 +160,39 @@ final class LibRawDecoderTests: XCTestCase {
                 worst = max(worst, v.max() - v.min())
             } }
             XCTAssertLessThan(worst, 1e-3, name)
+        }
+    }
+
+    /// A gray photo from the file to the output, whatever white balance is set, until Color
+    /// Grading tints it. The same from its proxy (#134).
+    func testMonochromeRawsAreGrayInTheGraph() throws {
+        var dng = SyntheticDNG()
+        dng.width = 256; dng.height = 192
+        XCTAssertFalse(try decode(dng).context.isGray)
+        dng.monochrome = true
+        dng.scene = { x, _ in SIMD3(repeating: pow(2, Double(x) / 255 * 10 - 9)) }
+        dng.noise = { Double(($0 &* 7919) % 201) - 100 }
+        let raw = try decode(dng)
+        let metadata = ProxyMetadata(fullWidth: raw.fullWidth, fullHeight: raw.fullHeight, context: raw.context)
+        let proxy = try ProxyCodec.decode(ProxyCodec.encode(Proxy(from: raw.image, metadata: metadata, maxEdge: 128)))
+        for (image, context) in [(raw.image, raw.context), (proxy.image, proxy.renderContext)] {
+            func render(_ change: (inout EditHistory) -> Void) -> ImageBuffer {
+                var history = EditHistory.sceneReferredDefaults()
+                change(&history)
+                return Pipeline.render(image, graph: EditGraph(darktable: history, isRaw: true), context: context).image
+            }
+            func colored(_ image: ImageBuffer) -> Int {
+                let bytes = OutputEncoder.rgba8(image)
+                return stride(from: 0, to: bytes.count, by: 4).filter { abs(Int(bytes[$0]) - Int(bytes[$0 + 2])) > 1 }.count
+            }
+            let start = render { _ in }
+            XCTAssertEqual(colored(start), 0)
+            var mixer = ColorEqualizerModule()
+            mixer.brightness = [Float](repeating: 2, count: 8)
+            XCTAssertEqual(render { $0.update(ColorCalibrationModule.whiteBalance(kelvin: 3000)); $0.update(mixer) }, start)
+            var grading = ColorBalanceRGBModule()
+            (grading.shadows.chroma, grading.shadows.hue) = (0.4, 250)
+            XCTAssertGreaterThan(colored(render { $0.update(grading) }), start.pixelCount / 4)
         }
     }
 

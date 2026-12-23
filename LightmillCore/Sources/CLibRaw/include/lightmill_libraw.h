@@ -29,6 +29,8 @@ typedef struct {
     /// clipped; `exposure` (a DNG's baseline exposure, else 1) still to be applied.
     float *pixels;
     int camera_space;
+    /// The sensor has no color filters.
+    int monochrome;
     float clip[3];
     float camera_to_rec2020[3][3];
     float exposure;

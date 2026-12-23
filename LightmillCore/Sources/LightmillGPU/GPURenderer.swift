@@ -225,7 +225,7 @@ public final class GPURenderer {
     }
 
     public func render(_ source: ImageBuffer, graph: EditGraph, context: RenderContext = RenderContext()) throws -> RenderResult {
-        try render(source, plan: Pipeline.plan(graph, sceneReferred: context.sceneReferred, camera: context.camera), context: context)
+        try render(source, plan: Pipeline.plan(graph, for: context), context: context)
     }
 
     func render(_ source: ImageBuffer, plan: PipelinePlan, context: RenderContext) throws -> RenderResult {
@@ -245,7 +245,7 @@ public final class GPURenderer {
     public func renderDisplay(_ source: ImageBuffer, warp: PixelWarp? = nil, graph: EditGraph,
                               context: RenderContext = RenderContext(),
                               space: OutputEncoder.Space, sourceKey: String? = nil) throws -> DisplayImage {
-        let plan = Pipeline.plan(graph, sceneReferred: context.sceneReferred, camera: context.camera, warp: warp)
+        let plan = Pipeline.plan(graph, for: context, warp: warp)
         return try renderDisplay(source, plan: plan, context: context, space: space, sourceKey: sourceKey)
     }
 
@@ -268,7 +268,7 @@ public final class GPURenderer {
                               space: OutputEncoder.Space, sourceKey: String? = nil,
                               deliver: (_ encoded: GPUBuffer, _ width: Int, _ height: Int) throws -> Void)
         throws -> (width: Int, height: Int, notes: [RenderNote]) {
-        let plan = Pipeline.plan(graph, sceneReferred: context.sceneReferred, camera: context.camera, warp: warp)
+        let plan = Pipeline.plan(graph, for: context, warp: warp)
         let encoded = try encodeDisplay(source, plan: plan, context: context, space: space, sourceKey: sourceKey)
         try deliver(encoded.buffer, encoded.width, encoded.height)
         try finish()

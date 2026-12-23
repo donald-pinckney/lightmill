@@ -35,12 +35,12 @@ final class InspectorState {
     func toggleCropping() { closeCommandBar(); pages.toggleCropping() }
     /// The controls on the page showing, in reading order, for ↑ ↓ between them.
     func visibleControls(_ session: EditSession) -> [EditControl] {
-        pages.controls(changed: session.changedControls(), sceneReferred: session.isSceneReferred)
+        pages.controls(changed: session.changedControls(), photo: session.context)
     }
     /// Goes to a control, wherever it is, and makes it the active one. `changed` is what
     /// the Edited page lists.
-    func focus(_ control: EditControl, changed: [EditControl], sceneReferred: Bool = true) {
-        pages.reveal(control, changed: changed, sceneReferred: sceneReferred)
+    func focus(_ control: EditControl, changed: [EditControl], photo: RenderContext = RenderContext()) {
+        pages.reveal(control, changed: changed, photo: photo)
         activate(control.id)
     }
     /// Makes a control active from the keyboard, and brings it to the middle of the page.
@@ -272,12 +272,24 @@ struct MacModule<Extra: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            MacModuleHeader(operation: operation, title: title, session: session)
-            VStack(alignment: .leading, spacing: 4) {
-                extra()
-                ForEach(controls) { MacSlider(control: $0, session: session) }
+            if session.isUnavailable(operation) {
+                Text(title.uppercased()).font(.system(size: 10.5, weight: .bold)).tracking(0.8)
+                    .foregroundStyle(Theme.inkTertiary).padding(.top, 6)
+                NoColorNote()
+            } else {
+                MacModuleHeader(operation: operation, title: title, session: session)
+                VStack(alignment: .leading, spacing: 4) {
+                    extra()
+                    ForEach(controls) { control in
+                        if session.isUnavailable(control) {
+                            NoColorNote(control: control.title)
+                        } else {
+                            MacSlider(control: control, session: session)
+                        }
+                    }
+                }
+                .opacity(session.isEnabled(operation) ? 1 : 0.45)
             }
-            .opacity(session.isEnabled(operation) ? 1 : 0.45)
         }
     }
 }
@@ -326,7 +338,7 @@ struct MacInspector: View {
                     }
                 }
                 Divider()
-                if let control = state.active.flatMap(EditControls.control) {
+                if let control = state.active.flatMap(EditControls.control), !session.isUnavailable(control) {
                     ActiveControlReadout(control: control, session: session).editControls(library)
                 }
                 // The search's box, which opens over what's above it.

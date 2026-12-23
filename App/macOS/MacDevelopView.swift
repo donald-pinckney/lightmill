@@ -127,7 +127,10 @@ struct MacDevelopView: View {
 
     // MARK: Keyboard
 
-    var activeControl: EditControl? { inspector.active.flatMap(EditControls.control) }
+    /// None if the one from the photo before isn't for this one.
+    var activeControl: EditControl? {
+        inspector.active.flatMap(EditControls.control).flatMap { session.isUnavailable($0) ? nil : $0 }
+    }
 
     /// Gives Develop's keys the keyboard (the photo takes it).
     func takeKeyboard() {
@@ -205,7 +208,7 @@ struct MacDevelopView: View {
             actions.append(CommandAction(id: "page." + p.key, title: p == .edited ? String(localized: "Show Edited") : String(localized: "Show \(p.title) Tools"),
                                          aliases: p == .edited ? ["edited", "changes", "what changed"] : ["go " + p.title.lowercased()]))
         }
-        return CommandPalette(controls: EditControls.all.filter { session.isSceneReferred || !$0.rawOnly }, actions: actions)
+        return CommandPalette(controls: EditControls.all.filter { $0.applies(to: session.context) }, actions: actions)
     }
 
     /// Runs a palette row: going to a control here, edits through the session.
@@ -213,7 +216,7 @@ struct MacDevelopView: View {
         switch command {
         case .focus(let id):
             guard let c = EditControls.control(id) else { return }
-            inspector.focus(c, changed: session.changedControls(), sceneReferred: session.isSceneReferred)
+            inspector.focus(c, changed: session.changedControls(), photo: session.context)
         case .action(let id):
             perform(id)
         default:

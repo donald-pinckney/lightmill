@@ -57,6 +57,24 @@ final class GraphTypesTests: XCTestCase {
         XCTAssertEqual(graph().check(photo: PictureType(.gray(.scene))).types[.output]?.pixels, .gray(.display))
     }
 
+    /// Color Grading's tints are the only thing that gives a gray picture color, each of them.
+    func testATintMakesAGrayPhotoColor() {
+        let tints = ToolType.standard.flatMap { tool, type in type.tints.map { (tool, $0) } }
+        XCTAssertEqual(Set(tints.map(\.1)), Set(ColorBalanceRGBModule.format.map(\.name).filter { $0.hasSuffix(".strength") }))
+        for (tool, tint) in tints {
+            var g = graph()
+            g.nodes[NodeID(tool)]!.settings.values[setting: tint] = .number(0)
+            XCTAssertEqual(g.check(photo: PictureType(.gray(.scene))).types[.output]?.pixels, .gray(.display))
+            g.nodes[NodeID(tool)]!.settings.values[setting: tint] = .number(0.1)
+            let types = g.check(photo: PictureType(.gray(.scene))).types
+            XCTAssertEqual(types["exposure"]?.pixels, .gray(.scene))
+            XCTAssertEqual(types["color_grading"]?.pixels, .color(.scene))
+            XCTAssertEqual(types[.output]?.pixels, .color(.display))
+            g.nodes[NodeID(tool)]!.enabled = false
+            XCTAssertEqual(g.check(photo: PictureType(.gray(.scene))).types[.output]?.pixels, .gray(.display))
+        }
+    }
+
     func testASceneToolAfterToneMappingIsNoted() {
         let g = graph([.toneMapping, .crop, .sharpening, .localContrast, .exposure])
         XCTAssertEqual(g.check().problems, [GraphProblem(node: "exposure", kind: .sceneToolAfterToneMapping)])

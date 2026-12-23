@@ -95,6 +95,8 @@ public struct EditControl: Identifiable {
     public let words: ((Float) -> String)?
     /// Only on raws (scene-referred edits): denoise and lens corrections.
     public let rawOnly: Bool
+    /// It only changes color, so it does nothing to a gray photo (`EditModule.onGray`).
+    public internal(set) var needsColor = false
     /// Its range is a circle (a wheel's hue): a step past one end comes in at the other.
     var wraps = false
     /// How far two values can be apart and still be the same setting (see `differs`).
@@ -103,6 +105,11 @@ public struct EditControl: Identifiable {
     let write: (inout EditHistory, Float, RenderContext) -> Void
     /// Finishes `reset`, once the control has its starting value.
     var afterReset: (_ history: inout EditHistory, _ start: EditHistory, RenderContext) -> Void = { _, _, _ in }
+
+    /// Whether it's a control for a photo like this one.
+    public func applies(to photo: RenderContext) -> Bool {
+        (photo.sceneReferred || !rawOnly) && !(photo.isGray && needsColor)
+    }
 
     /// One keyboard step: a fiftieth of the range, in shown units rounded to something
     /// people would type (0.05 EV, 1 %, 100 K).
@@ -152,10 +159,10 @@ extension EditControl {
     static func field<M: DarktableModule>(_ type: M.Type, _ key: WritableKeyPath<M, Float>, _ name: String, id: String,
                                      group: ToolGroup, range: ClosedRange<Float>, default def: Float = 0,
                                      display: ValueDisplay, aliases: [String] = [], words: ((Float) -> String)? = nil,
-                                     rawOnly: Bool = false) -> EditControl {
+                                     rawOnly: Bool = false, needsColor: Bool = false) -> EditControl {
         EditControl(id: M.tool.rawValue + "." + id, title: name, aliases: aliases, group: group, operation: M.operation,
                     moduleName: M.displayName, range: range, defaultValue: def, display: display, words: words,
-                    rawOnly: rawOnly,
+                    rawOnly: rawOnly, needsColor: needsColor,
                     read: { h, _ in (h.settings(M.self) ?? M())[keyPath: key] },
                     write: { h, v, _ in var m = h.settings(M.self) ?? M(); m[keyPath: key] = v; h.update(m) })
     }
@@ -215,6 +222,11 @@ public enum EditControls {
     public static func controls(in group: ToolGroup) -> [EditControl] { all.filter { $0.group == group } }
 
     public static func controls(of operation: String) -> [EditControl] { all.filter { $0.operation == operation } }
+
+    /// Whether a module does nothing on a photo like this one: a gray one has no color to change.
+    public static func isUnavailable(_ operation: String, for photo: RenderContext) -> Bool {
+        photo.isGray && ModuleRegistry.type(for: operation).map { $0.init().onGray() == nil } ?? false
+    }
 
     // MARK: Light
 
@@ -282,7 +294,7 @@ public enum EditControls {
         return EditControl(
             id: M.tool.rawValue + "." + id, title: name, aliases: aliases, group: .color, operation: M.operation,
             moduleName: M.displayName, range: range, defaultValue: def, display: display, words: nil, rawOnly: false,
-            tolerance: tolerance,
+            needsColor: true, tolerance: tolerance,
             read: { h, context in Float((h.settings(M.self) ?? M()).whiteBalance(context: context)[keyPath: key]) },
             write: { h, v, context in
                 var m = h.settings(M.self) ?? M()
@@ -321,12 +333,13 @@ public enum EditControls {
         let n = ColorEqualizerModule.nodeNames[i], color = ColorEqualizerModule.nodeKeys[i]
         return [
             .field(ColorEqualizerModule.self, \.hue[i], localized("\(n) hue"), id: color + ".hue", group: .color, range: -60...60,
-                   display: .degrees, aliases: [n.lowercased() + " h"]),
+                   display: .degrees, aliases: [n.lowercased() + " h"], needsColor: true),
             .field(ColorEqualizerModule.self, \.saturation[i], localized("\(n) saturation"), id: color + ".saturation", group: .color,
-                   range: 0...2, default: 1, display: mixerDisplay, aliases: [n.lowercased() + " sat", n.lowercased() + " s"]),
+                   range: 0...2, default: 1, display: mixerDisplay, aliases: [n.lowercased() + " sat", n.lowercased() + " s"],
+                   needsColor: true),
             .field(ColorEqualizerModule.self, \.brightness[i], localized("\(n) brightness"), id: color + ".brightness", group: .color,
                    range: 0...2, default: 1, display: mixerDisplay,
-                   aliases: [n.lowercased() + " lum", n.lowercased() + " luminance", n.lowercased() + " l"]),
+                   aliases: [n.lowercased() + " lum", n.lowercased() + " luminance", n.lowercased() + " l"], needsColor: true),
         ]
     }
 
@@ -382,7 +395,7 @@ public enum EditControls {
                rawOnly: true),
         .field(DenoiseModule.self, \.color, localized("Color noise"), id: "color", group: .detail, range: 0...1, default: 0.5,
                display: ValueDisplay(scale: 100, decimals: 0, unit: "%", signed: false), aliases: ["colour noise", "chroma noise"],
-               rawOnly: true),
+               rawOnly: true, needsColor: true),
         .field(SharpenModule.self, \.amount, localized("Sharpen amount"), id: "amount", group: .detail, range: 0...2, default: 0.5,
                display: ValueDisplay(scale: 100, decimals: 0, unit: "%", signed: false), aliases: ["sharpen", "sharpness"]),
         .field(SharpenModule.self, \.radius, localized("Sharpen radius"), id: "radius", group: .detail, range: 0.3...6, default: 2,

@@ -27,6 +27,9 @@ public struct ProxyMetadata: Codable, Equatable, Sendable {
     /// `RenderContext.camera`: the camera and lens, for lens corrections that take them
     /// from the photo. Nil in proxies from before revision 4.
     public var camera: CameraInfo?
+    /// `RenderContext.isGray`. Nil in proxies from before it was recorded, which `Proxy`
+    /// tells from their pixels.
+    public var isGray: Bool?
 
     /// The decoder revision this proxy was made with.
     public var madeWithDecoderRevision: Int { decoderRevision ?? 1 }
@@ -59,6 +62,7 @@ public struct ProxyMetadata: Codable, Equatable, Sendable {
         rawLevels = context.rawLevels
         noise = context.noise
         camera = context.camera
+        isGray = context.isGray
     }
 
     public var asShotIlluminant: SIMD2<Double>? {
@@ -131,6 +135,7 @@ public struct Proxy: Equatable, Sendable {
                 $0.rawLevels = metadata.rawLevels
                 $0.noise = metadata.noise
                 $0.camera = metadata.camera
+                $0.isGray = metadata.isGray ?? ($0.sceneReferred && image.hasEqualChannels)
             }
     }
 }

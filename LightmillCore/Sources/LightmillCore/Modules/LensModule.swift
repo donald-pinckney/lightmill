@@ -138,6 +138,14 @@ public struct LensModule: WarpModule, Tool, Hashable {
         return forPhoto(camera, database: db)
     }
 
+    /// Without chromatic aberration's correction: it moves red and blue against green, which
+    /// would put colored edges into a gray picture.
+    public func onGray() -> Self? {
+        var m = self
+        m.corrections &= ~1
+        return m
+    }
+
     // MARK: Profile
 
     /// The profile at this photo's settings, from the database in use; nil if there's no

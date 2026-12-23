@@ -96,6 +96,7 @@ public enum LibRawDecoder {
         context.highlightPreservation = out.highlight_preservation
         context.exposureBias = out.exposure_bias
         context.rawLevels = rawLevels
+        context.isGray = out.monochrome != 0
         if out.camera_space != 0 {
             // Measured here, on the decode at its own size, and carried with the photo
             // (proxies included), so every render of it denoises alike.

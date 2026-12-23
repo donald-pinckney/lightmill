@@ -34,7 +34,7 @@ public struct RenderResult: Sendable {
 public struct PipelineStep: @unchecked Sendable {
     /// The darktable module it is, or was imported from.
     public let instance: ModuleInstanceID
-    public let module: any EditModule
+    public internal(set) var module: any EditModule
     /// How much of its change to keep (0…1), or nil for all of it.
     public let opacity: Float?
     /// The node whose result it makes: what later steps know it by.
@@ -152,14 +152,21 @@ public enum Pipeline {
     ///
     /// - Parameters:
     ///   - sceneReferred: whether the photo is a raw (`RenderContext.sceneReferred`).
+    ///   - isGray: whether the photo is gray (`RenderContext.isGray`).
     ///   - camera: the photo's camera and lens, for a Lens Correction that leaves them to the
     ///     photo (`LensModule.hasBeenSet`).
     ///   - warp: a region's (`PreparedRegion.warp`), in place of the edit's own warps.
-    public static func plan(_ graph: EditGraph, sceneReferred: Bool = true, camera: CameraInfo? = nil, warp: PixelWarp? = nil) -> PipelinePlan {
+    public static func plan(_ graph: EditGraph, sceneReferred: Bool = true, isGray: Bool = false, camera: CameraInfo? = nil,
+                            warp: PixelWarp? = nil) -> PipelinePlan {
         // A warp can't be compared with the last one's.
-        if let warp { return PipelinePlan(graph, sceneReferred: sceneReferred, camera: camera, warp: warp) }
-        let key = PlanKey(graph: graph, sceneReferred: sceneReferred, camera: camera, lensProfiles: LensProfiles.shared.revision)
-        return plans.value(for: key) { PipelinePlan(graph, sceneReferred: sceneReferred, camera: camera) }
+        if let warp { return PipelinePlan(graph, sceneReferred: sceneReferred, isGray: isGray, camera: camera, warp: warp) }
+        let key = PlanKey(graph: graph, sceneReferred: sceneReferred, isGray: isGray, camera: camera, lensProfiles: LensProfiles.shared.revision)
+        return plans.value(for: key) { PipelinePlan(graph, sceneReferred: sceneReferred, isGray: isGray, camera: camera) }
+    }
+
+    /// The same, with all that a plan takes from the photo.
+    public static func plan(_ graph: EditGraph, for context: RenderContext, warp: PixelWarp? = nil) -> PipelinePlan {
+        plan(graph, sceneReferred: context.sceneReferred, isGray: context.isGray, camera: context.camera, warp: warp)
     }
 
     /// Everything a plan depends on. Each frame of a drag asks for the same plan several times:
@@ -167,6 +174,7 @@ public enum Pipeline {
     private struct PlanKey: Equatable {
         var graph: EditGraph
         var sceneReferred: Bool
+        var isGray: Bool
         var camera: CameraInfo?
         var lensProfiles: Int
     }
@@ -194,7 +202,7 @@ public enum Pipeline {
     /// - Parameter warp: a region's (`PreparedRegion.warp`), in place of the edit's own warps.
     public static func render(_ source: ImageBuffer, warp: PixelWarp? = nil, graph: EditGraph,
                               context: RenderContext = RenderContext()) -> RenderResult {
-        render(source, plan: plan(graph, sceneReferred: context.sceneReferred, camera: context.camera, warp: warp), context: context)
+        render(source, plan: plan(graph, for: context, warp: warp), context: context)
     }
 
     public static func render(_ source: ImageBuffer, warp: PixelWarp? = nil, history: EditHistory,

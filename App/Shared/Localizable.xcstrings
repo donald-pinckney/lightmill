@@ -23,6 +23,7 @@
       "comment" : "An exposure value, in stops"
     },
     "%@ hue" : {},
+    "%@ isn't available: this photo has no color." : {},
     "%@ K" : {
       "comment" : "A color temperature, in kelvin"
     },
@@ -641,6 +642,7 @@
     "Color Label" : {},
     "Color Labels" : {},
     "Color labels: 6 red, 7 yellow, 8 green, 9 blue" : {},
+    "Color noise" : {},
     "Combine with: %@" : {},
     "Commands" : {},
     "Compare" : {},
@@ -1116,6 +1118,7 @@
       "comment" : "Joins choices in the filter bar's sentence"
     },
     "Not %@" : {},
+    "Not available: this photo has no color." : {},
     "Nothing called that." : {},
     "nothing changed yet" : {},
     "Nothing differs from where this photo started. Changes show up here as you make them, each still a slider." : {},

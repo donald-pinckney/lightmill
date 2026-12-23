@@ -63,6 +63,20 @@ func binding<M: DarktableModule, V>(_ session: EditSession, _ type: M.Type, _ ke
     )
 }
 
+/// In place of a control or a whole module that only changes color, on a photo without any.
+struct NoColorNote: View {
+    /// The control's name; nil for the module the note is under.
+    var control: String? = nil
+
+    var body: some View {
+        Group {
+            if let control { Text("\(control) isn't available: this photo has no color.") } else { Text("Not available: this photo has no color.") }
+        }
+        .font(.caption).foregroundStyle(Theme.inkSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// A module's controls under its header; dimmed while it's switched off.
 struct ModuleSection<M: DarktableModule, Content: View>: View {
     let type: M.Type
@@ -72,9 +86,14 @@ struct ModuleSection<M: DarktableModule, Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ModuleHeader(type: type, session: session, subtitle: subtitle)
-            VStack(alignment: .leading, spacing: 6) { content }
-                .opacity(session.isEnabled(M.operation) ? 1 : 0.4)
+            if session.isUnavailable(M.operation) {
+                Text(M.displayName).font(.headline).foregroundStyle(Theme.inkTertiary)
+                NoColorNote()
+            } else {
+                ModuleHeader(type: type, session: session, subtitle: subtitle)
+                VStack(alignment: .leading, spacing: 6) { content }
+                    .opacity(session.isEnabled(M.operation) ? 1 : 0.4)
+            }
         }
     }
 }
@@ -327,8 +346,12 @@ struct DetailPanel: View {
             ModuleSection(type: DenoiseModule.self, session: session, subtitle: "Grain and color speckle, measured from the photo") {
                 LightmillSlider(title: "Luminance", value: binding(session, DenoiseModule.self, \.luminance), range: 0...1,
                              defaultValue: 0.5, format: { Formats.percent($0) })
-                LightmillSlider(title: "Color", value: binding(session, DenoiseModule.self, \.color), range: 0...1,
-                             defaultValue: 0.5, format: { Formats.percent($0) })
+                if session.context.isGray {
+                    NoColorNote(control: String(localized: "Color noise"))
+                } else {
+                    LightmillSlider(title: "Color", value: binding(session, DenoiseModule.self, \.color), range: 0...1,
+                                 defaultValue: 0.5, format: { Formats.percent($0) })
+                }
             }
         }
         ModuleSection(type: SharpenModule.self, session: session, subtitle: "Crisper edges and fine detail") {
@@ -356,7 +379,11 @@ struct LensPanel: View {
             if has {
                 ModuleSection(type: LensModule.self, session: session, subtitle: .verbatim(session.lensStatus)) {
                     flag("Distortion", 4)
-                    flag("Chromatic aberration", 1)
+                    if session.context.isGray {
+                        NoColorNote(control: String(localized: "Chromatic aberration"))
+                    } else {
+                        flag("Chromatic aberration", 1)
+                    }
                     flag("Vignetting", 2)
                 }
             } else {

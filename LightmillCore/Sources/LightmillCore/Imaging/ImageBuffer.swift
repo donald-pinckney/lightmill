@@ -29,6 +29,14 @@ public struct ImageBuffer: Sendable, Equatable {
 
     public var pixelCount: Int { width * height }
 
+    /// Whether red, green and blue are the same number in every pixel. In a color photo the
+    /// first few aren't.
+    var hasEqualChannels: Bool {
+        pixels.withUnsafeBufferPointer { px in
+            stride(from: 0, to: px.count, by: 4).allSatisfy { px[$0] == px[$0 + 1] && px[$0] == px[$0 + 2] }
+        }
+    }
+
     public func rgb(_ x: Int, _ y: Int) -> SIMD3<Float> {
         let i = 4 * (y * width + x)
         return SIMD3(pixels[i], pixels[i + 1], pixels[i + 2])
