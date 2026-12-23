@@ -10,6 +10,7 @@ has a theme: one line naming what matters most in it.
 ## Unreleased
 
 - The Tone Equalizer can flatten tones but no longer turns them inside out. Edits where it already did look the same as before.
+- Rotating, flipping or straightening a photo before its picture has appeared turns it the right way.
 - Highlights, Shadows, Whites and Blacks sliders, which keep detail and never turn tones inside out.
 - Develop shows the Tone Equalizer only in photos whose edit uses it. On the Mac, ⌘K finds it for any photo.
 - Writing a darktable sidecar says what darktable won't show exactly as Lightmill does.

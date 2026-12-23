@@ -136,7 +136,7 @@ final class EditSession {
     var hasPreview: Bool { surface == nil ? preview != nil : surfaceHasPreview }
     var hasOriginal: Bool { surface == nil ? original != nil : surfaceHasOriginal }
 
-    var fileOrientation: Int32 { decoded?.context.fileOrientation ?? 0 }
+    private var fileOrientation: Int32 { decoded?.context.fileOrientation ?? 0 }
 
     /// A raw (or other scene-referred) photo: the ones lens profiles are for.
     var isSceneReferred: Bool { decoded?.context.sceneReferred ?? true }
@@ -208,9 +208,21 @@ final class EditSession {
     /// The decoded photo's size, before orientation (for choosing a straightened crop).
     var sourceSize: (width: Int, height: Int)? { decoded.map { ($0.image.width, $0.image.height) } }
 
+    /// Changes asked for before the photo was read that depend on which way up its file
+    /// says it is. They're made once it's read, also if it was closed meanwhile.
+    private var waiting: [(EditSession) -> Void] = []
+
+    private func whenRead(_ change: @escaping (EditSession) -> Void) {
+        if decoded == nil { waiting.append(change) } else { change(self) }
+    }
+
     /// Changes the straightening as seen on screen, and re-chooses its crop so the
     /// result is all photo.
     func straighten(rotation: Float? = nil, vertical: Float? = nil, horizontal: Float? = nil) {
+        whenRead { $0.straightenNow(rotation: rotation, vertical: vertical, horizontal: horizontal) }
+    }
+
+    private func straightenNow(rotation: Float?, vertical: Float?, horizontal: Float?) {
         var m = settings(RotatePerspectiveModule.self)
         let o = shownOrientation
         let shown = m.displayed(orientation: o)
@@ -432,7 +444,9 @@ final class EditSession {
     }
 
     /// Turns or flips the photo, and its crop with it. One step for Undo.
-    func turn(_ turn: Turn) { change { $0.turn(turn, fileOrientation: fileOrientation) } }
+    func turn(_ turn: Turn) {
+        whenRead { session in session.change { $0.turn(turn, fileOrientation: session.fileOrientation) } }
+    }
 
     // MARK: Controls and commands
 
@@ -544,6 +558,9 @@ final class EditSession {
         updateTools()
         sourceID = UUID()
         lastShown = nil
+        let changes = waiting
+        waiting = []
+        for change in changes { change(self) }
     }
 
     /// Renders the before view if it has changed: the photo's default develop (for a raw, not
