@@ -26,12 +26,16 @@ public struct SharpenModule: Tool {
         .number("threshold", \.threshold),
     ]
 
-    /// The Gaussian's reach in pixels of a buffer at `scale`.
-    public static func kernelRadius(sigma: Float) -> Int { max(1, Int((3 * sigma).rounded(.up))) }
+    /// The Gaussian's σ in pixels of a buffer at `scale`. The radius goes up to 99, as in
+    /// darktable.
+    public func sigma(scale: Float) -> Float { min(radius, 99) * max(scale, 1e-3) }
+
+    /// The Gaussian's reach, in pixels.
+    public static func kernelRadius(sigma: Float) -> Int { max(1, Int(clamping: (3 * sigma).rounded(.up))) }
 
     public func reach(longEdge: Float) -> Int {
         guard amount != 0, radius > 0 else { return 0 }
-        return Self.kernelRadius(sigma: radius) + 1
+        return Self.kernelRadius(sigma: sigma(scale: 1)) + 1
     }
 
     /// The normalised Gaussian taps for σ (pixels), from −r to r.
@@ -44,7 +48,7 @@ public struct SharpenModule: Tool {
     }
 
     public func process(_ image: inout ImageBuffer, context: RenderContext) {
-        let sigma = radius * max(context.scale, 1e-3)
+        let sigma = sigma(scale: context.scale)
         guard amount != 0, sigma >= 0.05, image.width > 1, image.height > 1 else { return }
         let w = image.width, h = image.height, n = w * h
         let lum = RGBSpace.rec2020.luminance

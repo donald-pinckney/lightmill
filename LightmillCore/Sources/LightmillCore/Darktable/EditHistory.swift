@@ -81,7 +81,7 @@ public struct EditHistory: Equatable, Sendable, Codable {
 
     public init(items: [HistoryItem] = [], end: Int? = nil, order: ModuleOrder = .v50) {
         self.items = items
-        self.end = min(end ?? items.count, items.count)
+        self.end = clamp(end ?? items.count, 0, items.count)
         self.order = order
     }
 

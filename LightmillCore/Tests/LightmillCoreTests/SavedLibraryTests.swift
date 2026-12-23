@@ -253,7 +253,7 @@ final class SavedLibraryTests: XCTestCase {
     func testEveryKindOfEditIsUpgraded() throws {
         var random = SeededRandom(133), edits = DarktableGraphTests.histories
         for n in 0..<200 {
-            var history = DarktableGraphTests.history(&random, renders: true)
+            var history = DarktableGraphTests.history(&random)
             if n % 3 == 0 { history.end = Int.random(in: 0...history.items.count, using: &random) }
             edits.append(("random \(n)", history))
         }

@@ -1,3 +1,4 @@
+import LightmillCore
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -114,7 +115,7 @@ struct RulerDial: View {
     func detent() {
         let major = step * Float(majorEvery)
         let atDefault = value == defaultValue
-        let key = atDefault ? Int.min : Int((value / major).rounded(.down))
+        let key = atDefault ? Int.min : Int(clamping: (value / major).rounded(.down))
         if let lastDetent, lastDetent != key { haptic(atDefault ? .medium : .light) }
         lastDetent = key
     }
@@ -166,8 +167,8 @@ private struct DialFace: View, Animatable {
                     let centre = size.width / 2
                     let s = step
                     // Ticks at whole multiples of the step, so majors land on round values.
-                    let lo = Int(((value - Float(centre / spacing) * s) / s).rounded(.down)) - 1
-                    let hi = Int(((value + Float(centre / spacing) * s) / s).rounded(.up)) + 1
+                    let lo = Int(clamping: ((value - Float(centre / spacing) * s) / s).rounded(.down)) - 1
+                    let hi = Int(clamping: ((value + Float(centre / spacing) * s) / s).rounded(.up)) + 1
                     guard hi >= lo else { return }
                     let defaultLen = h * mix(0.5, 0.78)
                     let majorLen = h * mix(0.34, 0.56)

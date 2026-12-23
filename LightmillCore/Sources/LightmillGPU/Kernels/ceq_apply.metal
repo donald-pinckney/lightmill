@@ -204,22 +204,22 @@ struct KernelContext_0
     }
     int n_0 = int((&kernelContext_0)->entryPointParams_p_0[int(2)]);
     float xf_0 = h_2 * (&kernelContext_0)->entryPointParams_p_0[int(3)];
-    int _S13 = min(int(xf_0), n_0 - int(1));
-    float f_0 = xf_0 - float(_S13);
-    int i1_0 = (_S13 + int(1)) % n_0;
+    int i0_0 = clamp(int(xf_0), int(0), n_0 - int(1));
+    float f_0 = xf_0 - float(i0_0);
+    int i1_0 = (i0_0 + int(1)) % n_0;
 
-    int _S14 = n_0 + _S13;
-    int _S15 = int(2) * n_0;
+    int _S13 = n_0 + i0_0;
+    int _S14 = int(2) * n_0;
 
 #line 909
-    int _S16 = _S15 + _S13;
+    int _S15 = _S14 + i0_0;
 
-    float newHue_0 = (h_2 + (*((&kernelContext_0)->entryPointParams_lut_0+_S14) + (*((&kernelContext_0)->entryPointParams_lut_0+(n_0 + i1_0)) - *((&kernelContext_0)->entryPointParams_lut_0+_S14)) * f_0) * w_1) * 3.1415927410125732f / 180.0f;
-    float _S17 = lab_0.x;
-    float k_0 = exp2((*((&kernelContext_0)->entryPointParams_lut_0+_S16) + (*((&kernelContext_0)->entryPointParams_lut_0+(_S15 + i1_0)) - *((&kernelContext_0)->entryPointParams_lut_0+_S16)) * f_0) * min(11.199999809265137f * c_0 / max(_S17, 0.05000000074505806f), 3.0f) * w_1 / 3.0f);
-    float newC_0 = max(c_0 * (1.0f + (*((&kernelContext_0)->entryPointParams_lut_0+_S13) + (*((&kernelContext_0)->entryPointParams_lut_0+i1_0) - *((&kernelContext_0)->entryPointParams_lut_0+_S13)) * f_0 - 1.0f) * w_1), 0.0f) * k_0;
+    float newHue_0 = (h_2 + (*((&kernelContext_0)->entryPointParams_lut_0+_S13) + (*((&kernelContext_0)->entryPointParams_lut_0+(n_0 + i1_0)) - *((&kernelContext_0)->entryPointParams_lut_0+_S13)) * f_0) * w_1) * 3.1415927410125732f / 180.0f;
+    float _S16 = lab_0.x;
+    float k_0 = exp2((*((&kernelContext_0)->entryPointParams_lut_0+_S15) + (*((&kernelContext_0)->entryPointParams_lut_0+(_S14 + i1_0)) - *((&kernelContext_0)->entryPointParams_lut_0+_S15)) * f_0) * min(11.199999809265137f * c_0 / max(_S16, 0.05000000074505806f), 3.0f) * w_1 / 3.0f);
+    float newC_0 = max(c_0 * (1.0f + (*((&kernelContext_0)->entryPointParams_lut_0+i0_0) + (*((&kernelContext_0)->entryPointParams_lut_0+i1_0) - *((&kernelContext_0)->entryPointParams_lut_0+i0_0)) * f_0 - 1.0f) * w_1), 0.0f) * k_0;
 
-    float3 l_0 = mul3_0((&kernelContext_0)->entryPointParams_p_0, int(32), float3(_S17 * k_0, newC_0 * cos(newHue_0), newC_0 * sin(newHue_0)));
+    float3 l_0 = mul3_0((&kernelContext_0)->entryPointParams_p_0, int(32), float3(_S16 * k_0, newC_0 * cos(newHue_0), newC_0 * sin(newHue_0)));
 
 #line 916
     *((&kernelContext_0)->entryPointParams_image_0+i_1) = packed_float4(float4(mul3_0((&kernelContext_0)->entryPointParams_p_0, int(14), l_0 * l_0 * l_0), _S9.w)) ;

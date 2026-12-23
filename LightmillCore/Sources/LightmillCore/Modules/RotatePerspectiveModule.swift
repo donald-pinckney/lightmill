@@ -231,15 +231,15 @@ public struct RotatePerspectiveModule: WarpModule, Tool, Hashable {
         let corners = [(-hx, -hy), (hx, -hy), (-hx, hy), (hx, hy)].map { t.apply($0.0, $0.1) }
         let x0 = corners.map(\.x).min()!, x1 = corners.map(\.x).max()!
         let y0 = corners.map(\.y).min()!, y1 = corners.map(\.y).max()!
-        return (x0, y0, Int((x1 - x0).rounded(.down)) + 1, Int((y1 - y0).rounded(.down)) + 1)
+        return (x0, y0, Int(clamping: (x1 - x0).rounded(.down)) + 1, Int(clamping: (y1 - y0).rounded(.down)) + 1)
     }
 
     /// The crop's pixel bounds on the canvas.
     func cropBounds(canvasWidth cw: Int, canvasHeight ch: Int) -> (x0: Int, y0: Int, x1: Int, y1: Int) {
-        let x0 = clamp(Int((Double(cropLeft) * Double(cw)).rounded()), 0, cw - 1)
-        let y0 = clamp(Int((Double(cropTop) * Double(ch)).rounded()), 0, ch - 1)
-        let x1 = clamp(Int((Double(cropRight) * Double(cw)).rounded()), x0 + 1, cw)
-        let y1 = clamp(Int((Double(cropBottom) * Double(ch)).rounded()), y0 + 1, ch)
+        let x0 = clamp(Int(clamping: (Double(cropLeft) * Double(cw)).rounded()), 0, cw - 1)
+        let y0 = clamp(Int(clamping: (Double(cropTop) * Double(ch)).rounded()), 0, ch - 1)
+        let x1 = clamp(Int(clamping: (Double(cropRight) * Double(cw)).rounded()), x0 + 1, cw)
+        let y1 = clamp(Int(clamping: (Double(cropBottom) * Double(ch)).rounded()), y0 + 1, ch)
         return (x0, y0, x1, y1)
     }
 
@@ -247,7 +247,10 @@ public struct RotatePerspectiveModule: WarpModule, Tool, Hashable {
         guard !isIdentity else { return (inputWidth, inputHeight) }
         let cv = canvas(width: inputWidth, height: inputHeight)
         let b = cropBounds(canvasWidth: cv.width, canvasHeight: cv.height)
-        return (b.x1 - b.x0, b.y1 - b.y0)
+        // Near a perspective's horizon there's no end to the canvas. The sliders make one of
+        // up to 2.6 times the long edge from a photo of up to 3:1.
+        let most = 3 * max(inputWidth, inputHeight)
+        return (min(b.x1 - b.x0, most), min(b.y1 - b.y0, most))
     }
 
     /// Output pixel → input pixel, as one projective map (index coordinates both sides).

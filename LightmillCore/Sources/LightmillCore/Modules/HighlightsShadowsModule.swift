@@ -145,7 +145,7 @@ public struct HighlightsShadowsModule: Tool, PyramidTool {
                 Parallel.forChunks(count: out.count) { range in
                     for i in range {
                         let y = px[4 * i] * lum.x + px[4 * i + 1] * lum.y + px[4 * i + 2] * lum.z
-                        out[i] = log2f(max(y, darkest) / middleGray)
+                        out[i] = log2f(max(darkest, y) / middleGray) // In this order, `darkest` if y isn't a number.
                     }
                 }
             }

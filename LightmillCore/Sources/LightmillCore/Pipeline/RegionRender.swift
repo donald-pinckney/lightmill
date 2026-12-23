@@ -375,8 +375,8 @@ public enum RegionRender {
                 }
             }
             let margin = 3 + g.sourceReach
-            sx = (clamp(Int(x0.rounded(.down)) - margin, 0, sourceWidth - 1), clamp(Int(x1.rounded(.up)) + margin + 1, 1, sourceWidth))
-            sy = (clamp(Int(y0.rounded(.down)) - margin, 0, sourceHeight - 1), clamp(Int(y1.rounded(.up)) + margin + 1, 1, sourceHeight))
+            sx = (clamp(Int(clamping: x0.rounded(.down)) - margin, 0, sourceWidth - 1), clamp(Int(clamping: x1.rounded(.up)) + margin + 1, 1, sourceWidth))
+            sy = (clamp(Int(clamping: y0.rounded(.down)) - margin, 0, sourceHeight - 1), clamp(Int(clamping: y1.rounded(.up)) + margin + 1, 1, sourceHeight))
             if sx.1 <= sx.0 { sx.1 = min(sx.0 + 1, sourceWidth) }
             if sy.1 <= sy.0 { sy.1 = min(sy.0 + 1, sourceHeight) }
         }

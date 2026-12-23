@@ -183,6 +183,15 @@ public enum Oklab {
 
 func clamp<T: Comparable>(_ v: T, _ lo: T, _ hi: T) -> T { min(max(v, lo), hi) }
 
+extension Int {
+    /// A setting or what's worked out from one as a whole number, whatever it is: held to what
+    /// fits in 32 bits, more than any picture's size, and 0 if it isn't a number. (`Int(_:)`
+    /// stops the app for one that's too large, and a damaged sidecar can have any.)
+    public init<Value: BinaryFloatingPoint>(clamping value: Value) {
+        self = value.isNaN ? 0 : Int(LightmillCore.clamp(value, Value(Int32.min), Value(Int32.max)))
+    }
+}
+
 /// From 0 at `a` to 1 at `b`, level at both ends.
 func smoothstep(_ a: Float, _ b: Float, _ x: Float) -> Float {
     let t = clamp((x - a) / (b - a), 0, 1)

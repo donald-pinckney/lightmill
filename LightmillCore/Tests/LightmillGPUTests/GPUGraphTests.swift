@@ -175,6 +175,33 @@ final class GPUGraphTests: XCTestCase {
         XCTAssertGreaterThan(masked, 50)
     }
 
+    /// Numbers that no slider gives (#142) don't stop the GPU either, whole or zoomed in, and
+    /// the picture has the CPU's size.
+    func testHostileSettings() throws {
+        let source = Self.image(width: 600, height: 8), tools = HostileEdits.tools(lens: Self.lens), region = NormalizedRect(x: 0.3, y: 0.2, width: 0.4, height: 0.5)
+        let context = RenderContext().with { $0.noise = DenoiseModule.estimate(source) }
+        var random = SeededRandom(142), copies = 0
+        let edits = HostileEdits.each(of: tools) + (0..<200).map { ("trial \($0)", HostileEdits.random(of: tools, &random)) }
+        #if os(Linux)
+        let every = 3 // A GPU made of software: all of them take over two minutes.
+        #else
+        let every = 1
+        #endif
+        for (i, (name, graph)) in edits.enumerated() where i % every == 0 {
+            let plan = Pipeline.plan(graph, for: context)
+            let size = RegionRender.outputSize(sourceWidth: source.width, sourceHeight: source.height, graph: graph, context: context)
+            let shown = try renderer.renderDisplay(source, plan: plan, context: context, space: .sRGB, sourceKey: "photo")
+            XCTAssertEqual([shown.width, shown.height], [size.width, size.height], name)
+            let piece = try XCTUnwrap(RegionRender.prepare(source: source, graph: graph, plan: plan, context: context, region: region, scale: 1,
+                                                           longest: i % 4 == 0 ? SmallCopy.longest : 400), name)
+            if piece.small != nil { copies += 1 }
+            _ = try renderer.render(piece)
+        }
+        XCTAssertGreaterThan(copies, edits.count / every / 2)
+        // And the next picture is as it should be.
+        try check(TestGraphs.graph([TestGraphs.bright, Self.lens, SharpenModule(), SigmoidModule.smooth]), "after them", source, context: context)
+    }
+
     /// A zoomed-in piece, whose warp and masks are the whole photo's.
     func testAMaskedPieceMatches() throws {
         let source = Self.image(), context = RenderContext(), region = NormalizedRect(x: 0.3, y: 0.25, width: 0.3, height: 0.3)

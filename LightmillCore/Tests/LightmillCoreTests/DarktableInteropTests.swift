@@ -165,6 +165,25 @@ final class DarktableInteropTests: XCTestCase {
         XCTAssertEqual(try lib.history(imageID: 1).settings(ExposureModule.self)?.exposure, 0.5)
     }
 
+    /// Whole numbers in a damaged library can be fractions, or any size (#142).
+    func testNumbersThatDontFit() throws {
+        let url = try temporaryDirectory(self).appendingPathComponent("library.db")
+        let db = try makeDarktableLibrary(at: url)
+        try db.query("INSERT INTO images (id, film_id, filename, version, flags, width, orientation, history_end) VALUES (1, 1, 'a.raf', 0, 0, 1e300, 8589934592, -3)")
+        try db.query("INSERT INTO history (imgid, num, operation, module, enabled, op_params, multi_priority) VALUES (1, 0, 'exposure', 8589934592, 1, X'00', -1e300)")
+        let lib = try DarktableLibrary(path: url.path), image = try XCTUnwrap(lib.images().first), history = try lib.history(imageID: 1)
+        XCTAssertEqual([image.width, Int(image.orientation)], [0, Int(Int32.max)])
+        XCTAssertEqual(history.items.map(\.moduleVersion), [.max])
+        XCTAssertEqual(history.items.map(\.multiPriority), [0])
+        XCTAssertEqual(history.end, 0)
+        XCTAssertEqual(history.resolved, [])
+        var sidecar = XMPSidecar()
+        sidecar.setHistory(history)
+        let text = String(decoding: sidecar.data(), as: UTF8.self).replacingOccurrences(of: "history_end=\"0\"", with: "history_end=\"-3\"")
+        XCTAssert(text.contains("\"-3\""))
+        XCTAssertEqual(try XMPSidecar(data: Data(text.utf8)).history.resolved, [])
+    }
+
     func testSavingHistoryWritesWhatDarktableReads() throws {
         let dir = try temporaryDirectory(self)
         let url = dir.appendingPathComponent("library.db")

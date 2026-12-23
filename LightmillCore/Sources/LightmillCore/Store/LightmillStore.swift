@@ -347,7 +347,7 @@ public final class LightmillStore {
                   captureTime: r["capture_time"]?.double.map(Date.init(timeIntervalSince1970:)),
                   maker: r["maker"]?.string, model: r["model"]?.string, lens: r["lens"]?.string,
                   width: Int(r["width"]?.int ?? 0), height: Int(r["height"]?.int ?? 0),
-                  exposureBias: r["exposure_bias"]?.double, orientation: Int32(r["orientation"]?.int ?? 0))
+                  exposureBias: r["exposure_bias"]?.double, orientation: Int32(clamping: r["orientation"]?.int ?? 0))
     }
 
     public func photo(_ id: String) throws -> PhotoInfo? {

@@ -229,10 +229,10 @@ extension LightmillStore {
         var old = Version2Edit(edit: EditHistory(), isRaw: filename.map(PhotoInfo.isRaw(filename:)) ?? true), items: [HistoryItem] = []
         for r in modules {
             let clock = r["clock"]?.string ?? ""
-            let item = HistoryItem(operation: r["operation"]?.string ?? "", moduleVersion: Int32(r["module_version"]?.int ?? 0),
+            let item = HistoryItem(operation: r["operation"]?.string ?? "", moduleVersion: Int32(clamping: r["module_version"]?.int ?? 0),
                                    enabled: r["enabled"]?.int != 0, params: r["params"]?.data ?? Data(),
-                                   blendVersion: Int32(r["blend_version"]?.int ?? 0), blendParams: r["blend_params"]?.data ?? Data(),
-                                   multiPriority: Int32(r["multi_priority"]?.int ?? 0), multiName: r["multi_name"]?.string ?? "",
+                                   blendVersion: Int32(clamping: r["blend_version"]?.int ?? 0), blendParams: r["blend_params"]?.data ?? Data(),
+                                   multiPriority: Int32(clamping: r["multi_priority"]?.int ?? 0), multiName: r["multi_name"]?.string ?? "",
                                    multiNameHandEdited: r["multi_name_hand_edited"]?.int == 1)
             if r["deleted"]?.int == 0 { items.append(item); old.clocks[item.instance] = clock } else { old.removed[item.instance] = clock }
             old.newest = max(old.newest, clock)
@@ -241,7 +241,7 @@ extension LightmillStore {
             old.newest = max(old.newest, pipe["clock"]?.string ?? "")
             old.isDeleted = pipe["deleted"]?.int == 1
         }
-        let order = old.isDeleted ? nil : pipe.map { ModuleOrder(version: Int32($0["order_version"]?.int ?? 4), iopList: $0["iop_list"]?.string) }
+        let order = old.isDeleted ? nil : pipe.map { ModuleOrder(version: Int32(clamping: $0["order_version"]?.int ?? 4), iopList: $0["iop_list"]?.string) }
         old.edit = EditHistory(items: items, order: order ?? .v50)
         return old
     }
