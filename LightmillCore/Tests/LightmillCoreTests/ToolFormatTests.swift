@@ -31,14 +31,13 @@ final class ToolFormatTests: XCTestCase {
         let workedOut = ["color_calibration.temperature", "color_calibration.tint"]
         let context = RenderContext(asShotIlluminant: Chromaticity.daylight(kelvin: 5500))
         for control in EditControls.all {
-            let type = try XCTUnwrap(ModuleRegistry.type(for: control.operation))
+            let type = try XCTUnwrap(ModuleRegistry.type(for: control.tool))
             XCTAssertTrue(control.id.hasPrefix(type.tool.rawValue + "."), control.id)
             let name = String(control.id.dropFirst(type.tool.rawValue.count + 1))
             for end in [control.range.lowerBound, control.range.upperBound] {
-                var history = EditHistory.sceneReferredDefaults()
-                control.set(end, in: &history, context: context)
-                let item = try XCTUnwrap(history.current(ModuleInstanceID(operation: control.operation)))
-                let settings = try XCTUnwrap(ModuleRegistry.decode(item)).settings
+                var edit = EditGraph.defaults(isRaw: true)
+                control.set(end, in: &edit, context: context)
+                let settings = try XCTUnwrap(edit.nodes[control.node]).settings
                 try assertRoundTrip(type, settings)
                 if workedOut.contains(control.id) {
                     XCTAssertNil(settings.values[setting: name], control.id)

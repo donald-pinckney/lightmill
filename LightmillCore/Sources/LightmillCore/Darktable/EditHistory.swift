@@ -85,6 +85,9 @@ public struct EditHistory: Equatable, Sendable, Codable {
         self.order = order
     }
 
+    /// Where a photo's develop starts (`EditGraph.defaults`), as darktable's.
+    public static func defaults(isRaw: Bool) -> EditHistory { EditHistory(EditGraph.defaults(isRaw: isRaw)) }
+
     /// The active stack: for each module instance, its latest settings within `end`.
     public var resolved: [HistoryItem] {
         var latest: [ModuleInstanceID: HistoryItem] = [:]

@@ -5,7 +5,7 @@ import Foundation
 ///
 /// The original item stays in the edit, so a sidecar written back for darktable restores
 /// it, until the user changes tone mapping in Lightmill: then it's switched off and a
-/// sigmoid item takes over (`EditHistory.update` and friends).
+/// sigmoid item takes over (`EditGraph.forDarktable`).
 public enum ToneMappingConversion {
     /// Operations converted when they're the edit's tone mapping.
     public static let converted: Set<String> = ["agx"]
@@ -104,24 +104,5 @@ public enum ToneMappingConversion {
     /// The conversion for an item Lightmill renders this way, or nil.
     public static func convert(_ item: HistoryItem) -> Result? {
         item.operation == "agx" ? sigmoid(fromAgX: item) : nil
-    }
-}
-
-extension EditHistory {
-    /// The tone mapper Lightmill renders by conversion (AgX), when it's on and the edit has
-    /// no sigmoid item. Any sigmoid item, on or off, takes over from it: the Tone Mapping
-    /// panel shows and edits the conversion until the first change records one, and undoing
-    /// that change brings the conversion back.
-    public func convertedToneMapping() -> HistoryItem? {
-        guard current(ModuleInstanceID(operation: SigmoidModule.operation)) == nil else { return nil }
-        return items.prefix(end).reversed().first {
-            ToneMappingConversion.converted.contains($0.operation) && current($0.instance) == $0 && $0.enabled
-        }
-    }
-
-    /// Whether an instance is on, counting a converted tone mapper as Tone Mapping.
-    public func isEnabled(_ id: ModuleInstanceID) -> Bool {
-        if id == ModuleInstanceID(operation: SigmoidModule.operation), convertedToneMapping() != nil { return true }
-        return current(id)?.enabled ?? false
     }
 }

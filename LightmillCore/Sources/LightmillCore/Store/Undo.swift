@@ -11,7 +11,7 @@ import Foundation
 /// alone by undo and redo, so undoing never overwrites someone else's newer change.
 ///
 /// The stacks live for the session (they aren't stored). Edits have their own undo in
-/// `EditHistory`.
+/// `EditDocument`.
 struct UndoStep {
     let name: String
     let rows: [UndoRecorder.RowRef]

@@ -158,7 +158,7 @@ final class DenoiseTests: XCTestCase {
     /// As in darktable's order: on the photo as decoded, so nothing that moves its pixels or
     /// changes its light makes it run again.
     func testPipelineRunsItBeforeTheGeometry() {
-        var h = EditHistory.sceneReferredDefaults()
+        var h = EditGraph.defaults(isRaw: true)
         h.update(DenoiseModule())
         var turned = RotatePerspectiveModule()
         turned.rotation = 2
@@ -168,7 +168,7 @@ final class DenoiseTests: XCTestCase {
         XCTAssertEqual(plan.steps.prefix(3).map(\.instance.operation),
                        [DenoiseModule.operation, RotatePerspectiveModule.operation, FlipModule.operation])
         XCTAssertEqual(plan.leading, 1)
-        h.setEnabled(false, for: ModuleInstanceID(operation: DenoiseModule.operation))
+        h.setEnabled(false, NodeID(.denoise))
         XCTAssertEqual(Pipeline.plan(h).leading, 0)
     }
 
@@ -219,10 +219,10 @@ final class DenoiseTests: XCTestCase {
 
     /// New raws get colour noise reduction, and no luminance smoothing.
     func testNewRawsReduceColourNoiseOnly() throws {
-        let d = try XCTUnwrap(EditHistory.sceneReferredDefaults().settings(DenoiseModule.self))
+        let d = EditGraph.defaults(isRaw: true).settings(DenoiseModule.self)
         XCTAssertEqual(d.luminance, 0)
         XCTAssertEqual(d.color, 0.5)
-        XCTAssertTrue(EditHistory.sceneReferredDefaults().pipe.contains { $0.operation == DenoiseModule.operation && $0.enabled })
+        XCTAssertTrue(EditGraph.defaults(isRaw: true).isEnabled(NodeID(.denoise)))
         // Luminance at 0 leaves brightness detail exactly as it was.
         let (_, noisy) = Self.noisy(width: 128, height: 96)
         var img = noisy

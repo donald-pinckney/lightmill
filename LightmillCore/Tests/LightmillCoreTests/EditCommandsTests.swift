@@ -3,7 +3,7 @@ import XCTest
 
 /// The control catalog and the command palette.
 final class EditCommandsTests: XCTestCase {
-    let start = EditHistory.sceneReferredDefaults()
+    let start = EditGraph.defaults(isRaw: true)
     let context = RenderContext(asShotIlluminant: Chromaticity.daylight(kelvin: 5500))
     let actions = [
         CommandAction(id: "crop.4:5", title: "Crop 4:5", aliases: ["aspect 4:5"]),
@@ -14,14 +14,33 @@ final class EditCommandsTests: XCTestCase {
     ]
     var palette: CommandPalette { CommandPalette(actions: actions) }
 
-    func best(_ text: String, _ history: EditHistory? = nil) -> CommandSuggestion? {
-        palette.suggestions(for: text, edit: (history ?? start, context)).first
+    func best(_ text: String, _ edit: EditGraph? = nil) -> CommandSuggestion? {
+        palette.suggestions(for: text, edit: (edit ?? start, context)).first
     }
 
     func testControlIDsAreUnique() {
         let ids = EditControls.all.map(\.id)
         XCTAssertEqual(Set(ids).count, ids.count)
         XCTAssertEqual(EditControls.exposure.value(in: start, context: context), 0.7, accuracy: 1e-6)
+    }
+
+    /// Found in the search by its name, set through its id, and put back: by each control's
+    /// id, and by the ones they had before #139.
+    func testEveryControlReachesItsSetting() throws {
+        for control in EditControls.all {
+            let old = EditControls.renamed.filter { $0.value == control.id }.map(\.key)
+            XCTAssertTrue(!old.isEmpty || control.id == "exposure.exposure", control.id)
+            for id in old + [control.id] { XCTAssertEqual(EditControls.control(id)?.id, control.id, id) }
+            XCTAssertTrue(palette.suggestions(for: control.title, edit: (start, context), limit: 40).contains { $0.command == .focus(control: control.id) }, control.id)
+            var graph = start
+            let value = control.value(in: start, context: context), other = control.differs(value, control.range.upperBound) ? control.range.upperBound : control.range.lowerBound
+            control.set(other, in: &graph, context: context)
+            XCTAssertFalse(control.differs(control.value(in: graph, context: context), other), control.id)
+            XCTAssertEqual(graph.nodes.filter { start.nodes[$0.key] != $0.value }.map(\.key), [NodeID(control.tool)], control.id)
+            XCTAssertTrue(graph.changedControls(from: start, context: context).contains { $0.id == control.id }, control.id)
+            graph.apply(.reset(control: control.id), start: start, context: context)
+            XCTAssertEqual(graph.changedControls(from: start, context: context).map(\.id), [], control.id)
+        }
     }
 
     func testShownUnits() throws {
@@ -111,19 +130,19 @@ final class EditCommandsTests: XCTestCase {
         vib.set(0.3, in: &h, context: context)
         XCTAssertEqual(Set(h.changedControls(from: start, context: context).map(\.title)), ["Exposure", "Vibrance"])
 
-        h.apply([.reset(control: EditControls.exposure.id)], start: start, context: context)
+        h.apply(.reset(control: EditControls.exposure.id), start: start, context: context)
         XCTAssertEqual(EditControls.exposure.value(in: h, context: context), 0.7, accuracy: 1e-6, "back to the photo's start, not 0")
-        h.apply([.resetModule(operation: ColorBalanceRGBModule.operation)], start: start, context: context)
+        h.apply(.resetModule(tool: .colorGrading), start: start, context: context)
         XCTAssertEqual(h.changedControls(from: start, context: context).count, 0)
 
-        let denoise = ModuleInstanceID(operation: DenoiseModule.operation, multiPriority: 0)
-        h.apply([.switchModule(operation: DenoiseModule.operation, on: false)], start: start, context: context)
+        let denoise = NodeID(.denoise)
+        h.apply(.switchModule(tool: DenoiseModule.tool, on: false), start: start, context: context)
         XCTAssertFalse(h.isEnabled(denoise))
-        h.apply([.switchModule(operation: DenoiseModule.operation, on: nil)], start: start, context: context)
+        h.apply(.switchModule(tool: DenoiseModule.tool, on: nil), start: start, context: context)
         XCTAssertTrue(h.isEnabled(denoise))
         // A module the edit doesn't have yet is added when switched on.
-        h.apply([.switchModule(operation: LocalContrastModule.operation, on: true)], start: start, context: context)
-        XCTAssertTrue(h.isEnabled(ModuleInstanceID(operation: LocalContrastModule.operation, multiPriority: 0)))
+        h.apply(.switchModule(tool: LocalContrastModule.tool, on: true), start: start, context: context)
+        XCTAssertTrue(h.isEnabled(NodeID(.localContrast)))
     }
 
     /// A wheel's hue goes round; everything else stops at its ends.
@@ -147,7 +166,7 @@ final class PasteEditTests: XCTestCase {
     /// Pasting takes the look, not the framing: exposure and grading come over, the crop
     /// and orientation stay the photo's own.
     func testPastingAnEdit() throws {
-        let start = EditHistory.sceneReferredDefaults()
+        let start = EditGraph.defaults(isRaw: true)
         var source = start
         EditControls.exposure.set(1.5, in: &source, context: RenderContext())
         var grade = ColorBalanceRGBModule(); grade.vibrance = 0.3
@@ -161,17 +180,20 @@ final class PasteEditTests: XCTestCase {
         var local = LocalContrastModule(); local.detail = 0.8
         target.update(local)
 
-        let pasted = target.pasting(source)
+        var document = EditDocument(target, isRaw: true)
+        document.paste(source)
+        let pasted = document.graph
         XCTAssertEqual(EditControls.exposure.value(in: pasted, context: RenderContext()), 1.5, accuracy: 1e-6)
-        XCTAssertEqual(pasted.settings(ColorBalanceRGBModule.self)?.vibrance ?? 0, 0.3, accuracy: 1e-6)
-        XCTAssertEqual(pasted.settings(CropModule.self)?.top ?? 0, 0.2, accuracy: 1e-6, "its own crop")
-        XCTAssertEqual(pasted.settings(CropModule.self)?.left ?? 1, 0, accuracy: 1e-6)
-        XCTAssertEqual(pasted.settings(LocalContrastModule.self)?.detail ?? 0, 0.8, accuracy: 1e-6, "modules only it has stay")
-        // Undo-able, step by step, back to where it was.
-        var undone = pasted
-        undone.end = target.end
-        XCTAssertEqual(undone.resolved, target.resolved)
-        // Pasting the same again changes nothing.
-        XCTAssertEqual(pasted.pasting(source).items.count, pasted.items.count)
+        XCTAssertEqual(pasted.settings(ColorBalanceRGBModule.self).vibrance, 0.3, accuracy: 1e-6)
+        XCTAssertEqual(pasted.settings(CropModule.self).top, 0.2, accuracy: 1e-6, "its own crop")
+        XCTAssertEqual(pasted.settings(CropModule.self).left, 0, accuracy: 1e-6)
+        XCTAssertEqual(pasted.settings(LocalContrastModule.self).detail, 0.8, accuracy: 1e-6, "modules only it has stay")
+        // Pasting the same again changes nothing, and isn't a step.
+        document.paste(source)
+        XCTAssertEqual(document.graph, pasted)
+        // Undone in one step, back to where it was.
+        document.undo()
+        XCTAssertEqual(document.graph, target)
+        XCTAssertFalse(document.canUndo)
     }
 }

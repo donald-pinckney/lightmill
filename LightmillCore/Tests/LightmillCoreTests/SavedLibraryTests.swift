@@ -66,6 +66,15 @@ final class SavedLibraryTests: XCTestCase {
         let edit = try s.edit(for: ids[0])
         XCTAssertEqual(edit.settings(ExposureModule.self)?.exposure, 1.5, line: line)
         XCTAssertEqual(edit.end, edit.items.count - 1, "the undone step can still be redone", line: line)
+        // As the apps open it: undone to the photo's start, and redone to the end.
+        var document = try s.document(for: ids[0])
+        XCTAssertEqual(document.graph, EditGraph(darktable: edit, isRaw: true), line: line)
+        document.undo()
+        XCTAssertEqual(document.graph, document.start, line: line)
+        XCTAssertFalse(document.canUndo, line: line)
+        while document.canRedo { document.redo() }
+        XCTAssertEqual(document.graph, EditGraph(darktable: EditHistory(items: edit.items, order: edit.order), isRaw: true), line: line)
+        XCTAssertEqual(try s.document(for: ids[1]).graph, .defaults(isRaw: false), line: line)
         XCTAssertNotNil(try s.editTime(for: ids[0]), line: line)
         XCTAssertEqual(try s.edit(for: ids[1]).resolved, try s.defaultEdit(for: ids[1]).resolved, line: line)
         XCTAssertEqual(try s.originals(for: ids[0]), [.device(id: "mac", locator: Data("bookmark 1".utf8))], line: line)

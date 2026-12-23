@@ -74,7 +74,7 @@ final class ProxyTests: XCTestCase {
         // The photo's noise as the decoder measures it; the proxy carries it.
         let noise = DenoiseModule.estimate(full)
         let ctxFull = RenderContext(scale: 1, asShotIlluminant: Chromaticity.planckian(kelvin: 3200)).with { $0.noise = noise }
-        var h = EditHistory.sceneReferredDefaults()
+        var h = EditGraph.defaults(isRaw: true)
         var teq = ToneEqualizerModule(); teq.gains = [0.6, 0.8, 1.0, 0.9, 0.5, 0, -0.6, -1.4, -1.8]
         h.update(teq)
         var cb = ColorBalanceRGBModule(); cb.vibrance = 0.2; cb.contrast = 0.1
@@ -87,8 +87,8 @@ final class ProxyTests: XCTestCase {
         meta.noise = noise
         let proxy = try ProxyCodec.decode(ProxyCodec.encode(Proxy(from: full, metadata: meta)))
         XCTAssertEqual(proxy.metadata.noise, noise, "the noise travels with the proxy")
-        let fromProxy = Pipeline.render(proxy.image, history: h, context: proxy.renderContext).image
-        let fromFull = Pipeline.render(full, history: h, context: ctxFull).image
+        let fromProxy = Pipeline.render(proxy.image, graph: h, context: proxy.renderContext).image
+        let fromFull = Pipeline.render(full, graph: h, context: ctxFull).image
             .resampled(maxEdge: max(fromProxy.width, fromProxy.height))
         XCTAssertEqual(fromFull.width, fromProxy.width)
         XCTAssertEqual(fromFull.height, fromProxy.height)

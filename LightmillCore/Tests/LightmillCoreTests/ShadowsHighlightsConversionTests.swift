@@ -23,8 +23,8 @@ final class ShadowsHighlightsConversionTests: XCTestCase {
     }
 
     func testBecomesToneEqualizerBeforeToneMapping() throws {
-        let h = EditHistory(items: EditHistory.sceneReferredDefaults().items + [item(shadows: 50, highlights: -50)], order: .v50)
-        let plan = Pipeline.plan(h)
+        let h = EditHistory(items: EditHistory.defaults(isRaw: true).items + [item(shadows: 50, highlights: -50)], order: .v50)
+        let plan = Pipeline.plan(EditGraph(darktable: h, isRaw: true))
         let te = try XCTUnwrap(plan.steps.firstIndex { $0.instance.operation == "shadhi" })
         let tm = try XCTUnwrap(plan.steps.firstIndex { $0.module is SigmoidModule })
         XCTAssertLessThan(te, tm, "before tone mapping, where Tone Equalizer works")
@@ -33,7 +33,7 @@ final class ShadowsHighlightsConversionTests: XCTestCase {
         XCTAssertLessThan(module.gains[7], -0.05, "highlights held back")
         XCTAssertTrue(plan.notes.contains { $0.detail.contains("shadows & highlights converted") })
         // Nothing set: nothing added.
-        let neutral = EditHistory(items: EditHistory.sceneReferredDefaults().items + [item(shadows: 0, highlights: 0)], order: .v50)
-        XCTAssertFalse(Pipeline.plan(neutral).steps.contains { $0.instance.operation == "shadhi" })
+        let neutral = EditHistory(items: EditHistory.defaults(isRaw: true).items + [item(shadows: 0, highlights: 0)], order: .v50)
+        XCTAssertFalse(Pipeline.plan(EditGraph(darktable: neutral, isRaw: true)).steps.contains { $0.instance.operation == "shadhi" })
     }
 }

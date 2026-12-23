@@ -6,8 +6,8 @@ import LightmillCore
 final class PreviewSlotsTests: XCTestCase {
     typealias Slots = PreviewSlots<String>
 
-    func subject(_ photo: String = "a", _ change: (inout EditHistory) -> Void = { _ in }) -> Slots.Subject {
-        var h = EditHistory.sceneReferredDefaults()
+    func subject(_ photo: String = "a", _ change: (inout EditGraph) -> Void = { _ in }) -> Slots.Subject {
+        var h = EditGraph.defaults(isRaw: true)
         change(&h)
         return Slots.Subject(photo: photo, shape: RegionRender.shape(h, context: RenderContext()))
     }
@@ -16,7 +16,7 @@ final class PreviewSlotsTests: XCTestCase {
         Slots.Piece(subject: subject, region: NormalizedRect(x: x, y: 0.25, width: 0.5, height: 0.5), photoWidthOnScreen: 6000)
     }
 
-    func crop(_ h: inout EditHistory) {
+    func crop(_ h: inout EditGraph) {
         var c = CropModule(); c.left = 0.2; c.bottom = 0.8
         h.update(c)
     }
@@ -99,7 +99,7 @@ final class PreviewSlotsTests: XCTestCase {
         XCTAssertEqual(subject { $0.update(CropModule()) }, subject())
         XCTAssertEqual(subject {
             self.crop(&$0)
-            $0.setEnabled(false, for: ModuleInstanceID(operation: CropModule.operation, multiPriority: 0))
+            $0.setEnabled(false, NodeID(.crop))
         }, subject())
         XCTAssertNotEqual(subject("a", crop), subject())
     }

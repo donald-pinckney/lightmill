@@ -62,7 +62,7 @@ final class GPUGeometryTests: XCTestCase {
         for m in modules { h.record(m.historyItem()) }
         h.record(SigmoidModule().historyItem(enabled: false))
         let src = image()
-        let gpu = try renderer.render(src, history: h).image, cpu = Pipeline.render(src, history: h).image
+        let gpu = try renderer.render(src, graph: EditGraph(darktable: h, isRaw: true)).image, cpu = Pipeline.render(src, graph: EditGraph(darktable: h, isRaw: true)).image
         XCTAssertEqual(renderer.lastStats.cpuSteps, 0, file: file, line: line)
         XCTAssertEqual(gpu.width, cpu.width, file: file, line: line)
         XCTAssertEqual(gpu.height, cpu.height, file: file, line: line)
@@ -101,7 +101,7 @@ final class GPUGeometryTests: XCTestCase {
     /// The whole develop, geometry included, goes up once and comes back once, and the
     /// picture is the CPU's.
     func testAWholeEditStaysOnTheGPU() throws {
-        var h = EditHistory.sceneReferredDefaults()
+        var h = EditGraph.defaults(isRaw: true)
         h.update(FlipModule(orientation: 6))
         h.update(lens())
         h.update(turn(-3))
@@ -109,7 +109,7 @@ final class GPUGeometryTests: XCTestCase {
         crop.left = 0.1; crop.bottom = 0.9
         h.update(crop)
         let src = image()
-        let gpu = try renderer.render(src, history: h).image, cpu = Pipeline.render(src, history: h).image
+        let gpu = try renderer.render(src, graph: h).image, cpu = Pipeline.render(src, graph: h).image
         XCTAssertEqual(renderer.lastStats.cpuSteps, 0)
         XCTAssertEqual(renderer.lastStats.transfers, 2)
         XCTAssertEqual(gpu.width, cpu.width)
@@ -127,7 +127,7 @@ final class GPUGeometryTests: XCTestCase {
         h.record(turn(-9).historyItem(multiPriority: 1))
         h.record(SigmoidModule().historyItem(enabled: false))
         let src = image()
-        let gpu = try renderer.render(src, history: h).image, cpu = Pipeline.render(src, history: h).image
+        let gpu = try renderer.render(src, graph: EditGraph(darktable: h, isRaw: true)).image, cpu = Pipeline.render(src, graph: EditGraph(darktable: h, isRaw: true)).image
         XCTAssertLessThan(zip(gpu.pixels, cpu.pixels).map { abs($0 - $1) }.max() ?? 1, 3e-3)
     }
 
@@ -135,9 +135,9 @@ final class GPUGeometryTests: XCTestCase {
     func testTheDialReusesItsBuffers() throws {
         let src = image()
         func step(_ degrees: Float) throws -> GPUFrame {
-            var h = EditHistory.sceneReferredDefaults()
+            var h = EditGraph.defaults(isRaw: true)
             h.update(turn(degrees))
-            let out = try renderer.renderDisplay(src, history: h, space: .sRGB, sourceKey: "p")
+            let out = try renderer.renderDisplay(src, graph: h, space: .sRGB, sourceKey: "p")
             return try renderer.frame(width: out.width, height: out.height)
         }
         let first = try step(1)
@@ -147,12 +147,12 @@ final class GPUGeometryTests: XCTestCase {
     /// Zoomed in on a corrected, straightened photo: the cut-out is warped on the GPU like
     /// the CPU warps it.
     func testAWarpedRegion() throws {
-        var h = EditHistory.sceneReferredDefaults()
+        var h = EditGraph.defaults(isRaw: true)
         h.update(lens())
         h.update(turn(3))
         let src = image()
         for scale in [1, 0.6] {
-            let region = try XCTUnwrap(RegionRender.prepare(source: src, history: h, context: RenderContext(),
+            let region = try XCTUnwrap(RegionRender.prepare(source: src, graph: h, context: RenderContext(),
                                                             region: NormalizedRect(x: 0.3, y: 0.3, width: 0.4, height: 0.3), scale: scale))
             XCTAssertNotNil(region.warp)
             let gpu = try renderer.renderDisplay(region.image, warp: region.warp, graph: region.graph, context: region.context,

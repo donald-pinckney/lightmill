@@ -11,8 +11,8 @@ final class WhiteBalanceTests: XCTestCase {
     let lights: [SIMD2<Double>] = [SIMD2(0.3356, 0.3417), WhiteBalance(kelvin: 4390, tint: -57).xy, WhiteBalance(kelvin: 3437, tint: 24).xy,
                                    Chromaticity.planckian(kelvin: 2856), RGBSpace.d65, Chromaticity.daylight(kelvin: 11000)]
 
-    func colors(_ history: EditHistory, _ context: RenderContext) -> [SIMD3<Float>] {
-        let m = history.settings(M.self)!.matrix(context: context)
+    func colors(_ edit: EditGraph, _ context: RenderContext) -> [SIMD3<Float>] {
+        let m = edit.settings(M.self).matrix(context: context)
         return [SIMD3(0.4, 0.4, 0.4), SIMD3(0.8, 0.2, 0.1), SIMD3(0.1, 0.6, 0.2), SIMD3(0.1, 0.2, 0.9)].map { m * $0 }
     }
 
@@ -20,8 +20,8 @@ final class WhiteBalanceTests: XCTestCase {
         for (p, q) in zip(a, b) { XCTAssertClose(p, q, tolerance: tolerance, message, line: line) }
     }
 
-    func read(_ history: EditHistory, _ context: RenderContext) -> (Float, Float) {
-        (temperature.value(in: history, context: context), tint.value(in: history, context: context))
+    func read(_ edit: EditGraph, _ context: RenderContext) -> (Float, Float) {
+        (temperature.value(in: edit, context: context), tint.value(in: edit, context: context))
     }
 
     // MARK: The scale
@@ -89,7 +89,7 @@ final class WhiteBalanceTests: XCTestCase {
     // MARK: As Shot
 
     func testAsShotReadsAsTheLight() {
-        let h = EditHistory.sceneReferredDefaults()
+        let h = EditGraph.defaults(isRaw: true)
         for xy in lights {
             let light = WhiteBalance(xy: xy), (k, t) = read(h, RenderContext(asShotIlluminant: xy))
             XCTAssertEqual(Double(k), light.kelvin, accuracy: 0.01)
@@ -99,7 +99,7 @@ final class WhiteBalanceTests: XCTestCase {
 
     /// Typing the values As Shot shows gives the same picture, whichever is typed first.
     func testTypingAsShotsValuesChangesNothing() {
-        let start = EditHistory.sceneReferredDefaults()
+        let start = EditGraph.defaults(isRaw: true)
         for xy in lights {
             let context = RenderContext(asShotIlluminant: xy)
             let (k, t) = read(start, context)
@@ -110,7 +110,7 @@ final class WhiteBalanceTests: XCTestCase {
                     assertSame(colors(exact, context), colors(start, context), within: 2e-5, "\(k) K, \(t): touching \(control.title)")
                     control.set(value.rounded(), in: &rounded, context: context)
                 }
-                XCTAssertFalse(exact.settings(M.self)!.isAsShot, "a value someone set stays that value on other photos")
+                XCTAssertFalse(exact.settings(M.self).isAsShot, "a value someone set stays that value on other photos")
                 for (p, q) in zip(colors(rounded, context), colors(start, context)) {
                     XCTAssertClose(p, q, tolerance: 0.004 * q.max(), "\(k) K, \(t), as shown")
                 }
@@ -120,7 +120,7 @@ final class WhiteBalanceTests: XCTestCase {
 
     func testMovingOneKeepsTheOther() {
         let context = RenderContext(asShotIlluminant: lights[1])
-        let start = EditHistory.sceneReferredDefaults(), (k, t) = read(start, context)
+        let start = EditGraph.defaults(isRaw: true), (k, t) = read(start, context)
         var h = start
         temperature.set(5200, in: &h, context: context)
         XCTAssertEqual(read(h, context).0, 5200, accuracy: 0.05)
@@ -135,7 +135,7 @@ final class WhiteBalanceTests: XCTestCase {
     }
 
     func testPositiveTintIsMoreMagentaAndHigherKelvinWarmer() {
-        let context = RenderContext(asShotIlluminant: RGBSpace.d65), start = EditHistory.sceneReferredDefaults()
+        let context = RenderContext(asShotIlluminant: RGBSpace.d65), start = EditGraph.defaults(isRaw: true)
         var magenta = start, green = start, warm = start
         tint.set(40, in: &magenta, context: context)
         tint.set(-40, in: &green, context: context)
@@ -148,29 +148,32 @@ final class WhiteBalanceTests: XCTestCase {
 
     /// Resetting both is As Shot again, so pasting the edit is As Shot on the next photo.
     func testResettingBothIsAsShotAgain() {
-        let context = RenderContext(asShotIlluminant: lights[0]), start = EditHistory.sceneReferredDefaults()
+        let context = RenderContext(asShotIlluminant: lights[0]), start = EditGraph.defaults(isRaw: true)
         var h = start
         temperature.set(7000, in: &h, context: context)
         tint.set(20, in: &h, context: context)
-        h.apply([.reset(control: temperature.id)], start: start, context: context)
-        XCTAssertFalse(h.settings(M.self)!.isAsShot)
+        h.apply(.reset(control: temperature.id), start: start, context: context)
+        XCTAssertFalse(h.settings(M.self).isAsShot)
         XCTAssertEqual(read(h, context).1, 20, accuracy: 0.01)
-        h.apply([.reset(control: tint.id)], start: start, context: context)
-        XCTAssertEqual(h.current(ModuleInstanceID(operation: M.operation))?.params, start.current(ModuleInstanceID(operation: M.operation))?.params)
+        h.apply(.reset(control: tint.id), start: start, context: context)
+        XCTAssertEqual(h.nodes[NodeID(M.tool)], start.nodes[NodeID(M.tool)])
         XCTAssertTrue(h.changedControls(from: start, context: context).isEmpty)
     }
 
     func testPastingAsShotStaysAsShot() {
-        let source = EditHistory.sceneReferredDefaults(), other = RenderContext(asShotIlluminant: lights[3])
+        let source = EditGraph.defaults(isRaw: true), other = RenderContext(asShotIlluminant: lights[3])
         var target = source
         temperature.set(9000, in: &target, context: other)
-        let pasted = target.pasting(source)
-        XCTAssertTrue(pasted.settings(M.self)!.isAsShot)
+        var pasted = target
+        pasted.paste(source)
+        XCTAssertTrue(pasted.settings(M.self).isAsShot)
         XCTAssertEqual(read(pasted, other).0, 2856, accuracy: 10)
         // Set values are the same light on every photo.
         var set = source
         temperature.set(4800, in: &set, context: RenderContext(asShotIlluminant: lights[0]))
-        XCTAssertEqual(read(source.pasting(set), other).0, 4800, accuracy: 0.1)
+        pasted = source
+        pasted.paste(set)
+        XCTAssertEqual(read(pasted, other).0, 4800, accuracy: 0.1)
     }
 
     // MARK: Photos without a known light
@@ -178,7 +181,7 @@ final class WhiteBalanceTests: XCTestCase {
     /// A JPEG starts from D65, its own white, and isn't changed by going there.
     func testPhotosWithoutAnAsShotLight() {
         var context = RenderContext(); context.sceneReferred = false
-        let start = EditHistory.defaults(isRaw: false)
+        let start = EditGraph.defaults(isRaw: false)
         let (k, t) = read(start, context)
         XCTAssertEqual(k, 6504, accuracy: 10)
         XCTAssertEqual(t, 0, accuracy: 0.5)
@@ -187,10 +190,10 @@ final class WhiteBalanceTests: XCTestCase {
         assertSame(colors(h, context), [SIMD3(0.4, 0.4, 0.4), SIMD3(0.8, 0.2, 0.1), SIMD3(0.1, 0.6, 0.2), SIMD3(0.1, 0.2, 0.9)],
                    within: 0.003, "unchanged")
         temperature.set(9000, in: &h, context: context)
-        h.apply([.reset(control: temperature.id)], start: start, context: context)
+        h.apply(.reset(control: temperature.id), start: start, context: context)
         XCTAssertTrue(h.changedControls(from: start, context: context).isEmpty)
         // A raw whose light can't be read, or a monochrome one: As Shot develops as D65.
-        let raw = read(.sceneReferredDefaults(), RenderContext())
+        let raw = read(.defaults(isRaw: true), RenderContext())
         XCTAssertEqual(raw.0, 6504, accuracy: 10)
         XCTAssertEqual(raw.1, 0, accuracy: 0.5)
     }
@@ -230,15 +233,15 @@ final class WhiteBalanceTests: XCTestCase {
     /// New edits are darktable's own "custom" illuminant and survive its sidecar.
     func testNewEditsRoundTripThroughASidecar() throws {
         let context = RenderContext(asShotIlluminant: lights[0])
-        var h = EditHistory.sceneReferredDefaults()
+        var h = EditGraph.defaults(isRaw: true)
         temperature.set(4300, in: &h, context: context)
         tint.set(-35, in: &h, context: context)
-        let m = try XCTUnwrap(h.settings(M.self))
+        let m = h.settings(M.self)
         XCTAssertEqual(m.illuminant, M.Illuminant.custom.rawValue)
         var sidecar = XMPSidecar()
-        sidecar.setHistory(h)
-        let back = try XMPSidecar(data: sidecar.data()).history
-        XCTAssertEqual(back.settings(M.self)?.matrix(context: context), m.matrix(context: context))
+        sidecar.setHistory(EditHistory(h))
+        let back = EditGraph(darktable: try XMPSidecar(data: sidecar.data()).history, isRaw: true)
+        XCTAssertEqual(back.settings(M.self).matrix(context: context), m.matrix(context: context))
         XCTAssertEqual(read(back, context).0, 4300, accuracy: 0.05)
         XCTAssertEqual(read(back, context).1, -35, accuracy: 0.01)
     }
@@ -247,7 +250,7 @@ final class WhiteBalanceTests: XCTestCase {
     /// and responds.
     func testAdaptationTurnedOffComesOn() {
         var m = M(); m.adaptation = M.Adaptation.none.rawValue; m.temperature = 3000
-        var h = EditHistory(); h.update(m)
+        var h = EditGraph(); h.update(m)
         let context = RenderContext()
         XCTAssertEqual(read(h, context).0, 6504, accuracy: 10)
         temperature.set(9000, in: &h, context: context)

@@ -24,14 +24,14 @@ final class DefaultsTests: XCTestCase {
             pixels[i * 4 + 2] = Float(i % 3) / 3
         }
         let input = ImageBuffer(width: w, height: h, pixels: pixels)
-        let out = Pipeline.render(input, history: .displayReferredDefaults(), context: RenderContext()).image
+        let out = Pipeline.render(input, graph: .defaults(isRaw: false), context: RenderContext()).image
         XCTAssertEqual(out.width, w)
         XCTAssertEqual(out.height, h)
         for i in 0..<(w * h) {
             for c in 0..<3 { XCTAssertEqual(out.pixels[i * 4 + c], pixels[i * 4 + c], accuracy: 1e-5) }
         }
         // The raw defaults change the same image, which is the point of the split.
-        let developed = Pipeline.render(input, history: .sceneReferredDefaults(), context: RenderContext()).image
+        let developed = Pipeline.render(input, graph: .defaults(isRaw: true), context: RenderContext()).image
         XCTAssertNotEqual(developed.pixels, out.pixels)
     }
 
@@ -43,29 +43,29 @@ final class DefaultsTests: XCTestCase {
         try store.addPhoto(heic)
         try store.addPhoto(raw)
 
-        XCTAssertEqual(try store.defaultEdit(for: heic.id), .displayReferredDefaults())
-        XCTAssertEqual(try store.defaultEdit(for: raw.id), .sceneReferredDefaults())
+        XCTAssertEqual(try store.defaultEdit(for: heic.id), .defaults(isRaw: false))
+        XCTAssertEqual(try store.defaultEdit(for: raw.id), .defaults(isRaw: true))
 
-        try store.saveEdit(.displayReferredDefaults(), for: heic.id)
-        try store.saveEdit(.sceneReferredDefaults(), for: raw.id)
+        try store.saveEdit(.defaults(isRaw: false), for: heic.id)
+        try store.saveEdit(.defaults(isRaw: true), for: raw.id)
         XCTAssertNil(try store.editTime(for: heic.id))
         XCTAssertNil(try store.editTime(for: raw.id))
 
-        try store.saveEdit(.sceneReferredDefaults(), for: heic.id)
+        try store.saveEdit(.defaults(isRaw: true), for: heic.id)
         XCTAssertNotNil(try store.editTime(for: heic.id), "raw defaults on a HEIC are an edit")
-        try store.saveEdit(.displayReferredDefaults(), for: heic.id)
+        try store.saveEdit(.defaults(isRaw: false), for: heic.id)
         XCTAssertNil(try store.editTime(for: heic.id), "resetting to its own defaults clears it")
     }
 
     /// Switching tone mapping off is respected; an edit with none at all (as some
     /// darktable edits have) still gets the default so it's viewable.
     func testToneMappingOffStaysOff() {
-        var raw = EditHistory.sceneReferredDefaults()
-        raw.setEnabled(false, for: ModuleInstanceID(operation: SigmoidModule.operation))
+        var raw = EditGraph.defaults(isRaw: true)
+        raw.setEnabled(false, NodeID(.toneMapping))
         XCTAssertFalse(Pipeline.plan(raw).steps.contains { $0.instance.operation == SigmoidModule.operation })
 
         let none = EditHistory(items: [ExposureModule().historyItem()], order: .v50)
-        XCTAssertTrue(Pipeline.plan(none).steps.contains { $0.instance.operation == SigmoidModule.operation })
+        XCTAssertTrue(Pipeline.plan(EditGraph(darktable: none, isRaw: true)).steps.contains { $0.instance.operation == SigmoidModule.operation })
     }
 
     /// darktable's input profile with "blue mapping" keeps the camera's as-shot balance:
@@ -82,7 +82,7 @@ final class DefaultsTests: XCTestCase {
         }
         func first(_ blue: Int32) -> (any EditModule)? {
             let h = EditHistory(items: [colorin(blueMapping: blue), ExposureModule().historyItem()], order: .v50)
-            return Pipeline.plan(h).steps.first?.module
+            return Pipeline.plan(EditGraph(darktable: h, isRaw: true)).steps.first?.module
         }
         let balance = first(1) as? ColorCalibrationModule
         XCTAssertEqual(balance?.illuminant, ColorCalibrationModule.Illuminant.asShot.rawValue)
@@ -92,39 +92,39 @@ final class DefaultsTests: XCTestCase {
     /// Resetting one module puts it where Reset All would: on a JPEG that's off, on a raw
     /// it's the starting develop (exposure back to +0.7 EV, still on).
     func testModuleResetMatchesResetAll() throws {
-        let exposureID = ModuleInstanceID(operation: ExposureModule.operation)
-        let sigmoidID = ModuleInstanceID(operation: SigmoidModule.operation)
+        let exposure = NodeID(.exposure), toneMapping = NodeID(.toneMapping)
         var bright = ExposureModule()
         bright.exposure = 1.5
 
         // A HEIC: exposure isn't in its defaults, so reset switches it off.
-        let heicStart = EditHistory.displayReferredDefaults()
-        var heic = heicStart
-        heic.update(bright)
-        heic.reset(exposureID, to: heicStart)
-        XCTAssertEqual(heic.current(exposureID)?.enabled, false)
-        XCTAssertEqual(heic.settings(ExposureModule.self)?.exposure, ExposureModule().exposure)
-        XCTAssertEqual(Pipeline.plan(heic).steps.map(\.instance), Pipeline.plan(heicStart).steps.map(\.instance))
+        var heic = EditDocument(isRaw: false)
+        let heicStart = heic.graph
+        heic.change(exposure) { $0.update(bright) }
+        heic.reset([exposure])
+        XCTAssertEqual(heic.graph.nodes[exposure]?.enabled, false)
+        XCTAssertEqual(heic.graph.settings(ExposureModule.self).exposure, ExposureModule().exposure)
+        XCTAssertEqual(Pipeline.plan(heic.graph).steps.map(\.instance), Pipeline.plan(heicStart).steps.map(\.instance))
 
         // Tone mapping switched on and changed, then reset: off again, as it started.
         var sigmoid = SigmoidModule()
         sigmoid.contrast = 2.5
-        heic.update(sigmoid)
-        heic.reset(sigmoidID, to: heicStart)
-        XCTAssertEqual(heic.current(sigmoidID), heicStart.current(sigmoidID))
+        heic.change(toneMapping) { $0.update(sigmoid) }
+        heic.reset([toneMapping])
+        XCTAssertEqual(heic.graph.nodes[toneMapping]?.settings, heicStart.nodes[toneMapping]?.settings)
+        XCTAssertEqual(heic.graph.nodes[toneMapping]?.enabled, false)
 
         // A raw: reset brings back the starting +0.7 EV, still on.
-        let rawStart = EditHistory.sceneReferredDefaults()
-        var raw = rawStart
-        raw.update(bright)
-        raw.setEnabled(false, for: exposureID)
-        raw.reset(exposureID, to: rawStart)
-        XCTAssertEqual(raw.current(exposureID), rawStart.current(exposureID))
+        var raw = EditDocument(isRaw: true)
+        let rawStart = raw.graph
+        raw.change { $0.update(bright) }
+        raw.change { $0.setEnabled(false, exposure) }
+        raw.reset([exposure])
+        XCTAssertEqual(raw.graph, rawStart)
 
         // Already at the start: nothing is recorded.
-        let count = raw.items.count
-        raw.reset(exposureID, to: rawStart)
-        raw.reset(ModuleInstanceID(operation: ToneEqualizerModule.operation), to: rawStart)
-        XCTAssertEqual(raw.items.count, count)
+        let steps = raw.steps
+        raw.reset([exposure])
+        raw.reset([NodeID(.toneEqualizer)])
+        XCTAssertEqual(raw.steps, steps)
     }
 }

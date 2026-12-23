@@ -62,7 +62,7 @@ public struct InspectorPages: Equatable, Sendable {
 
     /// Which of the Color Mixer's colors a control belongs to, if it's one of its.
     static func mixerColor(of control: EditControl) -> Int? {
-        guard control.operation == ColorEqualizerModule.operation else { return nil }
+        guard control.tool == ColorEqualizerModule.tool else { return nil }
         return EditControls.mixer.firstIndex { $0.id == control.id }.map { $0 / 3 }
     }
 }

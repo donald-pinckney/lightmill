@@ -123,7 +123,7 @@ final class DarktableInteropTests: XCTestCase {
 
     func testNewSidecarRoundTrip() throws {
         var s = XMPSidecar()
-        let h = EditHistory.sceneReferredDefaults()
+        let h = EditHistory.defaults(isRaw: true)
         s.setHistory(h)
         XCTAssertEqual(try XMPSidecar(data: s.data()).history, h)
     }
@@ -175,12 +175,12 @@ final class DarktableInteropTests: XCTestCase {
             try db.query("INSERT INTO masks_history (imgid, num, formid) VALUES (1, ?, 99)", [.int(Int64(n))])
         }
         let lib = try DarktableLibrary(path: url.path)
-        var h = EditHistory.sceneReferredDefaults()
+        var h = EditHistory.defaults(isRaw: true)
         h.update(ToneEqualizerModule())
         try lib.saveHistory(h, imageID: 1)
 
         let rows = try db.query("SELECT num, operation, module, enabled FROM history WHERE imgid = 1 ORDER BY num")
-        XCTAssertEqual(rows.map { $0["operation"]?.string }, ["flip", "exposure", "channelmixerrgb", "denoiseprofile", "sharpen", "sigmoid", "toneequal"])
+        XCTAssertEqual(rows.map { $0["operation"]?.string }, ["denoiseprofile", "flip", "exposure", "channelmixerrgb", "sharpen", "sigmoid", "toneequal"])
         XCTAssertEqual(rows.map { $0["num"]?.int }, [0, 1, 2, 3, 4, 5, 6])
         XCTAssertEqual(try db.query("SELECT history_end FROM images WHERE id = 1").first?["history_end"]?.int, 7)
         XCTAssertEqual(try db.query("SELECT version FROM module_order WHERE imgid = 1").first?["version"]?.int, 4)
@@ -200,7 +200,7 @@ final class DarktableInteropTests: XCTestCase {
     /// darktable's development version go out at the release's version; unknown modules
     /// and items already at an older version keep their bytes.
     func testSidecarsUseVersionsTheLatestReleaseReads() throws {
-        var history = EditHistory.sceneReferredDefaults()
+        var history = EditHistory.defaults(isRaw: true)
         let unknown = HistoryItem(operation: "hazeremoval", moduleVersion: 3, params: Data([1, 2, 3, 4, 5, 6, 7, 8]))
         var oldExposure = ExposureModule().historyItem()
         oldExposure.moduleVersion = 6

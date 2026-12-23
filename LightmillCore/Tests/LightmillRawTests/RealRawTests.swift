@@ -36,7 +36,7 @@ final class RealRawTests: XCTestCase {
                 // Somewhere between candlelight and shade.
                 XCTAssert((0.27...0.52).contains(xy.x) && (0.28...0.45).contains(xy.y), "\(name) as-shot \(xy)")
             }
-            let developed = Pipeline.render(raw.image.resampled(maxEdge: 256), history: .sceneReferredDefaults(), context: raw.context)
+            let developed = Pipeline.render(raw.image.resampled(maxEdge: 256), graph: .defaults(isRaw: true), context: raw.context)
             XCTAssertTrue(developed.notes.isEmpty, "\(name): \(developed.notes)")
             XCTAssertEqual(try LibRawDecoder.headers(file: file).lens ?? "", raw.context.camera?.lens,
                            "\(name): the library and Lens Correction name the same lens")

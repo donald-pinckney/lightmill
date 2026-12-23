@@ -21,9 +21,9 @@ public enum EditCommand: Equatable, Sendable {
     /// A control back to the photo's start.
     case reset(control: String)
     /// A module back to the photo's start.
-    case resetModule(operation: String)
+    case resetModule(tool: ToolID)
     /// Switch a module on, off, or (nil) the other way.
-    case switchModule(operation: String, on: Bool?)
+    case switchModule(tool: ToolID, on: Bool?)
     case action(id: String)
 }
 
@@ -56,16 +56,16 @@ public struct CommandPalette {
     }
 
     /// Modules, by the controls that belong to them.
-    var modules: [(operation: String, name: String, group: ToolGroup)] {
-        var seen = Set<String>(), out: [(String, String, ToolGroup)] = []
-        for c in controls where seen.insert(c.operation).inserted { out.append((c.operation, c.moduleName, c.group)) }
+    var modules: [(tool: ToolID, name: String, group: ToolGroup)] {
+        var seen = Set<ToolID>(), out: [(ToolID, String, ToolGroup)] = []
+        for c in controls where seen.insert(c.tool).inserted { out.append((c.tool, c.moduleName, c.group)) }
         return out
     }
 
     /// What to offer for `text`, best first. `edit` (and the photo it's of) gives each
     /// control's value and each module's on/off state; without one (the library, with no
     /// photo open) only actions are offered.
-    public func suggestions(for text: String, edit: (history: EditHistory, context: RenderContext)? = nil, limit: Int = 10) -> [CommandSuggestion] {
+    public func suggestions(for text: String, edit: (graph: EditGraph, context: RenderContext)? = nil, limit: Int = 10) -> [CommandSuggestion] {
         let q = text.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return [] }
         var out: [CommandSuggestion] = []
@@ -74,21 +74,21 @@ public struct CommandPalette {
             let s = Self.score(q, c.searchNames)
             guard s > 0 else { continue }
             out.append(CommandSuggestion(title: c.title, detail: "\(c.group.title) · \(c.moduleName)", group: c.group,
-                                         value: c.format(c.value(in: edit.history, context: edit.context)), command: .focus(control: c.id), score: s))
+                                         value: c.format(c.value(in: edit.graph, context: edit.context)), command: .focus(control: c.id), score: s))
         }
         for m in modules {
-            guard let history = edit?.history else { break }
-            let names = [m.name, m.operation] + (EditControls.moduleAliases[m.operation] ?? [])
+            guard let graph = edit?.graph else { break }
+            let names = [m.name, ModuleRegistry.type(for: m.tool)?.operation ?? m.tool.rawValue] + (EditControls.moduleAliases[m.tool] ?? [])
             let s = Self.score(q, names)
             guard s > 0 else { continue }
-            let on = history.isEnabled(ModuleInstanceID(operation: m.operation, multiPriority: 0))
+            let on = graph.isEnabled(NodeID(m.tool))
             // Just under the module's own controls.
             out.append(CommandSuggestion(title: on ? localized("Turn \(m.name) Off") : localized("Turn \(m.name) On"),
                                          detail: localized("\(m.group.title) · module", comment: "A tool group, and that this is a module"),
-                                         group: m.group, value: "", command: .switchModule(operation: m.operation, on: !on), score: s - 2))
+                                         group: m.group, value: "", command: .switchModule(tool: m.tool, on: !on), score: s - 2))
             out.append(CommandSuggestion(title: localized("Reset \(m.name)"),
                                          detail: localized("\(m.group.title) · module", comment: "A tool group, and that this is a module"),
-                                         group: m.group, value: "", command: .resetModule(operation: m.operation), score: s - 3))
+                                         group: m.group, value: "", command: .resetModule(tool: m.tool), score: s - 3))
         }
         for a in actions {
             let s = Self.score(q, [a.title] + a.aliases)
@@ -157,69 +157,37 @@ public struct CommandPalette {
     }
 }
 
-extension EditHistory {
-    /// Applies what the palette (or a key) asked for: controls reset, modules reset or
+extension EditGraph {
+    /// Applies what the palette (or a key) asked for: a control reset, a module reset or
     /// switched. Focus and actions are the app's; they're skipped here.
     /// `start` is the photo's starting edit, which reset goes back to; `context` the photo's.
-    public mutating func apply(_ commands: [EditCommand], start: EditHistory, context: RenderContext, controls: [EditControl] = EditControls.all) {
-        func control(_ id: String) -> EditControl? { controls.first { $0.id == id } }
-        for command in commands {
-            switch command {
-            case .reset(let id):
-                control(id)?.reset(in: &self, to: start, context: context)
-            case .resetModule(let op):
-                reset(ModuleInstanceID(operation: op, multiPriority: 0), to: start)
-            case .switchModule(let op, let on):
-                let id = ModuleInstanceID(operation: op, multiPriority: 0)
-                let isOn = isEnabled(id)
-                let want = on ?? !isOn
-                guard want != isOn else { continue }
-                if current(id) == nil, want, let type = ModuleRegistry.type(for: op) {
-                    record(type.init().historyItem(multiPriority: 0))
-                } else {
-                    setEnabled(want, for: id)
-                }
-            case .focus, .action:
-                break
-            }
+    public mutating func apply(_ command: EditCommand, start: EditGraph, context: RenderContext) {
+        switch command {
+        case .reset(let id): EditControls.control(id)?.reset(in: &self, to: start, context: context)
+        case .resetModule(let tool): reset(NodeID(tool), to: start)
+        case .switchModule(let tool, let on): setEnabled(on ?? !isEnabled(NodeID(tool)), NodeID(tool))
+        case .focus, .action: break
         }
     }
 
     /// The controls whose value differs from `start`'s: what the Edited view lists.
-    public func changedControls(from start: EditHistory, context: RenderContext, controls: [EditControl] = EditControls.all) -> [EditControl] {
-        controls.filter { c in
-            // Only modules that are on count: a change in a switched-off module shows nothing.
-            guard isEnabled(ModuleInstanceID(operation: c.operation, multiPriority: 0)) else { return false }
-            // The same goes for color on a gray photo.
-            if context.isGray, c.needsColor { return false }
-            return c.differs(c.value(in: self, context: context), c.value(in: start, context: context))
+    public func changedControls(from start: EditGraph, context: RenderContext, controls: [EditControl] = EditControls.all) -> [EditControl] {
+        // Only tools that are on count: a change in one that's off shows nothing.
+        let changed = Set(controls.map(\.node)).filter { isEnabled($0) && nodes[$0]?.settings != start.nodes[$0]?.settings }
+        return controls.filter {
+            // A change to color shows nothing on a gray photo either.
+            changed.contains($0.node) && !(context.isGray && $0.needsColor) && $0.differs($0.value(in: self, context: context), $0.value(in: start, context: context))
         }
     }
 }
 
-// MARK: - Copying edits between photos
-
-extension EditHistory {
-    /// What Paste Edit leaves alone by default: framing (orientation, crop, straightening,
-    /// perspective) belongs to each photo, and lens correction and darktable's raw stages
-    /// (black levels, white balance multipliers, the input profile) belong to the camera
-    /// and lens that took it.
-    public static let pasteKeepsOwn: Set<String> = [
-        FlipModule.operation, CropModule.operation, RotatePerspectiveModule.operation, WarpChain.operation,
-        LensModule.operation, "clipping",
-        "rawprepare", "demosaic", "highlights", "temperature", "colorin", "colorout", "gamma",
-        "rawdenoise", "hotpixels", "cacorrect", "cacorrectrgb",
-    ]
-
-    /// This edit with `source`'s settings pasted over it (Lightroom's Paste Settings):
-    /// every module `source` has, except those in `keeping`, takes `source`'s settings
-    /// and on/off state. Modules only this edit has stay as they are. Each pasted module
-    /// is a history step, so Undo can take the paste back.
-    public func pasting(_ source: EditHistory, keeping: Set<String> = EditHistory.pasteKeepsOwn) -> EditHistory {
-        var out = self
-        for item in source.resolved where !keeping.contains(item.operation) {
-            if out.current(item.instance) != item { out.append(item) }
+extension EditCommand {
+    /// The tool it changes, for `EditDocument.change`.
+    public var node: NodeID? {
+        switch self {
+        case .reset(let id): EditControls.control(id)?.node
+        case .resetModule(let tool), .switchModule(let tool, _): NodeID(tool)
+        case .focus, .action: nil
         }
-        return out
     }
 }

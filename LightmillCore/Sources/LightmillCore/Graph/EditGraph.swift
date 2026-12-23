@@ -204,6 +204,7 @@ public struct EditGraph: Equatable, Sendable {
     /// The nodes a picture goes through to an output, first to last, on or off. For a graph
     /// that has been resolved.
     public func path(to output: NodeID = .output) -> [NodeID] {
+        if added.isEmpty, removed.isEmpty { return output == .output ? base.nodes : [] }
         let from = Dictionary(links.filter { $0.input == Link.image }.map { ($0.to, $0.from) }, uniquingKeysWith: min)
         var path: [NodeID] = [], seen: Set<NodeID> = [output], at = output
         while let next = from[at], next != .photo, seen.insert(next).inserted {
@@ -219,9 +220,10 @@ public struct EditGraph: Equatable, Sendable {
     /// only its contents are set. For a graph that has been resolved.
     public mutating func insert(_ node: Node, as id: NodeID, onPathTo output: NodeID = .output) {
         nodes[id] = node
+        let path = path(to: output)
+        if path.contains(id) { return }
         var links = links
         guard !Self.upstream(of: output, in: links).contains(id) else { return }
-        let path = path(to: output)
         let index = path.lastIndex { place($0) < place(id) }
         let before = index.map { path[$0] } ?? .photo
         let after = index.map { $0 + 1 < path.count ? path[$0 + 1] : output } ?? path.first ?? output

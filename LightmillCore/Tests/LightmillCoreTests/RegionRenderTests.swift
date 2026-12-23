@@ -18,8 +18,8 @@ final class RegionRenderTests: XCTestCase {
     }
 
     func edit(orientation: Int32, crop: (Float, Float, Float, Float)?, localContrast: Bool = false,
-              straighten: RotatePerspectiveModule? = nil, lens: LensModule? = nil) -> EditHistory {
-        var h = EditHistory.sceneReferredDefaults()
+              straighten: RotatePerspectiveModule? = nil, lens: LensModule? = nil) -> EditGraph {
+        var h = EditGraph.defaults(isRaw: true)
         h.update(FlipModule(orientation: orientation))
         if let straighten { h.update(straighten) }
         if let lens { h.update(lens) }
@@ -48,18 +48,18 @@ final class RegionRenderTests: XCTestCase {
                                   size: (Int, Int) = (150, 100), tolerance: Float = 1e-4,
                                   file: StaticString = #filePath, line: UInt = #line) throws {
         let src = Self.source(width: size.0, height: size.1)
-        let history = edit(orientation: orientation, crop: crop, localContrast: localContrast, straighten: straighten, lens: lens)
+        let graph = edit(orientation: orientation, crop: crop, localContrast: localContrast, straighten: straighten, lens: lens)
         // The photo's noise, as the decoder measures it (raws are denoised by default).
         let context = RenderContext().with { $0.noise = DenoiseModule.estimate(src) }
-        let whole = Pipeline.render(src, history: history, context: context).image
-        let size = RegionRender.outputSize(sourceWidth: src.width, sourceHeight: src.height, history: history,
+        let whole = Pipeline.render(src, graph: graph, context: context).image
+        let size = RegionRender.outputSize(sourceWidth: src.width, sourceHeight: src.height, graph: graph,
                                            context: context)
         XCTAssertEqual(size.width, whole.width, file: file, line: line)
         XCTAssertEqual(size.height, whole.height, file: file, line: line)
 
         let region = NormalizedRect(x: Double(pixels.x) / Double(whole.width), y: Double(pixels.y) / Double(whole.height),
                                     width: Double(pixels.w) / Double(whole.width), height: Double(pixels.h) / Double(whole.height))
-        let prepared = try XCTUnwrap(RegionRender.prepare(source: src, history: history, context: context,
+        let prepared = try XCTUnwrap(RegionRender.prepare(source: src, graph: graph, context: context,
                                                           region: region, scale: 1), file: file, line: line)
         let part = Pipeline.render(prepared.image, warp: prepared.warp, graph: prepared.graph, context: prepared.context).image
         let ox = Int((prepared.inner.x * Double(part.width)).rounded())
@@ -137,22 +137,22 @@ final class RegionRenderTests: XCTestCase {
 
     /// Without the margin the filter sees different neighbours, and the test notices.
     func testMarginIsNeeded() {
-        let te = edit(orientation: 0, crop: nil).settings(ToneEqualizerModule.self)!
+        let te = edit(orientation: 0, crop: nil).settings(ToneEqualizerModule.self)
         XCTAssertGreaterThan(te.reach(longEdge: 150), 30)
     }
 
     /// At a reduced scale the region still lines up with a downscaled whole render.
     func testRegionAtReducedScale() throws {
         let src = Self.source(width: 300, height: 200)
-        let history = edit(orientation: 6, crop: nil)
+        let graph = edit(orientation: 6, crop: nil)
         let region = NormalizedRect(x: 0.25, y: 0.3, width: 0.5, height: 0.4)
         let noise = DenoiseModule.estimate(src)
-        let prepared = try XCTUnwrap(RegionRender.prepare(source: src, history: history, context: RenderContext().with { $0.noise = noise },
+        let prepared = try XCTUnwrap(RegionRender.prepare(source: src, graph: graph, context: RenderContext().with { $0.noise = noise },
                                                           region: region, scale: 0.5))
         XCTAssertEqual(prepared.context.scale, 0.5, accuracy: 0.02)
         XCTAssertEqual(prepared.context.wholeImageLongEdge ?? 0, 150, accuracy: 3)
         let part = Pipeline.render(prepared.image, warp: prepared.warp, graph: prepared.graph, context: prepared.context).image
-        let half = Pipeline.render(src.resampled(maxEdge: 150), history: history,
+        let half = Pipeline.render(src.resampled(maxEdge: 150), graph: graph,
                                    context: RenderContext(scale: 0.5).with { $0.noise = noise }).image
 
         var total: Float = 0, count = 0
@@ -177,9 +177,9 @@ extension RegionRenderTests {
     /// rotating or cropping changes it.
     func testLayoutDependsOnlyOnGeometry() {
         let region = NormalizedRect(x: 0.2, y: 0.2, width: 0.3, height: 0.3)
-        func layout(_ h: EditHistory) -> RegionRender.Layout? {
+        func layout(_ h: EditGraph) -> RegionRender.Layout? {
             // Big enough that the filters' margins (denoise's reaches 62 px) leave room.
-            RegionRender.layout(sourceWidth: 600, sourceHeight: 400, history: h, context: RenderContext(), region: region, scale: 0.7)
+            RegionRender.layout(sourceWidth: 600, sourceHeight: 400, graph: h, context: RenderContext(), region: region, scale: 0.7)
         }
         var a = edit(orientation: 6, crop: nil)
         let before = layout(a)

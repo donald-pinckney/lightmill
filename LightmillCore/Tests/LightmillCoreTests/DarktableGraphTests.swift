@@ -63,7 +63,7 @@ final class DarktableGraphTests: XCTestCase {
     static let histories: [(name: String, history: EditHistory)] = {
         let agx = ToneMappingConversionTests.agx(contrast: 3.5, toe: 2.1)
         let agxOff = ToneMappingConversionTests.agx(enabled: false)
-        let raw = EditHistory.sceneReferredDefaults().items
+        let raw = EditHistory.defaults(isRaw: true).items
         let toneOff = with(toneItem) { $0.enabled = false }
         func second(_ item: HistoryItem, _ number: Int32 = 1, name: String = "") -> HistoryItem {
             with(item) { $0.multiPriority = number; $0.multiName = name; $0.multiNameHandEdited = !name.isEmpty }
@@ -85,7 +85,7 @@ final class DarktableGraphTests: XCTestCase {
         }
         add("nothing", [])
         add("raw defaults", raw)
-        add("other defaults", EditHistory.displayReferredDefaults().items)
+        add("other defaults", EditHistory.defaults(isRaw: false).items)
         add("every tool", everyTool)
         add("every tool, reversed", everyTool, reversed)
         add("a sidecar", try! XMPSidecar(data: Data(DarktableInteropTests.darktableSidecar.utf8)).history.items)
@@ -305,10 +305,12 @@ final class DarktableGraphTests: XCTestCase {
                 XCTAssert(graph.added.isEmpty && graph.removed.isEmpty, what)
             }
             check("defaults")
+            var edit = EditGraph(darktable: history, isRaw: isRaw)
             for control in EditControls.all {
                 for step in 0...20 {
                     let range = control.range
-                    control.set(range.lowerBound + (range.upperBound - range.lowerBound) * Float(step) / 20, in: &history, context: context)
+                    control.set(range.lowerBound + (range.upperBound - range.lowerBound) * Float(step) / 20, in: &edit, context: context)
+                    history = EditHistory(edit)
                     check("\(control.id) \(step)")
                 }
             }
@@ -331,7 +333,7 @@ final class DarktableGraphTests: XCTestCase {
     }
 
     func testWhereNodesGo() {
-        let raw = EditHistory.sceneReferredDefaults().items
+        let raw = EditHistory.defaults(isRaw: true).items, exposure = raw.first { $0.operation == "exposure" }!
         let standard = Base.standard(1).nodes
         func path(_ items: [HistoryItem], _ order: ModuleOrder = .v50) -> [NodeID] {
             let graph = graph(items, order: order)
@@ -348,9 +350,9 @@ final class DarktableGraphTests: XCTestCase {
         XCTAssertEqual(path(raw + [Self.primaries()]), inserting("color_calibration#primaries", before: "sharpening"))
         XCTAssertEqual(path(raw + [Self.colorin(blueMapping: true)]), ["color_calibration#colorin"] + standard)
         XCTAssertEqual(path(raw + [Self.item("hazeremoval", 3, [1])]), inserting("darktable.hazeremoval", before: "rotate_perspective"))
-        XCTAssertEqual(path(raw + [Self.with(raw[1]) { $0.multiPriority = 2 }]), inserting("exposure#2", before: "tone_equalizer"))
+        XCTAssertEqual(path(raw + [Self.with(exposure) { $0.multiPriority = 2 }]), inserting("exposure#2", before: "tone_equalizer"))
         // The default tone mapping goes in its place, or after what's rendered.
-        XCTAssertEqual(path([raw[1]]), standard)
+        XCTAssertEqual(path([exposure]), standard)
         XCTAssertEqual(path([LocalContrastModule().historyItem()]), standard.dropLast(2) + ["local_contrast", "tone_mapping"])
         // Tools the edit doesn't use are where they'd go today if they were turned on.
         XCTAssertEqual(path(raw, ModuleOrder(version: 0, iopList: "sigmoid,0,exposure,0")),
@@ -360,7 +362,7 @@ final class DarktableGraphTests: XCTestCase {
 
     /// Two nodes added later, by the rule, end up where they would in a standard edit.
     func testAddingToAnImport() {
-        var graph = graph(EditHistory.sceneReferredDefaults().items + [Self.shadhi(50, 0), Self.item("hazeremoval", 3, [1]), Self.colorin(blueMapping: true)])
+        var graph = graph(EditHistory.defaults(isRaw: true).items + [Self.shadhi(50, 0), Self.item("hazeremoval", 3, [1]), Self.colorin(blueMapping: true)])
         for tool in [ToolID.colorCalibration, .crop, .lensCorrection] {
             let id = NodeID("\(tool)-x")
             graph.insert(testNode(Base.priority(of: tool)!, tool: tool), as: id)
@@ -449,7 +451,7 @@ final class DarktableGraphTests: XCTestCase {
         XCTAssertEqual(back.settings(ColorEqualizerModule.self), mixer)
         XCTAssertEqual(back.settings(RotatePerspectiveModule.self), turned)
         XCTAssertEqual(back.settings(ColorCalibrationModule.self), light)
-        XCTAssertEqual(graph.notes(), Pipeline.plan(back).notes)
+        XCTAssertEqual(graph.notes(), Pipeline.plan(EditGraph(darktable: back, isRaw: true)).notes)
         XCTAssertTrue(notes.contains { $0.instance.operation == "bilat" } && graph.notes().contains { $0.instance.operation == "bilat" })
         // What darktable has another way of doing is written so that it reads back.
         var manual = LensModule()
@@ -490,7 +492,7 @@ final class DarktableGraphTests: XCTestCase {
         graph.nodes["tone_mapping"]!.enabled = false
         let back = EditHistory(graph)
         XCTAssertEqual(back.current(ID(operation: "sigmoid"))?.enabled, false)
-        XCTAssertEqual(Pipeline.plan(back).steps.map(\.instance.operation), ["exposure"], "off stays off")
+        XCTAssertEqual(Pipeline.plan(EditGraph(darktable: back, isRaw: true)).steps.map(\.instance.operation), ["exposure"], "off stays off")
     }
 
     /// Conversions are compared with what they were at import, not worked out again.
@@ -508,7 +510,7 @@ final class DarktableGraphTests: XCTestCase {
 
     func testChangingConvertedTools() throws {
         let shadhi = Self.shadhi(50, -50)
-        var graph = graph(EditHistory.sceneReferredDefaults().items + [shadhi, Self.primaries(), Self.colorin(blueMapping: true)])
+        var graph = graph(EditHistory.defaults(isRaw: true).items + [shadhi, Self.primaries(), Self.colorin(blueMapping: true)])
         for id in ["tone_equalizer#shadhi", "color_calibration#primaries", "color_calibration#colorin"] as [NodeID] {
             var changed = graph
             changed.nodes[id]!.settings.values[id == "tone_equalizer#shadhi" ? "mask_smoothing" : "adaptation"] = id == "tone_equalizer#shadhi" ? .number(7) : .text("xyz")
@@ -552,7 +554,7 @@ final class DarktableGraphTests: XCTestCase {
             graph.rewire(graph.path().shuffled(using: &random))
             let (back, notes) = graph.forDarktable()
             XCTAssertEqual(notes, [])
-            XCTAssertEqual(Pipeline.plan(back).steps.map(\.instance), Pipeline.plan(graph).steps.map(\.instance))
+            XCTAssertEqual(Pipeline.plan(EditGraph(darktable: back, isRaw: true)).steps.map(\.instance), Pipeline.plan(graph).steps.map(\.instance))
             // It names every module, as darktable's lists do.
             XCTAssertTrue(Set(back.order.instances ?? []).isSuperset(of: PipeOrder.v50.map { ID(operation: $0) }))
         }

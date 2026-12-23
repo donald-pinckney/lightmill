@@ -31,8 +31,8 @@ final class RoundTripTests: XCTestCase {
     }
 
     static func cpu(_ decoded: DecodedPhoto, filename: String) -> Bytes {
-        let history = EditHistory.defaults(isRaw: PhotoInfo.isRaw(filename: filename))
-        let image = Pipeline.render(decoded.image, history: history, context: decoded.context).image
+        let graph = EditGraph.defaults(isRaw: PhotoInfo.isRaw(filename: filename))
+        let image = Pipeline.render(decoded.image, graph: graph, context: decoded.context).image
         return Bytes(width: image.width, height: image.height, rgba: OutputEncoder.rgba8(image, space: .displayP3))
     }
 
@@ -104,7 +104,7 @@ final class RoundTripTests: XCTestCase {
             let url = try makeChart(c, orientation: 6)
             let decoded = try PhotoDecoding.decode(url, with: .apple)
             XCTAssertFalse(decoded.context.sceneReferred)
-            let rendered = Pipeline.render(decoded.image, history: darktableEdit, context: decoded.context)
+            let rendered = Pipeline.render(decoded.image, graph: EditGraph(darktable: darktableEdit, isRaw: false), context: decoded.context)
             XCTAssertTrue(rendered.notes.isEmpty, "\(rendered.notes)")
             assertMatches(Bytes(width: rendered.image.width, height: rendered.image.height,
                                 rgba: OutputEncoder.rgba8(rendered.image, space: .displayP3)),
@@ -185,7 +185,7 @@ final class RoundTripTests: XCTestCase {
         let source = try makeChart(Case(container: .png, bits: 16, p3: true))
         let reference = try TestPhotos.reference(source)
         let decoded = try PhotoDecoding.decode(source, with: .apple)
-        let image = Pipeline.render(decoded.image, history: .defaults(isRaw: false), context: decoded.context).image
+        let image = Pipeline.render(decoded.image, graph: .defaults(isRaw: false), context: decoded.context).image
         for format in PhotoWriter.Format.allCases {
             let ext = format.type.preferredFilenameExtension ?? "img"
             let url = TestPhotos.temporaryFile("export.\(ext)")
@@ -211,12 +211,12 @@ final class RoundTripTests: XCTestCase {
         for c in Self.cases {
             let url = try makeChart(c, orientation: 6)
             let decoded = try PhotoDecoding.decode(url, with: .apple)
-            let history = EditHistory.defaults(isRaw: false)
-            let display = try renderer.renderDisplay(decoded.image, history: history, context: decoded.context,
+            let graph = EditGraph.defaults(isRaw: false)
+            let display = try renderer.renderDisplay(decoded.image, graph: graph, context: decoded.context,
                                                      space: .displayP3)
             assertMatches(Bytes(width: display.width, height: display.height, rgba: display.rgba),
                           try TestPhotos.reference(url), maximum: c.container.lossy ? 3 : 2, "GPU display, \(c)")
-            let full = try renderer.render(decoded.image, history: history, context: decoded.context).image
+            let full = try renderer.render(decoded.image, graph: graph, context: decoded.context).image
             assertMatches(Bytes(width: full.width, height: full.height, rgba: OutputEncoder.rgba8(full, space: .displayP3)),
                           try TestPhotos.reference(url), maximum: c.container.lossy ? 3 : 2, "GPU export render, \(c)")
         }
@@ -305,7 +305,7 @@ final class RoundTripTests: XCTestCase {
     func testPNGWriterIsReadBackExactly() throws {
         let source = try makeChart(Case(container: .png, bits: 16, p3: true))
         let decoded = try PhotoDecoding.decode(source, with: .apple)
-        let image = Pipeline.render(decoded.image, history: .defaults(isRaw: false), context: decoded.context).image
+        let image = Pipeline.render(decoded.image, graph: .defaults(isRaw: false), context: decoded.context).image
         for space in OutputEncoder.Space.allCases {
             for sixteen in [false, true] {
                 let url = TestPhotos.temporaryFile("pngwriter-\(space)-\(sixteen ? 16 : 8).png")

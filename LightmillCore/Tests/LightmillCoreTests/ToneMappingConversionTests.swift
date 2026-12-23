@@ -44,43 +44,45 @@ final class ToneMappingConversionTests: XCTestCase {
     }
 
     func testAgXRendersAsItsConversion() {
-        let plan = Pipeline.plan(history([Self.agx(contrast: 3.5)]))
+        let plan = Pipeline.plan(EditGraph(darktable: history([Self.agx(contrast: 3.5)]), isRaw: true))
         let tone = plan.steps.compactMap { $0.module as? SigmoidModule }
         XCTAssertEqual(tone.count, 1, "one tone mapping, not the conversion plus a default")
         XCTAssertEqual(tone.first?.contrast ?? 0, 1.68, accuracy: 1e-4)
         XCTAssertEqual(plan.notes.map(\.kind), [.partial])
         XCTAssertTrue(plan.notes[0].detail.contains("AgX"), plan.notes[0].detail)
         // Settings the fit doesn't cover are named.
-        XCTAssertTrue(Pipeline.plan(history([Self.agx(whiteEV: 4)])).notes[0].detail.contains("white relative exposure"))
+        XCTAssertTrue(Pipeline.plan(EditGraph(darktable: history([Self.agx(whiteEV: 4)]), isRaw: true)).notes[0].detail.contains("white relative exposure"))
         // Switched off in darktable: no tone mapping, as there.
-        XCTAssertTrue(Pipeline.plan(history([Self.agx(enabled: false)])).steps.isEmpty)
+        XCTAssertTrue(Pipeline.plan(EditGraph(darktable: history([Self.agx(enabled: false)]), isRaw: true)).steps.isEmpty)
     }
 
     func testEditingToneMappingTakesOverFromAgX() {
-        var h = history([Self.agx(contrast: 3.5)])
-        let tone = ModuleInstanceID(operation: SigmoidModule.operation)
+        var document = EditDocument(EditGraph(darktable: history([Self.agx(contrast: 3.5)]), isRaw: true), isRaw: true)
+        let tone = NodeID(.toneMapping)
         // The panel shows the conversion.
-        XCTAssertTrue(h.isEnabled(tone))
-        XCTAssertEqual(h.settings(SigmoidModule.self)?.contrast ?? 0, 1.68, accuracy: 1e-4)
-        // A change records sigmoid, which replaces AgX in the render.
-        var changed = h.settings(SigmoidModule.self)!
+        XCTAssertTrue(document.graph.isEnabled(tone))
+        XCTAssertEqual(document.graph.settings(SigmoidModule.self).contrast, 1.68, accuracy: 1e-4)
+        // A change replaces AgX in the render.
+        var changed = document.graph.settings(SigmoidModule.self)
         changed.contrast = 2.5
-        h.update(changed)
-        let steps = Pipeline.plan(h).steps.compactMap { $0.module as? SigmoidModule }
+        document.change(tone) { $0.update(changed) }
+        let steps = Pipeline.plan(document.graph).steps.compactMap { $0.module as? SigmoidModule }
         XCTAssertEqual(steps.map(\.contrast), [2.5])
         // darktable gets the sigmoid, and AgX switched off.
-        let forDarktable = h.forDarktableRelease()
+        let forDarktable = EditHistory(document.graph).forDarktableRelease()
         XCTAssertEqual(forDarktable.current(ModuleInstanceID(operation: "agx"))?.enabled, false)
+        XCTAssertEqual(forDarktable.current(ModuleInstanceID(operation: SigmoidModule.operation))?.enabled, true)
         XCTAssertEqual(history([Self.agx()]).forDarktableRelease(), history([Self.agx()]), "untouched: AgX as it was")
-        // Undo brings the conversion back.
-        h.end -= 1
-        XCTAssertEqual(Pipeline.plan(h).steps.compactMap { $0.module as? SigmoidModule }.first?.contrast ?? 0, 1.68, accuracy: 1e-4)
+        // Undo brings the conversion back, and AgX to the sidecar.
+        document.undo()
+        XCTAssertEqual(Pipeline.plan(document.graph).steps.compactMap { $0.module as? SigmoidModule }.first?.contrast ?? 0, 1.68, accuracy: 1e-4)
+        XCTAssertEqual(EditHistory(document.graph).resolved, history([Self.agx(contrast: 3.5)]).resolved)
     }
 
     func testTurningToneMappingOffInAnAgXEdit() {
-        var h = history([Self.agx()])
-        h.setEnabled(false, for: ModuleInstanceID(operation: SigmoidModule.operation))
-        XCTAssertFalse(h.isEnabled(ModuleInstanceID(operation: SigmoidModule.operation)))
-        XCTAssertTrue(Pipeline.plan(h).steps.isEmpty, "off means off, with no default added")
+        var graph = EditGraph(darktable: history([Self.agx()]), isRaw: true)
+        graph.setEnabled(false, NodeID(.toneMapping))
+        XCTAssertFalse(graph.isEnabled(NodeID(.toneMapping)))
+        XCTAssertTrue(Pipeline.plan(graph).steps.isEmpty, "off means off, with no default added")
     }
 }

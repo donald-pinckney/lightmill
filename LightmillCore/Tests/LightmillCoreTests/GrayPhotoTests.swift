@@ -21,9 +21,7 @@ final class GrayPhotoTests: XCTestCase {
         $0.noise = DenoiseModule.estimate(image)
     }
     static let inColor = context.with { $0.isGray = false }
-    static let start = EditHistory.sceneReferredDefaults()
-
-    func graph(_ history: EditHistory) -> EditGraph { EditGraph(darktable: history, isRaw: true) }
+    static let start = EditGraph.defaults(isRaw: true)
 
     func render(_ graph: EditGraph, _ context: RenderContext = context, _ image: ImageBuffer = image) -> ImageBuffer {
         Pipeline.render(image, graph: graph, context: context).image
@@ -60,22 +58,22 @@ final class GrayPhotoTests: XCTestCase {
 
     /// As it was, but for rounding: what no longer runs changed nothing.
     func testTheDefaultEditLooksTheSame() {
-        let now = render(graph(Self.start)), before = FrozenPipeline.render(Self.image, history: Self.start, context: Self.inColor).image
+        let now = render(Self.start), before = FrozenPipeline.render(Self.image, history: .defaults(isRaw: true), context: Self.inColor).image
         let worst = zip(now.pixels, before.pixels).map { abs($0 - $1) }.max()!
         XCTAssertLessThan(worst, 2e-6)
         XCTAssertLessThan(color(now), 2e-6)
     }
 
     func testColorToolsLeaveItAlone() {
-        var history = Self.start
-        history.update(Self.whiteBalance)
-        XCTAssertGreaterThan(color(render(graph(history), Self.inColor)), 0.1, "they'd tint it")
-        history.update(Self.mixer)
+        var edit = Self.start
+        edit.update(Self.whiteBalance)
+        XCTAssertGreaterThan(color(render(edit, Self.inColor)), 0.1, "they'd tint it")
+        edit.update(Self.mixer)
         var denoise = DenoiseModule()
         (denoise.luminance, denoise.color) = (0, 1)
-        history.update(denoise)
-        XCTAssertEqual(render(graph(history)), render(graph(Self.start)))
-        XCTAssertEqual(Pipeline.plan(graph(history), isGray: true).notes, [])
+        edit.update(denoise)
+        XCTAssertEqual(render(edit), render(Self.start))
+        XCTAssertEqual(Pipeline.plan(edit, isGray: true).notes, [])
     }
 
     func testDenoiseStillTakesGrainOut() {
@@ -108,9 +106,9 @@ final class GrayPhotoTests: XCTestCase {
     }
 
     func testATintIsColor() {
-        var history = Self.start
-        history.update(Self.tinted)
-        XCTAssertGreaterThan(color(render(graph(history))), 0.02)
+        var edit = Self.start
+        edit.update(Self.tinted)
+        XCTAssertGreaterThan(color(render(edit)), 0.02)
     }
 
     /// After a tint there's color for the other tools to work on, whatever the edit's order.
@@ -126,17 +124,17 @@ final class GrayPhotoTests: XCTestCase {
 
     /// Part of a photo, zoomed in, is worked out by the same rules.
     func testARegionIsGrayToo() throws {
-        var history = Self.start
-        history.update(Self.whiteBalance)
+        var edit = Self.start
+        edit.update(Self.whiteBalance)
         let region = NormalizedRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5)
-        let prepared = try XCTUnwrap(RegionRender.prepare(source: Self.image, graph: graph(history), context: Self.context, region: region, scale: 1))
+        let prepared = try XCTUnwrap(RegionRender.prepare(source: Self.image, graph: edit, context: Self.context, region: region, scale: 1))
         XCTAssertLessThan(color(Pipeline.render(prepared.image, warp: prepared.warp, graph: prepared.graph, context: prepared.context).image), 2e-6)
     }
 
     /// Plans are kept for the next time: a gray photo and one in color with the same edit
     /// each get their own.
     func testPlansKnowWhetherThePhotoIsGray() {
-        let edit = graph(Self.start)
+        let edit = Self.start
         for _ in 0..<2 {
             XCTAssertFalse(Pipeline.plan(edit, isGray: true).steps.contains { $0.module is ColorCalibrationModule })
             XCTAssertTrue(Pipeline.plan(edit, isGray: false).steps.contains { $0.module is ColorCalibrationModule })
@@ -149,12 +147,15 @@ final class GrayPhotoTests: XCTestCase {
         var source = Self.start
         source.update(Self.whiteBalance)
         source.update(Self.mixer)
-        let pasted = Self.start.pasting(source)
-        XCTAssertLessThan(color(render(graph(pasted))), 2e-6)
-        XCTAssertEqual(graph(pasted).nodes["color_mixer"]?.settings, Self.mixer.settings, "it's still there")
+        var pasted = Self.start
+        pasted.paste(source)
+        XCTAssertLessThan(color(render(pasted)), 2e-6)
+        XCTAssertEqual(pasted.nodes["color_mixer"]?.settings, Self.mixer.settings, "it's still there")
 
         let photo = sampleImage(width: 80, height: 60)
-        XCTAssertEqual(render(graph(Self.start.pasting(pasted)), Self.inColor, photo), render(graph(source), Self.inColor, photo))
+        var again = Self.start
+        again.paste(pasted)
+        XCTAssertEqual(render(again, Self.inColor, photo), render(source, Self.inColor, photo))
     }
 
     // MARK: Proxies
@@ -182,24 +183,24 @@ final class GrayPhotoTests: XCTestCase {
 
     /// The controls that are said not to apply are the ones that change nothing.
     func testTheControlsThatDontApply() {
-        func plan(_ history: EditHistory) -> [NodeID: Int] { Pipeline.plan(graph(history), isGray: true).keys(photo: 0) }
+        func plan(_ edit: EditGraph) -> [NodeID: Int] { Pipeline.plan(edit, isGray: true).keys(photo: 0) }
         // Everything on, so that each control shows, and a tint for what only changes color.
         var all = Self.start
-        for tool in [Self.whiteBalance, Self.mixer, Self.tinted, DenoiseModule(), ToneEqualizerModule(), LocalContrastModule()] as [any DarktableModule] {
-            all.record(tool.historyItem())
+        for tool in [Self.whiteBalance, Self.mixer, Self.tinted, DenoiseModule(), ToneEqualizerModule(), LocalContrastModule()] as [any Tool] {
+            all.update(tool)
         }
         for control in EditControls.all {
-            var history = all
-            let now = control.value(in: history, context: Self.context), range = control.range
-            control.set(now < (range.lowerBound + range.upperBound) / 2 ? range.upperBound : range.lowerBound, in: &history, context: Self.context)
-            XCTAssertNotEqual(history, all, control.id)
-            XCTAssertEqual(plan(history) != plan(all), control.applies(to: Self.context), control.id)
+            var edit = all
+            let now = control.value(in: edit, context: Self.context), range = control.range
+            control.set(now < (range.lowerBound + range.upperBound) / 2 ? range.upperBound : range.lowerBound, in: &edit, context: Self.context)
+            XCTAssertNotEqual(edit, all, control.id)
+            XCTAssertEqual(plan(edit) != plan(all), control.applies(to: Self.context), control.id)
             XCTAssertTrue(control.applies(to: Self.inColor), control.id)
         }
-        let unavailable = Set(EditControls.all.map(\.operation)).filter { EditControls.isUnavailable($0, for: Self.context) }
-        XCTAssertEqual(unavailable, [ColorCalibrationModule.operation, ColorEqualizerModule.operation])
-        XCTAssertFalse(EditControls.isUnavailable(ColorCalibrationModule.operation, for: Self.inColor))
-        XCTAssertFalse(EditControls.isUnavailable("hazeremoval", for: Self.context), "a module Lightmill doesn't have")
+        let unavailable = Set(EditControls.all.map(\.tool)).filter { EditControls.isUnavailable($0, for: Self.context) }
+        XCTAssertEqual(unavailable, [ColorCalibrationModule.tool, ColorEqualizerModule.tool])
+        XCTAssertFalse(EditControls.isUnavailable(ColorCalibrationModule.tool, for: Self.inColor))
+        XCTAssertFalse(EditControls.isUnavailable(ToolID(darktable: "hazeremoval"), for: Self.context), "a module Lightmill doesn't have")
     }
 
     func testTheInspectorPassesThemOver() {
