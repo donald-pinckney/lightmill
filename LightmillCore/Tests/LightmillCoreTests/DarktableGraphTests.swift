@@ -206,10 +206,7 @@ final class DarktableGraphTests: XCTestCase {
     }
 
     /// Any modules with any settings, blending and names, in any order.
-    ///
-    /// - Parameter renders: without the settings far outside of what a slider gives, which can
-    ///   stop a render (#142).
-    static func history(_ random: inout SeededRandom, renders: Bool = false) -> EditHistory {
+    static func history(_ random: inout SeededRandom) -> EditHistory {
         func pick<T>(_ values: [T]) -> T { values.randomElement(using: &random)! }
         func chance(_ percent: Int) -> Bool { Int.random(in: 0..<100, using: &random) < percent }
         func bytes(_ count: Int) -> Data { Data((0..<count).map { _ in UInt8.random(in: 0...255, using: &random) }) }
@@ -230,7 +227,7 @@ final class DarktableGraphTests: XCTestCase {
                 for _ in 0..<Int.random(in: 0...6, using: &random) {
                     let word = Int.random(in: 0..<item.params.count / 4, using: &random)
                     let value = whole[word].map { UInt32(bitPattern: .random(in: $0, using: &random)) }
-                        ?? pick([Float.random(in: -2...2, using: &random), renders ? 0.5 : random.float(), -0.0]).bitPattern
+                        ?? pick([Float.random(in: -2...2, using: &random), random.float(), -0.0]).bitPattern
                     withUnsafeBytes(of: value.littleEndian) { item.params.replaceSubrange(4 * word..<4 * word + 4, with: $0) }
                 }
                 if chance(20), let older = try? ModuleRegistry.decode(item)?.darktableBlob(version: type.sidecarVersion) {

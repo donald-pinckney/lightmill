@@ -65,8 +65,9 @@ public enum OutputEncoder {
     }
 }
 
+/// 0 for what isn't a number: `max` gives its first argument then.
 func simd_clamp01(_ v: SIMD3<Float>) -> SIMD3<Float> {
-    SIMD3(clamp(v.x, 0, 1), clamp(v.y, 0, 1), clamp(v.z, 0, 1))
+    SIMD3(min(max(0, v.x), 1), min(max(0, v.y), 1), min(max(0, v.z), 1))
 }
 
 /// Minimal PNG writer (8-bit RGBA or 16-bit RGB), tagged sRGB (the sRGB chunk) or Display

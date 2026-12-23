@@ -460,7 +460,7 @@ KERNEL void pyr_up(uint3 id : SV_DispatchThreadID,
 /// `t` is the value's place among the references, from 0.
 void nearestReferences(float t, int references, out int s, out float2 weights)
 {
-    s = min(int(t), references - 2);
+    s = clamp(int(t), 0, references - 2);
     weights = float2(max(0.0, 1.0 - abs(t - float(s))), max(0.0, 1.0 - abs(t - float(s + 1))));
 }
 
@@ -901,7 +901,7 @@ KERNEL void ceq_apply(uint3 id : SV_DispatchThreadID,
     if (h < 0.0) h += 360.0;
     int n = int(p[2]);
     float xf = h * p[3];
-    int i0 = min(int(xf), n - 1);
+    int i0 = clamp(int(xf), 0, n - 1);
     float f = xf - float(i0);
     int i1 = (i0 + 1) % n;
     float gainL = lut[i0] + (lut[i1] - lut[i0]) * f;

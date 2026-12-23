@@ -14,6 +14,7 @@ has a theme: one line naming what matters most in it.
 - Raws from the Canon EOS R6 Mark III and Fujifilm X-E5, and others that Apple's decoder develops, no longer look slightly green, and keep the right colors under fluorescent and LED light.
 - Lens Correction no longer uses the first version's profile for a second or third version of a lens, such as the FE 70-200mm F2.8 GM OSS II, and finds the EF 50mm f/1.8 II's own. Nor does it take a zoom for a prime with the same numbers in its name, as it did with the RF 16-28mm at 28 mm.
 - The before view turns with the photo when you rotate or flip it.
+- A damaged sidecar with an impossibly large number in it, such as a crop's, no longer makes Lightmill quit.
 - One Undo takes back all of a turn or a flip of a cropped photo, a new album made with photos in it, or Keep Only This in Compare.
 - Lightmill upgrades your library the first time it opens, and keeps a copy of it from before. Don't go back to 0.1.0-alpha.3 or earlier after that: edits made there would be lost.
 - Undo takes back a pasted edit in one step, and Reset All can be undone.

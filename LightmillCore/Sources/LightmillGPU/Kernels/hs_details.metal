@@ -60,7 +60,7 @@ float hsCurve_0(float device* curve_0, float x_0, float end_0, float perEV_0)
 #line 461
 void nearestReferences_0(float t_1, int references_0, int thread* s_0, float2 thread* weights_0)
 {
-    int _S5 = min(int(t_1), references_0 - int(2));
+    int _S5 = clamp(int(t_1), int(0), references_0 - int(2));
 
 #line 463
     *s_0 = _S5;

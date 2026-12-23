@@ -146,7 +146,7 @@ public final class DarktableLibrary {
                 maker: r["maker"]?.string, model: r["model"]?.string, lens: r["lens"]?.string,
                 exposureTime: r["exposure"]?.double, aperture: r["aperture"]?.double, iso: r["iso"]?.double,
                 focalLength: r["focal_length"]?.double, exposureBias: r["exposure_bias"]?.double,
-                historyEnd: Int(r["history_end"]?.int ?? 0), orientation: Int32(r["orientation"]?.int ?? 0))
+                historyEnd: Int(r["history_end"]?.int ?? 0), orientation: Int32(clamping: r["orientation"]?.int ?? 0))
         }
     }
 
@@ -217,17 +217,17 @@ public final class DarktableLibrary {
             FROM history WHERE imgid = ? ORDER BY num
             """, [.int(imageID)])
         let items = rows.map { r in
-            HistoryItem(operation: r["operation"]?.string ?? "", moduleVersion: Int32(r["module"]?.int ?? 0),
+            HistoryItem(operation: r["operation"]?.string ?? "", moduleVersion: Int32(clamping: r["module"]?.int ?? 0),
                         enabled: (r["enabled"]?.int ?? 1) != 0, params: r["op_params"]?.data ?? Data(),
-                        blendVersion: Int32(r["blendop_version"]?.int ?? 0), blendParams: r["blendop_params"]?.data ?? Data(),
-                        multiPriority: Int32(r["multi_priority"]?.int ?? 0), multiName: r["multi_name"]?.string ?? "",
+                        blendVersion: Int32(clamping: r["blendop_version"]?.int ?? 0), blendParams: r["blendop_params"]?.data ?? Data(),
+                        multiPriority: Int32(clamping: r["multi_priority"]?.int ?? 0), multiName: r["multi_name"]?.string ?? "",
                         multiNameHandEdited: (r["multi_name_hand_edited"]?.int ?? 0) != 0)
         }
         let end = try db.query("SELECT history_end FROM images WHERE id = ?", [.int(imageID)]).first?["history_end"]?.int
         var order = ModuleOrder.v50
         if try db.tableExists("module_order"),
            let row = try db.query("SELECT version, iop_list FROM module_order WHERE imgid = ?", [.int(imageID)]).first {
-            order = ModuleOrder(version: Int32(row["version"]?.int ?? 4), iopList: row["iop_list"]?.string)
+            order = ModuleOrder(version: Int32(clamping: row["version"]?.int ?? 4), iopList: row["iop_list"]?.string)
         }
         return EditHistory(items: items, end: end.map(Int.init) ?? items.count, order: order)
     }

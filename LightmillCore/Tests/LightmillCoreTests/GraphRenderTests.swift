@@ -58,16 +58,7 @@ final class GraphRenderTests: XCTestCase {
             var context = Self.context(isRaw: trial % 4 != 0)
             if trial % 3 == 0 { context.camera = nil }
             if trial % 5 == 0 { context.noise = nil }
-            assertAsBefore(DarktableGraphTests.history(&random, renders: true), context, "trial \(trial)")
-        }
-    }
-
-    /// Settings outside of any range too, which only the plans are compared for.
-    func testAnyEditIsPlannedAsBefore() {
-        var random = SeededRandom(131)
-        for trial in 0..<1000 {
-            let isRaw = trial % 4 != 0
-            assertSamePlan(DarktableGraphTests.history(&random), Self.context(isRaw: isRaw), "trial \(trial)")
+            assertAsBefore(DarktableGraphTests.history(&random), context, "trial \(trial)")
         }
     }
 

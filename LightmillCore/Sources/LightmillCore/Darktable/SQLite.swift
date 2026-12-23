@@ -136,7 +136,7 @@ public final class SQLiteDatabase {
 
 public extension SQLiteDatabase.Value {
     var int: Int64? {
-        switch self { case .int(let v): return v; case .double(let v): return Int64(v); case .text(let s): return Int64(s); default: return nil }
+        switch self { case .int(let v): return v; case .double(let v): return Int64(exactly: v.rounded(.towardZero)); case .text(let s): return Int64(s); default: return nil }
     }
     var double: Double? {
         switch self { case .double(let v): return v; case .int(let v): return Double(v); case .text(let s): return Double(s); default: return nil }

@@ -48,7 +48,7 @@ bool outside_0(uint3 id_0, float device* p_0, uint thread* i_0)
 #line 461
 void nearestReferences_0(float t_0, int references_0, int thread* s_0, float2 thread* weights_0)
 {
-    int _S4 = min(int(t_0), references_0 - int(2));
+    int _S4 = clamp(int(t_0), int(0), references_0 - int(2));
 
 #line 463
     *s_0 = _S4;

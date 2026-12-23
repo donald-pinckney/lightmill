@@ -53,7 +53,7 @@ extension ToneEqualizerModule: GPUModule {
 
         if details != 0 {
             let radius = Float(guidedFilterRadius(width: frame.width, height: frame.height, context: context))
-            for _ in 0..<max(1, Int(iterations)) {
+            for _ in 0..<passes {
                 try frame.run(.boxH, [pair, tmp], [radius])
                 try frame.run(.boxV, [tmp, pair], [radius])
                 try frame.run(.teqAB, [pair], [guidedFilterEpsilon])
@@ -212,7 +212,7 @@ extension HighlightsShadowsModule: GPUModule {
 extension SharpenModule: GPUModule {
     /// The same unsharp mask as `process` (see Kernels.slang).
     public func encode(on frame: GPUFrame, context: RenderContext) throws {
-        let sigma = radius * max(context.scale, 1e-3)
+        let sigma = sigma(scale: context.scale)
         guard amount != 0, sigma >= 0.05, frame.width > 1, frame.height > 1 else { return }
         let n = frame.width * frame.height
         let l = try frame.scratch("sharpen.l", floats: n)

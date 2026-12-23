@@ -104,13 +104,16 @@ public struct ToneEqualizerModule: Tool {
     }
 
     func guidedFilterRadius(longEdge: Float) -> Int {
-        max(1, Int((blending / 100 * longEdge * 0.5).rounded()))
+        max(1, Int(clamping: (min(blending, 100) / 100 * longEdge * 0.5).rounded()))
     }
+
+    /// Guided-filter passes: up to 20, as in darktable.
+    public var passes: Int { Int(clamp(iterations, 1, 20)) }
 
     /// Each guided-filter pass averages twice over the radius.
     public func reach(longEdge: Float) -> Int {
         guard gains.contains(where: { $0 != 0 }), details != 0 else { return 0 }
-        return 2 * guidedFilterRadius(longEdge: longEdge) * max(1, Int(iterations)) + 2
+        return 2 * guidedFilterRadius(longEdge: longEdge) * passes + 2
     }
 
     /// Feathering is darktable's edge sensitivity; the guided filter's ε (in EV²) is
@@ -163,7 +166,7 @@ public struct ToneEqualizerModule: Tool {
         if details != 0 {
             let radius = guidedFilterRadius(width: w, height: h, context: context)
             let eps = guidedFilterEpsilon
-            for _ in 0..<max(1, Int(iterations)) {
+            for _ in 0..<passes {
                 mask = GuidedFilter.selfGuided(mask, width: w, height: h, radius: radius, epsilon: eps)
             }
         }

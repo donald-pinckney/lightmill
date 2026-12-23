@@ -134,10 +134,10 @@ public struct CropModule: Tool {
     /// The crop's pixels in an image of this size.
     func bounds(width: Int, height: Int) -> (x0: Int, y0: Int, x1: Int, y1: Int) {
         let W = Float(width), H = Float(height)
-        let x0 = clamp(Int((left * W).rounded()), 0, width - 1)
-        let y0 = clamp(Int((top * H).rounded()), 0, height - 1)
-        let x1 = clamp(Int((right * W).rounded()), x0 + 1, width)
-        let y1 = clamp(Int((bottom * H).rounded()), y0 + 1, height)
+        let x0 = clamp(Int(clamping: (left * W).rounded()), 0, width - 1)
+        let y0 = clamp(Int(clamping: (top * H).rounded()), 0, height - 1)
+        let x1 = clamp(Int(clamping: (right * W).rounded()), x0 + 1, width)
+        let y1 = clamp(Int(clamping: (bottom * H).rounded()), y0 + 1, height)
         return (x0, y0, x1, y1)
     }
 
