@@ -707,13 +707,36 @@ final class EditDocumentTests: XCTestCase {
         }
     }
 
+    /// What a paste replaces leaves no link behind, the rest stays in order, and darktable gets
+    /// each module once (#184).
+    func testAPasteTakesWhatItReplacesOffThePath() {
+        let edits = DarktableGraphTests.histories.map { ($0.name, EditGraph(darktable: $0.history, isRaw: true)) }, standard = Set(Base.standard(1).nodes)
+        var replaced = 0
+        for (from, source) in edits {
+            for (to, before) in edits {
+                var graph = before
+                graph.paste(source)
+                let what = "\(from) on \(to)", gone = Set(before.nodes.keys).subtracting(graph.nodes.keys)
+                if !gone.isSubset(of: standard) { replaced += 1 }
+                XCTAssertTrue(graph.links.allSatisfy { link in
+                    [link.from, link.to].allSatisfy { $0 == .photo || $0 == .output || graph.nodes[$0] != nil || standard.contains($0) }
+                }, what)
+                let path = graph.path(), had = before.path().filter { !gone.contains($0) || standard.contains($0) }
+                XCTAssertEqual(path.filter(Set(had).contains), had, what)
+                let modules = graph.forDarktable().history.items.map(\.instance)
+                XCTAssertEqual(modules.count, Set(modules).count, what)
+            }
+        }
+        XCTAssertGreaterThan(replaced, 0)
+    }
+
     /// Random edits, pastes, resets, undo and redo on two devices, saved, synced and opened
     /// again in between, against a plain list of what each step changed. Half of them have masks,
     /// and paste from the other device.
     func testAnySequence() async throws {
-        for seed in 0..<80 as Range<UInt64> {
+        for seed in 0..<150 as Range<UInt64> {
             var random = SeededRandom(seed)
-            let hasMasks = seed >= 40
+            let hasMasks = seed % 2 == 1
             var (devices, sync) = try await devices("a", "b")
             for step in 0..<40 {
                 let at = "seed \(seed), step \(step)"

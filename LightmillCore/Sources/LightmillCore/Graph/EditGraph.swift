@@ -288,6 +288,16 @@ public struct EditGraph: Equatable, Sendable {
     /// Marks a node deleted. A base tool that was never touched is off already.
     public mutating func delete(_ id: NodeID) { nodes[id]?.deleted = true }
 
+    /// Takes a node out altogether, for another in its stead: what took its result takes what it
+    /// took. A standard tool's place stays, as when it was never touched.
+    mutating func remove(_ id: NodeID) {
+        nodes[id] = nil
+        let own = links.filter { $0.from == id || $0.to == id }
+        guard !own.isEmpty, !Base.standard(Base.currentStandard).nodes.contains(id) else { return }
+        let before = own.first { $0.to == id && $0.input == Link.image }?.from ?? .photo
+        links = links.subtracting(own).union(own.filter { $0.from == id }.map { Link(from: before, to: $0.to, input: $0.input) })
+    }
+
     /// Everything a node's result is made from, through all of its inputs.
     static func upstream(of id: NodeID, in links: Set<Link>) -> Set<NodeID> {
         let into = Dictionary(grouping: links, by: \.to)
