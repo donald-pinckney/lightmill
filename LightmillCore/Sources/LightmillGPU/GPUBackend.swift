@@ -8,7 +8,7 @@ public protocol GPUBuffer: AnyObject {
 /// The kernels in Shaders/Kernels.slang, with the number of buffers each binds
 /// (including the trailing parameter array).
 public enum GPUKernel: String, CaseIterable, Sendable {
-    case copy4, mix4, exposure, matrix3, sigmoid
+    case copy4, mix4, mixOver = "mix_over", exposure, matrix3, sigmoid
     case teqMask = "teq_mask", boxH = "box_h", boxV = "box_v"
     case teqAB = "teq_ab", teqRefine = "teq_refine", teqApply = "teq_apply"
     case colorbalance
@@ -28,7 +28,7 @@ public enum GPUKernel: String, CaseIterable, Sendable {
         case .copy4, .move4, .boxH, .boxV, .teqRefine, .teqApply, .encode8, .gradient: return 3
         case .lcLightness, .hsBrightness, .pyrDown, .lcRemapDown, .gaussH, .gaussV, .dnAtrousH, .dnAtrousV, .ceqApply: return 3
         case .mix4, .warp, .lapChange, .lapCoarsest, .warpMask, .teqMask, .pyrUp, .lcDetails, .lcApply, .hsRemapDown, .hsApply, .sharpenApply, .dnForward, .dnRelative, .dnShrink, .dnFinish: return 4
-        case .lapDetails, .hsDetails: return 5
+        case .mixOver, .lapDetails, .hsDetails: return 5
         }
     }
 

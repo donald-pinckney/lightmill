@@ -190,18 +190,21 @@ final class GPUGraphTests: XCTestCase {
 
     /// Whatever a graph links to what, the GPU's picture is the CPU's.
     func testAnyGraphMatches() throws {
-        var random = SeededRandom(131), masked = 0
+        var random = SeededRandom(131), masked = 0, branched = 0
         let source = Self.image(width: 48, height: 36)
         let tools: [any Tool] = [TestGraphs.bright, Self.crop, TestGraphs.turned, FlipModule(orientation: 5), Self.lens, ColorEqualizerModule(),
                                  BrightnessMask(), BrightnessMask(), InverseMask(), GPUGradientTests.linear, GPUGradientTests.inverse, SigmoidModule.smooth, SharpenModule()]
+            + Array(repeating: MixModule(), count: 4) + [MixModule(.add), MixModule(.multiply)]
         for trial in 0..<1000 {
             let graph = TestGraphs.random(tools, &random), context = RenderContext()
             let plan = TestGraphs.plan(graph, context)
             if plan.steps.contains(where: { $0.mask != nil }) { masked += 1 }
+            if plan.steps.contains(where: { $0.over != nil && $0.over != $0.image }) { branched += 1 }
             assertMatches(try renderer.render(source, plan: plan, context: context).image, Pipeline.render(source, plan: plan, context: context).image,
                           "\(trial): \(plan.steps.map(\.node)) \(graph.links.sorted())", tolerance: 5e-4)
         }
         XCTAssertGreaterThan(masked, 50)
+        XCTAssertGreaterThan(branched, 25)
     }
 
     /// Numbers that no slider gives (#142) don't stop the GPU either, whole or zoomed in, and

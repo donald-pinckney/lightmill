@@ -20,10 +20,10 @@ final class GraphTypesTests: XCTestCase {
         return graph
     }
 
-    /// The tools that aren't in the standard pipeline are those that make masks.
+    /// The tools that aren't in the standard pipeline are those that make masks, and Mix.
     func testEveryToolHasAType() {
         XCTAssertEqual(Set(ToolType.standard.keys), Set(ModuleRegistry.tools.map { $0.tool }))
-        XCTAssertEqual(Set(ToolType.standard.filter { $0.value.gives != .mask }.keys), Set(Base.standardTools))
+        XCTAssertEqual(Set(ToolType.standard.filter { $0.value.gives != .mask && !$0.value.mixes }.keys), Set(Base.standardTools))
     }
 
     func testTheStandardPipelineHasNoProblems() {

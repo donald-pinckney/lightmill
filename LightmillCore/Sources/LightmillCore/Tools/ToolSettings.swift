@@ -38,6 +38,7 @@ public struct ToolID: RawRepresentable, Hashable, Sendable, Codable, Comparable,
     public static let localContrast = ToolID("local_contrast")
     public static let linearGradient = ToolID("linear_gradient")
     public static let radialGradient = ToolID("radial_gradient")
+    public static let mix = ToolID("mix")
 }
 
 /// One value in a tool's settings: what JSON can hold, so that settings from a newer

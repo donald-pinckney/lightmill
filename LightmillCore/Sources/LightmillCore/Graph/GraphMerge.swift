@@ -19,7 +19,8 @@ public struct GraphClocks: Equatable, Sendable {
 /// A link that `resolved` had to drop, for telling the person.
 public struct DroppedLink: Equatable, Sendable {
     public var link: Link
-    /// What the input takes in its place. Nil: nothing, for a mask that was part of a cycle.
+    /// What the input takes in its place. Nil: nothing, for a mask or a branch that was part of
+    /// a cycle.
     public var instead: NodeID?
 }
 
@@ -113,12 +114,15 @@ extension EditGraph {
         static func < (a: Input, b: Input) -> Bool { (a.node, a.name) < (b.node, b.name) }
     }
 
+    /// What a path into such an input is made of.
+    private static func onPath(_ input: String) -> String { input == Link.mask ? Link.mask : Link.image }
+
     /// The links from this one back to where its picture, or its mask, starts. A picture's
-    /// path follows pictures and a mask's follows masks. Nil if there's a conflict on the
-    /// way, or a cycle.
+    /// path follows pictures, also from a Mix's branch, and a mask's follows masks. Nil if
+    /// there's a conflict on the way, or a cycle.
     private static func path(back link: Link, _ into: [Input: [Link]]) -> [Link]? {
         var path = [link], seen: Set<NodeID> = [link.from]
-        while let next = into[Input(node: path.last!.from, name: link.input)] {
+        while let next = into[Input(node: path.last!.from, name: onPath(link.input))] {
             guard next.count == 1, seen.insert(next[0].from).inserted else { return nil }
             path.append(next[0])
         }
@@ -151,7 +155,7 @@ extension EditGraph {
         }
         let outputs = outputs(of: input.node, in: links)
         guard line.dropFirst().allSatisfy({ self.outputs(of: $0, in: links).isSubset(of: outputs) }) else { return nil }
-        line.append(input.node)
-        return (old, Set(zip(line, line.dropFirst()).map { Link(from: $0, to: $1, input: input.name) }))
+        let new = Set(zip(line, line.dropFirst()).map { Link(from: $0, to: $1, input: Self.onPath(input.name)) })
+        return (old, new.union([Link(from: line.last!, to: input.node, input: input.name)]))
     }
 }

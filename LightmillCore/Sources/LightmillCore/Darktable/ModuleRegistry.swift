@@ -3,7 +3,7 @@ import Foundation
 /// The tools Lightmill has, and the darktable modules they stand for.
 public enum ModuleRegistry {
     /// Every tool, also those darktable has no module for.
-    public static let tools: [any Tool.Type] = all + [HighlightsShadowsModule.self, LinearGradientModule.self, RadialGradientModule.self]
+    public static let tools: [any Tool.Type] = all + [HighlightsShadowsModule.self, LinearGradientModule.self, RadialGradientModule.self, MixModule.self]
     private static let toolsByID: [ToolID: any Tool.Type] = Dictionary(uniqueKeysWithValues: tools.map { ($0.tool, $0) })
 
     public static func tool(for tool: ToolID) -> (any Tool.Type)? { toolsByID[tool] }

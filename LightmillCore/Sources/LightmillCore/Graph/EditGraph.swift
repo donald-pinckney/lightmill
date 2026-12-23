@@ -54,13 +54,14 @@ public struct NodeID: RawRepresentable, Hashable, Sendable, Codable, CodingKeyRe
 public struct Link: Hashable, Sendable, Codable, Comparable {
     public var from: NodeID
     public var to: NodeID
-    /// What it's for: `image` takes a picture, `mask` a mask.
+    /// What it's for: `image` takes a picture, `mask` a mask, and a Mix's `over` a branch.
     public var input: String
 
     public static let image = "image"
     public static let mask = "mask"
+    public static let over = "over"
     /// The inputs this version knows. A newer one can have others.
-    static let inputs: Set<String> = [image, mask]
+    static let inputs: Set<String> = [image, mask, over]
 
     public init(from: NodeID, to: NodeID, input: String = Link.image) {
         self.from = from
@@ -296,6 +297,13 @@ public struct EditGraph: Equatable, Sendable {
         guard !own.isEmpty, !Base.standard(Base.currentStandard).nodes.contains(id) else { return }
         let before = own.first { $0.to == id && $0.input == Link.image }?.from ?? .photo
         links = links.subtracting(own).union(own.filter { $0.from == id }.map { Link(from: before, to: $0.to, input: $0.input) })
+    }
+
+    /// The nodes of its branches: what a picture on the way to the output is made from too, but
+    /// isn't on the path. Not what only a mask is made from. For a graph that has been resolved.
+    var branched: [NodeID] {
+        if added.isEmpty { return [] }
+        return Self.upstream(of: .output, in: links.filter { $0.input != Link.mask }).subtracting(path() + [.photo]).sorted()
     }
 
     /// Everything a node's result is made from, through all of its inputs.

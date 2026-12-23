@@ -58,7 +58,7 @@ extension EditGraph {
     /// is off, like one that isn't there. A mask only has to be on.
     public func isEnabled(_ id: NodeID) -> Bool {
         guard let node = nodes[id], node.isOn else { return false }
-        return node.isMask || path().contains(id)
+        return node.isMask || path().contains(id) || branched.contains(id)
     }
 
     /// Changes a tool's settings and switches it on. A tool missing from the path is
@@ -189,7 +189,7 @@ extension EditGraph {
     ///
     /// Masks, and the tools that take one or anything else besides the picture, are left alone both
     /// ways, like the crop: they belong to each photo's composition. Without its mask a tool would
-    /// change the whole photo.
+    /// change the whole photo. A branch isn't pasted either: this pastes tools, not links.
     public mutating func paste(_ source: EditGraph) {
         let left = source.needingTheirLinks
         for id in source.path() where id != .blueMapping && !left.contains(id) {

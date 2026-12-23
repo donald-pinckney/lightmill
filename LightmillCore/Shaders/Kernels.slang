@@ -48,6 +48,29 @@ KERNEL void mix4(uint3 id : SV_DispatchThreadID,
     image[i] = b + change * p[2];
 }
 
+/// dst = under + (mix − under) · mask · opacity, where the mix is of a branch, `over`, and the
+/// picture under it (MixModule.Mode). `dst` can be either. Without a mask (masked = 0) any
+/// buffer can stand in for it.                         p: w, h, opacity, masked, mode
+KERNEL void mix_over(uint3 id : SV_DispatchThreadID,
+                     uniform RWStructuredBuffer<float4> dst,
+                     uniform RWStructuredBuffer<float4> under,
+                     uniform RWStructuredBuffer<float4> over,
+                     uniform RWStructuredBuffer<float> mask,
+                     uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    float4 u = under[i], o = over[i], full = o;
+    if (p[4] == 1.0) full = float4(u.xyz + o.xyz, u.w);
+    if (p[4] == 2.0) full = float4(u.xyz * o.xyz, u.w);
+    if (p[4] == 3.0) {
+        float3 a = clamp(u.xyz, 0.0, 1.0), b = clamp(o.xyz, 0.0, 1.0);
+        full = float4(a + b - a * b, u.w);
+    }
+    float amount = p[2];
+    if (p[3] != 0.0) amount *= clamp(mask[i], 0.0, 1.0);
+    dst[i] = u + (full - u) * amount;
+}
+
 // ---------------------------------------------------------------------------------------
 // Exposure                                                        p: w, h, black, scale
 

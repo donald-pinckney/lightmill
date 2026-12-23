@@ -86,7 +86,9 @@ public enum TestGraphs {
                 let masks = ids[..<i].filter { types[graph.nodes[$0]!.tool]!.gives == .mask || types[graph.nodes[$0]!.tool]!.changesMasks }, earlier = input == Link.mask && !masks.isEmpty ? masks : [i > 0 ? ids[i - 1] : .photo]
                 let from = (Int.random(in: 0..<10, using: &random) == 0 ? ids : earlier).randomElement(using: &random)!
                 return Link(from: from, to: ids[i], input: input)
-            }
+            } + (graph.nodes[ids[i]]!.tool == .mix ? [
+                Link(from: (Int.random(in: 0..<10, using: &random) == 0 ? ids : ([.photo] + ids[..<i]).dropLast().suffix(2) + [.photo]).randomElement(using: &random)!, to: ids[i], input: Link.over),
+            ] : [])
         } + [Link(from: ids.last!, to: .output)])
         return graph
     }
@@ -122,5 +124,25 @@ public extension EditGraph {
     /// Puts nodes in this order, from `start` to `output`, as someone would by hand.
     mutating func rewire(_ order: [NodeID], from start: NodeID = .photo, to output: NodeID = .output) {
         for (from, to) in zip([start] + order, order + [output]) { connect(from, to) }
+    }
+}
+
+public extension EditGraph {
+    /// Branches off after `start`, through these tools (`mix0`, `mix1`…), and mixes that back in
+    /// right after `under` on the path.
+    mutating func branch(_ tools: [any Tool], from start: NodeID, after under: NodeID, _ mode: MixModule.Mode = .normal, opacity: Float = 1, as mix: NodeID = "mix") {
+        let path = path() + [.output], next = under == .photo ? path[0] : path[path.firstIndex(of: under)! + 1]
+        nodes[mix] = TestGraphs.node(MixModule(mode))
+        nodes[mix]!.opacity = opacity
+        connect(under, mix)
+        connect(mix, next)
+        var last = start
+        for (i, tool) in tools.enumerated() {
+            let id = NodeID("\(mix)\(i)")
+            nodes[id] = TestGraphs.node(tool)
+            connect(last, id)
+            last = id
+        }
+        connect(last, mix, Link.over)
     }
 }
