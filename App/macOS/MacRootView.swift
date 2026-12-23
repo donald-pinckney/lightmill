@@ -196,8 +196,7 @@ struct MacRootView: View {
             TextField("Name", text: $newName)
             Button("Cancel", role: .cancel) {}
             Button("Create") {
-                if let kind = creating, let id = library.createAlbum(newName, kind: kind) {
-                    if kind == .album && !selection.isEmpty { library.addToAlbum(targets, id) }
+                if let kind = creating, let id = library.createAlbum(newName, kind: kind, with: kind == .album && !selection.isEmpty ? targets : []) {
                     scope = .album(id)
                 }
                 newName = ""

@@ -127,9 +127,13 @@ extension Library {
     }
 
     @discardableResult
-    func createAlbum(_ name: String, kind: Album.Kind = .album, in parent: String? = nil, query: PhotoQuery? = nil) -> String? {
+    func createAlbum(_ name: String, kind: Album.Kind = .album, in parent: String? = nil, query: PhotoQuery? = nil,
+                     with photoIDs: [String] = []) -> String? {
         var id: String?
-        organise("Couldn't create it", nil) { id = try store.createAlbum(name, kind: kind, in: parent, query: query) }
+        organise("Couldn't create it", photoIDs.isEmpty ? nil : "Added \(photoIDs.count) photos to “\(name)”") {
+            id = try store.createAlbum(name, kind: kind, in: parent, query: query, with: photoIDs)
+        }
+        if !photoIDs.isEmpty, let id { targetAlbumID = id }
         return id
     }
 
@@ -147,8 +151,8 @@ extension Library {
         if targetAlbumID == id { targetAlbumID = nil }
     }
 
-    func setQuery(_ query: PhotoQuery, forSmartAlbum id: String) {
-        organise("Couldn't save the smart album", nil) { try store.setQuery(query, forSmartAlbum: id) }
+    func setQuery(_ query: PhotoQuery, named name: String, forSmartAlbum id: String) {
+        organise("Couldn't save the smart album", nil) { try store.setQuery(query, named: name, forSmartAlbum: id) }
     }
 
     /// Adds photos to an album, which becomes the target album for "Add to …".

@@ -631,6 +631,11 @@ final class Library {
         attempt("Couldn't reject") { try store.setRejected(rejected, for: ids) }
     }
 
+    /// Keeps one photo of those compared and rejects the others. One undo step.
+    func keep(_ id: String, rejecting others: [String]) {
+        attempt("Couldn't rate") { try store.keep(id, rejecting: others) }
+    }
+
     /// Adds the label to all of the photos, or removes it if they all have it.
     func toggleColorLabel(_ label: Int, for ids: [String]) {
         attempt("Couldn't label") { try store.toggle(.colorLabel(label), on: ids) }

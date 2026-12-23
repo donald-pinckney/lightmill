@@ -275,7 +275,7 @@ struct AlbumPicker: View {
                 TextField("Name", text: $newName)
                 Button("Cancel", role: .cancel) { newName = "" }
                 Button("Create") {
-                    if let id = library.createAlbum(newName) { library.addToAlbum(photoIDs, id) }
+                    library.createAlbum(newName, with: photoIDs)
                     newName = ""
                     dismiss()
                 }

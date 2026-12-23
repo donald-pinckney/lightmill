@@ -306,6 +306,7 @@
     "its mask isn't written for darktable, so it's switched off there" : {},
     "its opacity isn't written for darktable, where it applies fully" : {},
     "Keep hue" : {},
+    "Keep Only This" : {},
     "keyword" : {},
     "Label" : {},
     "Lavender" : {},

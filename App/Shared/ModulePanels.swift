@@ -471,8 +471,8 @@ struct CropPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 8) {
-                RoundTool(symbol: "rotate.left", title: "Rotate") { session.rotateLeft() }
-                RoundTool(symbol: "arrow.left.and.right.righttriangle.left.righttriangle.right", title: "Flip") { session.flipHorizontally() }
+                RoundTool(symbol: "rotate.left", title: "Rotate") { session.turn(.left) }
+                RoundTool(symbol: "arrow.left.and.right.righttriangle.left.righttriangle.right", title: "Flip") { session.turn(.flip) }
                 Menu {
                     Picker("Aspect Ratio", selection: Binding(get: { session.cropAspect }, set: { session.setCropAspect($0) })) {
                         ForEach(CropAspect.allCases) { Text($0.title).tag($0) }

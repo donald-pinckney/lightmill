@@ -106,10 +106,10 @@ extension LightmillStore {
     }
 
     /// Creates an album, smart album or folder at the end of `parentID` (a folder, or the
-    /// top level). Returns its id.
+    /// top level), with these photos in it if it's an album. Returns its id.
     @discardableResult
     public func createAlbum(_ name: String, kind: Album.Kind = .album, in parentID: String? = nil,
-                            query: PhotoQuery? = nil, id: String = UUID().uuidString.lowercased()) throws -> String {
+                            query: PhotoQuery? = nil, with photoIDs: [String] = [], id: String = UUID().uuidString.lowercased()) throws -> String {
         try checkParent(parentID)
         let clean = Self.cleanedName(name)
         guard !clean.isEmpty else { throw StoreError.wrongKind(localized("an album needs a name")) }
@@ -119,6 +119,7 @@ extension LightmillStore {
                                 : kind == .smart ? localized("New Smart Album", comment: "An undo step") : localized("New Album", comment: "An undo step")) {
             try writeAlbum(Album(id: id, kind: kind, name: clean, parentID: parentID, coverPhotoID: nil,
                                  query: kind == .smart ? query : nil, position: FractionalIndex.after(last), createdTime: currentDate))
+            if !photoIDs.isEmpty { try addPhotos(photoIDs, toAlbum: id) }
             return id
         }
     }
@@ -131,11 +132,15 @@ extension LightmillStore {
         try undoable(localized("Rename", comment: "An undo step")) { try writeAlbum(a) }
     }
 
-    public func setQuery(_ query: PhotoQuery, forSmartAlbum id: String) throws {
-        guard var a = try album(id) else { throw StoreError.notFound(localized("album")) }
-        guard a.kind == .smart else { throw StoreError.wrongKind(localized("only smart albums have a query")) }
-        a.query = query
-        try undoable(localized("Edit Smart Album", comment: "An undo step")) { try writeAlbum(a) }
+    /// Changes what a smart album shows, and its name if there's a new one.
+    public func setQuery(_ query: PhotoQuery, named name: String? = nil, forSmartAlbum id: String) throws {
+        try undoable(localized("Edit Smart Album", comment: "An undo step")) {
+            if let name { try renameAlbum(id, to: name) }
+            guard var a = try album(id) else { throw StoreError.notFound(localized("album")) }
+            guard a.kind == .smart else { throw StoreError.wrongKind(localized("only smart albums have a query")) }
+            a.query = query
+            try writeAlbum(a)
+        }
     }
 
     public func setCover(_ photoID: String?, forAlbum id: String) throws {

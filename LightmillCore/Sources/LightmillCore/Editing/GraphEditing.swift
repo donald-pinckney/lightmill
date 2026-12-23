@@ -101,6 +101,32 @@ extension EditGraph {
     }
 }
 
+// MARK: - Turning the photo
+
+/// A quarter turn or a flip of the photo as it's shown.
+public enum Turn: Sendable { case left, right, flip }
+
+extension EditGraph {
+    /// Turns or flips the photo, and its crop with it, so that the same part of it stays.
+    public mutating func turn(_ turn: Turn, fileOrientation: Int32) {
+        let orientation = settings(FlipModule.self), old = settings(CropModule.self)
+        var crop = old
+        switch turn {
+        case .left:
+            update(orientation.rotatedCounterClockwise(fileOrientation: fileOrientation))
+            (crop.left, crop.top, crop.right, crop.bottom) = (old.top, 1 - old.right, old.bottom, 1 - old.left)
+        case .right:
+            update(orientation.rotatedClockwise(fileOrientation: fileOrientation))
+            (crop.left, crop.top, crop.right, crop.bottom) = (1 - old.bottom, old.left, 1 - old.top, old.right)
+        case .flip:
+            update(orientation.flippedHorizontally(fileOrientation: fileOrientation))
+            (crop.left, crop.right) = (1 - old.right, 1 - old.left)
+        }
+        if turn != .flip { (crop.ratioNumerator, crop.ratioDenominator) = (old.ratioDenominator, old.ratioNumerator) }
+        if isEnabled(NodeID(.crop)) { update(crop) }
+    }
+}
+
 // MARK: - Copying edits between photos
 
 extension EditGraph {

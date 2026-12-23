@@ -353,6 +353,48 @@ final class EditDocumentTests: XCTestCase {
     /// All of them, and a few often enough to come up twice in a row, or after an undo.
     static let controls = EditControls.all + Array(repeating: [EditControls.exposure, EditControls.temperature, EditControls.tint], count: 20).flatMap { $0 }
 
+    /// A turn or a flip of a cropped photo shows the same part of it, turned, and is one step
+    /// for Undo and for Redo, also right after another.
+    func testTurningACroppedPhotoIsOneStep() {
+        let source = sampleImage(width: 40, height: 32)
+        let turns: [(turn: Turn, shown: FlipModule)] = [
+            (.left, FlipModule(orientation: 0).rotatedCounterClockwise(fileOrientation: 0)),
+            (.right, FlipModule(orientation: 0).rotatedClockwise(fileOrientation: 0)), (.flip, FlipModule(orientation: FlipModule.flipX)),
+        ]
+        for fileOrientation in 0..<8 as Range<Int32> {
+            let context = context.with { $0.fileOrientation = fileOrientation }
+            func picture(_ graph: EditGraph) -> ImageBuffer { Pipeline.render(source, graph: graph, context: context).image }
+            for (turn, shown) in turns {
+                var document = EditDocument(isRaw: false)
+                document.change("crop") {
+                    var crop = CropModule()
+                    (crop.left, crop.top, crop.right, crop.bottom) = (0.125, 0.25, 0.5, 0.75)
+                    (crop.ratioNumerator, crop.ratioDenominator) = (3, 2)
+                    $0.update(crop)
+                }
+                let before = document
+                document.change { $0.turn(turn, fileOrientation: fileOrientation) }
+                var expected = picture(before.graph)
+                shown.process(&expected, context: context)
+                XCTAssertEqual(picture(document.graph), expected, "\(turn), \(fileOrientation)")
+                let crop = document.graph.settings(CropModule.self)
+                XCTAssertEqual([crop.ratioNumerator, crop.ratioDenominator], turn == .flip ? [3, 2] : [2, 3])
+                let once = document.graph
+                document.change { $0.turn(turn, fileOrientation: fileOrientation) }
+                document.undo()
+                XCTAssertEqual(document.graph, once)
+                document.undo()
+                XCTAssertEqual(document.graph, before.graph)
+                document.redo()
+                XCTAssertEqual(document.graph, once)
+            }
+        }
+        // Without a crop, it gets none.
+        var document = EditDocument(isRaw: true)
+        document.change { $0.turn(.left, fileOrientation: 0) }
+        XCTAssertNil(document.graph.nodes["crop"])
+    }
+
     // MARK: The store, and other devices
 
     /// Every tool, saved and opened again: the same settings, links and undo steps.
