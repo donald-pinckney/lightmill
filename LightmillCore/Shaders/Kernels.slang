@@ -375,9 +375,14 @@ KERNEL void encode8(uint3 id : SV_DispatchThreadID,
 // are single-channel buffers of their own sizes; p[0], p[1] are always the size of the level
 // the kernel writes.
 //
-// Sequence: lc_lightness or hs_brightness; pyr_down per level (the guide pyramid); then for
-// each reference value: lc_remap or hs_remap, pyr_down per level, lap_accumulate per level;
-// then pyr_up from the coarsest level down (collapse); lc_apply or hs_apply.
+// The picture is remapped once for each reference value. The remapped pictures aren't stored,
+// only their pyramids from level 1 on: all in one buffer per level, a plane for each
+// reference, one after the other.
+//
+// Sequence: lc_lightness or hs_brightness; pyr_down per level (the guide pyramid);
+// lc_remap_down or hs_remap_down makes level 1 of every plane, and pyr_down each level after
+// it; lc_details or hs_details, then lap_details per level; pyr_up from the coarsest level
+// down (collapse); lc_apply or hs_apply.
 
 static const float LC_TAPS[5] = { 1.0 / 16.0, 4.0 / 16.0, 6.0 / 16.0, 4.0 / 16.0, 1.0 / 16.0 };
 
@@ -391,15 +396,15 @@ float lcLuminance(float l)
     return l > 0.08 ? pow((l + 0.16) / 1.16, 3.0) : l * 100.0 * 27.0 / 24389.0;
 }
 
-/// The 2× expansion of a coarse level at fine pixel (x, y): each coarse sample at fine
-/// position 2j weighs 2·tap(x − 2j) in each direction (edges clamped).
-float lcExpand(RWStructuredBuffer<float> coarse, int cw, int ch, int x, int y)
+/// The 2× expansion of a plane of a coarse level at fine pixel (x, y): each coarse sample at
+/// fine position 2j weighs 2·tap(x − 2j) in each direction (edges clamped).
+float expand(RWStructuredBuffer<float> coarse, int cw, int ch, int plane, int x, int y)
 {
     float v = 0.0;
     for (int jy = (y - 1) >> 1; 2 * jy <= y + 2; jy++) {
         if (2 * jy < y - 2) continue;
         float wy = 2.0 * LC_TAPS[2 * jy - y + 2];
-        int cy = clamp(jy, 0, ch - 1);
+        int cy = plane * ch + clamp(jy, 0, ch - 1);
         for (int jx = (x - 1) >> 1; 2 * jx <= x + 2; jx++) {
             if (2 * jx < x - 2) continue;
             float wx = 2.0 * LC_TAPS[2 * jx - x + 2];
@@ -420,18 +425,19 @@ KERNEL void lc_lightness(uint3 id : SV_DispatchThreadID,
     lightness[i] = lcLightness(max(p[2] * c.x + p[3] * c.y + p[4] * c.z, 0.0));
 }
 
-/// dst = the 5×5 binomial blur of src (sw × sh) at every other pixel.  p: w, h, sw, sh
+/// dst = the 5×5 binomial blur of src (sw × sh) at every other pixel, plane by plane.
+///                                                      p: w, h · planes, sw, sh, planes
 KERNEL void pyr_down(uint3 id : SV_DispatchThreadID,
                      uniform RWStructuredBuffer<float> src,
                      uniform RWStructuredBuffer<float> dst,
                      uniform StructuredBuffer<float> p)
 {
     uint i; if (outside(id, p, i)) return;
-    int sw = int(p[2]), sh = int(p[3]);
-    int x = int(id.x) * 2, y = int(id.y) * 2;
+    int sw = int(p[2]), sh = int(p[3]), h = int(p[1]) / int(p[4]), plane = int(id.y) / h;
+    int x = int(id.x) * 2, y = (int(id.y) - plane * h) * 2;
     float v = 0.0;
     for (int ty = -2; ty <= 2; ty++) {
-        int sy = clamp(y + ty, 0, sh - 1);
+        int sy = plane * sh + clamp(y + ty, 0, sh - 1);
         float row = 0.0;
         for (int tx = -2; tx <= 2; tx++) row += LC_TAPS[tx + 2] * src[uint(sy * sw + clamp(x + tx, 0, sw - 1))];
         v += LC_TAPS[ty + 2] * row;
@@ -447,36 +453,91 @@ KERNEL void pyr_up(uint3 id : SV_DispatchThreadID,
                    uniform StructuredBuffer<float> p)
 {
     uint i; if (outside(id, p, i)) return;
-    dst[i] = base[i] + lcExpand(coarse, int(p[2]), int(p[3]), int(id.x), int(id.y));
+    dst[i] = base[i] + expand(coarse, int(p[2]), int(p[3]), 0, int(id.x), int(id.y));
 }
 
-/// dst = src remapped around g: differences up to about sigma × gain.   p: w, h, g, gain, sigma
-KERNEL void lc_remap(uint3 id : SV_DispatchThreadID,
-                     uniform RWStructuredBuffer<float> src,
-                     uniform RWStructuredBuffer<float> dst,
-                     uniform StructuredBuffer<float> p)
+/// The weights of the two references nearest to a guide's value: `s` and the one after it.
+/// `t` is the value's place among the references, from 0.
+void nearestReferences(float t, int references, out int s, out float2 weights)
+{
+    s = min(int(t), references - 2);
+    weights = float2(max(0.0, 1.0 - abs(t - float(s))), max(0.0, 1.0 - abs(t - float(s + 1))));
+}
+
+/// A level's coefficients: at each pixel, the Laplacian of the pictures remapped around the two
+/// references nearest to the guide. The references go from `from` to `to`, `perUnit` for each
+/// 1, and their planes start at `first`.
+///                                p: w, h, cw, ch, first, references, from, to, perUnit
+KERNEL void lap_details(uint3 id : SV_DispatchThreadID,
+                        uniform RWStructuredBuffer<float> guide,
+                        uniform RWStructuredBuffer<float> fine,
+                        uniform RWStructuredBuffer<float> coarse,
+                        uniform RWStructuredBuffer<float> details,
+                        uniform StructuredBuffer<float> p)
 {
     uint i; if (outside(id, p, i)) return;
-    float g = p[2], gain = p[3], sigma = p[4];
-    float d = src[i] - g;
-    dst[i] = g + d * (1.0 + (gain - 1.0) * exp(-d * d / (2.0 * sigma * sigma)));
+    int s; float2 weights;
+    nearestReferences((clamp(guide[i], p[6], p[7]) - p[6]) * p[8], int(p[5]), s, weights);
+    float v = 0.0;
+    for (int k = 0; k < 2; k++) {
+        int plane = int(p[4]) + s + k;
+        if (weights[k] > 0.0) {
+            v += weights[k] * (fine[uint(plane) * uint(p[0]) * uint(p[1]) + i]
+                               - expand(coarse, int(p[2]), int(p[3]), plane, int(id.x), int(id.y)));
+        }
+    }
+    details[i] = v;
 }
 
-/// out (+)= weight of reference s at the guide's value × (fine − expand(coarse)), the
-/// remapped image's Laplacian at this level. Assigns for the first reference. The references
-/// go from `from` to `to`, `perUnit` for each 1.        p: w, h, cw, ch, s, from, to, perUnit
-KERNEL void lap_accumulate(uint3 id : SV_DispatchThreadID,
-                          uniform RWStructuredBuffer<float> guide,
-                          uniform RWStructuredBuffer<float> fine,
-                          uniform RWStructuredBuffer<float> coarse,
-                          uniform RWStructuredBuffer<float> output,
+/// Lightness remapped around g: differences up to about sigma × gain.
+float lcRemap(float x, float g, float gain, float sigma)
+{
+    float d = x - g;
+    return g + d * (1.0 + (gain - 1.0) * exp(-d * d / (2.0 * sigma * sigma)));
+}
+
+/// Level 1 of src (sw × sh) remapped around each reference, a plane for each.
+///                         p: w, h, sw, sh, references, from, to, perUnit, gain, sigma
+KERNEL void lc_remap_down(uint3 id : SV_DispatchThreadID,
+                          uniform RWStructuredBuffer<float> src,
+                          uniform RWStructuredBuffer<float> planes,
                           uniform StructuredBuffer<float> p)
 {
     uint i; if (outside(id, p, i)) return;
-    float t = (clamp(guide[i], p[5], p[6]) - p[5]) * p[7];
-    float w = max(0.0, 1.0 - abs(t - p[4]));
-    float add = w > 0.0 ? w * (fine[i] - lcExpand(coarse, int(p[2]), int(p[3]), int(id.x), int(id.y))) : 0.0;
-    output[i] = (p[4] < 0.5 ? 0.0 : output[i]) + add;
+    int sw = int(p[2]), sh = int(p[3]);
+    int x = int(id.x) * 2, y = int(id.y) * 2;
+    float near[25];
+    for (int k = 0; k < 25; k++) near[k] = src[uint(clamp(y + k / 5 - 2, 0, sh - 1) * sw + clamp(x + k % 5 - 2, 0, sw - 1))];
+    for (int s = 0; s < int(p[4]); s++) {
+        float g = p[5] + float(s) / p[7], v = 0.0;
+        for (int ty = 0; ty < 5; ty++) {
+            float row = 0.0;
+            for (int tx = 0; tx < 5; tx++) row += LC_TAPS[tx] * lcRemap(near[ty * 5 + tx], g, p[8], p[9]);
+            v += LC_TAPS[ty] * row;
+        }
+        planes[uint(s) * uint(p[0]) * uint(p[1]) + i] = v;
+    }
+}
+
+/// Level 0's coefficients, as lap_details makes the others'.
+///                         p: w, h, cw, ch, references, from, to, perUnit, gain, sigma
+KERNEL void lc_details(uint3 id : SV_DispatchThreadID,
+                       uniform RWStructuredBuffer<float> guide,
+                       uniform RWStructuredBuffer<float> coarse,
+                       uniform RWStructuredBuffer<float> details,
+                       uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    int s; float2 weights;
+    nearestReferences((clamp(guide[i], p[5], p[6]) - p[5]) * p[7], int(p[4]), s, weights);
+    float v = 0.0;
+    for (int k = 0; k < 2; k++) {
+        if (weights[k] > 0.0) {
+            v += weights[k] * (lcRemap(guide[i], p[5] + float(s + k) / p[7], p[8], p[9])
+                               - expand(coarse, int(p[2]), int(p[3]), s + k, int(id.x), int(id.y)));
+        }
+    }
+    details[i] = v;
 }
 
 /// image ·= Y(after) / Y(before), lightness in, lightness out.           p: w, h
@@ -505,22 +566,83 @@ KERNEL void hs_brightness(uint3 id : SV_DispatchThreadID,
     brightness[i] = log2(max(p[2] * c.x + p[3] * c.y + p[4] * c.z, p[6]) / p[5]);
 }
 
-/// dst = src through the curve, but differences up to `kept` from the reference stay as they
-/// are. The curve is a table from −end to end, and rises by 1 beyond it. With kept = 0 at
-/// middle gray, that's the curve itself.
-///                              p: w, h, reference, kept, center, above, below, end, perEV
-KERNEL void hs_remap(uint3 id : SV_DispatchThreadID,
-                     uniform RWStructuredBuffer<float> src,
-                     uniform RWStructuredBuffer<float> dst,
-                     uniform RWStructuredBuffer<float> curve,
-                     uniform StructuredBuffer<float> p)
+/// The curve, a table from −end to end. It rises by 1 beyond it.
+float hsCurve(RWStructuredBuffer<float> curve, float x, float end, float perEV)
 {
-    uint i; if (outside(id, p, i)) return;
-    float x = src[i], d = x - p[2], end = p[7], perEV = p[8];
-    if (abs(d) <= p[3]) { dst[i] = p[4] + d; return; }
     float inside = clamp(x, -end, end), t = (inside + end) * perEV;
     uint k = min(uint(t), uint(2.0 * end * perEV) - 1);
-    dst[i] = lerp(curve[k], curve[k + 1], t - float(k)) + (x - inside) + (d > 0.0 ? p[5] : p[6]);
+    return lerp(curve[k], curve[k + 1], t - float(k)) + (x - inside);
+}
+
+/// How the picture is remapped around a reference brightness (`Remap`): differences up to
+/// `kept` stay as they are, and larger ones follow the curve, with `above` or `below` added.
+/// The first is the curve itself: middle gray, with nothing kept.
+struct Reference { float brightness, kept, center, above, below; };
+
+/// Plane by plane from p[10] on. Read it once: p in the inner loop makes the pass twice as slow.
+Reference hsReference(StructuredBuffer<float> p, int plane)
+{
+    int at = 10 + 5 * plane;
+    return { p[at], p[at + 1], p[at + 2], p[at + 3], p[at + 4] };
+}
+
+/// x remapped; the curve's value there is `curved`.
+float hsRemap(Reference r, float x, float curved)
+{
+    float d = x - r.brightness;
+    return abs(d) <= r.kept ? r.center + d : curved + (d > 0.0 ? r.above : r.below);
+}
+
+/// Level 1 of src (sw × sh) through the curve, in plane 0, and remapped around each reference,
+/// in the planes after it.
+///                    p: w, h, sw, sh, references, from, to, perUnit, end, perEV, references…
+KERNEL void hs_remap_down(uint3 id : SV_DispatchThreadID,
+                          uniform RWStructuredBuffer<float> src,
+                          uniform RWStructuredBuffer<float> planes,
+                          uniform RWStructuredBuffer<float> curve,
+                          uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    int sw = int(p[2]), sh = int(p[3]);
+    int x = int(id.x) * 2, y = int(id.y) * 2;
+    float near[25], curved[25];
+    for (int k = 0; k < 25; k++) {
+        near[k] = src[uint(clamp(y + k / 5 - 2, 0, sh - 1) * sw + clamp(x + k % 5 - 2, 0, sw - 1))];
+        curved[k] = hsCurve(curve, near[k], p[8], p[9]);
+    }
+    for (int plane = 0; plane <= int(p[4]); plane++) {
+        Reference r = hsReference(p, plane);
+        float v = 0.0;
+        for (int ty = 0; ty < 5; ty++) {
+            float row = 0.0;
+            for (int tx = 0; tx < 5; tx++) row += LC_TAPS[tx] * hsRemap(r, near[ty * 5 + tx], curved[ty * 5 + tx]);
+            v += LC_TAPS[ty] * row;
+        }
+        planes[uint(plane) * uint(p[0]) * uint(p[1]) + i] = v;
+    }
+}
+
+/// Level 0's coefficients, as lap_details makes the others'.
+///                    p: w, h, cw, ch, references, from, to, perUnit, end, perEV, references…
+KERNEL void hs_details(uint3 id : SV_DispatchThreadID,
+                       uniform RWStructuredBuffer<float> guide,
+                       uniform RWStructuredBuffer<float> coarse,
+                       uniform RWStructuredBuffer<float> details,
+                       uniform RWStructuredBuffer<float> curve,
+                       uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    int s; float2 weights;
+    float x = guide[i], curved = hsCurve(curve, x, p[8], p[9]);
+    nearestReferences((clamp(x, p[5], p[6]) - p[5]) * p[7], int(p[4]), s, weights);
+    float v = 0.0;
+    for (int k = 0; k < 2; k++) {
+        if (weights[k] > 0.0) {
+            v += weights[k] * (hsRemap(hsReference(p, 1 + s + k), x, curved)
+                               - expand(coarse, int(p[2]), int(p[3]), 1 + s + k, int(id.x), int(id.y)));
+        }
+    }
+    details[i] = v;
 }
 
 /// image ·= 2^(after − before), both in EV.                              p: w, h
