@@ -116,17 +116,19 @@ public enum Base: Equatable, Sendable {
     /// These nodes in this order, for an import with an order of its own.
     case list([NodeID])
 
-    /// The tools of the newest standard pipeline, in order. Their place in it, from 1, is
-    /// their priority.
-    public static let standardTools: [ToolID] = [
-        .denoise, .lensCorrection, .rotatePerspective, .orientation, .exposure, .toneEqualizer, .crop,
-        .colorCalibration, .sharpening, .colorMixer, .colorGrading, .toneMapping, .localContrast,
+    /// The tools of the newest standard pipeline in order, each with its priority. Edits
+    /// store the priorities, so they never change: a tool added between two others gets a
+    /// number between theirs.
+    private static let priorities: KeyValuePairs<ToolID, Double> = [
+        .denoise: 1, .lensCorrection: 2, .rotatePerspective: 3, .orientation: 4, .exposure: 5, .toneEqualizer: 6, .crop: 7,
+        .colorCalibration: 8, .sharpening: 9, .colorMixer: 10, .colorGrading: 11, .toneMapping: 12, .localContrast: 13,
     ]
+    public static let standardTools: [ToolID] = priorities.map(\.key)
     public static let currentStandard = 1
 
     /// A standard tool's priority; nil for any other.
     public static func priority(of tool: ToolID) -> Double? {
-        standardTools.firstIndex(of: tool).map { Double($0 + 1) }
+        priorities.first { $0.key == tool }?.value
     }
 
     public var nodes: [NodeID] {

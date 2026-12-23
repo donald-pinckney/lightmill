@@ -24,26 +24,6 @@ public struct DroppedLink: Equatable, Sendable {
 }
 
 extension EditGraph {
-    /// This edit with another device's changes: of each node and each link, the one that
-    /// changed last. Merging is the same in any order, and however often it's done.
-    /// Both must be the same photo's edit, so with the same base.
-    public func merged(_ clocks: GraphClocks, with other: EditGraph, _ otherClocks: GraphClocks) -> (graph: EditGraph, clocks: GraphClocks) {
-        precondition(base == other.base, "an edit's base never changes")
-        var graph = self, clocks = clocks
-        for (id, clock) in otherClocks.nodes where clocks.nodes[id].map({ $0 < clock }) ?? true {
-            graph.nodes[id] = other.nodes[id]
-            clocks.nodes[id] = clock
-        }
-        var links = links
-        let theirs = other.links
-        for (link, clock) in otherClocks.links where clocks.links[link].map({ $0 < clock }) ?? true {
-            if theirs.contains(link) { links.insert(link) } else { links.remove(link) }
-            clocks.links[link] = clock
-        }
-        graph.links = links
-        return (graph, clocks)
-    }
-
     /// The edit with one link into each input and no cycles, and what had to be dropped for
     /// it. It depends only on the edit and its links' clocks, so every device gets the
     /// same. No node is removed: one that loses its place stays, unconnected.

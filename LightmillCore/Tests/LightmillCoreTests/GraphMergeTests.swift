@@ -31,6 +31,28 @@ private struct Device {
     func hasTheSame(as other: Device) -> Bool { graph == other.graph && clocks == other.clocks }
 }
 
+private extension EditGraph {
+    /// This edit with another device's changes, as the library's rows merge: of each node and each link, the one that
+    /// changed last. Merging is the same in any order, and however often it's done.
+    /// Both must be the same photo's edit, so with the same base.
+    func merged(_ clocks: GraphClocks, with other: EditGraph, _ otherClocks: GraphClocks) -> (graph: EditGraph, clocks: GraphClocks) {
+        precondition(base == other.base, "an edit's base never changes")
+        var graph = self, clocks = clocks
+        for (id, clock) in otherClocks.nodes where clocks.nodes[id].map({ $0 < clock }) ?? true {
+            graph.nodes[id] = other.nodes[id]
+            clocks.nodes[id] = clock
+        }
+        var links = links
+        let theirs = other.links
+        for (link, clock) in otherClocks.links where clocks.links[link].map({ $0 < clock }) ?? true {
+            if theirs.contains(link) { links.insert(link) } else { links.remove(link) }
+            clocks.links[link] = clock
+        }
+        graph.links = links
+        return (graph, clocks)
+    }
+}
+
 final class GraphMergeTests: XCTestCase {
     private func devices(_ count: Int, _ start: EditGraph) -> [Device] {
         (0..<count).map { Device(graph: start, name: "\($0)") }
@@ -190,6 +212,28 @@ final class GraphMergeTests: XCTestCase {
             XCTAssertEqual(graph.path(), ["a", "b"])
             XCTAssertNotNil(graph.nodes[loser])
         }
+    }
+
+    /// Two adjustments, each through a mask made from the picture they share. That the mask
+    /// branches off is no reason to drop one.
+    func testTwoMaskedAdjustmentsInTheSamePlaceKeepBothAndTheirMasks() {
+        var d = devices(2, EditGraph(path: [("a", 1), ("b", 9)]))
+        var masks: Set<Link> = []
+        for (i, id) in (["x", "y"] as [NodeID]).enumerated() {
+            let mask = NodeID("mask\(i)")
+            d[i].change {
+                $0.insert(testNode(Double(5 + i)), as: id)
+                $0.nodes[mask] = testNode(0)
+                $0.connect("a", mask)
+                $0.connect(mask, id, Link.mask)
+            }
+            masks.formUnion([Link(from: "a", to: mask), Link(from: mask, to: id, input: Link.mask)])
+        }
+        d[0].receive(d[1])
+        let (graph, dropped) = d[0].graph.resolved(d[0].clocks)
+        XCTAssertEqual(dropped, [])
+        XCTAssertEqual(graph.path(), ["a", "x", "y", "b"])
+        XCTAssert(graph.links.isSuperset(of: masks))
     }
 
     /// Two changes to a mask are put in one line, like two changes to a picture.
