@@ -563,9 +563,7 @@ final class DarktableGraphTests: XCTestCase {
             change(&graph)
             return graph.forDarktable().notes.map(\.description)
         }
-        XCTAssertEqual(noted { $0.connect("sky", "exposure", Link.mask); $0.nodes["exposure"]!.opacity = 0.5 },
-                       ["exposure: its mask isn't written for darktable, where it applies to the whole image",
-                        "exposure: its opacity isn't written for darktable, where it applies fully"])
+        XCTAssertEqual(noted { $0.nodes["exposure"]!.opacity = 0.5 }, ["exposure: its opacity isn't written for darktable, where it applies fully"])
         XCTAssertEqual(noted { $0.insert(testNode(3, tool: ToolID(rawValue: "glow")), as: "glow-1") },
                        ["glow #1: this version of Lightmill can't write glow for darktable; left out"])
         XCTAssertEqual(noted { $0.nodes["x"] = $0.nodes["exposure"] }, ["exposure: it isn't connected to the finished photo; left out for darktable"])
@@ -576,6 +574,14 @@ final class DarktableGraphTests: XCTestCase {
             lens.lens = String(repeating: "x", count: 200)
             $0.nodes["lens_correction"] = Node(tool: .lensCorrection, priority: 2, settings: lens.settings)
         }, ["lens: darktable can't hold some of its settings"])
+        // Without its mask a tool would change the whole photo, so it's written off.
+        for (items, id, operation) in [([ExposureModule().historyItem()], "exposure", "exposure"), ([ToneMappingConversionTests.agx()], "tone_mapping", "agx")] as [([HistoryItem], NodeID, String)] {
+            var masked = self.graph(items)
+            masked.connect("sky", id, Link.mask)
+            let (back, notes) = masked.forDarktable()
+            XCTAssertEqual(back.current(ID(operation: operation))?.enabled, false)
+            XCTAssertEqual(notes.map(\.detail), ["its mask isn't written for darktable, so it's switched off there"])
+        }
         // A tool that's off, or deleted, is written off.
         graph.delete("exposure")
         XCTAssertEqual(EditHistory(graph).current(ID(operation: "exposure"))?.enabled, false)

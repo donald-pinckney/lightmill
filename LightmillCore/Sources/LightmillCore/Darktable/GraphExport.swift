@@ -26,10 +26,12 @@ extension EditGraph {
         var notes: [RenderNote] = []
 
         for id in path {
-            guard let node = nodes[id], let instance = instances[id] else { continue }
+            guard var node = nodes[id], let instance = instances[id] else { continue }
             func note(_ detail: String) { notes.append(RenderNote(instance: instance, kind: .partial, detail: detail)) }
-            if links.contains(where: { $0.to == id && $0.input != Link.image }) {
-                note(localized("its mask isn't written for darktable, where it applies to the whole image"))
+            // Without its mask it would change the whole photo.
+            if node.isOn, links.contains(where: { $0.to == id && $0.input != Link.image }) {
+                note(localized("its mask isn't written for darktable, so it's switched off there"))
+                node.enabled = false
             }
             var original = node.imported?.item
             if node.name != original?.givenName {
@@ -77,7 +79,7 @@ extension EditGraph {
             if node.opacity != item.uniformOpacity {
                 if let blend = BlendSettings.setting(opacity: node.opacity, in: item.blendParams) {
                     item.blendParams = blend
-                } else {
+                } else if node.isOn {
                     note(localized("its opacity isn't written for darktable, where it applies fully"))
                 }
             }
