@@ -17,6 +17,14 @@ final class GraphRenderTests: XCTestCase {
         XCTAssertEqual(plan.steps.map(\.instance), before.steps.map(\.instance), what, file: file, line: line)
         XCTAssertEqual(plan.steps.map(\.opacity), before.steps.map(\.opacity), what, file: file, line: line)
         XCTAssertEqual(plan.steps.map { "\(type(of: $0.module))" }, before.steps.map { "\(type(of: $0.module))" }, what, file: file, line: line)
+        for (step, want) in zip(plan.steps, before.steps) {
+            func settings(_ module: any EditModule) -> [ToolSettings] {
+                (module as? WarpChain)?.parts.map { switch $0.warp { case .rotatePerspective(let m): m.settings; case .lens(let m, _): m.settings } }
+                    ?? (module as? any Tool).map { [$0.settings] } ?? []
+            }
+            XCTAssertFalse(settings(step.module).isEmpty, what, file: file, line: line)
+            XCTAssertEqual(settings(step.module), settings(want.module), "\(what), \(step.instance)", file: file, line: line)
+        }
         XCTAssertEqual(plan.leading, before.leading, what, file: file, line: line)
         XCTAssertEqual(plan.measuresNoise, before.measuresNoise, what, file: file, line: line)
         XCTAssertEqual(plan.path.map(\.node), plan.steps.map(\.node), what, file: file, line: line)
