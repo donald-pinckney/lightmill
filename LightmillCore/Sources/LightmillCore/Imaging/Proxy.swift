@@ -108,8 +108,8 @@ public struct Proxy: Equatable, Sendable {
     /// - 9: 2026-12-23. JPEG, HEIC, PNG and TIFF: whether the file has one gray channel
     ///   (#149). Raws' proxies aren't remade.
     /// - 10: 2026-12-23. Raws developed by Apple's decoder: As Shot is the light the camera
-    ///   recorded, tint included, and D65 is neutral, which was a little green (#104). Only
-    ///   their proxies are remade.
+    ///   recorded, tint included, and D65 is neutral, which was a little green (#104). Their
+    ///   shadows aren't cut any more (#172). Only their proxies are remade.
     public static let decoderRevision = 10
     /// The last revision that changed every photo's pixels: proxies from before it are all
     /// remade.
