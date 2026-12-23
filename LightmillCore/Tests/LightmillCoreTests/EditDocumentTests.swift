@@ -123,6 +123,34 @@ final class EditDocumentTests: XCTestCase {
         }
     }
 
+    /// The before view is always turned as the photo is, however it came to be turned, and
+    /// has nothing else of the edit.
+    func testTheBeforeViewTurnsWithThePhoto() {
+        let source = sampleImage(width: 40, height: 28), context = context.with { $0.fileOrientation = 0 }
+        for isRaw in [true, false] {
+            var document = EditDocument(isRaw: isRaw)
+            func check(isUpright: Bool, _ step: String, line: UInt = #line) {
+                let before = Pipeline.render(source, graph: document.before, context: context).image
+                XCTAssertEqual(before.height > before.width, isUpright, step, line: line)
+                var turnedOnly = document.start
+                turnedOnly.nodes["orientation"] = document.graph.nodes["orientation"]
+                XCTAssertEqual(before.pixels, Pipeline.render(source, graph: turnedOnly, context: context).image.pixels, step, line: line)
+            }
+            check(isUpright: false, "untouched")
+            document.change("exposure") { $0.update(TestGraphs.bright) }
+            document.change("crop") { $0.update(TestGraphs.cropped) }
+            XCTAssertEqual(document.before, document.start, "only turning the photo changes it")
+            document.change("orientation") { $0.update(FlipModule().rotatedCounterClockwise(fileOrientation: 0)) }
+            check(isUpright: true, "rotated left")
+            document.undo(); check(isUpright: false, "undone")
+            document.redo(); check(isUpright: true, "redone")
+            document.change("orientation") { $0.setEnabled(false, "orientation") }
+            check(isUpright: false, "Orientation off, as darktable can have it")
+            document.change("orientation") { $0.setEnabled(true, "orientation") }
+            document.resetAll(); check(isUpright: false, "reset")
+        }
+    }
+
     // MARK: Undo
 
     /// Every kind of change goes back to the start, and forward to the same edit.

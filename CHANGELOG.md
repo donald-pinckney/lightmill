@@ -11,6 +11,7 @@ has a theme: one line naming what matters most in it.
 
 - Highlights, Shadows, Whites and Blacks sliders, which keep detail and never turn tones inside out.
 - Writing a darktable sidecar says what darktable won't show exactly as Lightmill does.
+- The before view turns with the photo when you rotate or flip it.
 - Lightmill upgrades your library the first time it opens, and keeps a copy of it from before. Don't go back to 0.1.0-alpha.3 or earlier after that: edits made there would be lost.
 - Undo takes back a pasted edit in one step, and Reset All can be undone.
 - In an edit from darktable without a tone mapping Lightmill can read, Tone Mapping's sliders show what the photo is shown with, and moving one no longer changes the others.
