@@ -248,24 +248,25 @@ final class GraphRenderTests: XCTestCase {
 
     // MARK: Graphs with problems
 
+    /// The notes say so, unless someone switched the mask off.
     func testAToolWhoseMaskCantBeUsedDoesntRun() {
         let without = Self.render(TestGraphs.graph([SigmoidModule.smooth])).image
         let graph = TestGraphs.masking("exposure", from: "orientation", in: TestGraphs.graph([TestGraphs.bright, SigmoidModule.smooth]))
-        func check(_ what: String, _ change: (inout EditGraph) -> Void) {
+        func check(_ what: String, notes: Int = 1, _ change: (inout EditGraph) -> Void) {
             var graph = graph
             change(&graph)
             let result = Self.render(graph)
             assertIdentical(result.image, without, what)
-            XCTAssertEqual(result.notes.first, RenderNote(instance: ModuleInstanceID(operation: "exposure"), kind: .moduleMissing, detail: "its mask can't be used; skipped"), what)
-            XCTAssertEqual(result.notes.count, graph.nodes["inverse"] == nil ? 1 : 2, what)
+            let note = RenderNote(instance: ModuleInstanceID(operation: "exposure"), kind: .moduleMissing, detail: "its mask can't be used; skipped")
+            XCTAssertEqual(result.notes, Array(repeating: note, count: notes), what)
         }
-        check("off") { $0.nodes["mask"]!.enabled = false }
-        check("deleted") { $0.delete("mask") }
+        check("off", notes: 0) { $0.nodes["mask"]!.enabled = false }
+        check("deleted", notes: 0) { $0.delete("mask") }
         check("unreadable") { $0.nodes["mask"]!.settings.values["threshold"] = nil }
         check("a tool from the future") { $0.nodes["mask"]!.tool = ToolID(rawValue: "sky") }
         check("a node that hasn't arrived") { $0.nodes["mask"] = nil }
         check("a picture") { $0.connect("orientation", "exposure", Link.mask) }
-        check("a mask through one that's off") {
+        check("a mask through one that's off", notes: 0) {
             $0.nodes["mask"]!.enabled = false
             $0.nodes["inverse"] = TestGraphs.node(InverseMask())
             $0.connect("mask", "inverse", Link.mask)

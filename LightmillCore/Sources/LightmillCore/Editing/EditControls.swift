@@ -91,7 +91,7 @@ public struct EditControl: Identifiable {
     /// The control's value when its module has default settings. Sliders, the Edited view
     /// and reset measure change from the photo's start instead, which on a raw differs
     /// (+0.7 EV, Tone Mapping's smooth look).
-    public let defaultValue: Float
+    public internal(set) var defaultValue: Float
     public let display: ValueDisplay
     /// A custom reading (Tone Mapping's skew in words); nil uses `display`.
     public let words: ((Float) -> String)?
@@ -223,6 +223,45 @@ public enum EditControls {
     public static func controls(in group: ToolGroup) -> [EditControl] { all.filter { $0.group == group } }
 
     public static func controls(of tool: ToolID) -> [EditControl] { all.filter { $0.tool == tool } }
+
+    // MARK: Masks
+
+    /// The tools a mask can have of its own. Not those that move pixels, Tone Mapping (two tone
+    /// curves across an edge can turn tones around), or Denoise, which has to know the noise of
+    /// the picture it gets. Highlights & Shadows does the Tone Equalizer's job.
+    public static let maskTools: [ToolID] = [.exposure, .highlightsShadows, .colorCalibration, .colorMixer, .colorGrading, .localContrast, .sharpening]
+
+    /// The controls of a mask's own tools, with the ids that the photo's have. Each starts where
+    /// it changes nothing. The first change to one adds its tool.
+    public static func controls(ofMask mask: NodeID) -> [EditControl] {
+        all.filter { maskTools.contains($0.tool) }.map { photos in
+            var control = maskWhiteBalance.first { $0.id == photos.id } ?? photos
+            control.node = NodeID(control.tool, in: mask)
+            control.defaultValue = control.value(in: EditGraph(), context: RenderContext())
+            return control
+        }
+    }
+
+    /// White Balance in a mask, from the rest of the photo: kelvins would read 6504 K on every
+    /// photo, whatever its light.
+    private static let maskWhiteBalance: [EditControl] = {
+        func control(_ key: WritableKeyPath<ColorCalibrationModule.Shift, Double>, _ name: String, of photos: EditControl, aliases: [String]) -> EditControl {
+            typealias M = ColorCalibrationModule
+            return EditControl(
+                id: photos.id, title: name, aliases: aliases, group: photos.group, tool: photos.tool, node: photos.node,
+                moduleName: photos.moduleName, range: -100...100, defaultValue: 0, display: ValueDisplay(decimals: 0), words: nil, rawOnly: false,
+                needsColor: true, tolerance: 0.05,
+                read: { edit, node, _ in Float(edit.settings(M.self, of: node).shift[keyPath: key]) },
+                write: { edit, node, value, _ in
+                    var m = edit.settings(M.self, of: node)
+                    m.shift[keyPath: key] = Double(value)
+                    edit.update(m, of: node)
+                })
+        }
+        return [control(\.warmth, localized("Temperature", comment: "White balance in a mask: from cooler to warmer"), of: temperature,
+                        aliases: ["temp", "wb", "white balance", "warmth"]),
+                control(\.tint, tint.title, of: tint, aliases: tint.aliases)]
+    }()
 
     // MARK: Light
 

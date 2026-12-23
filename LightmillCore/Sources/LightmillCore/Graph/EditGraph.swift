@@ -3,8 +3,10 @@ import Foundation
 /// A place in an edit: a tool in use, the photo or the output.
 ///
 /// What every photo has gets a predictable id, so that two devices mean the same node by
-/// it: a standard tool's is its name (`exposure`), and an imported second one's is
-/// `exposure#1`. A node added in Lightmill gets a random one (`NodeID.random`).
+/// it: a standard tool's is its name (`exposure`), an imported second one's is
+/// `exposure#1`, and a mask's own is `exposure@` and the mask's id. A node added in Lightmill,
+/// such as a mask, gets a random one (`NodeID.random`). In the order of ids a tool's own comes
+/// first and those in masks last.
 public struct NodeID: RawRepresentable, Hashable, Sendable, Codable, CodingKeyRepresentable, Comparable, CustomStringConvertible {
     public let rawValue: String
 
@@ -12,6 +14,12 @@ public struct NodeID: RawRepresentable, Hashable, Sendable, Codable, CodingKeyRe
     public init(_ rawValue: String) { self.rawValue = rawValue }
     /// The standard node of a tool.
     public init(_ tool: ToolID) { rawValue = tool.rawValue }
+    /// A mask's own node of a tool, which works through that mask.
+    public init(_ tool: ToolID, in mask: NodeID) { rawValue = "\(tool)@\(mask)" }
+
+    /// The mask that a node with such an id works through: all that's after the first @, which
+    /// no tool has in its name. Nil for any other.
+    var mask: NodeID? { rawValue.firstIndex(of: "@").map { NodeID(String(rawValue[$0...].dropFirst())) } }
 
     public init(from decoder: Decoder) throws {
         rawValue = try decoder.singleValueContainer().decode(String.self)
@@ -27,9 +35,14 @@ public struct NodeID: RawRepresentable, Hashable, Sendable, Codable, CodingKeyRe
     /// The finished picture. Any other id that's linked to and isn't a node is an output too.
     public static let output = NodeID("output")
 
-    /// An id for a node someone adds. It starts with the tool's name, so that a second
-    /// Exposure comes after the standard one (equal priorities go by id).
-    public static func random(_ tool: ToolID) -> NodeID { NodeID("\(tool)-\(UUID().uuidString.lowercased())") }
+    /// An id for a node someone adds: the tool's name, so that a second Exposure comes after the
+    /// standard one (equal priorities go by id), and a UUID that begins with the time (version
+    /// 7, RFC 9562), so that every device lists masks in the order they were added.
+    public static func random(_ tool: ToolID, at time: Date = Date()) -> NodeID {
+        let milliseconds = String(format: "%012llx", UInt64(max(0, time.timeIntervalSince1970) * 1000))
+        // The digit after the time is the version; what's random stays as it is.
+        return NodeID("\(tool)-\(milliseconds.prefix(8))-\(milliseconds.suffix(4))-7\(UUID().uuidString.lowercased().dropFirst(15))")
+    }
 
     public static func < (a: NodeID, b: NodeID) -> Bool { a.rawValue < b.rawValue }
     public var description: String { rawValue }
@@ -119,6 +132,8 @@ public struct Node: Equatable, Sendable {
 
     /// Whether it does anything to the picture. If not, it passes it through.
     public var isOn: Bool { enabled && !deleted }
+    /// Whether its tool makes a mask. Then it isn't on a picture's path: other nodes work through it.
+    var isMask: Bool { ToolType.standard[tool]?.gives == .mask }
 }
 
 /// The links an edit starts with, by a short name, so that a photo with no wiring of its own
@@ -140,9 +155,11 @@ public enum Base: Equatable, Sendable {
     public static let standardTools: [ToolID] = priorities.map(\.key)
     public static let currentStandard = 1
 
-    /// A standard tool's priority; nil for any other.
+    /// A standard tool's priority; nil for any other. A mask is on no path, but a Lightmill that
+    /// doesn't know its tool could put it on one, passing its picture through: right after the
+    /// photo that changes nothing.
     public static func priority(of tool: ToolID) -> Double? {
-        priorities.first { $0.key == tool }?.value
+        priorities.first { $0.key == tool }?.value ?? (ToolType.standard[tool]?.gives == .mask ? 0 : nil)
     }
 
     public var nodes: [NodeID] {
@@ -230,8 +247,13 @@ public struct EditGraph: Equatable, Sendable {
     /// node with a lower one. Nodes already there don't move, so any order of insertions
     /// gives the same graph. A node that already leads to the output stays where it is, and
     /// only its contents are set. For a graph that has been resolved.
+    ///
+    /// A mask goes on no path, only beside the photo. One of a mask's own tools takes that mask,
+    /// however it comes in: without it, it would change the whole photo.
     public mutating func insert(_ node: Node, as id: NodeID, onPathTo output: NodeID = .output) {
         nodes[id] = node
+        if let mask = id.mask { fill(Link(from: mask, to: id, input: Link.mask)) }
+        if node.isMask { return fill(Link(from: .photo, to: id)) }
         let path = path(to: output)
         if path.contains(id) { return }
         var links = links
@@ -244,6 +266,11 @@ public struct EditGraph: Equatable, Sendable {
         // One that a merge left unconnected can have a mask made from what now comes after it.
         let circular = links.filter { $0.to == id && Self.upstream(of: $0.from, in: links).contains(id) }
         self.links = links.subtracting(circular)
+    }
+
+    /// Adds a link, unless its input has one.
+    private mutating func fill(_ link: Link) {
+        if !links.contains(where: { $0.to == link.to && $0.input == link.input }) { links.insert(link) }
     }
 
     /// Marks a node deleted. A base tool that was never touched is off already.

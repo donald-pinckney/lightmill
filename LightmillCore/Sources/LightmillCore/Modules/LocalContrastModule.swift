@@ -31,6 +31,7 @@ public struct LocalContrastModule: Tool, PyramidTool {
     /// Not stored: darktable's mode, highlights, shadows and midtone range, which Lightmill
     /// doesn't render.
     public static let format: [ToolSetting<Self>] = [.number("detail", \.detail)]
+    public static var maskStart: Self { var m = Self(); m.detail = 0; return m }
 
     public var unsupportedFeatures: [String] {
         var out: [String] = []

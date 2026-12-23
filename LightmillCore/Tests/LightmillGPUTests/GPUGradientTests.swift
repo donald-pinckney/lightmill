@@ -135,6 +135,22 @@ final class GPUGradientTests: XCTestCase {
         XCTAssertEqual(renderer.lastStats.cpuSteps, 1)
     }
 
+    /// All of a mask's own tools at once, and at their start, where they change nothing.
+    func testAMasksOwnTools() throws {
+        let photo = GPUGraphTests.image(), context = RenderContext().with { ($0.asShotIlluminant, $0.highlightPreservation) = (SIMD2(0.37, 0.36), 1) }
+        var graph = EditGraph.defaults(isRaw: true)
+        graph.update(GPUGraphTests.crop)
+        let plain = try renderer.render(photo, graph: graph, context: context).image
+        graph.update(Self.radial, of: "mask")
+        let controls = EditControls.controls(ofMask: "mask")
+        for control in controls { control.set(control.defaultValue, in: &graph, context: context) }
+        XCTAssertEqual(try renderer.render(photo, graph: graph, context: context).image.pixels, plain.pixels)
+        for control in controls { control.set(control.defaultValue + 0.2 * (control.range.upperBound - control.defaultValue), in: &graph, context: context) }
+        let gpu = try renderer.render(photo, graph: graph, context: context).image
+        XCTAssertNotEqual(gpu.pixels, plain.pixels)
+        assertMatches(gpu, Pipeline.render(photo, graph: graph, context: context).image, "all of them", tolerance: 1e-3)
+    }
+
     // MARK: Zoomed in
 
     /// The mask itself in a piece, at a reduced scale too.
