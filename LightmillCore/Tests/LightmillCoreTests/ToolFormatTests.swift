@@ -49,11 +49,11 @@ final class ToolFormatTests: XCTestCase {
     }
 
     func testAnyValuesComeBack() throws {
-        var random = SeededRandom(state: 135)
+        var random = Numbers(state: 135)
         for type in tools { try assertAnyValuesComeBack(type, &random) }
     }
 
-    func assertAnyValuesComeBack<T: Tool>(_ type: T.Type, _ random: inout SeededRandom) throws {
+    func assertAnyValuesComeBack<T: Tool>(_ type: T.Type, _ random: inout Numbers) throws {
         for _ in 0..<1000 {
             var settings = T().settings
             for setting in T.format {
@@ -348,26 +348,28 @@ final class ToolFormatTests: XCTestCase {
         for control in EditControls.all { XCTAssertEqual(EditControls.control(control.id)?.id, control.id) }
         XCTAssertNil(EditControls.control("sigmoid.nothing"))
     }
-}
 
-/// The same numbers every time, on every platform.
-struct SeededRandom: RandomNumberGenerator {
-    var state: UInt64
+    // MARK: Helpers
 
-    mutating func next() -> UInt64 {
-        // SplitMix64 (Steele, Lea & Flood 2014).
-        state &+= 0x9E3779B97F4A7C15
-        var z = state
-        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
-        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
-        return z ^ (z >> 31)
-    }
+    /// The same numbers every time, on every platform.
+    struct Numbers: RandomNumberGenerator {
+        var state: UInt64
 
-    /// Any finite float.
-    mutating func float() -> Float {
-        while true {
-            let f = Float(bitPattern: UInt32(truncatingIfNeeded: next()))
-            if f.isFinite { return f }
+        mutating func next() -> UInt64 {
+            // SplitMix64 (Steele, Lea & Flood 2014).
+            state &+= 0x9E3779B97F4A7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+            z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+            return z ^ (z >> 31)
+        }
+
+        /// Any finite float.
+        mutating func float() -> Float {
+            while true {
+                let f = Float(bitPattern: UInt32(truncatingIfNeeded: next()))
+                if f.isFinite { return f }
+            }
         }
     }
 }
