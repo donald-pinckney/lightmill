@@ -8,9 +8,19 @@ public struct UsableTools: Equatable, Sendable {
     /// The tools that get a gray picture. For one that isn't connected, the picture is the one
     /// where it would be inserted.
     private var onGray: Set<NodeID> = []
+    /// Those of `onRequest` that are on their pages.
+    private var requested: Set<ToolID>
 
-    public init(_ graph: EditGraph, photo: RenderContext) {
+    /// Tools with a page's place only in an edit that uses them, or once someone has asked for
+    /// them: Highlights & Shadows does the Tone Equalizer's job, more simply. The search finds
+    /// them for any photo.
+    static let onRequest: Set<ToolID> = [.toneEqualizer]
+
+    /// `before` is what this photo's edit could use until now: a tool that's on its page stays
+    /// there while the photo is open, also when it was just reset.
+    public init(_ graph: EditGraph, photo: RenderContext, before: UsableTools? = nil) {
         sceneReferred = photo.sceneReferred
+        requested = (before?.requested ?? []).union(Self.onRequest.filter { graph.uses($0) })
         guard photo.isGray else { return } // Nothing takes a photo's color away.
         var graph = graph
         let connected = EditGraph.upstream(of: .output, in: graph.links)
@@ -53,11 +63,36 @@ public struct UsableTools: Equatable, Sendable {
         return used(graph) != used(start)
     }
 
+    /// Whether the search finds a control.
+    public func finds(_ control: EditControl) -> Bool { (sceneReferred || !control.rawOnly) && canUse(control) }
+
+    /// Whether a tool is on its group's page.
+    public func shows(_ tool: ToolID) -> Bool { canUse(tool) && isRequested(tool) }
+
     /// Whether a control is on its group's page.
-    public func shows(_ control: EditControl) -> Bool { (sceneReferred || !control.rawOnly) && canUse(control) }
+    public func shows(_ control: EditControl) -> Bool { finds(control) && isRequested(control.tool) }
+
+    /// Whether the keyboard adjusts a control that was made the active one, maybe in another
+    /// photo.
+    public func canAdjust(_ control: EditControl) -> Bool { canUse(control) && isRequested(control.tool) }
+
+    private func isRequested(_ tool: ToolID) -> Bool { !Self.onRequest.contains(tool) || requested.contains(tool) }
+
+    /// Puts a tool that's only there on request on its page: it was chosen in the search.
+    public mutating func show(_ tool: ToolID) {
+        if Self.onRequest.contains(tool) { requested.insert(tool) }
+    }
 
     /// Whether anything is on a group's page. Geometry has tools of its own, for every photo.
     public func shows(_ group: ToolGroup) -> Bool {
         group == .geometry || EditControls.all.contains { $0.group == group && shows($0) }
+    }
+}
+
+extension EditGraph {
+    /// Whether a tool is on, or off with settings of its own.
+    func uses(_ tool: ToolID) -> Bool {
+        guard let node = nodes[NodeID(tool)], !node.deleted else { return false }
+        return node.enabled || node.settings != ModuleRegistry.tool(for: tool)?.init().settings
     }
 }

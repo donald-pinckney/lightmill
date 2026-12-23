@@ -272,8 +272,8 @@ struct MacModuleHeader: View {
     }
 }
 
-/// A module's header and its sliders, dimmed while it's off. Nothing for one that can't do
-/// anything to this photo.
+/// A module's header and its sliders, dimmed while it's off. Nothing for one that isn't
+/// on its page for this photo (`UsableTools`).
 struct MacModule<Extra: View>: View {
     let tool: ToolID
     let title: String
@@ -282,7 +282,7 @@ struct MacModule<Extra: View>: View {
     @ViewBuilder var extra: () -> Extra
 
     var body: some View {
-        if session.tools.canUse(tool) {
+        if session.tools.shows(tool) {
             VStack(alignment: .leading, spacing: 4) {
                 MacModuleHeader(tool: tool, title: title, session: session)
                 VStack(alignment: .leading, spacing: 4) {
@@ -339,7 +339,7 @@ struct MacInspector: View {
                     }
                 }
                 Divider()
-                if let control = state.active.flatMap(EditControls.control), session.tools.canUse(control) {
+                if let control = state.active.flatMap(EditControls.control), session.tools.canAdjust(control) {
                     ActiveControlReadout(control: control, session: session).editControls(library)
                 }
                 // The search's box, which opens over what's above it.

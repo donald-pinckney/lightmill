@@ -47,6 +47,7 @@ final class InspectorPagesTests: XCTestCase {
     func showing(_ pages: InspectorPages, sceneReferred: Bool = true) -> [String] {
         var pages = pages
         pages.tools = UsableTools(EditGraph(), photo: RenderContext().with { $0.sceneReferred = sceneReferred })
+        pages.tools.show(.toneEqualizer)
         return pages.controls(changed: []).map(\.id)
     }
 
@@ -56,7 +57,9 @@ final class InspectorPagesTests: XCTestCase {
         for page in InspectorPages.Page.all {
             for control in all {
                 var pages = InspectorPages(page: page)
+                pages.tools.show(control.tool)
                 pages.reveal(control, changed: [])
+                XCTAssertTrue(pages.controls(changed: []).contains { $0.id == control.id }, control.id)
                 XCTAssertEqual(pages.page, .group(control.group), control.id)
                 XCTAssertTrue(showing(pages).contains(control.id), "\(control.id) from \(page)")
             }
@@ -83,6 +86,77 @@ final class InspectorPagesTests: XCTestCase {
         let pages: [ToolGroup: Set<ToolID>] = [.light: [.exposure, .highlightsShadows, .toneMapping], .tone: [.toneEqualizer, .localContrast], .color: [.colorCalibration, .colorMixer],
                                                .grade: [.colorGrading], .detail: [.denoise, .sharpening], .geometry: []]
         for group in ToolGroup.allCases { XCTAssertEqual(Set(EditControls.controls(in: group).map(\.tool)), pages[group], "\(group)") }
+    }
+
+    // MARK: The Tone Equalizer, there on request
+
+    /// Develop shows it for an edit that uses it, on or off, and not for another. Highlights,
+    /// Shadows, Whites and Blacks are always there.
+    func testTheToneEqualizerIsForEditsThatUseIt() {
+        let photo = RenderContext(), start = EditGraph.defaults(isRaw: true)
+        func shows(_ edit: EditGraph) -> Bool {
+            let tools = UsableTools(edit, photo: photo)
+            XCTAssertEqual(ToolGroup.allCases.filter(tools.shows), ToolGroup.allCases)
+            XCTAssertTrue(EditControls.controls(of: .highlightsShadows).allSatisfy(tools.shows))
+            let controls = EditControls.controls(of: .toneEqualizer).filter(tools.shows).count
+            XCTAssertEqual(controls, tools.shows(.toneEqualizer) ? 13 : 0)
+            // The search has it either way.
+            XCTAssertTrue(EditControls.controls(of: .toneEqualizer).allSatisfy(tools.finds))
+            return tools.shows(.toneEqualizer)
+        }
+        var zones = ToneEqualizerModule()
+        zones.gains[3] = 0.5
+        XCTAssertFalse(shows(start))
+        var edit = start
+        edit.setEnabled(true, "tone_equalizer")
+        XCTAssertTrue(shows(edit), "on, with nothing set")
+        edit.setEnabled(false, "tone_equalizer")
+        XCTAssertFalse(shows(edit), "off, with nothing set")
+        edit.update(zones)
+        XCTAssertTrue(shows(edit))
+        edit.setEnabled(false, "tone_equalizer")
+        XCTAssertTrue(shows(edit), "off, with settings of its own")
+        var pasted = start
+        pasted.paste(edit)
+        XCTAssertTrue(shows(pasted))
+        edit.reset("tone_equalizer", to: start)
+        XCTAssertFalse(shows(edit))
+        XCTAssertTrue(shows(EditGraph(darktable: EditHistory(items: [zones.historyItem()]), isRaw: true)))
+        XCTAssertTrue(shows(EditGraph(darktable: EditHistory(items: [zones.historyItem(enabled: false)]), isRaw: true)))
+    }
+
+    /// Reset, switched off, undone or pasted over, it stays on its page until the photo is
+    /// opened again.
+    func testTheToneEqualizerStaysWhileThePhotoIsOpen() {
+        let photo = RenderContext(), start = EditGraph.defaults(isRaw: true), zone = EditControls.zones[3]
+        var edit = start
+        zone.set(0.5, in: &edit, context: photo)
+        var tools = UsableTools(edit, photo: photo, before: UsableTools(start, photo: photo))
+        edit.reset("tone_equalizer", to: start)
+        tools = UsableTools(edit, photo: photo, before: tools)
+        XCTAssertTrue(tools.shows(zone))
+        XCTAssertTrue(tools.canAdjust(zone))
+        tools = UsableTools(start, photo: photo, before: tools)
+        XCTAssertTrue(tools.shows(zone))
+        XCTAssertFalse(UsableTools(edit, photo: photo).shows(zone))
+        XCTAssertFalse(UsableTools(edit, photo: photo).canAdjust(zone), "a fader that was active in the photo before")
+    }
+
+    /// Chosen in the search, it's on its page before anything is changed.
+    func testTheSearchShowsTheToneEqualizer() {
+        let photo = RenderContext(), start = EditGraph.defaults(isRaw: true)
+        var tools = UsableTools(start, photo: photo), pages = InspectorPages(page: .group(.light))
+        let palette = CommandPalette(controls: EditControls.all.filter(tools.finds))
+        guard case .focus(let id)? = palette.suggestions(for: "zone", edit: (start, photo)).first?.command,
+              let zone = EditControls.control(id) else { return XCTFail("no zone found") }
+        XCTAssertEqual(zone.tool, .toneEqualizer)
+        tools.show(zone.tool)
+        pages.tools = tools
+        pages.reveal(zone, changed: [])
+        XCTAssertEqual(pages.page, .group(.tone))
+        XCTAssertTrue(pages.controls(changed: []).contains { $0.id == id })
+        XCTAssertTrue(UsableTools(start, photo: photo, before: tools).shows(zone))
+        XCTAssertEqual(palette.suggestions(for: "tone equalizer", edit: (start, photo)).first?.command, .switchModule(tool: .toneEqualizer, on: true))
     }
 
     func testStaysOnEditedForAControlThatIsThere() {

@@ -10,6 +10,7 @@ has a theme: one line naming what matters most in it.
 ## Unreleased
 
 - Highlights, Shadows, Whites and Blacks sliders, which keep detail and never turn tones inside out.
+- Develop shows the Tone Equalizer only in photos whose edit uses it. On the Mac, ⌘K finds it for any photo.
 - Writing a darktable sidecar says what darktable won't show exactly as Lightmill does.
 - Raws from the Canon EOS R6 Mark III and Fujifilm X-E5, and others that Apple's decoder develops, no longer look slightly green, and keep the right colors under fluorescent and LED light.
 - Lens Correction no longer uses the first version's profile for a second or third version of a lens, such as the FE 70-200mm F2.8 GM OSS II, and finds the EF 50mm f/1.8 II's own. Nor does it take a zoom for a prime with the same numbers in its name, as it did with the RF 16-28mm at 28 mm.
