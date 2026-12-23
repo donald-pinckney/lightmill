@@ -50,6 +50,46 @@ final class AppleDecodersTests: XCTestCase {
         XCTAssertEqual(photo.context.exposureBias, -0.5)
     }
 
+    /// Under a greenish or magenta light too, As Shot is the light the camera recorded, and
+    /// something gray comes out gray, whichever decoder developed the raw (#104).
+    func testAsShotIsTheRecordedLightWithEveryDecoder() throws {
+        // Apple's decoder takes a little off every channel (#172), which tints colored light.
+        for (name, light, accuracy) in [("daylight", RGBSpace.d65, 0.01), ("tungsten", Chromaticity.planckian(kelvin: 3000), 0.05),
+                                        ("a green light", SIMD2(0.38, 0.42), 0.05), ("a magenta light", SIMD2(0.36, 0.32), 0.05)] as [(String, SIMD2<Double>, Float)] {
+            // The synthetic camera sees linear sRGB.
+            let gray = RGBSpace.sRGB.fromXYZ * Chromaticity.xyToXYZ(light), neutral = SIMD3<Double>(gray / gray.y)
+            var dng = dng()
+            dng.asShotNeutral = neutral
+            dng.scene = { _, _ in neutral * 0.18 }
+            let url = try write(dng.data(), "IMG_0001.dng")
+            for decoder in PhotoDecoders.apple.raw {
+                let photo = try decoder.decode(url, DecodeRequest(maxEdge: 300)), what = "\(name), \(decoder.kind.rawValue)"
+                let recorded = try XCTUnwrap(photo.context.asShotIlluminant, what)
+                XCTAssertEqual(recorded.x, light.x, accuracy: 0.002, what)
+                XCTAssertEqual(recorded.y, light.y, accuracy: 0.002, what)
+                var graph = EditGraph(), asShot = ColorCalibrationModule()
+                asShot.illuminant = ColorCalibrationModule.Illuminant.asShot.rawValue
+                graph.update(asShot)
+                let result = Pipeline.render(photo.image, graph: graph, context: photo.context).image
+                let rgb = result.rgb(result.width / 2, result.height / 2)
+                XCTAssertEqual(rgb.x / rgb.y, 1, accuracy: accuracy, what)
+                XCTAssertEqual(rgb.z / rgb.y, 1, accuracy: accuracy, what)
+            }
+        }
+    }
+
+    /// The proxies from before #104 are remade for the raws Apple's decoder developed, and for
+    /// no others.
+    func testOnlyAppleDecodersProxiesAreRemade() throws {
+        let url = try write(dng().data(), "IMG_0001.dng")
+        for decoder in PhotoDecoders.apple.raw {
+            var proxy = ProxyMetadata(fullWidth: 1024, fullHeight: 768, context: try decoder.decode(url, DecodeRequest(maxEdge: 300)).context)
+            XCTAssertFalse(proxy.isOutdated, decoder.kind.rawValue)
+            proxy.decoderRevision = 9
+            XCTAssertEqual(proxy.isOutdated, decoder.kind == .coreImage, decoder.kind.rawValue)
+        }
+    }
+
     /// Import reads a raw through LibRaw on a Mac too: the exposure compensation is the
     /// file's +2/3 EV, where ImageIO says +1/2 for real raws (#73).
     func testImportReadsARawThroughLibRaw() throws {

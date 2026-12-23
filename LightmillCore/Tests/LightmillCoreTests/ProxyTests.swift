@@ -139,7 +139,8 @@ final class ProxyTests: XCTestCase {
             .renderContext.highlightPreservation, 0, "older proxies: none")
     }
 
-    /// A decoder change that only names lenses remakes only the proxies without one (#74).
+    /// A decoder change remakes only the proxies it would change: those without a lens (#74),
+    /// or without a camera (#104).
     func testOnlyProxiesTheDecoderWouldChangeAreOutdated() {
         func outdated(_ revision: Int?, lens: String?, raw: Bool = true) -> Bool {
             var context = RenderContext()
@@ -157,6 +158,8 @@ final class ProxyTests: XCTestCase {
         XCTAssertTrue(outdated(8, lens: nil, raw: false), "a JPEG: only its file says whether it has one gray channel")
         XCTAssertFalse(outdated(9, lens: nil, raw: false))
         XCTAssertFalse(outdated(8, lens: ""), "remade, and still nothing says which lens")
+        XCTAssertTrue(outdated(9, lens: nil), "a raw Apple's decoder developed (#104)")
+        XCTAssertFalse(outdated(10, lens: nil))
     }
 
     func testProxiesRecordTheDecoderRevision() throws {
