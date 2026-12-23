@@ -83,7 +83,7 @@ public enum TestGraphs {
         // Mostly from earlier ones, and mostly a mask where one belongs.
         graph.links = Set(ids.indices.flatMap { i -> [Link] in
             [Link.image, Link.mask].filter { _ in Int.random(in: 0..<5, using: &random) > 0 }.map { input in
-                let masks = ids[..<i].filter { self.masks[graph.nodes[$0]!.tool] != nil }, earlier = input == Link.mask && !masks.isEmpty ? masks : [i > 0 ? ids[i - 1] : .photo]
+                let masks = ids[..<i].filter { types[graph.nodes[$0]!.tool]!.gives == .mask || types[graph.nodes[$0]!.tool]!.changesMasks }, earlier = input == Link.mask && !masks.isEmpty ? masks : [i > 0 ? ids[i - 1] : .photo]
                 let from = (Int.random(in: 0..<10, using: &random) == 0 ? ids : earlier).randomElement(using: &random)!
                 return Link(from: from, to: ids[i], input: input)
             }

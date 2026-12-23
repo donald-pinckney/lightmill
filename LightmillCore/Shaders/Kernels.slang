@@ -1050,3 +1050,26 @@ KERNEL void warp_mask(uint3 id : SV_DispatchThreadID,
     lookUp(grid, at, int(p[4]), int(p[5]), false, from, unused);
     dst[i] = sampleBicubic(src, int(p[2]), int(p[3]), p[6], at, from.xy);
 }
+
+/// A mask that's drawn (DrawnMask), one number a pixel. With a grid (WarpGrid) the gradient is on
+/// the picture that says pixels come from; if its spacing is 0 any buffer can stand in for it.
+///                     p: w, h, origin x, y, right x, y, down x, y, softness, whether radial,
+///                        whether inverted, opacity, grid spacing, grid columns
+KERNEL void gradient(uint3 id : SV_DispatchThreadID,
+                     uniform RWStructuredBuffer<float> mask,
+                     uniform RWStructuredBuffer<float4> grid,
+                     uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    float2 at = float2(float(id.x), float(id.y));
+    if (p[12] != 0.0) {
+        float4 from, unused;
+        lookUp(grid, int2(int(id.x), int(id.y)), int(p[12]), int(p[13]), false, from, unused);
+        at += from.xy;
+    }
+    float2 place = float2(p[2], p[3]) + float2(p[4], p[5]) * at.x + float2(p[6], p[7]) * at.y;
+    float distance = p[9] != 0.0 ? sqrt(place.x * place.x + place.y * place.y) : place.x;
+    float t = clamp((1.0 - distance) / p[8], 0.0, 1.0), value = t * t * (3.0 - 2.0 * t);
+    if (p[10] != 0.0) value = 1.0 - value;
+    mask[i] = value * p[11];
+}

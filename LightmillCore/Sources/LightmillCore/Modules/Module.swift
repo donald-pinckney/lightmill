@@ -26,6 +26,9 @@ public struct RenderContext: Hashable, Sendable {
     /// region render Crop is off, so they can't tell from the buffer. Nil: the buffer is
     /// what they'd see in a whole render.
     public var wholeCroppedLongEdge: Float?
+    /// The part of the photo as decoded that the render starts from, for masks drawn on it: less
+    /// than all of it for a zoomed-in region.
+    public var photoPart = NormalizedRect.full
     /// Set for a small copy of the photo made of single pixels (`SmallCopy`): the scale they were
     /// taken at. They have as much noise as at that scale, while an ordinary picture as small as
     /// the copy would have less.

@@ -159,3 +159,37 @@ public struct WarpGrid: Sendable {
                           gain: Float(v[2]))
     }
 }
+
+/// Where points of the finished photo are on the photo as decoded, and the other way: a mask is
+/// drawn on the one, and its handles are on the other.
+///
+/// Points are fractions of each one's width and height, from the top left corner, and can be
+/// outside of it.
+public struct PointMap: Sendable {
+    private let steps: [PixelGeometry]
+    private let photo, finished: SIMD2<Double>
+
+    /// - Parameters:
+    ///   - width, height: the photo's as decoded, at any scale.
+    public init(_ graph: EditGraph, width: Int, height: Int, context: RenderContext) {
+        let plan = Pipeline.plan(graph, for: context)
+        var size = (width: width, height: height)
+        steps = plan.through(plan.steps.last?.type.frame ?? [], size: &size, context: context)
+        (photo, finished) = (SIMD2(Double(width), Double(height)), SIMD2(Double(size.width), Double(size.height)))
+    }
+
+    /// Where a point of the finished photo comes from.
+    public func onPhoto(_ point: SIMD2<Double>) -> SIMD2<Double> {
+        let pixel = point * finished - 0.5
+        let p = steps.reversed().reduce((x: pixel.x, y: pixel.y)) { $1.input($0) }
+        return (SIMD2(p.x, p.y) + 0.5) / photo
+    }
+
+    /// Where a point of the photo as decoded ends up. Nil if that's nowhere: too far outside for
+    /// a perspective that's corrected, say.
+    public func onFinished(_ point: SIMD2<Double>) -> SIMD2<Double>? {
+        let pixel = point * photo - 0.5
+        let p = steps.reduce((x: pixel.x, y: pixel.y)) { $1.output($0) }
+        return p.x.isFinite && p.y.isFinite ? (SIMD2(p.x, p.y) + 0.5) / finished : nil
+    }
+}

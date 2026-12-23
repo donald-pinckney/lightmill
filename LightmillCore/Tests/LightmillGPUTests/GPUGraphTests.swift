@@ -59,19 +59,6 @@ final class GPUGraphTests: XCTestCase {
         return m
     }()
 
-    /// As `GPUGeometryTests` holds geometry: 1 part in 10,000, but for one value in 5,000 (or
-    /// two, in a small picture), where a sample falls right on an edge.
-    func assertMatches(_ gpu: ImageBuffer, _ cpu: ImageBuffer, _ what: String, tolerance: Float = 1e-4, edge: Float = 0.05,
-                       file: StaticString = #filePath, line: UInt = #line) {
-        guard gpu.width == cpu.width, gpu.height == cpu.height else {
-            return XCTFail("\(what): \(gpu.width)×\(gpu.height), not \(cpu.width)×\(cpu.height)", file: file, line: line)
-        }
-        let off = zip(gpu.pixels, cpu.pixels).map { abs($0 - $1) / max(1, abs($1)) }
-        let bad = off.filter { !($0 <= tolerance) }
-        XCTAssertLessThanOrEqual(bad.count, max(2, off.count / 5_000), "\(what), worst \(off.max() ?? 0)", file: file, line: line)
-        XCTAssertFalse(bad.contains { !($0 <= edge) }, "\(what), worst \(off.max() ?? 0)", file: file, line: line)
-    }
-
     func check(_ graph: EditGraph, _ what: String, _ source: ImageBuffer = image(), context: RenderContext = RenderContext(),
                file: StaticString = #filePath, line: UInt = #line) throws {
         let plan = TestGraphs.plan(graph, context)
@@ -177,7 +164,7 @@ final class GPUGraphTests: XCTestCase {
         var random = SeededRandom(131), masked = 0
         let source = Self.image(width: 48, height: 36)
         let tools: [any Tool] = [TestGraphs.bright, Self.crop, TestGraphs.turned, FlipModule(orientation: 5), Self.lens, ColorEqualizerModule(),
-                                 BrightnessMask(), BrightnessMask(), InverseMask(), SigmoidModule.smooth, SharpenModule()]
+                                 BrightnessMask(), BrightnessMask(), InverseMask(), GPUGradientTests.linear, GPUGradientTests.inverse, SigmoidModule.smooth, SharpenModule()]
         for trial in 0..<1000 {
             let graph = TestGraphs.random(tools, &random), context = RenderContext()
             let plan = TestGraphs.plan(graph, context)
@@ -310,5 +297,20 @@ final class GPUGraphTests: XCTestCase {
                 }
             }
         }
+    }
+}
+
+extension XCTestCase {
+    /// As `GPUGeometryTests` holds geometry: 1 part in 10,000, but for one value in 5,000 (or
+    /// two, in a small picture), where a sample falls right on an edge.
+    func assertMatches(_ gpu: ImageBuffer, _ cpu: ImageBuffer, _ what: String, tolerance: Float = 1e-4, edge: Float = 0.05,
+                       file: StaticString = #filePath, line: UInt = #line) {
+        guard gpu.width == cpu.width, gpu.height == cpu.height else {
+            return XCTFail("\(what): \(gpu.width)×\(gpu.height), not \(cpu.width)×\(cpu.height)", file: file, line: line)
+        }
+        let off = zip(gpu.pixels, cpu.pixels).map { abs($0 - $1) / max(1, abs($1)) }
+        let bad = off.filter { !($0 <= tolerance) }
+        XCTAssertLessThanOrEqual(bad.count, max(2, off.count / 5_000), "\(what), worst \(off.max() ?? 0)", file: file, line: line)
+        XCTAssertFalse(bad.contains { !($0 <= edge) }, "\(what), worst \(off.max() ?? 0)", file: file, line: line)
     }
 }
