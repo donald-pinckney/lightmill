@@ -36,13 +36,15 @@ extension EditGraph {
         // What's written, in the order it runs here, and what of that darktable didn't have.
         var order: [ModuleInstanceID] = [], new: [ModuleInstanceID] = []
         var notes: [RenderNote] = []
+        let masks = Dictionary(links.filter { $0.input == Link.mask }.map { ($0.to, $0.from) }, uniquingKeysWith: min)
 
         for id in path {
-            guard var node = nodes[id], let instance = instances[id] else { continue }
+            // What works through a deleted mask is gone with it.
+            guard var node = nodes[id], let instance = instances[id], masks[id].flatMap({ nodes[$0] })?.deleted != true else { continue }
             func note(_ detail: String) { notes.append(RenderNote(instance: instance, kind: .partial, detail: detail)) }
             // Without its mask it would change the whole photo.
-            if node.isOn, links.contains(where: { $0.to == id && $0.input != Link.image }) {
-                note(localized("its mask isn't written for darktable, so it's switched off there"))
+            if node.isOn, let mask = masks[id] {
+                if nodes[mask]?.enabled != false { note(localized("its mask isn't written for darktable, so it's switched off there")) }
                 node.enabled = false
             }
             var original = node.imported?.item
@@ -84,7 +86,7 @@ extension EditGraph {
             order.append(instance)
             if id != NodeID(importing: instance) { new.append(instance) }
         }
-        for (id, node) in nodes.sorted(by: { $0.key < $1.key }) where !node.deleted && !path.contains(id) {
+        for (id, node) in nodes.sorted(by: { $0.key < $1.key }) where !node.deleted && !node.isMask && !path.contains(id) {
             notes.append(RenderNote(instance: ModuleInstanceID(operation: node.tool.rawValue), kind: .partial,
                                     detail: localized("it isn't connected to the finished photo; left out for darktable")))
         }

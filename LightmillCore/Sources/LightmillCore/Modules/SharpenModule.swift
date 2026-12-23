@@ -25,6 +25,7 @@ public struct SharpenModule: Tool {
         .number("radius", \.radius),
         .number("threshold", \.threshold),
     ]
+    public static var maskStart: Self { var m = Self(); m.amount = 0; return m }
 
     /// The Gaussian's σ in pixels of a buffer at `scale`. The radius goes up to 99, as in
     /// darktable.

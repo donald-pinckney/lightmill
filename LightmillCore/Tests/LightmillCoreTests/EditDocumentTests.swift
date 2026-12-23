@@ -445,16 +445,6 @@ final class EditDocumentTests: XCTestCase {
         var document: EditDocument
     }
 
-    func devices(_ names: String...) async throws -> ([Device], sync: () async throws -> Void) {
-        let dir = try temporaryDirectory(self), server = InMemorySyncServer()
-        nonisolated(unsafe) var time: Int64 = 1_000_000
-        let stores = try names.map { try LightmillStore(path: dir.appendingPathComponent("\($0).db").path, device: $0) { time += 10; return time } }
-        try stores[0].addPhoto(Self.photo)
-        try stores[0].save(EditDocument(isRaw: true), for: Self.photo.id)
-        func sync() async throws { for store in stores + stores { try await store.sync(with: server) } }
-        try await sync()
-        return (try stores.map { Device(store: $0, document: try $0.document(for: Self.photo.id)) }, sync)
-    }
     static let photo = PhotoInfo(key: PhotoKey(contentHash: "00000000000000e1"), filename: "A.RAF")
 
     /// Undoing a paste after another device changed one of its tools takes back the rest, and
@@ -649,16 +639,20 @@ final class EditDocumentTests: XCTestCase {
     }
 
     /// Random edits, pastes, resets, undo and redo on two devices, saved, synced and opened
-    /// again in between, against a plain list of what each step changed.
+    /// again in between, against a plain list of what each step changed. Half of them have masks,
+    /// and paste from the other device.
     func testAnySequence() async throws {
-        for seed in 0..<40 as Range<UInt64> {
+        for seed in 0..<80 as Range<UInt64> {
             var random = SeededRandom(seed)
+            let hasMasks = seed >= 40
             var (devices, sync) = try await devices("a", "b")
             for step in 0..<40 {
                 let at = "seed \(seed), step \(step)"
                 let d = Int.random(in: 0..<2, using: &random)
                 let before = devices[d].document
-                switch Int.random(in: 0..<14, using: &random) {
+                switch Int.random(in: (hasMasks ? -3 : 0)..<14, using: &random) {
+                case ..<0:
+                    Self.changeMasks(&devices[d].document, &random, context: context)
                 case 0..<6:
                     let control = Self.controls.randomElement(using: &random)!, value = Float.random(in: control.range, using: &random)
                     devices[d].document.change(control.node) { control.set(value, in: &$0, context: context) }
@@ -669,7 +663,8 @@ final class EditDocumentTests: XCTestCase {
                 case 7:
                     devices[d].document.reset([NodeID(Base.standardTools.randomElement(using: &random)!)])
                 case 8:
-                    devices[d].document.paste(EditGraph(darktable: DarktableGraphTests.histories.randomElement(using: &random)!.history, isRaw: true))
+                    devices[d].document.paste(hasMasks ? devices[1 - d].document.graph
+                        : EditGraph(darktable: DarktableGraphTests.histories.randomElement(using: &random)!.history, isRaw: true))
                 case 9:
                     devices[d].document.resetAll()
                     XCTAssertEqual(devices[d].document.graph, .defaults(isRaw: true), at)
@@ -699,7 +694,49 @@ final class EditDocumentTests: XCTestCase {
                     XCTAssertEqual(back.graph, document.graph, at)
                 }
                 XCTAssertTrue(document.graph.resolved().dropped.isEmpty, at)
+                for id in document.graph.path() {
+                    XCTAssertNotEqual(document.graph.nodes[id]?.isMask, true, at)
+                    if let mask = id.mask { XCTAssertTrue(document.graph.links.contains(Link(from: mask, to: id, input: Link.mask)), at) }
+                }
                 XCTAssertNil(document.graph.path().first { document.graph.nodes[$0] == nil && Base.standard(1).nodes.contains($0) == false }, at)
+            }
+        }
+    }
+
+    /// Adds a mask, or does something to one there is.
+    static func changeMasks(_ document: inout EditDocument, _ random: inout SeededRandom, context: RenderContext) {
+        guard let mask = document.graph.masks.randomElement(using: &random)?.id, Int.random(in: 0..<4, using: &random) > 0 else {
+            let id = NodeID(rawValue: "linear_gradient-\(UInt64.random(in: 0...UInt64.max, using: &random))")
+            return document.change { $0.update(LinearGradientModule(), of: id) }
+        }
+        switch Int.random(in: 0..<8, using: &random) {
+        case 0: document.change { $0.delete(mask) }
+        case 1: document.change { $0.setEnabled(!$0.isEnabled(mask), mask) }
+        case 2:
+            let start = SIMD2(Float.random(in: 0...1, using: &random), 0)
+            document.change(mask) { $0.update(GradientMaskTests.linear(start, SIMD2(0.5, 1)), of: mask) }
+        case 3: document.reset([NodeID(EditControls.maskTools.randomElement(using: &random)!, in: mask)])
+        default:
+            let control = EditControls.controls(ofMask: mask).randomElement(using: &random)!, value = Float.random(in: control.range, using: &random)
+            document.change(control.node) { control.set(value, in: &$0, context: context) }
+        }
+    }
+
+    /// Edits with masks render, in any order of changes.
+    func testAnyMasksRender() {
+        let source = sampleImage(width: 24, height: 16)
+        for seed in 0..<60 as Range<UInt64> {
+            var random = SeededRandom(seed), document = EditDocument(isRaw: seed % 2 == 0)
+            for _ in 0..<12 {
+                switch Int.random(in: 0..<8, using: &random) {
+                case 0: document.undo()
+                case 1: document.redo()
+                case 2: document.change { Bool.random(using: &random) ? $0.update(TestGraphs.cropped) : $0.update(TestGraphs.turned) }
+                default: Self.changeMasks(&document, &random, context: context)
+                }
+                let result = Pipeline.render(source, graph: document.graph, context: context)
+                XCTAssertFalse(result.image.pixels.contains { !$0.isFinite }, "seed \(seed)")
+                XCTAssertFalse(result.notes.contains { $0.kind == .moduleMissing }, "seed \(seed)")
             }
         }
     }
@@ -728,5 +765,19 @@ final class EditDocumentTests: XCTestCase {
             for state in states.dropFirst() { document.redo(); XCTAssertEqual(document.graph, state, "seed \(seed)") }
             XCTAssertFalse(document.canRedo)
         }
+    }
+}
+
+extension XCTestCase {
+    /// Devices that share a photo with a raw's starting edit.
+    func devices(_ names: String...) async throws -> ([EditDocumentTests.Device], sync: () async throws -> Void) {
+        let dir = try temporaryDirectory(self), server = InMemorySyncServer()
+        nonisolated(unsafe) var time: Int64 = 1_000_000
+        let stores = try names.map { try LightmillStore(path: dir.appendingPathComponent("\($0).db").path, device: $0) { time += 10; return time } }
+        try stores[0].addPhoto(EditDocumentTests.photo)
+        try stores[0].save(EditDocument(isRaw: true), for: EditDocumentTests.photo.id)
+        func sync() async throws { for store in stores + stores { try await store.sync(with: server) } }
+        try await sync()
+        return (try stores.map { EditDocumentTests.Device(store: $0, document: try $0.document(for: EditDocumentTests.photo.id)) }, sync)
     }
 }

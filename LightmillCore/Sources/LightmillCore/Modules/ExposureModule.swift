@@ -31,6 +31,9 @@ public struct ExposureModule: Tool {
         .number("automatic.target_level", \.deflickerTargetLevel),
     ]
 
+    /// The camera's own exposure is made up for once, by the photo's Exposure.
+    public static var maskStart: Self { var m = Self(); m.compensateHighlightPreservation = false; return m }
+
     /// The exposure applied, in EV. Automatic mode (deflicker) puts the raw histogram's
     /// `deflickerPercentile` at `deflickerTargetLevel` EV below saturation, in place of
     /// the manual exposure; without the raw's levels (a JPEG, an old proxy) it falls back

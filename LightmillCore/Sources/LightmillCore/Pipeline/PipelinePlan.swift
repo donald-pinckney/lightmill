@@ -9,7 +9,8 @@ extension PipelinePlan {
     /// - **A tool whose mask can't be used doesn't run**, and the notes say so: its change over
     ///   the whole photo would be worse than none. That's when the mask's own node is one of
     ///   those above, so that a picture arrives in its place; and for a tool that moves
-    ///   pixels, where before and after can't be mixed.
+    ///   pixels, where before and after can't be mixed. For a mask that someone switched off or
+    ///   deleted there's no note: they asked for it.
     /// - **A mask where a picture belongs** stands for the picture it was made from. For a
     ///   gradient that's the photo.
     /// - **An input with no link** takes the photo.
@@ -56,6 +57,11 @@ extension PipelinePlan {
         let links = graph.links, masked = links.filter { $0.input == Link.mask }.map(\.to)
         let light = sceneReferred ? PictureType.Light.scene : .display, photo = PictureType(isGray ? .gray(light) : .color(light))
         var checked = graph.check(photo: photo, tools: types)
+        // Those that someone switched off, and what works through them.
+        var switchedOff = Set(given.nodes.filter { !$0.value.isOn }.keys)
+        while case let through = links.filter({ $0.input == Link.mask && switchedOff.contains($0.from) }).map(\.to), !switchedOff.isSuperset(of: through) {
+            switchedOff.formUnion(through)
+        }
         while true {
             let unusable = Set(checked.problems.filter { $0.kind == .pictureForMask }.map(\.node).filter { running[$0] != nil }
                 + masked.filter { running[$0]?.type.movesPixels == true })
@@ -63,6 +69,7 @@ extension PipelinePlan {
             for id in unusable.sorted() {
                 running[id] = nil
                 graph.nodes[id]!.enabled = false
+                if switchedOff.contains(id) { continue }
                 notes.append(RenderNote(instance: instance(id), kind: .moduleMissing, detail: localized("its mask can't be used; skipped")))
             }
             // Those after it get something else now.

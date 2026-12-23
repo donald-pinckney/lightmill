@@ -148,6 +148,28 @@ public struct ColorCalibrationModule: Tool {
         if adaptation == Adaptation.none.rawValue { adaptation = Adaptation.cat16.rawValue }
     }
 
+    // MARK: In a mask
+
+    public static var maskStart: Self { var m = Self(); m.illuminant = Illuminant.pipeline.rawValue; return m }
+
+    /// How it changes a photo whose white is right already, as in a mask, after the photo's own
+    /// White Balance: `warmth` in mired, which look like even steps, and `tint` as in
+    /// `WhiteBalance`. More of either is warmer, and more magenta. It corrects for a light that's
+    /// that much bluer and greener than D65. Setting both to 0 changes nothing, exactly.
+    var shift: Shift {
+        get {
+            let light = whiteBalance(context: RenderContext()), white = Self.white
+            return Shift(warmth: 1e6 / white.kelvin - 1e6 / light.kelvin, tint: light.tint - white.tint)
+        }
+        set {
+            // Under what a stored light can tell apart.
+            guard abs(newValue.warmth) > 0.01 || abs(newValue.tint) > 0.01 else { return illuminant = Illuminant.pipeline.rawValue }
+            setWhiteBalance(WhiteBalance(kelvin: 1e6 / (1e6 / Self.white.kelvin - newValue.warmth), tint: Self.white.tint + newValue.tint))
+        }
+    }
+    struct Shift { var warmth: Double, tint: Double }
+    private static let white = WhiteBalance(xy: RGBSpace.d65)
+
     /// Corrects for whatever light the camera recorded, on any photo.
     public var isAsShot: Bool { illuminant == Illuminant.asShot.rawValue }
 

@@ -15,6 +15,9 @@ public protocol Tool: EditModule {
     /// Called when someone has changed the settings, once they're all set. Not for settings that
     /// are only read, copied or put back.
     mutating func settle()
+    /// For a tool that a mask can have (`EditControls.maskTools`): the settings it starts with
+    /// there, which change nothing on any photo.
+    static var maskStart: Self { get }
 }
 
 public typealias SettingsUpgrade = (inout [String: SettingValue]) throws -> Void
@@ -22,6 +25,7 @@ public typealias SettingsUpgrade = (inout [String: SettingValue]) throws -> Void
 public extension Tool {
     static var upgrades: [SettingsUpgrade] { [] }
     mutating func settle() {}
+    static var maskStart: Self { Self() }
     static var settingsVersion: Int { upgrades.count + 1 }
 
     /// The settings as they're stored: every one of them, also those at their defaults, so

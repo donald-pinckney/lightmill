@@ -24,10 +24,12 @@ public struct UsableTools: Equatable, Sendable {
         guard photo.isGray else { return } // Nothing takes a photo's color away.
         var graph = graph
         let connected = EditGraph.upstream(of: .output, in: graph.links)
-        for tool in Base.standardTools where !connected.contains(NodeID(tool)) {
-            var node = graph.nodes[NodeID(tool)] ?? Node(tool: tool, priority: Base.priority(of: tool)!, settings: ToolSettings(version: 1))
+        let photos = Base.standardTools.map { ($0, NodeID($0)) }
+        let masks = graph.masks.flatMap { mask in EditControls.maskTools.map { ($0, NodeID($0, in: mask.id)) } }
+        for (tool, id) in photos + masks where !connected.contains(id) {
+            var node = graph.nodes[id] ?? Node(tool: tool, priority: Base.priority(of: tool)!, settings: ToolSettings(version: 1))
             node.enabled = false
-            graph.insert(node, as: NodeID(tool))
+            graph.insert(node, as: id)
         }
         let takes = graph.check(photo: PictureType(.gray(photo.sceneReferred ? .scene : .display))).takes
         onGray = Set(takes.filter(\.value.isGray).keys)
