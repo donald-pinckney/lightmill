@@ -61,6 +61,12 @@ public struct CompactImage: Sendable {
         return ImageBuffer(width: w, height: h, pixels: out)
     }
 
+    /// One pixel, back as floats.
+    @inline(__always) func rgb(_ x: Int, _ y: Int) -> SIMD3<Float> {
+        let i = 3 * (y * width + x)
+        return SIMD3(Half.toFloat(halves[i]), Half.toFloat(halves[i + 1]), Half.toFloat(halves[i + 2]))
+    }
+
     /// The whole image, back as floats.
     public func expanded() -> ImageBuffer { cropped(x: 0, y: 0, width: width, height: height) }
 }

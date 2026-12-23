@@ -13,6 +13,7 @@ has a theme: one line naming what matters most in it.
 - Undo takes back a pasted edit in one step, and Reset All can be undone.
 - In an edit from darktable without a tone mapping Lightmill can read, Tone Mapping's sliders show what the photo is shown with, and moving one no longer changes the others.
 - Photos with only a gray channel, from monochrome cameras or in grayscale JPEGs and TIFFs, stay gray: White Balance no longer tints them. Develop leaves out the tools that do nothing to them, and Color Grading can still tint them.
+- Zoomed in to 100%, sliders respond several times faster in photos with Local Contrast, and Lightmill needs much less memory for it.
 - An edit from darktable with two color equalizers shows and exports the right colors: both used the second one's settings.
 
 ## 0.1.0-alpha.4 (2026-12-23): Improved and snappier Develop UI

@@ -39,6 +39,27 @@ public struct PreparedRegion: Sendable {
     public var inner: NormalizedRect
     /// The region rendered, as fractions of the finished photo (clamped to it).
     public var region: NormalizedRect
+
+    /// A render of the whole photo, small, that filters of the region take their coarsest
+    /// levels from (`SmallCopy`).
+    public struct Small: Sendable {
+        public var image: ImageBuffer
+        /// The whole edit.
+        public var graph: EditGraph
+        public var context: RenderContext
+        /// The level that those filters' pyramids end at in the region.
+        package var level: Int
+        package var places: [NodeID: SmallCopy.Place]
+
+        /// Up to the last of the filters: nothing needs the finished photo.
+        package func plan(_ planning: Pipeline.Planning) -> PipelinePlan {
+            let plan = planning(graph, context, nil)
+            return plan.steps.last { places[$0.node] != nil }.map { plan.upTo($0.node) } ?? plan
+        }
+    }
+    /// Nil if no filter needs one. If it's there, `image` has too little around the region to
+    /// render it without.
+    public var small: Small?
 }
 
 /// Renders part of a photo so it looks exactly like that part of a whole render.
@@ -58,6 +79,13 @@ public struct PreparedRegion: Sendable {
 ///
 /// A filter that sizes itself from the whole photo has to run where this expects it, before
 /// or after Crop (`misplaced`).
+///
+/// Local Contrast and Highlights & Shadows look so far that most of the photo would be cut out
+/// for them: gigabytes, and a tenth of a second for each frame. In a large photo they take
+/// their coarsest levels from a small copy of it instead (`SmallCopy`), and the region needs
+/// only a little around it. It's then not exactly as in a whole render, but no eye sees the
+/// difference: 0.5 levels of 255 on average at most, and 3 for any area of 32 × 32 pixels
+/// (`GPUSmallCopyTests`). In noise as strong as ISO 204,800's it's up to twice that.
 public enum RegionRender {
     /// A warp in the chain, with the size of the image it gets.
     public struct WarpStep: Hashable, Sendable {
@@ -103,7 +131,55 @@ public enum RegionRender {
         var cropAlignment: Int, photoAlignment: Int
     }
 
-    static func geometry(sourceWidth w: Int, sourceHeight h: Int, plan: PipelinePlan, context: RenderContext) -> Geometry {
+    /// The filters of a region that take their coarsest levels from a small copy.
+    struct Coarse {
+        var size: SmallCopy.Size
+        /// The region's own pyramids end at this level.
+        var level: Int
+        var nodes: Set<NodeID>
+        /// How far each pyramid filter still looks, also one that needs no copy.
+        var reaches: [NodeID: Int]
+
+        /// Nil if none needs one, or it can't serve this edit. That one's region is cut out with
+        /// all that its filters look at, as a small photo's is.
+        ///
+        /// - Parameter g: the region's geometry without a copy.
+        init?(_ plan: PipelinePlan, _ g: Geometry, sourceWidth: Int, sourceHeight: Int, scale: Double, longest: Int) {
+            guard let size = SmallCopy.Size(sourceWidth: sourceWidth, sourceHeight: sourceHeight, scale: scale, longest: longest) else { return nil }
+            (self.size, level, nodes, reaches) = (size, size.halvings + SmallCopy.unusedLevels, [], [:])
+            // The copy goes through the photo's own geometry, and what its filters did is found
+            // again in the region by one map (`Place`). That map takes it that the picture is
+            // warped, then turned, then cropped, once each...
+            let path = plan.path, kinds = path.compactMap { step -> Int? in
+                step.module is CropModule ? 2 : step.module is FlipModule ? 1 : WarpChain.parts(step).isEmpty ? nil : 0
+            }
+            guard kinds == kinds.sorted(), kinds.filter({ $0 == 1 }).count < 2, kinds.filter({ $0 == 2 }).count < 2 else { return nil }
+            let geometry = Set(g.warps.map(\.node) + path.filter { $0.module is FlipModule }.map(\.node)), onPath = Set(path.map(\.node)), misplaced = Set(misplaced(plan))
+            for step in plan.steps {
+                guard let tool = step.module as? any PyramidTool, tool.reach(longEdge: 1000) > 0 else { continue }
+                // ...and that its filters come after that, on the side of Crop where they
+                // belong. An edit from darktable can have another order. A filter that only a
+                // mask needs may be anywhere.
+                guard onPath.contains(step.node), geometry.isSubset(of: step.type.frame), !misplaced.contains(step.node) else { return nil }
+                let isCropped = g.cropNode.map(step.type.frame.contains) ?? false
+                let long = isCropped ? max(g.crop.x1 - g.crop.x0, g.crop.y1 - g.crop.y0) : max(g.oriented.w, g.oriented.h)
+                let spacing = type(of: tool).filter.spacing(longEdge: Float(Double(long) * scale))
+                // In a very tight crop, Local Contrast's pyramid may end before this level.
+                if spacing > 1 << level {
+                    nodes.insert(step.node)
+                } else {
+                    reaches[step.node] = Int((Double(4 * spacing) / scale).rounded(.up))
+                }
+            }
+            if nodes.isEmpty { return nil }
+            // Near the region's edge its own coarse levels are off. With one sample of the coarsest
+            // around what's shown, a few pixels change by up to 4 levels of 255 when the view moves
+            // over the photo, and with two by 1. Two filters have a sample each.
+            for node in nodes { reaches[node] = Int((Double((nodes.count == 1 ? 2 : 1) << level) / scale).rounded(.up)) }
+        }
+    }
+
+    static func geometry(sourceWidth w: Int, sourceHeight h: Int, plan: PipelinePlan, context: RenderContext, coarse: Coarse? = nil) -> Geometry {
         var warps: [WarpStep] = []
         var ww = w, wh = h
         let path = plan.path
@@ -128,7 +204,7 @@ public enum RegionRender {
         for (i, step) in plan.steps.enumerated() {
             let inputs = [step.image, step.mask?.node].compactMap { $0.flatMap { margins[$0] } }
             var margin = (before: inputs.map(\.before).max() ?? 0, after: inputs.map(\.after).max() ?? 0)
-            let reach = step.module.reach(longEdge: Float(max(ow, oh)))
+            let reach = coarse?.reaches[step.node] ?? step.module.reach(longEdge: Float(max(ow, oh)))
             // A mask made before the warps can be from the cut-out or, if the edit has its own
             // order, from what the region's warp gives: with both margins it's right either way.
             if i < split || !warps.isEmpty && !onPath.contains(step.node) && step.type.frame.isEmpty { margin.before += reach }
@@ -143,9 +219,12 @@ public enum RegionRender {
         // Highlights & Shadows runs before it, on the whole photo.
         let photoAlignment = plan.steps.contains { $0.module is HighlightsShadowsModule }
             ? HighlightsShadowsModule.filter.spacing(longEdge: Float(max(ow, oh))) : 1
+        /// A pyramid that ends sooner has a finer grid. At a reduced scale its spacing isn't a
+        /// whole number of the photo's pixels, and any start will do.
+        func aligned(_ whole: Int) -> Int { coarse.map { $0.size.scale == 1 ? min(whole, 1 << $0.level) : 1 } ?? whole }
         return Geometry(warps: warps, warped: (ww, wh), orientation: orientation, oriented: (ow, oh), crop: crop,
                         cropNode: cropNode, reach: margin.after, sourceReach: margin.before,
-                        cropAlignment: cropAlignment, photoAlignment: photoAlignment)
+                        cropAlignment: aligned(cropAlignment), photoAlignment: aligned(photoAlignment))
     }
 
     /// The filters that a region doesn't show quite as a whole render does, because of where
@@ -221,6 +300,15 @@ public enum RegionRender {
         /// region render crops there too, so filters after Crop (local contrast,
         /// sharpening) meet the crop's edge as they do in a whole render.
         var regionCrop: NormalizedRect?
+
+        /// The small copy of the photo it's rendered with.
+        struct Small: Hashable, Sendable {
+            var size: SmallCopy.Size
+            /// As in `PreparedRegion.Small`.
+            var level: Int
+            var places: [NodeID: SmallCopy.Place]
+        }
+        var small: Small?
     }
 
     /// The layout for `region` of the finished photo at `scale` output pixels per source
@@ -230,9 +318,13 @@ public enum RegionRender {
         layout(sourceWidth: sourceWidth, sourceHeight: sourceHeight, plan: Pipeline.plan(graph, for: context), context: context, region: region, scale: scale)
     }
 
+    /// - Parameter longest: the small copy's long edge, at most.
     static func layout(sourceWidth: Int, sourceHeight: Int, plan: PipelinePlan, context: RenderContext,
-                       region requested: NormalizedRect, scale: Double) -> Layout? {
-        let g = geometry(sourceWidth: sourceWidth, sourceHeight: sourceHeight, plan: plan, context: context)
+                       region requested: NormalizedRect, scale: Double, longest: Int = SmallCopy.longest) -> Layout? {
+        let s = min(max(scale, 1e-4), 1)
+        var g = geometry(sourceWidth: sourceWidth, sourceHeight: sourceHeight, plan: plan, context: context)
+        let coarse = Coarse(plan, g, sourceWidth: sourceWidth, sourceHeight: sourceHeight, scale: s, longest: longest)
+        if coarse != nil { g = geometry(sourceWidth: sourceWidth, sourceHeight: sourceHeight, plan: plan, context: context, coarse: coarse) }
         let r = requested.clamped
         guard !r.isEmpty else { return nil }
         let cw = Double(g.crop.x1 - g.crop.x0), ch = Double(g.crop.y1 - g.crop.y0)
@@ -287,7 +379,7 @@ public enum RegionRender {
         }
 
         let longEdge = max(rx.1 - rx.0, ry.1 - ry.0)
-        let s = min(max(scale, 1e-4), 1)
+        let renderedLongEdge = s < 1 ? max(1, Int((Double(longEdge) * s).rounded())) : longEdge
         let ew = Double(ex1 - ex0), eh = Double(ey1 - ey0)
         // The part of the rectangle inside the crop (oriented pixels).
         let ix0 = Double(cx0), iy0 = Double(cy0)
@@ -295,14 +387,33 @@ public enum RegionRender {
         let iw = ix1 - ix0, ih = iy1 - iy0
         let regionCrop: NormalizedRect? = (iw == ew && ih == eh) ? nil
             : NormalizedRect(x: (ix0 - Double(ex0)) / ew, y: (iy0 - Double(ey0)) / eh, width: iw / ew, height: ih / eh)
+        let small = coarse.map { coarse in
+            let whole = geometry(sourceWidth: coarse.size.width, sourceHeight: coarse.size.height, plan: plan, context: context)
+            let actual = Double(renderedLongEdge) / Double(longEdge)
+            /// From a sample of the region's coarsest level to the region's pixels, the photo's,
+            /// the copy's, and to a sample of the copy's level.
+            func place(_ start: Int, _ size: Int, _ copy: Int, _ copyStart: Int) -> (step: Float, first: Float) {
+                let k = Double(copy) / Double(size), sample = Double(1 << SmallCopy.unusedLevels)
+                return (Float(Double(1 << coarse.level) / actual * k / sample),
+                        Float(((Double(start) + 0.5 / actual) * k - 0.5 - Double(copyStart)) / sample))
+            }
+            var places: [NodeID: SmallCopy.Place] = [:]
+            for step in plan.steps where coarse.nodes.contains(step.node) {
+                let isCropped = g.cropNode.map(step.type.frame.contains) ?? false
+                let x = place(isCropped ? cx0 : ex0, g.oriented.w, whole.oriented.w, isCropped ? whole.crop.x0 : 0)
+                let y = place(isCropped ? cy0 : ey0, g.oriented.h, whole.oriented.h, isCropped ? whole.crop.y0 : 0)
+                places[step.node] = SmallCopy.Place(stepX: x.step, firstX: x.first, stepY: y.step, firstY: y.first)
+            }
+            return Layout.Small(size: coarse.size, level: coarse.level, places: places)
+        }
         return Layout(sourceX: sx.0, sourceY: sy.0, sourceWidth: sx.1 - sx.0, sourceHeight: sy.1 - sy.0,
                       regionX: rx.0, regionY: ry.0, regionWidth: rx.1 - rx.0, regionHeight: ry.1 - ry.0, warps: g.warps,
-                      renderedLongEdge: s < 1 ? max(1, Int((Double(longEdge) * s).rounded())) : longEdge,
+                      renderedLongEdge: renderedLongEdge,
                       wholeLongEdge: max(g.oriented.w, g.oriented.h),
                       croppedLongEdge: max(g.crop.x1 - g.crop.x0, g.crop.y1 - g.crop.y0),
                       inner: NormalizedRect(x: (fx0 - ix0) / iw, y: (fy0 - iy0) / ih,
                                             width: (fx1 - fx0) / iw, height: (fy1 - fy0) / ih),
-                      region: r, cropNode: g.cropNode, regionCrop: regionCrop)
+                      region: r, cropNode: g.cropNode, regionCrop: regionCrop, small: small)
     }
 
     /// The source pixels a layout needs, resampled, and the warp that makes the region's
@@ -310,18 +421,26 @@ public enum RegionRender {
     public struct CutOut: Sendable {
         public var image: ImageBuffer
         public var warp: PixelWarp?
+        /// The small copy of the whole photo, if the layout needs one.
+        public var small: SmallCopy?
         /// The rectangle's width once warped.
         var width: Int { warp?.width ?? image.width }
     }
 
-    public static func cutOut(_ source: ImageBuffer, _ layout: Layout) -> CutOut {
-        resample(source.cropped(x: layout.sourceX, y: layout.sourceY, width: layout.sourceWidth, height: layout.sourceHeight), layout)
+    /// - Parameter small: the copy from another cut-out of the same photo. It's used again if
+    ///   it still fits, as it does wherever the region is.
+    public static func cutOut(_ source: ImageBuffer, _ layout: Layout, small: SmallCopy? = nil) -> CutOut {
+        var cutOut = resample(source.cropped(x: layout.sourceX, y: layout.sourceY, width: layout.sourceWidth, height: layout.sourceHeight), layout)
+        cutOut.small = layout.small.map { small?.size == $0.size ? small! : SmallCopy(of: source, size: $0.size) }
+        return cutOut
     }
 
     /// The same, from a compactly held source (the editor keeps its full-resolution
-    /// original this way): only the cut-out comes back as floats.
-    public static func cutOut(_ source: CompactImage, _ layout: Layout) -> CutOut {
-        resample(source.cropped(x: layout.sourceX, y: layout.sourceY, width: layout.sourceWidth, height: layout.sourceHeight), layout)
+    /// original this way): only the cut-out and the small copy come back as floats.
+    public static func cutOut(_ source: CompactImage, _ layout: Layout, small: SmallCopy? = nil) -> CutOut {
+        var cutOut = resample(source.cropped(x: layout.sourceX, y: layout.sourceY, width: layout.sourceWidth, height: layout.sourceHeight), layout)
+        cutOut.small = layout.small.map { small?.size == $0.size ? small! : SmallCopy(of: source, size: $0.size) }
+        return cutOut
     }
 
     /// Resamples a cut-out to the layout's scale.
@@ -352,6 +471,16 @@ public enum RegionRender {
     public static func prepare(cutOut: CutOut, layout: Layout, graph: EditGraph,
                                context: RenderContext) -> PreparedRegion {
         let actual = Double(cutOut.width) / Double(layout.regionWidth)
+        let small = layout.small.map { small in
+            // Its filters are as deep as the photo's, whatever its own size was rounded to.
+            let shrink = Float(small.size.scale / Double(1 << small.size.halvings))
+            return PreparedRegion.Small(image: cutOut.small!.image, graph: graph, context: context.with {
+                $0.pixelScale = $0.scale * Float(small.size.scale)
+                $0.scale *= shrink
+                $0.wholeImageLongEdge = Float(layout.wholeLongEdge) * shrink
+                $0.wholeCroppedLongEdge = Float(layout.croppedLongEdge) * shrink
+            }, level: small.level, places: small.places)
+        }
         var context = context
         context.scale *= Float(actual)
         context.wholeImageLongEdge = Float(Double(layout.wholeLongEdge) * actual)
@@ -370,15 +499,21 @@ public enum RegionRender {
         }
         // The cut-out's own warp does their work.
         for w in layout.warps { graph.nodes[w.node]?.enabled = false }
-        return PreparedRegion(image: cutOut.image, warp: cutOut.warp, graph: graph, context: context, inner: layout.inner, region: layout.region)
+        return PreparedRegion(image: cutOut.image, warp: cutOut.warp, graph: graph, context: context, inner: layout.inner, region: layout.region, small: small)
     }
 
     /// Prepares `region` of the finished photo for rendering at `scale` output pixels per
     /// pixel of `source` (at most 1). Returns nil for an empty region.
     public static func prepare(source: ImageBuffer, graph: EditGraph, context: RenderContext,
                                region: NormalizedRect, scale: Double) -> PreparedRegion? {
-        guard let layout = layout(sourceWidth: source.width, sourceHeight: source.height, graph: graph,
-                                  context: context, region: region, scale: scale) else { return nil }
+        prepare(source: source, graph: graph, plan: Pipeline.plan(graph, for: context), context: context, region: region, scale: scale)
+    }
+
+    /// - Parameter longest: the small copy's long edge, at most.
+    package static func prepare(source: ImageBuffer, graph: EditGraph, plan: PipelinePlan, context: RenderContext,
+                                region: NormalizedRect, scale: Double, longest: Int = SmallCopy.longest) -> PreparedRegion? {
+        guard let layout = layout(sourceWidth: source.width, sourceHeight: source.height, plan: plan,
+                                  context: context, region: region, scale: scale, longest: longest) else { return nil }
         return prepare(cutOut: cutOut(source, layout), layout: layout, graph: graph, context: context)
     }
 }

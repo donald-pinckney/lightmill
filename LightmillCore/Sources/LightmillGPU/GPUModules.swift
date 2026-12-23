@@ -113,9 +113,15 @@ extension GPUFrame {
     ///   - remapDown: queues what makes level 1 of every plane, of the size it gets.
     ///   - details: queues what makes level 0's coefficients, from level 1 of the planes and
     ///     its size, into the last buffer.
+    ///
+    /// If the frame's `coarse` is set, its coarsest levels go to or come from there. Nil if that's
+    /// all it had to do.
     func apply(_ filter: LocalLaplacian, to guide: GPUBuffer, levels: Int, averages: Bool = false,
                remapDown: (_ planes: GPUBuffer, _ size: (Int, Int)) throws -> Void,
-               details: (_ planes: GPUBuffer, _ size: (Int, Int), _ result: GPUBuffer) throws -> Void) throws -> GPUBuffer {
+               details: (_ planes: GPUBuffer, _ size: (Int, Int), _ result: GPUBuffer) throws -> Void) throws -> GPUBuffer? {
+        var levels = levels, finest = 0
+        if case .take(_, _, let level) = coarse { levels = level + 1 }
+        if case .tell(let level, _, andNothingElse: true) = coarse { finest = level }
         var sizes = [(width, height)]
         while sizes.count < levels { let (a, b) = sizes[sizes.count - 1]; sizes.append(((a + 1) / 2, (b + 1) / 2)) }
         func buffers(_ name: String, _ levels: Range<Int>, planes: Int = 1) throws -> [GPUBuffer] {
@@ -129,23 +135,31 @@ extension GPUFrame {
 
         // planes[l] is level l + 1.
         let first = averages ? 1 : 0, count = first + filter.count
-        let planes = try buffers("planes", 1..<levels, planes: count), output = try buffers("output", 0..<(levels - 1))
+        let planes = try buffers("planes", 1..<levels, planes: count), output = try buffers("output", 0..<levels)
         try remapDown(planes[0], sizes[1])
         for l in 1..<(levels - 1) { try down(planes[l - 1], planes[l], level: l + 1, planes: count) }
-        try details(planes[0], sizes[1], output[0])
-        for l in 1..<(levels - 1) {
+        if finest == 0 { try details(planes[0], sizes[1], output[0]) }
+        for l in max(finest, 1)..<max(levels - 1, 1) {
             try run(.lapDetails, [guide[l], planes[l - 1], planes[l], output[l]],
                     [Float(sizes[l + 1].0), Float(sizes[l + 1].1), Float(first), Float(filter.count), filter.first, filter.last, filter.perUnit],
                     width: sizes[l].0, height: sizes[l].1)
         }
 
         // Collapse, from the coarsest level.
-        var coarse = averages ? planes[levels - 2] : guide[levels - 1]
-        for l in stride(from: levels - 2, through: 0, by: -1) {
-            try run(.pyrUp, [coarse, output[l], output[l]], [Float(sizes[l + 1].0), Float(sizes[l + 1].1)], width: sizes[l].0, height: sizes[l].1)
-            coarse = output[l]
+        var last = averages ? planes[levels - 2] : guide[levels - 1]
+        if case .take(let change, let at, _) = coarse {
+            last = output[levels - 1]
+            try run(.lapCoarsest, [guide[levels - 1], change.buffer, last], [Float(change.width), Float(change.height), at.stepX, at.firstX, at.stepY, at.firstY],
+                    width: sizes[levels - 1].0, height: sizes[levels - 1].1)
         }
-        return coarse
+        for l in stride(from: levels - 2, through: finest, by: -1) {
+            try run(.pyrUp, [last, output[l], output[l]], [Float(sizes[l + 1].0), Float(sizes[l + 1].1)], width: sizes[l].0, height: sizes[l].1)
+            last = output[l]
+            if case .tell(l, let change, _) = coarse {
+                try run(.lapChange, [guide[l], last, change.buffer], width: change.width, height: change.height)
+            }
+        }
+        return finest == 0 ? last : nil
     }
 }
 
@@ -167,6 +181,7 @@ extension LocalContrastModule: GPUModule {
         }, details: { planes, size, result in
             try frame.run(.lcDetails, [before, planes, result], [Float(size.0), Float(size.1)] + params)
         })
+        guard let after else { return }
         try frame.run(.lcApply, [frame.image, before, after])
     }
 }
@@ -189,6 +204,7 @@ extension HighlightsShadowsModule: GPUModule {
         }, details: { planes, size, result in
             try frame.run(.hsDetails, [before, planes, result, table], [Float(size.0), Float(size.1)] + params)
         })
+        guard let after else { return }
         try frame.run(.hsApply, [frame.image, before, after])
     }
 }
@@ -221,7 +237,7 @@ extension DenoiseModule: GPUModule {
         guard let measured = context.noise else {
             throw GPUError("denoise needs the noise measured before the GPU runs it (RenderContext.noise)")
         }
-        let noise = measured.at(scale: context.scale), floor = Self.brightnessFloor(noise)
+        let scale = context.pixelScale ?? context.scale, noise = measured.at(scale: scale), floor = Self.brightnessFloor(noise)
         let total = Self.brightnessNoise(noise)
         let brightness = [floor, total.a, total.b, Self.trusted.lowerBound, Self.trusted.upperBound]
         var c = try frame.scratch("dn.c0", floatsPerPixel: 4)
@@ -242,7 +258,7 @@ extension DenoiseModule: GPUModule {
         try levels { _ in SIMD3(Self.brightnessK, 0, 0) }
         try frame.run(.dnRelative, [frame.image, c, acc],
                       brightness)
-        try levels { thresholds(level: $0, scale: context.scale) }
+        try levels { thresholds(level: $0, scale: scale) }
         try frame.run(.dnFinish, [frame.image, c, acc])
     }
 }

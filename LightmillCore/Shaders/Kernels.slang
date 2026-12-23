@@ -489,6 +489,39 @@ KERNEL void lap_details(uint3 id : SV_DispatchThreadID,
     details[i] = v;
 }
 
+/// change = what the filter did to a level: after − before.                    p: w, h
+KERNEL void lap_change(uint3 id : SV_DispatchThreadID,
+                       uniform RWStructuredBuffer<float> before,
+                       uniform RWStructuredBuffer<float> after,
+                       uniform RWStructuredBuffer<float> change,
+                       uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    change[i] = after[i] - before[i];
+}
+
+/// The coarsest level of a piece's pyramid: dst = guide + the change of a small copy of the
+/// photo (cw × ch) at the same place (Plane.add).
+///                                  p: w, h, cw, ch, step x, first x, step y, first y
+KERNEL void lap_coarsest(uint3 id : SV_DispatchThreadID,
+                         uniform RWStructuredBuffer<float> guide,
+                         uniform RWStructuredBuffer<float> change,
+                         uniform RWStructuredBuffer<float> dst,
+                         uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    int cw = int(p[2]), ch = int(p[3]);
+    float2 at = float2(float(id.x) * p[4] + p[5], float(id.y) * p[6] + p[7]);
+    int2 k = int2(floor(at));
+    float4 wx = cubicWeights(at.x - float(k.x)), wy = cubicWeights(at.y - float(k.y));
+    float v = 0.0;
+    for (int j = 0; j < 4; j++) {
+        int row = clamp(k.y + j - 1, 0, ch - 1) * cw;
+        for (int n = 0; n < 4; n++) v += wy[j] * wx[n] * change[uint(row + clamp(k.x + n - 1, 0, cw - 1))];
+    }
+    dst[i] = guide[i] + v;
+}
+
 /// Lightness remapped around g: differences up to about sigma × gain.
 float lcRemap(float x, float g, float gain, float sigma)
 {
@@ -908,6 +941,14 @@ float4 cubicWeights(float t)
     return float4(-0.5 * t3 + t2 - 0.5 * t, 1.5 * t3 - 2.5 * t2 + 1.0, -1.5 * t3 + 2.0 * t2 + 0.5 * t, 0.5 * t3 - 0.5 * t2);
 }
 
+/// Whether k + t is at most `edge` past the image. Not a number, for a mask that isn't there,
+/// isn't inside.
+bool isInside(int2 k, float2 t, int w, int h, float edge)
+{
+    return float(k.x) + t.x > -edge && float(k.y) + t.y > -edge
+        && float(k.x - (w - 1)) + t.x < edge && float(k.y - (h - 1)) + t.y < edge;
+}
+
 /// src at `at` + `offset` (ImageBuffer.sampleBicubic): bicubic, kept within the four
 /// nearest pixels' range, and 0 more than `edge` past the image. Of a picture (N = 4) or of
 /// a mask (N = 1).
@@ -916,9 +957,7 @@ vector<float, N> sampleBicubic<let N : int>(RWStructuredBuffer<vector<float, N>>
     float2 whole = floor(offset);
     float2 t = offset - whole;
     int2 k = at + int2(whole);
-    // Put so that not a number, for a mask that isn't there, is outside too.
-    if (!(float(k.x) + t.x > -edge && float(k.y) + t.y > -edge
-          && float(k.x - (w - 1)) + t.x < edge && float(k.y - (h - 1)) + t.y < edge)) return vector<float, N>(0.0);
+    if (!isInside(k, t, w, h, edge)) return vector<float, N>(0.0);
     float4 wx = cubicWeights(t.x), wy = cubicWeights(t.y);
     vector<float, N> acc = 0.0, lo = 0.0, hi = 0.0;
     for (int j = 0; j < 4; j++) {
@@ -934,6 +973,16 @@ vector<float, N> sampleBicubic<let N : int>(RWStructuredBuffer<vector<float, N>>
         }
     }
     return min(max(acc, lo), hi);
+}
+
+/// The src pixel nearest to `at` + `offset`, and 0 more than `edge` past the image.
+float4 nearest(RWStructuredBuffer<float4> src, int w, int h, float edge, int2 at, float2 offset)
+{
+    float2 whole = floor(offset), t = offset - whole;
+    int2 k = at + int2(whole);
+    if (!isInside(k, t, w, h, edge)) return float4(0.0);
+    k = clamp(k + int2(t + 0.5), int2(0, 0), int2(w - 1, h - 1));
+    return src[uint(k.y * w + k.x)];
 }
 
 /// What the grid (WarpGrid) says for a pixel: how far away green comes from (x, y) and the
@@ -956,7 +1005,8 @@ void lookUp(RWStructuredBuffer<float4> grid, int2 at, int spacing, int columns, 
 
 /// Every dst pixel looked up in src, where the grid (WarpGrid) says, times its gain.
 ///                     p: w, h, src width, src height, grid spacing, grid columns, edge,
-///                        whether red and blue come from elsewhere than green
+///                        whether red and blue come from elsewhere than green,
+///                        whether each is the nearest src pixel (ImageBuffer.warpedToNearest)
 KERNEL void warp(uint3 id : SV_DispatchThreadID,
                  uniform RWStructuredBuffer<float4> src,
                  uniform RWStructuredBuffer<float4> grid,
@@ -969,10 +1019,19 @@ KERNEL void warp(uint3 id : SV_DispatchThreadID,
     bool split = p[7] != 0.0;
     float4 green, others;
     lookUp(grid, at, int(p[4]), int(p[5]), split, green, others);
-    float4 v = sampleBicubic(src, w, h, p[6], at, green.xy);
-    if (split) {
-        v.x = sampleBicubic(src, w, h, p[6], at, green.xy + others.xy).x;
-        v.z = sampleBicubic(src, w, h, p[6], at, green.xy + others.zw).z;
+    float4 v;
+    if (p[8] == 0.0) {
+        v = sampleBicubic(src, w, h, p[6], at, green.xy);
+        if (split) {
+            v.x = sampleBicubic(src, w, h, p[6], at, green.xy + others.xy).x;
+            v.z = sampleBicubic(src, w, h, p[6], at, green.xy + others.zw).z;
+        }
+    } else {
+        v = nearest(src, w, h, p[6], at, green.xy);
+        if (split) {
+            v.x = nearest(src, w, h, p[6], at, green.xy + others.xy).x;
+            v.z = nearest(src, w, h, p[6], at, green.xy + others.zw).z;
+        }
     }
     dst[i] = float4(v.xyz * green.z, v.w);
 }

@@ -43,9 +43,13 @@ package struct LocalLaplacian: Sendable {
 
     /// - Parameters:
     ///   - averages: the picture whose averages are the coarsest level. The input itself if nil.
+    ///   - coarse: what the coarsest levels have to do with a small copy of the photo.
     ///   - remap: the input remapped around a reference value.
-    func apply(to input: [Float], width: Int, height: Int, levels: Int, averages: [Float]? = nil,
-               remap: (_ reference: Float) -> [Float]) -> [Float] {
+    /// - Returns: the result, and what the filter did if `coarse` asks for it.
+    func apply(to input: [Float], width: Int, height: Int, levels: Int, averages: [Float]? = nil, coarse: CoarseLevels? = nil,
+               remap: (_ reference: Float) -> [Float]) -> (output: [Float], change: Plane?) {
+        var levels = levels
+        if case .take(_, _, let level) = coarse { levels = level + 1 }
         func gaussian(_ data: [Float]) -> [Plane] { Pyramid.gaussian(Plane(width: width, height: height, data: data), levels: levels) }
         let guide = gaussian(input), first = first, last = last, perUnit = perUnit
         var output = guide.map { Plane(width: $0.width, height: $0.height, data: [Float](repeating: 0, count: $0.data.count)) }
@@ -66,8 +70,20 @@ package struct LocalLaplacian: Sendable {
                 }
             }
         }
-        output[levels - 1] = (averages.map(gaussian) ?? guide)[levels - 1]
-        return Pyramid.collapse(output).data
+        var change: Plane?
+        if case .take(let whole, let place, _) = coarse {
+            output[levels - 1] = guide[levels - 1]
+            output[levels - 1].add(whole, at: place)
+        } else {
+            output[levels - 1] = (averages.map(gaussian) ?? guide)[levels - 1]
+        }
+        if case .tell(let level) = coarse {
+            var after = Pyramid.collapse(Array(output[level...]))
+            output[level...] = [after]
+            for i in after.data.indices { after.data[i] -= guide[level].data[i] }
+            change = after
+        }
+        return (Pyramid.collapse(output).data, change)
     }
 }
 
@@ -92,6 +108,20 @@ struct Plane {
 
     @inline(__always) func at(_ x: Int, _ y: Int) -> Float {
         data[min(max(y, 0), height - 1) * width + min(max(x, 0), width - 1)]
+    }
+
+    /// Adds what `other` has at each sample's place in it, with Catmull–Rom interpolation.
+    mutating func add(_ other: Plane, at place: SmallCopy.Place) {
+        for y in 0..<height {
+            let v = Float(y) * place.stepY + place.firstY, y0 = Int(v.rounded(.down)), wy = ImageBuffer.cubicWeights(Double(v) - Double(y0))
+            for x in 0..<width {
+                let u = Float(x) * place.stepX + place.firstX, x0 = Int(u.rounded(.down)), wx = ImageBuffer.cubicWeights(Double(u) - Double(x0))
+                func row(_ y: Int) -> Double {
+                    Double(other.at(x0 - 1, y)) * wx.0 + Double(other.at(x0, y)) * wx.1 + Double(other.at(x0 + 1, y)) * wx.2 + Double(other.at(x0 + 2, y)) * wx.3
+                }
+                data[y * width + x] += Float(row(y0 - 1) * wy.0 + row(y0) * wy.1 + row(y0 + 1) * wy.2 + row(y0 + 2) * wy.3)
+            }
+        }
     }
 }
 

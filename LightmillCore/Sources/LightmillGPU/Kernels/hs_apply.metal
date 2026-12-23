@@ -42,7 +42,7 @@ bool outside_0(uint3 id_0, float device* p_0, uint thread* i_0)
 }
 
 
-#line 649
+#line 682
 struct KernelContext_0
 {
     packed_float4 device* entryPointParams_image_0;
@@ -52,43 +52,43 @@ struct KernelContext_0
 };
 
 
-#line 649
+#line 682
 [[kernel]] void hs_apply(uint3 id_1 [[thread_position_in_grid]], packed_float4 device* entryPointParams_image_1 [[buffer(0)]], float device* entryPointParams_before_1 [[buffer(1)]], float device* entryPointParams_after_1 [[buffer(2)]], float device* entryPointParams_p_1 [[buffer(3)]])
 {
 
-#line 649
+#line 682
     thread KernelContext_0 kernelContext_0;
 
-#line 649
+#line 682
     (&kernelContext_0)->entryPointParams_image_0 = entryPointParams_image_1;
 
-#line 649
+#line 682
     (&kernelContext_0)->entryPointParams_before_0 = entryPointParams_before_1;
 
-#line 649
+#line 682
     (&kernelContext_0)->entryPointParams_after_0 = entryPointParams_after_1;
 
-#line 649
+#line 682
     (&kernelContext_0)->entryPointParams_p_0 = entryPointParams_p_1;
 
-#line 655
+#line 688
     thread uint i_1;
 
-#line 655
+#line 688
     bool _S4 = outside_0(id_1, entryPointParams_p_1, &i_1);
 
-#line 655
+#line 688
     if(_S4)
     {
 
-#line 655
+#line 688
         return;
     }
 
-#line 655
+#line 688
     float4 _S5 = float4(*((&kernelContext_0)->entryPointParams_image_0+i_1)) ;
 
-#line 655
+#line 688
     *((&kernelContext_0)->entryPointParams_image_0+i_1) = packed_float4(float4(_S5.xyz * float3(exp2(*((&kernelContext_0)->entryPointParams_after_0+i_1) - *((&kernelContext_0)->entryPointParams_before_0+i_1))) , _S5.w)) ;
 
 

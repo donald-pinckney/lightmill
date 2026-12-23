@@ -109,6 +109,13 @@ public struct PipelinePlan: Sendable {
         return lastUse
     }
 
+    /// The steps up to a node, whose result is then this plan's.
+    func upTo(_ node: NodeID) -> PipelinePlan {
+        var plan = self
+        plan.steps = Self.needed(for: node, of: steps)
+        return plan
+    }
+
     /// The steps that `node`'s result needs, if `known`'s is there already.
     package static func needed(for node: NodeID, of steps: [PipelineStep], knowing known: NodeID = .photo) -> [PipelineStep] {
         var needed: Set = [node], result: [PipelineStep] = []
@@ -188,9 +195,35 @@ public enum Pipeline {
         render(source, plan: plan(graph, for: context, warp: warp), context: context)
     }
 
+    /// Renders a piece of a photo.
+    ///
+    /// - Parameter planning: what makes the plans for the piece and for the small copy.
+    public static func render(_ region: PreparedRegion, planning: Planning = { plan($0, for: $1, warp: $2) }) -> RenderResult {
+        var coarse: [NodeID: CoarseLevels] = [:]
+        if let small = region.small {
+            var changes: [NodeID: Plane] = [:]
+            _ = render(small.image, plan: small.plan(planning), context: small.context,
+                       coarse: small.places.mapValues { _ in .tell(level: SmallCopy.unusedLevels) }, changes: &changes)
+            for (node, change) in changes { coarse[node] = .take(change, at: small.places[node]!, level: small.level) }
+        }
+        var none: [NodeID: Plane] = [:]
+        return render(region.image, plan: planning(region.graph, region.context, region.warp), context: region.context, coarse: coarse, changes: &none)
+    }
+
+    public typealias Planning = (EditGraph, RenderContext, PixelWarp?) -> PipelinePlan
+
     package static func render(_ source: ImageBuffer, plan: PipelinePlan, context: RenderContext) -> RenderResult {
+        var none: [NodeID: Plane] = [:]
+        return render(source, plan: plan, context: context, coarse: [:], changes: &none)
+    }
+
+    /// - Parameters:
+    ///   - coarse: how the nodes' pyramids end, if not as in a whole render.
+    ///   - changes: gets what the filters did that `coarse` asks for.
+    private static func render(_ source: ImageBuffer, plan: PipelinePlan, context: RenderContext, coarse: [NodeID: CoarseLevels],
+                               changes: inout [NodeID: Plane]) -> RenderResult {
         var context = context
-        if context.noise == nil, plan.measuresNoise { context.noise = DenoiseModule.estimate(source, scale: context.scale) }
+        if context.noise == nil, plan.measuresNoise { context.noise = DenoiseModule.estimate(source, scale: context.pixelScale ?? context.scale) }
         // Each result is kept until its last use, and there it's changed in place: an edit
         // without masks works in one buffer.
         let lastUse = PipelinePlan.lastUse(in: plan.steps)
@@ -199,7 +232,7 @@ public enum Pipeline {
         for (i, step) in plan.steps.enumerated() {
             let mask = step.mask.map { plan.moved(take($0.node, for: i), $0, photo: (source.width, source.height), context: context) }
             var image = take(step.image, for: i)
-            run(step, on: &image, mask: mask, context: context)
+            if let change = run(step, on: &image, mask: mask, context: context, coarse: coarse[step.node]) { changes[step.node] = change }
             results[step.node] = image
         }
         return RenderResult(image: results[plan.result]!, notes: plan.notes)
@@ -208,19 +241,35 @@ public enum Pipeline {
     /// Runs one step on the CPU, and mixes the picture before and after it by its opacity and
     /// its mask. A picture that changed size can't be mixed.
     public static func run(_ step: PipelineStep, on image: inout ImageBuffer, mask: ImageBuffer? = nil, context: RenderContext) {
-        guard step.opacity != nil || mask != nil else {
-            step.module.process(&image, context: context)
-            return
-        }
+        _ = run(step, on: &image, mask: mask, context: context, coarse: nil)
+    }
+
+    /// The same, with `coarse` for a step that's a `PyramidTool`.
+    private static func run(_ step: PipelineStep, on image: inout ImageBuffer, mask: ImageBuffer?, context: RenderContext, coarse: CoarseLevels?) -> Plane? {
+        guard step.opacity != nil || mask != nil else { return process(step, &image, context: context, coarse: coarse) }
         let before = step.makesMask ? ImageBuffer(width: image.width, height: image.height) : image
-        step.module.process(&image, context: context)
-        guard before.width == image.width && before.height == image.height else { return }
+        let change = process(step, &image, context: context, coarse: coarse)
+        guard before.width == image.width && before.height == image.height else { return change }
         if let mask {
-            guard mask.width == image.width && mask.height == image.height else { return image = before }
+            guard mask.width == image.width && mask.height == image.height else {
+                image = before
+                return change
+            }
             blendInPlace(&image, under: before, mask: mask, opacity: step.opacity ?? 1)
         } else if let opacity = step.opacity {
             blendInPlace(&image, under: before, opacity: opacity)
         }
+        return change
+    }
+
+    private static func process(_ step: PipelineStep, _ image: inout ImageBuffer, context: RenderContext, coarse: CoarseLevels?) -> Plane? {
+        if let coarse, let tool = step.module as? any PyramidTool { return tool.process(&image, context: context, coarse: coarse) }
+        if context.pixelScale != nil, case .warp(let warp) = step.geometry(inputWidth: image.width, inputHeight: image.height, context: context) {
+            image = image.warpedToNearest(warp)
+        } else {
+            step.module.process(&image, context: context)
+        }
+        return nil
     }
 
     /// result = before + (after − before) · opacity

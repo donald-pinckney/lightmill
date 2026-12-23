@@ -12,7 +12,7 @@ import Foundation
 /// The filter's coarsest level is the average of the curved brightness, not the curve of the
 /// average: that one is brighter where the curve flattens, and lifts the land under a bright
 /// sky when Highlights goes down.
-public struct HighlightsShadowsModule: Tool {
+public struct HighlightsShadowsModule: Tool, PyramidTool {
     public static let displayName = localized("Highlights & Shadows", comment: "A module (editing tool)")
 
     /// Each −1…1; above 0 is brighter.
@@ -153,12 +153,14 @@ public struct HighlightsShadowsModule: Tool {
         return out
     }
 
-    public func process(_ image: inout ImageBuffer, context: RenderContext) {
-        guard !isNeutral, image.width > 1, image.height > 1 else { return }
+    public func process(_ image: inout ImageBuffer, context: RenderContext) { _ = process(&image, context: context, coarse: nil) }
+
+    func process(_ image: inout ImageBuffer, context: RenderContext, coarse: CoarseLevels?) -> Plane? {
+        guard !isNeutral, image.width > 1, image.height > 1 else { return nil }
         let w = image.width, h = image.height
         let before = Self.brightness(image), curve = curve
         let levels = Self.filter.levels(longEdge: Self.longEdge(width: w, height: h, context: context))
-        let after = Self.filter.apply(to: before, width: w, height: h, levels: levels, averages: before.mappedInParallel { curve($0) }) {
+        let (after, change) = Self.filter.apply(to: before, width: w, height: h, levels: levels, averages: before.mappedInParallel { curve($0) }, coarse: coarse) {
             let remap = Remap(curve, around: $0)
             return before.mappedInParallel { remap($0) }
         }
@@ -171,5 +173,6 @@ public struct HighlightsShadowsModule: Tool {
                 }
             }
         }
+        return change
     }
 }

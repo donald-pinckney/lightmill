@@ -11,7 +11,7 @@ import Foundation
 /// Only darktable's default mode (local Laplacian) is rendered; its highlights, shadows
 /// and midtone range at their defaults (all 213 of the user's local contrast edits but
 /// one), and the detail amount at any setting.
-public struct LocalContrastModule: Tool {
+public struct LocalContrastModule: Tool, PyramidTool {
     public static let displayName = localized("Local Contrast", comment: "A module (editing tool)")
 
     /// 0 bilateral grid, 1 local Laplacian (darktable's default).
@@ -60,8 +60,10 @@ public struct LocalContrastModule: Tool {
 
     // MARK: - Processing
 
-    public func process(_ image: inout ImageBuffer, context: RenderContext) {
-        guard detail != 0, image.width > 1, image.height > 1 else { return }
+    public func process(_ image: inout ImageBuffer, context: RenderContext) { _ = process(&image, context: context, coarse: nil) }
+
+    func process(_ image: inout ImageBuffer, context: RenderContext, coarse: CoarseLevels?) -> Plane? {
+        guard detail != 0, image.width > 1, image.height > 1 else { return nil }
         let w = image.width, h = image.height, n = w * h
         let space = RGBSpace.rec2020
         let lum = space.luminance
@@ -81,7 +83,7 @@ public struct LocalContrastModule: Tool {
 
         let gain = 1 + Self.detailGain * detail
         let levels = Self.filter.levels(longEdge: Self.longEdge(width: w, height: h, context: context))
-        let filtered = Self.filter.apply(to: lightness, width: w, height: h, levels: levels) { g in
+        let (filtered, change) = Self.filter.apply(to: lightness, width: w, height: h, levels: levels, coarse: coarse) { g in
             lightness.mappedInParallel { Self.remap($0, g, gain: gain) }
         }
 
@@ -100,6 +102,7 @@ public struct LocalContrastModule: Tool {
                 }
             }
         }
+        return change
     }
 
     /// CIE L* / 100 from luminance (1 = white), and back.

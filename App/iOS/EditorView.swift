@@ -115,7 +115,7 @@ struct EditorView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .task { await session.load() }
-        .onDisappear { session.saveNow() }
+        .onDisappear { session.close() }
         .onChange(of: library.cloud.generation) { session.reloadFromStore() }
         .alert("Something went wrong", isPresented: Binding(get: { session.error != nil }, set: { if !$0 { session.error = nil } })) {
             Button("OK") { session.error = nil }
