@@ -155,6 +155,78 @@ final class LensCorrectionTests: XCTestCase {
         XCTAssertNil(db.lens(named: "OTHER G VARIO 12-32/F3.5-5.6", focal: 12))
     }
 
+    /// Lenses with several versions, some of which the database doesn't have. The names are as
+    /// lensfun and the cameras write them.
+    func versions() throws -> LensDatabase {
+        func lens(_ maker: String, _ model: String, _ focals: ClosedRange<Int>) -> String {
+            let points = Set([focals.lowerBound, focals.upperBound]).map { "<distortion model=\"poly3\" focal=\"\($0)\" k1=\"-0.01\"/>" }.joined()
+            return "<lens><maker>\(maker)</maker><model>\(model)</model><mount>Test E</mount><cropfactor>1</cropfactor>"
+                + "<calibration>\(points)</calibration></lens>"
+        }
+        let xml = "<lensdatabase version=\"2\">"
+            + "<camera><maker>Testco</maker><model>One</model><mount>Test E</mount><cropfactor>1</cropfactor></camera>"
+            + lens("Sony", "FE 70-200mm f/2.8 GM OSS", 70...200)
+            + lens("Sony", "FE 24-70mm f/2.8 GM", 24...70) + lens("Sony", "FE 24-70mm f/2.8 GM II", 24...70)
+            + lens("Canon", "Canon EF 50mm f/1.8", 50...50) + lens("Canon", "Canon EF 50mm f/1.8 MkII", 50...50)
+            + lens("Canon", "Canon EF 70-200mm f/2.8L IS USM", 70...200) + lens("Canon", "Canon EF 70-200mm f/2.8L IS II USM", 70...200)
+            + lens("Fujifilm", "XC16-50mmF3.5-5.6 OIS", 16...50)
+            + lens("Panasonic", "Lumix G Vario 14-140mm f/3.5-5.6", 14...140)
+            + lens("Tamron", "Tamron SP 24-70mm f/2.8 Di VC USD", 24...70) + lens("Tamron", "Tamron SP 24-70mm F/2.8 Di VC USD G2 (A032)", 24...70)
+            + lens("Tamron", "Tamron SP 90mm f/2.8 Di VC USD", 90...90)
+            + lens("Tamron", "Tamron 16-300mm f/3.5-6.3 Di II VC PZD Macro B016", 16...300)
+            + lens("Tamron", "E 20-40mm F2.8 Di III VXD", 20...40)
+            + lens("7Artisans", "7Artisans 18mm f/6.3 II", 18...18)
+            + "</lensdatabase>"
+        return try LensDatabase(xml: [Data(xml.utf8)])
+    }
+
+    /// Another version of a lens is another lens: it gets its own profile, or none (#109).
+    func testAnotherVersionOfALensIsAnotherLens() throws {
+        let db = try versions(), camera = try XCTUnwrap(db.camera(maker: "Testco", model: "One"))
+        for (name, focal, model) in [
+            ("FE 70-200mm F2.8 GM OSS", 133, "FE 70-200mm f/2.8 GM OSS"),
+            ("FE 70-200mm F2.8 GM OSS II", 133, nil),
+            ("FE 24-70mm F2.8 GM", 35, "FE 24-70mm f/2.8 GM"),
+            ("FE 24-70mm F2.8 GM II", 35, "FE 24-70mm f/2.8 GM II"),
+            // The same version, written another way.
+            ("EF50mm f/1.8", 50, "Canon EF 50mm f/1.8"),
+            ("EF50mm f/1.8 II", 50, "Canon EF 50mm f/1.8 MkII"),
+            ("EF50mm f/1.8 Mark II", 50, "Canon EF 50mm f/1.8 MkII"),
+            ("EF50mm f/1.8 III", 50, nil),
+            // After a "+" it's the converter's.
+            ("EF70-200mm f/2.8L IS USM +2x II", 200, "Canon EF 70-200mm f/2.8L IS USM"),
+            ("EF70-200mm f/2.8L IS II USM +1.4x III", 200, "Canon EF 70-200mm f/2.8L IS II USM"),
+            ("EF70-200mm f/2.8L IS III USM", 200, nil),
+            // Run together with what's before it.
+            ("XC16-50mmF3.5-5.6 OIS II", 16, nil),
+            ("LUMIX G VARIO 14-140/F3.5-5.6", 14, "Lumix G Vario 14-140mm f/3.5-5.6"),
+            ("LUMIX G VARIO 14-140/F3.5-5.6II", 14, nil),
+            // Tamron's second versions are G2. Di II and Di III aren't versions.
+            ("TAMRON SP 24-70mm F/2.8 Di VC USD", 35, "Tamron SP 24-70mm f/2.8 Di VC USD"),
+            ("TAMRON SP 24-70mm F/2.8 Di VC USD G2", 35, "Tamron SP 24-70mm F/2.8 Di VC USD G2 (A032)"),
+            ("TAMRON SP 90mm F/2.8 Di VC USD G2", 90, nil),
+            ("16-300mm F/3.5-6.3 Di II VC PZD Macro", 100, "Tamron 16-300mm f/3.5-6.3 Di II VC PZD Macro B016"),
+            ("E 20-40mm F2.8 Di III VXD", 30, "E 20-40mm F2.8 Di III VXD"),
+            // A zoom isn't a prime that has the same numbers in its name (#173).
+            ("18-200mm F3.5-6.3 II DC OS HSM", 18, nil),
+        ] as [(String, Double, String?)] {
+            XCTAssertEqual(db.lens(named: name, camera: camera, focal: focal)?.model, model, name)
+        }
+    }
+
+    /// An edit that was given the first version's profile keeps it: it's stored by its name.
+    /// One that leaves the lens to the photo isn't corrected any more.
+    func testEditsThatHaveAProfileKeepIt() throws {
+        let db = try versions()
+        var given = LensModule()
+        (given.camera, given.lens, given.cropFactor, given.focalLength) = ("One", "FE 70-200mm f/2.8 GM OSS", 1, 133)
+        XCTAssertNotNil(given.correction(in: db))
+        let photo = CameraInfo(make: "Testco", model: "One", lens: "FE 70-200mm F2.8 GM OSS II", focalLength: 133, aperture: 4)
+        XCTAssertNil(LensModule(camera: photo, width: 1500, height: 1000, database: db), "nothing to turn on")
+        XCTAssertEqual(given.forPhoto(photo, database: db).lens, "")
+        XCTAssertNil(given.forPhoto(photo, database: db).correction(in: db))
+    }
+
     /// A camera with a fixed lens finds it by the camera, whatever the raw calls the lens.
     func testFixedLensIsFoundByTheCamera() throws {
         let db = try describedLenses()

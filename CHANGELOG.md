@@ -11,6 +11,7 @@ has a theme: one line naming what matters most in it.
 
 - Highlights, Shadows, Whites and Blacks sliders, which keep detail and never turn tones inside out.
 - Writing a darktable sidecar says what darktable won't show exactly as Lightmill does.
+- Lens Correction no longer uses the first version's profile for a second or third version of a lens, such as the FE 70-200mm F2.8 GM OSS II, and finds the EF 50mm f/1.8 II's own. Nor does it take a zoom for a prime with the same numbers in its name, as it did with the RF 16-28mm at 28 mm.
 - The before view turns with the photo when you rotate or flip it.
 - Lightmill upgrades your library the first time it opens, and keeps a copy of it from before. Don't go back to 0.1.0-alpha.3 or earlier after that: edits made there would be lost.
 - Undo takes back a pasted edit in one step, and Reset All can be undone.
