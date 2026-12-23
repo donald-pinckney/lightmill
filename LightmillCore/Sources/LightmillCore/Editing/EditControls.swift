@@ -97,7 +97,7 @@ public struct EditControl: Identifiable {
     public let words: ((Float) -> String)?
     /// Only on raws (scene-referred edits): denoise and lens corrections.
     public let rawOnly: Bool
-    /// It only changes color, so it does nothing to a gray photo (`EditModule.onGray`).
+    /// It only changes color, so it does nothing to a gray picture (`EditModule.onGray`).
     public internal(set) var needsColor = false
     /// Its range is a circle (a wheel's hue): a step past one end comes in at the other.
     var wraps = false
@@ -107,11 +107,6 @@ public struct EditControl: Identifiable {
     let write: (inout EditGraph, NodeID, Float, RenderContext) -> Void
     /// Finishes `reset`, once the control has its starting value.
     var afterReset: (_ edit: inout EditGraph, _ start: EditGraph, NodeID, RenderContext) -> Void = { _, _, _, _ in }
-
-    /// Whether it's a control for a photo like this one.
-    public func applies(to photo: RenderContext) -> Bool {
-        (photo.sceneReferred || !rawOnly) && !(photo.isGray && needsColor)
-    }
 
     /// One keyboard step: a fiftieth of the range, in shown units rounded to something
     /// people would type (0.05 EV, 1 %, 100 K).
@@ -228,11 +223,6 @@ public enum EditControls {
     public static func controls(in group: ToolGroup) -> [EditControl] { all.filter { $0.group == group } }
 
     public static func controls(of tool: ToolID) -> [EditControl] { all.filter { $0.tool == tool } }
-
-    /// Whether a tool does nothing on a photo like this one: a gray one has no color to change.
-    public static func isUnavailable(_ tool: ToolID, for photo: RenderContext) -> Bool {
-        photo.isGray && ModuleRegistry.tool(for: tool).map { $0.init().onGray() == nil } ?? false
-    }
 
     // MARK: Light
 
@@ -398,13 +388,16 @@ public enum EditControls {
 
     // MARK: Detail
 
+    public static let colorNoise = EditControl.field(
+        DenoiseModule.self, \.color, localized("Color noise"), id: "color", group: .detail, range: 0...1, default: 0.5,
+        display: ValueDisplay(scale: 100, decimals: 0, unit: "%", signed: false), aliases: ["colour noise", "chroma noise"],
+        rawOnly: true, needsColor: true)
+
     static let detail: [EditControl] = [
         .field(DenoiseModule.self, \.luminance, localized("Luminance noise"), id: "luminance", group: .detail, range: 0...1, default: 0.5,
                display: ValueDisplay(scale: 100, decimals: 0, unit: "%", signed: false), aliases: ["denoise", "noise", "grain"],
                rawOnly: true),
-        .field(DenoiseModule.self, \.color, localized("Color noise"), id: "color", group: .detail, range: 0...1, default: 0.5,
-               display: ValueDisplay(scale: 100, decimals: 0, unit: "%", signed: false), aliases: ["colour noise", "chroma noise"],
-               rawOnly: true, needsColor: true),
+        colorNoise,
         .field(SharpenModule.self, \.amount, localized("Sharpen amount"), id: "amount", group: .detail, range: 0...2, default: 0.5,
                display: ValueDisplay(scale: 100, decimals: 0, unit: "%", signed: false), aliases: ["sharpen", "sharpness"]),
         .field(SharpenModule.self, \.radius, localized("Sharpen radius"), id: "radius", group: .detail, range: 0.3...6, default: 2,

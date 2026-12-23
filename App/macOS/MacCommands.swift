@@ -108,7 +108,7 @@ struct LightmillCommands: Commands {
             ForEach(Array(ToolGroup.allCases.enumerated()), id: \.element) { i, g in
                 Button("\(g.title) Tools") { actions?.showInspectorPage?(.group(g)) }
                     .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
-                    .disabled(actions?.showInspectorPage == nil)
+                    .disabled(actions?.showInspectorPage == nil || actions?.inspectorPages.contains(.group(g)) != true)
             }
             Button("Crop") { actions?.crop?() }
                 .keyboardShortcut("c", modifiers: [])

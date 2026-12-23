@@ -45,7 +45,9 @@ final class InspectorPagesTests: XCTestCase {
     let all = EditControls.all
 
     func showing(_ pages: InspectorPages, sceneReferred: Bool = true) -> [String] {
-        pages.controls(changed: [], photo: RenderContext().with { $0.sceneReferred = sceneReferred }).map(\.id)
+        var pages = pages
+        pages.tools = UsableTools(EditGraph(), photo: RenderContext().with { $0.sceneReferred = sceneReferred })
+        return pages.controls(changed: []).map(\.id)
     }
 
     /// Whatever page is open, choosing a control in the search goes to where it can be
@@ -54,7 +56,7 @@ final class InspectorPagesTests: XCTestCase {
         for page in InspectorPages.Page.all {
             for control in all {
                 var pages = InspectorPages(page: page)
-                pages.reveal(control, changed: [], photo: RenderContext())
+                pages.reveal(control, changed: [])
                 XCTAssertEqual(pages.page, .group(control.group), control.id)
                 XCTAssertTrue(showing(pages).contains(control.id), "\(control.id) from \(page)")
             }
@@ -85,9 +87,9 @@ final class InspectorPagesTests: XCTestCase {
 
     func testStaysOnEditedForAControlThatIsThere() {
         var pages = InspectorPages(page: .edited)
-        pages.reveal(EditControls.zones[2], changed: [EditControls.exposure, EditControls.zones[2]], photo: RenderContext())
+        pages.reveal(EditControls.zones[2], changed: [EditControls.exposure, EditControls.zones[2]])
         XCTAssertEqual(pages.page, .edited)
-        pages.reveal(EditControls.zones[3], changed: [EditControls.exposure, EditControls.zones[2]], photo: RenderContext())
+        pages.reveal(EditControls.zones[3], changed: [EditControls.exposure, EditControls.zones[2]])
         XCTAssertEqual(pages.page, .group(.tone))
     }
 

@@ -11,8 +11,8 @@ struct EditorView: View {
     @State var session: EditSession
     /// Photo ids in library order, for keyboard ← → on iPad.
     let neighbours: [String]
-    /// The tool shown; kept by the caller, so it stays put from photo to photo.
-    @Binding var tab: ToolTab
+    /// The tool chosen last; kept by the caller, so it stays put from photo to photo.
+    @Binding var chosenTab: ToolTab
     /// Opens another photo in place of this one.
     let go: (String) -> Void
     @Environment(Library.self) private var library
@@ -28,6 +28,9 @@ struct EditorView: View {
     @State private var focused: FocusedControl?
     /// The slider being dragged, and its value, shown over the photo.
     @State private var adjustingText: String?
+
+    /// The tool shown: Light in place of one with nothing for this photo.
+    var tab: ToolTab { session.tools.shows(chosenTab.group) ? chosenTab : .light }
 
     var body: some View {
         Group {
@@ -74,7 +77,7 @@ struct EditorView: View {
         }
         .onAppear {
             #if DEBUG
-            if let t = LocalData.debugEditorTab.flatMap(ToolTab.init(rawValue:)) { tab = t }
+            if let t = LocalData.debugEditorTab.flatMap(ToolTab.init(rawValue:)) { chosenTab = t }
             #endif
             session.cropEditing = tab == .crop
         }
@@ -150,7 +153,8 @@ struct EditorView: View {
     }
 
     var toolBar: some View {
-        EditorToolBar(tab: $tab, edited: editedTabs)
+        EditorToolBar(tab: Binding(get: { tab }, set: { chosenTab = $0 }),
+                      tabs: ToolTab.allCases.filter { session.tools.shows($0.group) }, edited: editedTabs)
     }
 
     /// The tool's controls, or the slider brought forward.

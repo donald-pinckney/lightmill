@@ -174,9 +174,9 @@ extension EditGraph {
     public func changedControls(from start: EditGraph, context: RenderContext, controls: [EditControl] = EditControls.all) -> [EditControl] {
         // Only tools that are on count: a change in one that's off shows nothing.
         let changed = Set(controls.map(\.node)).filter { isEnabled($0) && nodes[$0]?.settings != start.nodes[$0]?.settings }
+        let usable = UsableTools(self, photo: context)
         return controls.filter {
-            // A change to color shows nothing on a gray photo either.
-            changed.contains($0.node) && !(context.isGray && $0.needsColor) && $0.differs($0.value(in: self, context: context), $0.value(in: start, context: context))
+            changed.contains($0.node) && usable.canUse($0) && $0.differs($0.value(in: self, context: context), $0.value(in: start, context: context))
         }
     }
 }

@@ -4,12 +4,14 @@ import SwiftUI
 /// Under the photo on iPhone (in reach of a thumb), at the top of the sidebar on iPad.
 struct EditorToolBar: View {
     @Binding var tab: ToolTab
+    /// The tabs with something on them for this photo.
+    let tabs: [ToolTab]
     /// Tabs whose modules differ from the photo's starting develop get a dot.
     var edited: Set<ToolTab> = []
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(ToolTab.allCases) { t in
+            ForEach(tabs) { t in
                 let on = tab == t
                 Button {
                     guard tab != t else { return }

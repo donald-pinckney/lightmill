@@ -31,9 +31,9 @@ public struct RenderContext: Hashable, Sendable {
     /// TIFF), which are display-referred already: an edit without tone mapping leaves them
     /// as they are, as darktable does, rather than tone-mapping them a second time.
     public var sceneReferred = true
-    /// The photo is gray: a raw from a sensor without color filters. Its one channel is all
-    /// three of the buffer's. Every other photo is color, also a gray JPEG or TIFF: people
-    /// tone those with White Balance, as they do a black-and-white one saved in color.
+    /// The photo is gray, because its file has only one channel: a raw from a sensor without
+    /// color filters, or a grayscale JPEG or TIFF. That channel is all three of the buffer's.
+    /// A black-and-white photo saved in color is a color photo.
     public var isGray = false
     /// The camera and lens, from the file's metadata, for choosing a lens profile.
     public var camera: CameraInfo?

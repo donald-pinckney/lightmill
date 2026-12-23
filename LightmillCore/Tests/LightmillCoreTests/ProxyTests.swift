@@ -154,7 +154,8 @@ final class ProxyTests: XCTestCase {
         XCTAssertFalse(outdated(7, lens: "TM20-60mm F4 Zoom"))
         XCTAssertTrue(outdated(7, lens: ""))
         XCTAssertTrue(outdated(7, lens: nil))
-        XCTAssertFalse(outdated(7, lens: nil, raw: false), "a JPEG")
+        XCTAssertTrue(outdated(8, lens: nil, raw: false), "a JPEG: only its file says whether it has one gray channel")
+        XCTAssertFalse(outdated(9, lens: nil, raw: false))
         XCTAssertFalse(outdated(8, lens: ""), "remade, and still nothing says which lens")
     }
 

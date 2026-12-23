@@ -11,7 +11,11 @@ public struct InspectorPages: Equatable, Sendable {
         public static let geometry = Page.group(.geometry)
     }
 
-    public private(set) var page: Page
+    /// The page someone went to last. It stays that while `tools` leaves it out, so it's back
+    /// with the next photo that has it.
+    public private(set) var chosen: Page
+    /// What the photo's edit can use. A page with nothing on it isn't there.
+    public var tools = UsableTools(EditGraph(), photo: RenderContext())
     /// The Tone page's Mask group is open.
     public var maskOpen = false
     /// The color whose three sliders the Color Mixer shows.
@@ -20,29 +24,40 @@ public struct InspectorPages: Equatable, Sendable {
     private var previous: Page
 
     public init(page: Page) {
-        self.page = page
+        chosen = page
         previous = page == .geometry ? .group(.light) : page
+    }
+
+    /// The page showing: the chosen one, or Light in place of one that isn't there.
+    public var page: Page { has(chosen) ? chosen : .group(.light) }
+
+    public func has(_ page: Page) -> Bool {
+        if case .group(let group) = page { tools.shows(group) } else { true }
     }
 
     /// The Geometry page is showing: the photo shows the crop's frame.
     public var isCropping: Bool { page == .geometry }
 
+    /// Goes to a page, if it's there.
     public mutating func show(_ new: Page) {
-        if page != .geometry { previous = page }
-        page = new
+        guard has(new) else { return }
+        if !isCropping { previous = chosen }
+        chosen = new
     }
 
     /// The Crop key (C): to Geometry, or from there back to the page before it.
-    public mutating func toggleCropping() { show(isCropping ? previous : .geometry) }
+    public mutating func toggleCropping() {
+        if isCropping { chosen = previous } else { show(.geometry) }
+    }
 
-    /// The controls showing for `photo`, in reading order: what ↑ ↓ move between. `changed`
-    /// is what differs from the photo's start (the Edited page).
-    public func controls(changed: [EditControl], photo: RenderContext) -> [EditControl] {
+    /// The controls showing, in reading order: what ↑ ↓ move between. `changed` is what
+    /// differs from the photo's start (the Edited page).
+    public func controls(changed: [EditControl]) -> [EditControl] {
         switch page {
         case .edited: return changed
         case .group(let group):
             return EditControls.controls(in: group).filter { c in
-                guard c.applies(to: photo) else { return false }
+                guard tools.shows(c) else { return false }
                 if Self.isMask(c) { return maskOpen }
                 return Self.mixerColor(of: c).map { $0 == mixerColor } ?? true
             }
@@ -51,8 +66,8 @@ public struct InspectorPages: Equatable, Sendable {
 
     /// Goes to where a control is, and opens the group it's in. Stays on a page that shows
     /// it already (Edited).
-    public mutating func reveal(_ control: EditControl, changed: [EditControl], photo: RenderContext) {
-        guard !controls(changed: changed, photo: photo).contains(where: { $0.id == control.id }) else { return }
+    public mutating func reveal(_ control: EditControl, changed: [EditControl]) {
+        guard !controls(changed: changed).contains(where: { $0.id == control.id }) else { return }
         show(.group(control.group))
         if Self.isMask(control) { maskOpen = true }
         if let color = Self.mixerColor(of: control) { mixerColor = color }

@@ -25,12 +25,13 @@ final class GraphTypesTests: XCTestCase {
     }
 
     func testTheStandardPipelineHasNoProblems() {
-        let (types, problems) = graph().check(tools: tools)
+        let (types, takes, problems) = graph().check(tools: tools)
         XCTAssertEqual(problems, [])
         XCTAssertEqual(types["denoise"], PictureType(.color(.scene)))
         XCTAssertEqual(types["exposure"], PictureType(.color(.scene), frame: ["lens_correction", "rotate_perspective", "orientation"]))
         XCTAssertEqual(types["color_grading"]?.pixels, .color(.scene))
         XCTAssertEqual(types["tone_mapping"]?.pixels, .color(.display))
+        XCTAssertEqual(takes["tone_mapping"]?.pixels, .color(.scene))
         XCTAssertEqual(types[.output], PictureType(.color(.display), frame: ["lens_correction", "rotate_perspective", "orientation", "crop"]))
     }
 
@@ -48,7 +49,7 @@ final class GraphTypesTests: XCTestCase {
         g.nodes["orientation"] = nil // never touched
         g.nodes["film"] = testNode(5, tool: ToolID(rawValue: "from_the_future"))
         g.insert(g.nodes["film"]!, as: "film")
-        let (types, problems) = g.check()
+        let (types, _, problems) = g.check()
         XCTAssertEqual(types[.output], PictureType(.color(.scene), frame: ["rotate_perspective"]))
         XCTAssertEqual(problems, [])
     }
@@ -69,6 +70,7 @@ final class GraphTypesTests: XCTestCase {
             let types = g.check(photo: PictureType(.gray(.scene))).types
             XCTAssertEqual(types["exposure"]?.pixels, .gray(.scene))
             XCTAssertEqual(types["color_grading"]?.pixels, .color(.scene))
+            XCTAssertEqual(g.check(photo: PictureType(.gray(.scene))).takes["color_grading"]?.pixels, .gray(.scene))
             XCTAssertEqual(types[.output]?.pixels, .color(.display))
             g.nodes[NodeID(tool)]!.enabled = false
             XCTAssertEqual(g.check(photo: PictureType(.gray(.scene))).types[.output]?.pixels, .gray(.display))

@@ -222,7 +222,7 @@ struct PhotoDestination: View {
     var body: some View {
         let id = current ?? route.id
         if let photo = library.photo(id) ?? (try? library.store.summary(id)) {
-            EditorView(session: EditSession(photo: photo, library: library), neighbours: route.neighbours, tab: $tab) { next in
+            EditorView(session: EditSession(photo: photo, library: library), neighbours: route.neighbours, chosenTab: $tab) { next in
                 current = next
             }
             .id(id)
