@@ -39,6 +39,20 @@ public struct UsableTools: Equatable, Sendable {
         return !onGray.contains(NodeID(.lensCorrection)) || lens.onGray()?.corrections == lensCorrection
     }
 
+    /// Whether a tool does something else to its picture than in the photo's `start`. On a gray
+    /// one, a change that's only to color isn't one. `graph` is the edit this was made for.
+    public func isChanged(_ tool: ToolID, in graph: EditGraph, from start: EditGraph) -> Bool {
+        let id = NodeID(tool)
+        guard onGray.contains(id) else { return graph.differs(id, from: start) }
+        /// The settings that do something, or nil if it does nothing.
+        func used(_ graph: EditGraph) -> ToolSettings? {
+            guard graph.isEnabled(id), let settings = graph.nodes[id]?.settings else { return nil }
+            guard let module = try? ModuleRegistry.tool(for: tool)?.init(settings: settings) else { return settings }
+            return module.onGray()?.settings
+        }
+        return used(graph) != used(start)
+    }
+
     /// Whether a control is on its group's page.
     public func shows(_ control: EditControl) -> Bool { (sceneReferred || !control.rawOnly) && canUse(control) }
 

@@ -252,6 +252,40 @@ final class GrayPhotoTests: XCTestCase {
         XCTAssertTrue(ToolGroup.allCases.allSatisfy(Self.tools(Self.start, Self.inColor).shows))
     }
 
+    /// The iPhone's dots. A pasted edit that differs only in what a gray photo has no use for
+    /// isn't changed there, and is on a color photo.
+    func testAChangeToColorIsNoneOnAGrayPhoto() {
+        func changed(_ tool: any Tool, _ photo: RenderContext) -> Bool {
+            var source = Self.start, edit = Self.start
+            source.update(tool)
+            edit.paste(source)
+            if tool is LensModule { edit.update(tool) } // Each photo keeps its own.
+            return Self.tools(edit, photo).isChanged(type(of: tool).tool, in: edit, from: Self.start)
+        }
+        var color = Self.start.settings(DenoiseModule.self), luminance = color, lens = LensModule()
+        color.color = 0.9
+        luminance.luminance = 0.4
+        lens.corrections = 1
+        for tool in [color, lens, Self.whiteBalance, Self.mixer] as [any Tool] {
+            XCTAssertFalse(changed(tool, Self.context), "\(type(of: tool))")
+            XCTAssertTrue(changed(tool, Self.inColor), "\(type(of: tool))")
+        }
+        lens.corrections = 5
+        for tool in [luminance, lens, Self.contrast, HighlightsShadowsTests.tones(-1, 1)] as [any Tool] {
+            XCTAssertTrue(changed(tool, Self.context), "\(type(of: tool))")
+            XCTAssertTrue(changed(tool, Self.inColor), "\(type(of: tool))")
+        }
+        for tool in Base.standardTools {
+            XCTAssertFalse(Self.tools(Self.start).isChanged(tool, in: Self.start, from: Self.start), tool.rawValue)
+        }
+        // Switched off, a tool that did something is changed; one that did nothing isn't.
+        var off = Self.start
+        for tool in [ToolID.sharpening, .denoise] { off.setEnabled(false, NodeID(tool)) }
+        XCTAssertTrue(Self.tools(off).isChanged(.sharpening, in: off, from: Self.start))
+        XCTAssertFalse(Self.tools(off).isChanged(.denoise, in: off, from: Self.start))
+        XCTAssertTrue(Self.tools(off, Self.inColor).isChanged(.denoise, in: off, from: Self.start))
+    }
+
     // MARK: Pages
 
     func testThePagesShowOnlyWhatWorks() {
