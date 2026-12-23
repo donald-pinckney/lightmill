@@ -21,7 +21,10 @@ public enum ModuleRegistry {
     static let byOperation: [String: any DarktableModule.Type] =
         Dictionary(uniqueKeysWithValues: all.map { ($0.operation, $0) })
 
+    private static let byTool: [ToolID: any DarktableModule.Type] = Dictionary(uniqueKeysWithValues: all.map { ($0.tool, $0) })
+
     public static func type(for operation: String) -> (any DarktableModule.Type)? { byOperation[operation] }
+    public static func type(for tool: ToolID) -> (any DarktableModule.Type)? { byTool[tool] }
 
     public static func decode(_ item: HistoryItem) throws -> (any DarktableModule)? {
         guard let type = byOperation[item.operation] else { return nil }

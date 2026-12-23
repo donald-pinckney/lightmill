@@ -28,6 +28,20 @@ public struct BlendSettings: Equatable, Sendable {
         self.opacity = opacity
     }
 
+    /// The blend params in `blob` with another uniform opacity (0…1), which reads back as
+    /// exactly this one. Nil if there are none to change.
+    static func setting(opacity: Float, in blob: Data) -> Data? {
+        guard let old = BlendSettings(darktable: blob) else { return nil }
+        var head = BlobWriter()
+        head.u32(old.maskMode.union(.enabled).rawValue)
+        head.append(blob.dropFirst(4).prefix(4))
+        head.u32(old.maskMode.contains(.enabled) ? old.blendMode : 0x18)
+        head.append(blob.dropFirst(12).prefix(4))
+        let percent = opacity * 100
+        head.f32([percent, percent.nextUp, percent.nextDown].first { $0 / 100 == opacity } ?? percent)
+        return head.data + blob.dropFirst(20)
+    }
+
     static let normalModes: Set<UInt32> = [0x18, 0x19] // normal, normal bounded
 
     /// The uniform opacity Lightmill can apply, or nil if the module renders at full strength.

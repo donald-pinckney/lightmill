@@ -29,7 +29,7 @@ final class DarktableInteropTests: XCTestCase {
     // MARK: XMP files
 
     /// Shaped like a sidecar darktable 5 writes, with other tools' metadata mixed in.
-    let darktableSidecar = """
+    static let darktableSidecar = """
     <?xml version="1.0" encoding="UTF-8"?>
     <x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="XMP Core 4.4.0-Exiv2">
      <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
@@ -81,7 +81,7 @@ final class DarktableInteropTests: XCTestCase {
     """
 
     func testReadsADarktableSidecar() throws {
-        let sidecar = try XMPSidecar(data: Data(darktableSidecar.utf8))
+        let sidecar = try XMPSidecar(data: Data(Self.darktableSidecar.utf8))
         let h = sidecar.history
         XCTAssertEqual(h.end, 2)
         XCTAssertEqual(h.order.version, 4)
@@ -94,7 +94,7 @@ final class DarktableInteropTests: XCTestCase {
     }
 
     func testRewritingKeepsOtherMetadata() throws {
-        var sidecar = try XMPSidecar(data: Data(darktableSidecar.utf8))
+        var sidecar = try XMPSidecar(data: Data(Self.darktableSidecar.utf8))
         var h = sidecar.history
         var e = h.settings(ExposureModule.self)!
         e.exposure = 1.5
