@@ -284,6 +284,46 @@ final class GPUParityTests: XCTestCase {
         XCTAssertTrue(first === (try renderer.frame(width: src.width, height: src.height)))
     }
 
+    /// Every tool twice in one edit, with different settings: the second's mustn't reach the
+    /// first, though both are queued before either runs (two Color Mixers did, #118).
+    func testTwoOfEachTool() throws {
+        func check<M: EditModule & GPUModule>(_ name: String, _ first: M, _ second: M, tolerance: Float = 5e-4) throws {
+            XCTAssertNotEqual(first.darktableBlob(), second.darktableBlob(), name)
+            var h = EditHistory()
+            h.update(first)
+            h.update(second, multiPriority: 1)
+            h.record(SigmoidModule().historyItem(enabled: false))
+            let src = TestScene.make(width: 120, height: 80)
+            let gpu = try renderer.render(src, history: h).image, cpu = Pipeline.render(src, history: h).image
+            assertMatches(gpu, cpu, tolerance: tolerance)
+            XCTAssertEqual(renderer.lastStats.cpuSteps, 0, name)
+        }
+        var mixer = (ColorEqualizerModule(), ColorEqualizerModule())
+        mixer.0.saturation = Array(repeating: 1.6, count: 8); mixer.1.saturation = Array(repeating: 0.4, count: 8)
+        try check("Color Mixer", mixer.0, mixer.1)
+        var exposure = (ExposureModule(), ExposureModule())
+        exposure.0.exposure = 1; exposure.1.exposure = -0.4
+        try check("Exposure", exposure.0, exposure.1)
+        var zones = (ToneEqualizerModule(), ToneEqualizerModule())
+        zones.0.gains = [0, 0, 0.5, 0.5, 0.2, 0, 0, 0, 0]; zones.1.gains = [0, 0, 0, 0, 0, 0, -0.3, -0.5, -0.5]
+        try check("Tone Equalizer", zones.0, zones.1)
+        var contrast = (LocalContrastModule(), LocalContrastModule())
+        contrast.0.detail = 0.6; contrast.1.detail = -0.3
+        try check("Local Contrast", contrast.0, contrast.1)
+        var light = (ColorCalibrationModule(), ColorCalibrationModule())
+        light.0.red = [1.1, -0.05, -0.05, 0]; light.1.blue = [0.1, 0, 0.9, 0]
+        try check("White Balance & Color", light.0, light.1)
+        var grade = (ColorBalanceRGBModule(), ColorBalanceRGBModule())
+        grade.0.vibrance = 0.5; grade.1.hueAngle = 40
+        try check("Color Grading", grade.0, grade.1)
+        var sharpen = (SharpenModule(), SharpenModule())
+        sharpen.0.amount = 1; sharpen.1.radius = 4
+        try check("Sharpening", sharpen.0, sharpen.1)
+        var denoise = (DenoiseModule(), DenoiseModule())
+        denoise.0.luminance = 0; denoise.1.color = 0
+        try check("Denoise", denoise.0, denoise.1, tolerance: 1e-3)
+    }
+
     func testManyDispatchesInOneBatch() throws {
         // More dispatches than one Vulkan descriptor pool holds, to exercise mid-batch flushes.
         var h = EditHistory()

@@ -60,6 +60,15 @@ public final class GPUFrame {
         return b
     }
 
+    /// A new buffer holding `values`, for a table worked out on the CPU (a curve, a warp's
+    /// grid). Never a named scratch buffer: queued kernels run later, so a second use of the
+    /// name in one render would replace the first's values before its kernels had run (#118).
+    public func table(_ values: [Float]) throws -> GPUBuffer {
+        let b = try backend.makeBuffer(byteCount: max(values.count, 1) * 4)
+        backend.write(values, to: b)
+        return b
+    }
+
     /// Queues a kernel over a `width` × `height` grid (a pyramid level, say). They're
     /// prepended to `params`.
     public func run(_ kernel: GPUKernel, _ buffers: [GPUBuffer], _ params: [Float] = [], width: Int, height: Int) throws {
@@ -386,9 +395,7 @@ public final class GPURenderer {
                           [from.width, m.origin.x, m.origin.y, m.right.x, m.right.y, m.down.x, m.down.y].map(Float.init))
             case .warp(let w):
                 let grid = WarpGrid(w)
-                // A buffer of its own: an edit can have two warps with other steps in between.
-                let nodes = try backend.makeBuffer(byteCount: grid.values.count * 4)
-                backend.write(grid.values, to: nodes)
+                let nodes = try f.table(grid.values)
                 try f.run(.warp, [input, nodes, f.image],
                           [Float(from.width), Float(from.height), Float(grid.spacing), Float(grid.columns),
                            Float(ImageBuffer.warpEdge), grid.splitsColors ? 1 : 0])
