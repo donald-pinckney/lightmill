@@ -5,7 +5,8 @@
 #
 # 1. Downloads the sample raws in samples.json (CC0, from raw.pixls.us) to
 #    ~/Pictures/Lightmill CC0 Samples, checking each file's SHA-256. The Mac app is
-#    sandboxed, and Pictures is a folder it may read.
+#    sandboxed, and Pictures is a folder it may read. The app imports a folder of links to
+#    just those photos, removed at the end, so others kept beside them don't get in.
 # 2. Builds the debug apps. In UI-test mode they use a throwaway library of their own,
 #    never the real one.
 # 3. Launches the app once per scene, with debug launch arguments that arrange the
@@ -46,13 +47,17 @@ for p in manifest["photos"]:
 open(os.path.join(folder, "SOURCE.txt"), "w").write(
     f"Raw photos from {manifest['source']}, {manifest['license']}.\nUsed for Lightmill's screenshots (tools/screenshots/take.sh).\n")
 PY
+only="$(mktemp -d "$HOME/Pictures/Lightmill Screenshots.XXXXXX")"
+trap 'rm -rf "$only"' EXIT
+python3 -c "import json; print('\n'.join(p['name'] for p in json.load(open('tools/screenshots/samples.json'))['photos']))" |
+  while read -r name; do ln "$samples/$name" "$only/$name"; done
 
 xcodegen generate >/dev/null
 
 # The scenes. Every one starts the same: the samples in an album (in an order that reads
 # well as a grid), the harbour photo's saturation nudged up and selected, and the first
 # three photos culled.
-base=(-LightmillUITest -LightmillUITestPhotos "$samples" -ApplePersistenceIgnoreState YES
+base=(-LightmillUITest -LightmillUITestPhotos "$only" -ApplePersistenceIgnoreState YES
       -LightmillAlbum "Sample Raws" -LightmillOpen "Canon EOS M200"
       -LightmillAlbumOrder "Canon EOS R100, Canon EOS R10, Sony ILCE-1M2, Sony DSC-RX100M7A, Sony ILCE-6400A, Panasonic DC-G100D, Sony ZV-E10M2, Nikon D5300, Sony ZV-1M2, Canon EOS M200, Fujifilm X-E5, OM System OM-5 Mark II, Fujifilm X-T30 III, Nikon D2X, Panasonic DC-FZ83"
       -LightmillEdit "Canon EOS M200: colorbalancergb.saturation=0.2")

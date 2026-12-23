@@ -76,6 +76,16 @@
       "name": "Sony ILCE-1M2.ARW",
       "url": "https://raw.pixls.us/getfile.php/7832/nice/Sony - ILCE-1M2 - 14bit uncompressed (3:2).ARW",
       "sha256": "780847d7bbe951b2271389d69f2e798aec03154799622df008914977665c9070"
+    },
+    {
+      "name": "Canon EOS R6 Mark III.CR3",
+      "url": "https://raw.pixls.us/getfile.php/8961/nice/Canon - EOS R6 Mark III - RAW (3:2).CR3",
+      "sha256": "e491e4bb960961b5fa299361bf698310a80cbe7b15d30d8dad3bb21bc5457dab"
+    },
+    {
+      "name": "Nikon Z fc.NEF",
+      "url": "https://raw.pixls.us/getfile.php/8566/nice/Nikon - Z fc - 14bit compressed ((10)) (3:2).NEF",
+      "sha256": "8ff63bbe2a55aa682112662674b302e50a650a671a3022c68f787672961a0683"
     }
   ]
 }
