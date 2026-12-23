@@ -37,7 +37,7 @@ final class Library {
     /// A short message after an organising action, with Undo.
     var toast: Toast?
     /// The edit Copy Edit took, and whose it was.
-    var copiedEdit: (history: EditHistory, photoID: String)?
+    var copiedEdit: (edit: EditGraph, photoID: String)?
     var lastError: String? {
         didSet { if let lastError { Log.library.error("\(lastError, privacy: .public)") } }
     }
@@ -358,9 +358,7 @@ final class Library {
                             try store.addOriginal(.device(id: deviceID, locator: file.bookmark), for: info.id)
                             // A new photo starts from its defaults (a raw from Lightmill's
                             // develop, a JPEG or HEIC as it is); a known one keeps its edit.
-                            if try store.edit(for: info.id).items.isEmpty {
-                                try store.saveEdit(.defaults(isRaw: info.isRaw), for: info.id)
-                            }
+                            if try !store.hasEdit(info.id) { try store.save(EditDocument(isRaw: info.isRaw), for: info.id) }
                         }
                         count()
                         if try store.proxy(Proxy.kind, for: info.id) == nil {
@@ -471,12 +469,12 @@ final class Library {
     /// A grid thumbnail with the photo's current edit: from the cache when the edit hasn't
     /// changed since it was rendered.
     func thumbnail(for id: String) async -> CGImage? {
-        let history = edit(for: id)
+        let graph = edit(for: id)
         if LensProfiles.shared.database == nil, lensDownload == nil, lensProfiles != .ready,
-           editsNeedLensProfiles(history), case .none = lensProfiles {
+           editsNeedLensProfiles(graph), case .none = lensProfiles {
             Task { await ensureLensProfiles() }
         }
-        if let hit = thumbnails.object(forKey: id as NSString), hit.history == history { return hit.image }
+        if let hit = thumbnails.object(forKey: id as NSString), hit.graph == graph { return hit.image }
         // Just imported, no proxy made yet: show the file's own embedded preview at once
         // (HEICs and raws carry one; reading it takes milliseconds) rather than decoding the
         // whole original. It isn't cached; when the proxy is ready the rendered thumbnail
@@ -489,13 +487,13 @@ final class Library {
             }
         }
         guard let image = await preview(for: id) else { return nil }
-        thumbnails.setObject(RenderedThumbnail(history: history, image: image), forKey: id as NSString,
+        thumbnails.setObject(RenderedThumbnail(graph: graph, image: image), forKey: id as NSString,
                              cost: image.bytesPerRow * image.height)
         return image
     }
 
     func preview(for id: String, maxEdge: Int = 400) async -> CGImage? {
-        let history = edit(for: id)
+        let graph = edit(for: id)
         let local = originalURL(for: id)
         var decoded: DecodedPhoto?
         if maxEdge <= Proxy.defaultMaxEdge || local == nil, let proxy = await proxy(for: id) {
@@ -506,7 +504,7 @@ final class Library {
             }
         }
         guard let decoded else { return nil }
-        return try? await renderer.renderImage(decoded, history: history).0
+        return try? await renderer.renderImage(decoded, graph: graph).0
     }
 
     /// Downloads the proxies of these photos that aren't on this device yet, so they can
@@ -634,23 +632,22 @@ final class Library {
 
     // MARK: Edits
 
-    func edit(for id: String) -> EditHistory {
-        (try? store.edit(for: id)) ?? defaultEdit(for: id)
-    }
+    /// A photo's edit, for showing it.
+    func edit(for id: String) -> EditGraph { (try? store.graph(for: id)) ?? .defaults(isRaw: isRaw(id)) }
 
-    /// Where a photo's develop starts, and what Reset goes back to.
-    func defaultEdit(for id: String) -> EditHistory {
-        (try? store.defaultEdit(for: id)) ?? .sceneReferredDefaults()
-    }
+    /// A photo's edit with its undo steps, for changing it.
+    func document(for id: String) -> EditDocument { (try? store.document(for: id)) ?? EditDocument(isRaw: isRaw(id)) }
 
-    func save(_ history: EditHistory, for id: String) {
-        attempt("Couldn't save the edit") { try store.saveEdit(history, for: id) }
+    private func isRaw(_ id: String) -> Bool { photo(id)?.info.isRaw ?? true }
+
+    func save(_ document: EditDocument, for id: String) {
+        attempt("Couldn't save the edit") { try store.save(document, for: id) }
         editsRevision += 1
     }
 
     // MARK: Copying edits
 
-    /// Copy Edit: a photo's edit, to paste onto others (`EditHistory.pasting`).
+    /// Copy Edit: a photo's edit, to paste onto others (`EditGraph.paste`).
     func copyEdit(from id: String) {
         copiedEdit = (edit(for: id), id)
         let name = photo(id)?.info.filename ?? String(localized: "this photo")
@@ -660,12 +657,13 @@ final class Library {
     /// Paste Edit onto photos not open in Develop (there it goes through the session, so
     /// its undo covers it). The look comes over; framing and the lens stay each photo's.
     func pasteEdit(to ids: [String]) {
-        guard let source = copiedEdit?.history, canChange() else { return }
+        guard let source = copiedEdit?.edit, canChange() else { return }
         var changed = 0
         for id in ids where id != copiedEdit?.photoID {
-            let before = edit(for: id)
-            let after = before.pasting(source)
-            if after != before { save(after, for: id); changed += 1 }
+            let before = document(for: id)
+            var after = before
+            after.paste(source)
+            if after.graph != before.graph { save(after, for: id); changed += 1 }
         }
         cloud.scheduleSoon()
         toast = Toast(message: changed == 0 ? "Those photos already have that edit" : "Pasted the edit onto \(changed) photos",
@@ -675,10 +673,10 @@ final class Library {
 
 /// A cached thumbnail and the edit it shows.
 final class RenderedThumbnail {
-    let history: EditHistory
+    let graph: EditGraph
     let image: CGImage
-    init(history: EditHistory, image: CGImage) {
-        self.history = history
+    init(graph: EditGraph, image: CGImage) {
+        self.graph = graph
         self.image = image
     }
 }

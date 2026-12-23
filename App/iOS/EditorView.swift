@@ -121,7 +121,7 @@ struct EditorView: View {
         .confirmationDialog("Reset all edits?", isPresented: $confirmingReset, titleVisibility: .visible) {
             Button("Reset All Edits", role: .destructive) { session.resetAll() }
         } message: {
-            Text("The photo goes back to how it looked when you imported it. This can't be undone.")
+            Text("The photo goes back to how it looked when you imported it.")
         }
         .alert(exportAlertTitle, isPresented: Binding(get: { queuedMessage != nil }, set: { if !$0 { queuedMessage = nil } })) {
             Button("OK") { queuedMessage = nil }
@@ -180,17 +180,17 @@ struct EditorView: View {
         }
     }
 
-    /// Tabs with a module changed from where the photo started.
+    /// Tabs with a tool changed from where the photo started.
     var editedTabs: Set<ToolTab> {
-        let modules: [ToolTab: [String]] = [
-            .light: [ExposureModule.operation, SigmoidModule.operation],
-            .tone: [ToneEqualizerModule.operation, LocalContrastModule.operation],
-            .color: [ColorCalibrationModule.operation, ColorEqualizerModule.operation],
-            .grade: [ColorBalanceRGBModule.operation],
-            .detail: [DenoiseModule.operation, SharpenModule.operation, LensModule.operation],
-            .crop: EditSession.cropTabOperations,
+        let tools: [ToolTab: [ToolID]] = [
+            .light: [ExposureModule.tool, SigmoidModule.tool],
+            .tone: [ToneEqualizerModule.tool, LocalContrastModule.tool],
+            .color: [ColorCalibrationModule.tool, ColorEqualizerModule.tool],
+            .grade: [ColorBalanceRGBModule.tool],
+            .detail: [DenoiseModule.tool, SharpenModule.tool, LensModule.tool],
+            .crop: EditSession.cropTabTools,
         ]
-        return Set(modules.filter { $0.value.contains(where: session.isChanged) }.map(\.key))
+        return Set(tools.filter { $0.value.contains(where: session.isChanged) }.map(\.key))
     }
 
     /// The photo's rating, reject and labels: a quick mark while editing (culling has
@@ -285,7 +285,7 @@ struct EditorView: View {
                 return
             }
             do {
-                let url = try await Exporter.export(original: original, filename: session.filename, history: session.history,
+                let url = try await Exporter.export(original: original, filename: session.filename, graph: session.graph,
                                                     format: format, renderer: library.renderer)
                 share(url)
             } catch {

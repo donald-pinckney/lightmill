@@ -82,7 +82,7 @@ struct Thumbnail: View {
 }
 
 struct ThumbnailKey: Equatable {
-    var edit: EditHistory
+    var edit: EditGraph
     var revision: Int
 }
 

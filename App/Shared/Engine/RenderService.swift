@@ -17,11 +17,11 @@ actor RenderService {
     var usesGPU: Bool { gpu != nil }
 
     /// A full-precision render, for export.
-    func render(_ photo: DecodedPhoto, history: EditHistory) throws -> RenderResult {
+    func render(_ photo: DecodedPhoto, graph: EditGraph) throws -> RenderResult {
         if let gpu {
-            return try gpu.render(photo.image, history: history, context: photo.context)
+            return try gpu.render(photo.image, graph: graph, context: photo.context)
         }
-        return Pipeline.render(photo.image, history: history, context: photo.context)
+        return Pipeline.render(photo.image, graph: graph, context: photo.context)
     }
 
     /// Renders for the screen, in Display P3.
@@ -30,13 +30,13 @@ actor RenderService {
     /// `sourceKey` for repeated renders of one image (a slider drag): the photo then stays
     /// on the GPU instead of being uploaded for every frame. The key must change whenever
     /// the image does (another photo, another size).
-    func renderImage(_ photo: DecodedPhoto, history: EditHistory, sourceKey: String? = nil) throws -> (CGImage, [RenderNote]) {
+    func renderImage(_ photo: DecodedPhoto, graph: EditGraph, sourceKey: String? = nil) throws -> (CGImage, [RenderNote]) {
         if let gpu {
-            let out = try gpu.renderDisplay(photo.image, history: history, context: photo.context,
+            let out = try gpu.renderDisplay(photo.image, graph: graph, context: photo.context,
                                             space: .displayP3, sourceKey: sourceKey)
             return (try Self.cgImage(rgba: out.rgba, width: out.width, height: out.height, space: .displayP3), out.notes)
         }
-        let result = Pipeline.render(photo.image, history: history, context: photo.context)
+        let result = Pipeline.render(photo.image, graph: graph, context: photo.context)
         return (try Self.cgImage(result.image, space: .displayP3), result.notes)
     }
 
@@ -45,10 +45,10 @@ actor RenderService {
     /// a texture without leaving it.
     ///
     /// - Parameter id: names the photo, for telling whether a zoomed-in piece belongs to it.
-    func renderToSurface(_ photo: DecodedPhoto, id: String, history: EditHistory, sourceKey: String?,
+    func renderToSurface(_ photo: DecodedPhoto, id: String, graph: EditGraph, sourceKey: String?,
                          surface: PreviewSurface, slot: PreviewSurface.Slot) throws -> [RenderNote] {
-        let subject = PreviewSurface.Slots.Subject(photo: id, shape: RegionRender.shape(history, context: photo.context))
-        return try renderToSurface(photo.image, graph: Pipeline.graph(history, isRaw: photo.context.sceneReferred), context: photo.context,
+        let subject = PreviewSurface.Slots.Subject(photo: id, shape: RegionRender.shape(graph, context: photo.context))
+        return try renderToSurface(photo.image, graph: graph, context: photo.context,
                                    sourceKey: sourceKey, surface: surface) { texture in
             surface.present(texture, in: slot, of: subject)
         }
@@ -66,11 +66,11 @@ actor RenderService {
     ///   - full: the original at full resolution, held compactly; only the cut-out comes
     ///     back as floats.
     ///   - sourceID: names `full` (photo and decode), for reusing its cut-outs.
-    func renderDetail(_ full: CompactImage, context: RenderContext, sourceID: String, history: EditHistory,
+    func renderDetail(_ full: CompactImage, context: RenderContext, sourceID: String, graph: EditGraph,
                       piece: PreviewSurface.Slots.Piece, scale: Double, surface: PreviewSurface) throws {
         guard surface.wanted == piece else { return }
         guard let layout = RegionRender.layout(sourceWidth: full.width, sourceHeight: full.height,
-                                               history: history, context: context, region: piece.region, scale: scale) else { return }
+                                               graph: graph, context: context, region: piece.region, scale: scale) else { return }
         let cutOut: RegionRender.CutOut
         if let cached = detailSource, cached.key == sourceID, cached.layout == layout {
             cutOut = cached.cutOut
@@ -78,7 +78,7 @@ actor RenderService {
             cutOut = RegionRender.cutOut(full, layout)
             detailSource = (sourceID, layout, cutOut)
         }
-        let prepared = RegionRender.prepare(cutOut: cutOut, layout: layout, history: history, context: context)
+        let prepared = RegionRender.prepare(cutOut: cutOut, layout: layout, graph: graph, context: context)
         // Keyed by the layout too, so the cut-out stays on the GPU while sliders move.
         _ = try renderToSurface(prepared.image, warp: prepared.warp, graph: prepared.graph, context: prepared.context,
                                 sourceKey: "\(sourceID)|\(layout.hashValue)", surface: surface) { texture in

@@ -8,10 +8,10 @@ enum Exporter {
 
     /// Renders a photo at full resolution into a temporary file and returns its URL.
     /// Needs the original on this device; otherwise queue an export job instead.
-    static func export(original: URL, filename: String, history: EditHistory, format: Format,
+    static func export(original: URL, filename: String, graph: EditGraph, format: Format,
                        space: OutputEncoder.Space = .displayP3, renderer: RenderService) async throws -> URL {
         let decoded = try await DecodeQueue.run(priority: .high) { try Platform.withAccess(to: original) { try PhotoDecoding.decode($0, with: .apple) } }
-        let result = try await renderer.render(decoded, history: history)
+        let result = try await renderer.render(decoded, graph: graph)
         let stem = (filename as NSString).deletingPathExtension
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent(stem).appendingPathExtension(format.type.preferredFilenameExtension ?? "img")

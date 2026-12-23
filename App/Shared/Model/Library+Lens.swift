@@ -61,7 +61,7 @@ extension Library {
     }
 
     /// Whether any edit in the library corrects its lens: then the profiles are needed.
-    func editsNeedLensProfiles(_ history: EditHistory) -> Bool {
-        history.pipe.contains { $0.operation == LensModule.operation && $0.enabled }
+    func editsNeedLensProfiles(_ graph: EditGraph) -> Bool {
+        graph.path().contains { graph.nodes[$0].map { $0.tool == .lensCorrection && $0.isOn } ?? false }
     }
 }

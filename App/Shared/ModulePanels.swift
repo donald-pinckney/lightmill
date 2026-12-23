@@ -54,7 +54,7 @@ struct ToolPanel: View {
     }
 }
 
-/// A binding to one field of a module's settings; setting it records a history change.
+/// A binding to one field of a module's settings; setting it changes the edit.
 @MainActor
 func binding<M: DarktableModule, V>(_ session: EditSession, _ type: M.Type, _ keyPath: WritableKeyPath<M, V>) -> Binding<V> {
     Binding(
@@ -86,13 +86,13 @@ struct ModuleSection<M: DarktableModule, Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if session.isUnavailable(M.operation) {
+            if session.isUnavailable(M.tool) {
                 Text(M.displayName).font(.headline).foregroundStyle(Theme.inkTertiary)
                 NoColorNote()
             } else {
                 ModuleHeader(type: type, session: session, subtitle: subtitle)
                 VStack(alignment: .leading, spacing: 6) { content }
-                    .opacity(session.isEnabled(M.operation) ? 1 : 0.4)
+                    .opacity(session.isEnabled(M.tool) ? 1 : 0.4)
             }
         }
     }
@@ -105,7 +105,7 @@ struct ModuleHeader<M: DarktableModule>: View {
     var subtitle: LocalizedStringResource? = nil
 
     var body: some View {
-        let on = session.isEnabled(M.operation)
+        let on = session.isEnabled(M.tool)
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(M.displayName).font(.headline).foregroundStyle(Theme.ink)
@@ -114,7 +114,7 @@ struct ModuleHeader<M: DarktableModule>: View {
             Spacer(minLength: 8)
             Menu {
                 Button { session.reset(type) } label: { Label("Reset \(M.displayName)", systemImage: "arrow.counterclockwise") }
-                Button { session.setEnabled(!on, operation: M.operation) } label: {
+                Button { session.setEnabled(!on, tool: M.tool) } label: {
                     Label(on ? "Turn Off" : "Turn On", systemImage: "power")
                 }
             } label: {
@@ -126,7 +126,7 @@ struct ModuleHeader<M: DarktableModule>: View {
             .menuStyle(.button).buttonStyle(.plain)
             .accessibilityLabel(Text("\(M.displayName) options"))
             Button {
-                session.setEnabled(!on, operation: M.operation)
+                session.setEnabled(!on, tool: M.tool)
                 #if os(iOS)
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 #endif
@@ -375,8 +375,7 @@ struct LensPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            let has = session.history.pipe.contains { $0.operation == LensModule.operation }
-            if has {
+            if session.hasLens {
                 ModuleSection(type: LensModule.self, session: session, subtitle: .verbatim(session.lensStatus)) {
                     flag("Distortion", 4)
                     if session.context.isGray {

@@ -37,7 +37,7 @@ struct MacDevelopView: View {
                     .focusable()
                     .focusEffectDisabled()
                     .focused($keyboard)
-                MacInspector(session: session, suggest: { palette.suggestions(for: $0, edit: (session.history, session.context), limit: 12) }, run: run)
+                MacInspector(session: session, suggest: { palette.suggestions(for: $0, edit: (session.graph, session.context), limit: 12) }, run: run)
                     .frame(minWidth: 320, idealWidth: 370, maxWidth: 480)
             }
             Divider()
@@ -75,7 +75,7 @@ struct MacDevelopView: View {
         // The Delete key sends U+007F; SwiftUI's `.delete` is U+0008.
         .onKeyPress(keys: [.delete, "\u{7F}"]) { _ in
             guard let c = activeControl, !TextEntry.active else { return .ignored }
-            session.apply([.reset(control: c.id)])
+            session.apply(.reset(control: c.id))
             return .handled
         }
         .onKeyPress(keys: ["=", .return]) { _ in
@@ -220,7 +220,7 @@ struct MacDevelopView: View {
         case .action(let id):
             perform(id)
         default:
-            session.apply([command])
+            session.apply(command)
         }
     }
 
@@ -239,7 +239,7 @@ struct MacDevelopView: View {
         case "unreject": library.setRejected(false, for: [session.photoID])
         case "resetAll": session.resetAll()
         case "copyEdit": session.saveNow(); library.copyEdit(from: session.photoID)
-        case "pasteEdit": if let source = library.copiedEdit?.history { session.paste(source) }
+        case "pasteEdit": if let source = library.copiedEdit?.edit { session.paste(source) }
         case "sidecar": session.saveNow(); library.exportDarktableSidecars(for: [session.photoID])
         default:
             if id.hasPrefix("export."), let f = Exporter.Format.allCases.first(where: { "export." + $0.rawValue == id }) {
@@ -280,7 +280,7 @@ struct MacDevelopView: View {
                 return
             }
             do {
-                let temp = try await Exporter.export(original: original, filename: session.filename, history: session.history,
+                let temp = try await Exporter.export(original: original, filename: session.filename, graph: session.graph,
                                                      format: format, renderer: library.renderer)
                 MacPanels.save(temp)
             } catch {

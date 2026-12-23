@@ -7,17 +7,18 @@ import LightmillCore
 import UIKit
 #endif
 
-/// Editing one photo: the history, the preview, undo and redo.
+/// Editing one photo: its edit, the preview, undo and redo.
 @MainActor @Observable
 final class EditSession {
     let photoID: String
     let filename: String
     private let library: Library
 
-    private(set) var history: EditHistory {
+    private var document: EditDocument {
         // A line being drawn was drawn on the photo as it was.
-        didSet { if levelling, history != oldValue { levelling = false } }
+        didSet { if levelling, document.graph != oldValue.graph { levelling = false } }
     }
+    var graph: EditGraph { document.graph }
     /// Where the preview lives on a Metal device: on the GPU, drawn straight to the screen
     /// by `MetalPreview`. Nil otherwise, when `preview` and `original` images are used.
     let surface: PreviewSurface?
@@ -80,14 +81,13 @@ final class EditSession {
     /// What the detail on screen was rendered from, to skip rendering it again.
     private struct DetailKey: Equatable {
         var piece: PreviewSurface.Slots.Piece
-        var history: EditHistory
+        var graph: EditGraph
     }
     private var lastDetail: DetailKey?
     /// What the last render of the whole photo was asked for, to skip asking again when a
     /// change doesn't show (the crop's frame moving).
     private struct Shown: Equatable {
-        var steps: [HistoryItem]
-        var order: ModuleOrder
+        var graph: EditGraph
         var lensProfiles: Int
     }
     private var lastShown: Shown?
@@ -112,7 +112,7 @@ final class EditSession {
         photoID = photo.id
         filename = photo.info.filename
         self.library = library
-        history = library.edit(for: photo.id)
+        document = library.document(for: photo.id)
         surface = library.makePreviewSurface()
     }
 
@@ -128,6 +128,9 @@ final class EditSession {
     /// The camera and lens, once the original is decoded (proxies don't carry them).
     var cameraInfo: CameraInfo? { decoded?.context.camera }
 
+    /// Whether Lens Correction has been set up for this photo's lens, on or off.
+    var hasLens: Bool { graph.nodes[NodeID(.lensCorrection)] != nil }
+
     /// What Lens Correction can say about this photo, for its panel.
     var lensStatus: String {
         let m = settings(LensModule.self)
@@ -136,7 +139,7 @@ final class EditSession {
         case .failed(let message) where LensProfiles.shared.database == nil: return message
         default: break
         }
-        if history.pipe.contains(where: { $0.operation == LensModule.operation }) {
+        if hasLens {
             if m.correction() == nil {
                 return LensProfiles.shared.database == nil ? String(localized: "Lens profiles aren't downloaded yet") : String(localized: "No profile for \(m.lens)")
             }
@@ -156,8 +159,8 @@ final class EditSession {
     /// this device hasn't got them.
     func correctLens() {
         Task {
-            if history.pipe.contains(where: { $0.operation == LensModule.operation }) {
-                setEnabled(true, operation: LensModule.operation)
+            if hasLens {
+                setEnabled(true, tool: .lensCorrection)
                 if await library.ensureLensProfiles() { render() }
                 return
             }
@@ -204,7 +207,7 @@ final class EditSession {
     func load() async {
         // An edit that corrects its lens needs lensfun's profiles: fetch them if this
         // device hasn't yet, and redraw when they arrive.
-        if library.editsNeedLensProfiles(history), LensProfiles.shared.database == nil {
+        if library.editsNeedLensProfiles(graph), LensProfiles.shared.database == nil {
             Task { if await library.ensureLensProfiles() { render() } }
         }
         do {
@@ -254,78 +257,59 @@ final class EditSession {
 
     // MARK: Editing
 
-    /// Current settings of a module (defaults if it isn't in the edit yet).
-    func settings<M: DarktableModule>(_ type: M.Type, instance: Int32 = 0) -> M {
-        history.settings(type, multiPriority: instance) ?? M()
+    /// Current settings of a tool (defaults if it isn't in the edit yet).
+    func settings<T: Tool>(_ type: T.Type) -> T { graph.settings(type) }
+
+    func isEnabled(_ tool: ToolID) -> Bool { graph.isEnabled(NodeID(tool)) }
+
+    /// Applies a change. Consecutive changes to the same tool are one step for Undo, so a
+    /// slider drag is.
+    func update<T: Tool>(_ tool: T) { change(NodeID(T.tool)) { $0.update(tool) } }
+
+    func setEnabled(_ enabled: Bool, tool: ToolID) { change(NodeID(tool)) { $0.setEnabled(enabled, NodeID(tool)) } }
+
+    private func change(_ node: NodeID? = nil, _ change: (inout EditGraph) -> Void) {
+        edit { $0.change(node, change) }
     }
 
-    func isEnabled(_ operation: String, instance: Int32 = 0) -> Bool {
-        // Counts a converted tone mapper (an AgX edit from darktable) as Tone Mapping.
-        history.isEnabled(ModuleInstanceID(operation: operation, multiPriority: instance))
+    /// Every edit goes through here. In a library that can't be changed it isn't made, so
+    /// nothing on screen looks as if it was saved.
+    private func edit(_ change: (inout EditDocument) -> Void) {
+        var new = document
+        change(&new)
+        guard new.graph != graph, library.canChange() else { return }
+        document = new
+        render()
+        scheduleSave()
     }
 
-    /// Applies a change. Consecutive changes to the same module merge into one history
-    /// item, so a slider drag is one undo step.
-    func update<M: DarktableModule>(_ module: M, instance: Int32 = 0) {
-        history.update(module, multiPriority: instance)
-        changed()
-    }
-
-    func setEnabled(_ enabled: Bool, operation: String, instance: Int32 = 0) {
-        let id = ModuleInstanceID(operation: operation, multiPriority: instance)
-        if history.current(id) == nil, enabled, let type = ModuleRegistry.type(for: operation) {
-            history.record(type.init().historyItem(multiPriority: instance))
-        } else {
-            history.setEnabled(enabled, for: id)
-        }
-        changed()
-    }
-
-    /// Puts a module back where this photo's develop started, as Reset All does: on a raw,
-    /// its starting settings; on a JPEG or HEIC, or for a module the start doesn't use,
+    /// Puts a tool back where this photo's develop started, as Reset All does: on a raw,
+    /// its starting settings; on a JPEG or HEIC, or for a tool the start doesn't use,
     /// default settings and switched off.
-    func reset<M: DarktableModule>(_ type: M.Type, instance: Int32 = 0) {
-        let before = history
-        history.reset(ModuleInstanceID(operation: M.operation, multiPriority: instance), to: library.defaultEdit(for: photoID))
-        if history != before { changed() }
-    }
+    func reset<T: Tool>(_ type: T.Type) { edit { $0.reset([NodeID(T.tool)]) } }
 
-    /// The Crop tab's modules: orientation, straightening and perspective, and the crop.
-    static let cropTabOperations = [FlipModule.operation, RotatePerspectiveModule.operation, CropModule.operation]
+    /// The Crop tab's tools: orientation, straightening and perspective, and the crop.
+    static let cropTabTools: [ToolID] = [.orientation, .rotatePerspective, .crop]
 
     /// Whether anything on the Crop tab differs from where the photo started (what its
     /// tab's dot shows, and when its Reset is offered).
-    var isCropTabChanged: Bool { Self.cropTabOperations.contains(where: isChanged) }
+    var isCropTabChanged: Bool { Self.cropTabTools.contains(where: isChanged) }
 
     /// Puts rotation, flips, straightening, perspective and the crop back where the photo
     /// started.
-    func resetCropTab() {
-        let before = history
-        let start = library.defaultEdit(for: photoID)
-        for op in Self.cropTabOperations {
-            history.reset(ModuleInstanceID(operation: op, multiPriority: 0), to: start)
-        }
-        if history != before { changed() }
-    }
+    func resetCropTab() { edit { $0.reset(Self.cropTabTools.map(NodeID.init)) } }
 
-    var canUndo: Bool { history.end > 0 && !library.isReadOnly }
-    var canRedo: Bool { history.end < history.items.count && !library.isReadOnly }
+    var canUndo: Bool { document.canUndo && !library.isReadOnly }
+    var canRedo: Bool { document.canRedo && !library.isReadOnly }
 
     // MARK: What's changed
 
     /// The develop this photo started from, for marking what's been changed since: what
     /// reset goes back to, and what the Edited view compares against.
-    @ObservationIgnored private(set) lazy var start: EditHistory = library.defaultEdit(for: photoID)
+    var start: EditGraph { document.start }
 
-    /// Whether a module differs from where this photo started (settings or on/off).
-    func isChanged(_ operation: String) -> Bool {
-        guard !isUnavailable(operation) else { return false }
-        let id = ModuleInstanceID(operation: operation, multiPriority: 0)
-        let a = history.current(id), b = start.current(id)
-        let onA = a?.enabled ?? false, onB = b?.enabled ?? false
-        if onA != onB { return true }
-        return onA && a?.params != b?.params
-    }
+    /// Whether a tool differs from where this photo started (settings or on/off).
+    func isChanged(_ tool: ToolID) -> Bool { !isUnavailable(tool) && graph.differs(NodeID(tool), from: start) }
 
     // MARK: Cropping on the photo
 
@@ -355,10 +339,10 @@ final class EditSession {
 
     private func renderLevelImage() {
         guard let source = decoded else { return }
-        let history = shownHistory, renderer = library.renderer
+        let graph = shownGraph, renderer = library.renderer
         Task {
-            let image = try? await renderer.renderImage(source, history: history).0
-            if self.levelling, self.shownHistory == history { self.levelImage = image }
+            let image = try? await renderer.renderImage(source, graph: graph).0
+            if self.levelling, self.shownGraph == graph { self.levelImage = image }
         }
     }
 
@@ -373,18 +357,18 @@ final class EditSession {
     }
 
     /// The edit as the preview shows it: the edit itself, or without Crop while cropping.
-    var shownHistory: EditHistory {
-        guard cropEditing else { return history }
-        var h = history
-        h.setEnabled(false, for: ModuleInstanceID(operation: CropModule.operation, multiPriority: 0))
-        return h
+    var shownGraph: EditGraph {
+        guard cropEditing else { return graph }
+        var shown = graph
+        shown.setEnabled(false, NodeID(.crop))
+        return shown
     }
 
     /// The size, in pixels of the decoded photo, of what the preview shows (after
     /// straightening, orientation and, unless cropping, the crop): for drawing over it.
     var shownSize: CGSize? {
         guard let d = decoded else { return nil }
-        let s = RegionRender.outputSize(sourceWidth: d.image.width, sourceHeight: d.image.height, history: shownHistory, context: d.context)
+        let s = RegionRender.outputSize(sourceWidth: d.image.width, sourceHeight: d.image.height, graph: shownGraph, context: d.context)
         return CGSize(width: s.width, height: s.height)
     }
 
@@ -400,7 +384,7 @@ final class EditSession {
     /// The crop, as fractions of the uncropped photo (as shown).
     var cropRect: CGRect {
         let c = settings(CropModule.self)
-        guard isEnabled(CropModule.operation) else { return CGRect(x: 0, y: 0, width: 1, height: 1) }
+        guard isEnabled(.crop) else { return CGRect(x: 0, y: 0, width: 1, height: 1) }
         return CGRect(x: CGFloat(c.left), y: CGFloat(c.top), width: CGFloat(c.right - c.left), height: CGFloat(c.bottom - c.top))
     }
 
@@ -460,7 +444,7 @@ final class EditSession {
 
     /// A control's value now; exactly `startValue` when it's the same setting.
     func value(_ control: EditControl) -> Float {
-        let value = control.value(in: history, context: context), start = startValue(control)
+        let value = control.value(in: graph, context: context), start = startValue(control)
         return control.differs(value, start) ? value : start
     }
 
@@ -470,8 +454,8 @@ final class EditSession {
     func startValue(_ control: EditControl) -> Float { control.value(in: start, context: context) }
 
     /// The same for one field of a module's settings.
-    func startValue<M: DarktableModule, V>(_ type: M.Type, _ keyPath: KeyPath<M, V>) -> V {
-        (start.settings(type) ?? M())[keyPath: keyPath]
+    func startValue<T: Tool, V>(_ type: T.Type, _ keyPath: KeyPath<T, V>) -> V {
+        start.settings(type)[keyPath: keyPath]
     }
 
     /// White balance starts from the light the camera recorded, which isn't known until the
@@ -481,75 +465,48 @@ final class EditSession {
         return decoded != nil || !control.hasPrefix(ColorCalibrationModule.tool.rawValue + ".")
     }
 
-    /// Whether a control, or a whole module, does nothing on this photo because the photo has
+    /// Whether a control, or a whole tool, does nothing on this photo because the photo has
     /// no color.
     func isUnavailable(_ control: EditControl) -> Bool { context.isGray && control.needsColor }
-    func isUnavailable(_ operation: String) -> Bool { EditControls.isUnavailable(operation, for: context) }
+    func isUnavailable(_ tool: ToolID) -> Bool { EditControls.isUnavailable(tool, for: context) }
 
     /// Sets one control, as a slider does (a drag's changes merge into one undo step).
     func set(_ control: EditControl, _ value: Float) {
         guard canSet(control.id) else { return }
-        var h = history
-        control.set(value, in: &h, context: context)
-        guard h != history else { return }
-        history = h
-        changed()
+        change(control.node) { control.set(value, in: &$0, context: context) }
     }
 
     /// Puts one control back where the photo started.
-    func reset(_ control: EditControl) { apply([.reset(control: control.id)]) }
+    func reset(_ control: EditControl) { apply(.reset(control: control.id)) }
 
     /// The controls that differ from where the photo started, in a group or anywhere.
     func changedControls(in group: ToolGroup? = nil) -> [EditControl] {
-        history.changedControls(from: start, context: context, controls: group.map(EditControls.controls(in:)) ?? EditControls.all)
+        graph.changedControls(from: start, context: context, controls: group.map(EditControls.controls(in:)) ?? EditControls.all)
     }
 
     /// Runs what the command bar or a key asked for (controls and modules; the view runs
     /// actions and focus).
-    func apply(_ commands: [EditCommand]) {
-        let commands = commands.filter { if case .reset(let id) = $0 { canSet(id) } else { true } }
-        var h = history
-        h.apply(commands, start: start, context: context)
-        guard h != history else { return }
-        history = h
-        changed()
+    func apply(_ command: EditCommand) {
+        if case .reset(let id) = command, !canSet(id) { return }
+        change(command.node) { $0.apply(command, start: start, context: context) }
     }
 
-    /// Pastes a copied edit over this one (each module a step, so Undo takes it back).
-    func paste(_ source: EditHistory) {
-        let h = history.pasting(source)
-        guard h != history else { return }
-        history = h
-        changed()
-    }
+    /// Pastes a copied edit over this one.
+    func paste(_ source: EditGraph) { edit { $0.paste(source) } }
 
-    func undo() { guard canUndo else { return }; history.end -= 1; changed() }
-    func redo() { guard canRedo else { return }; history.end += 1; changed() }
+    func undo() { edit { $0.undo() } }
+    func redo() { edit { $0.redo() } }
 
     /// Back to where this photo's develop started: Lightmill's develop for a raw, the photo
     /// as it is for a JPEG or HEIC.
-    func resetAll() {
-        history = library.defaultEdit(for: photoID)
-        changed()
-    }
+    func resetAll() { edit { $0.resetAll() } }
 
     /// Picks up changes that arrived from other devices.
     func reloadFromStore() {
-        let latest = library.edit(for: photoID)
-        guard latest != history else { return }
-        history = latest
+        let latest = library.document(for: photoID)
+        guard latest.graph != graph else { return }
+        document = latest
         render()
-    }
-
-    /// Every edit ends here. In a library that can't be changed the edit goes back to
-    /// what's stored, so nothing on screen looks as if it was saved.
-    private func changed() {
-        guard library.canChange() else {
-            history = library.edit(for: photoID)
-            return
-        }
-        render()
-        scheduleSave()
     }
 
     // MARK: Rendering
@@ -573,15 +530,15 @@ final class EditSession {
     /// The "before" view: the photo's default develop (for a raw, not the raw data).
     private func renderBefore() async {
         guard let decoded else { return }
-        var before = library.defaultEdit(for: photoID)
-        before.update(history.settings(FlipModule.self) ?? FlipModule())
+        var before = start
+        before.update(settings(FlipModule.self))
         do {
             if let surface {
-                _ = try await library.renderer.renderToSurface(decoded, id: photoID, history: before, sourceKey: nil,
+                _ = try await library.renderer.renderToSurface(decoded, id: photoID, graph: before, sourceKey: nil,
                                                                surface: surface, slot: .before)
                 surfaceHasOriginal = true
             } else {
-                original = try await library.renderer.renderImage(decoded, history: before).0
+                original = try await library.renderer.renderImage(decoded, graph: before).0
             }
         } catch {
             self.error = error.localizedDescription
@@ -595,9 +552,9 @@ final class EditSession {
     /// shape changed: then the whole photo comes first, and the detail once it's settled.
     func render() {
         guard decoded != nil else { return }
-        let edit = shownHistory
-        let now = Shown(steps: edit.pipe.filter { $0.enabled || $0.operation != CropModule.operation }, order: edit.order,
-                        lensProfiles: LensProfiles.shared.revision)
+        var shown = shownGraph
+        if !shown.isEnabled(NodeID(.crop)) { shown.nodes[NodeID(.crop)] = nil }
+        let now = Shown(graph: shown, lensProfiles: LensProfiles.shared.revision)
         let zoomedIn = detailRequest != nil && full != nil && surface?.subject == shownSubject
         if !zoomedIn { dropDetail() }
         // Moving the crop's frame, or opening Geometry on a photo that isn't cropped: the
@@ -620,18 +577,18 @@ final class EditSession {
         guard let source = quality == .full ? decoded : (interactive ?? decoded) else { return }
         // Same key while the same image is rendered, so it stays on the GPU between frames.
         let key = "\(sourceID)-\(quality == .full ? "full" : "live")"
-        let history = self.shownHistory
+        let graph = self.shownGraph
         let renderer = library.renderer
         let surface = self.surface
         renderTask = Task {
             do {
                 if let surface {
-                    self.notes = try await renderer.renderToSurface(source, id: self.photoID, history: history, sourceKey: key,
+                    self.notes = try await renderer.renderToSurface(source, id: self.photoID, graph: graph, sourceKey: key,
                                                                     surface: surface, slot: .edited)
                     self.surfaceHasPreview = true
                     if quality == .full { self.renderDetail() }
                 } else {
-                    let (image, notes) = try await renderer.renderImage(source, history: history, sourceKey: key)
+                    let (image, notes) = try await renderer.renderImage(source, graph: graph, sourceKey: key)
                     self.preview = image
                     self.notes = notes
                 }
@@ -666,7 +623,7 @@ final class EditSession {
 
     /// What the preview shows, for matching a detail to it.
     private var shownSubject: PreviewSurface.Slots.Subject {
-        PreviewSurface.Slots.Subject(photo: photoID, shape: RegionRender.shape(shownHistory, context: context))
+        PreviewSurface.Slots.Subject(photo: photoID, shape: RegionRender.shape(shownGraph, context: context))
     }
 
     /// Renders the requested region from the full-resolution original, decoding it first
@@ -677,19 +634,19 @@ final class EditSession {
         let piece = PreviewSurface.Slots.Piece(subject: shownSubject, region: request.region,
                                                photoWidthOnScreen: request.photoWidthOnScreen)
         surface.want(piece)
-        let key = DetailKey(piece: piece, history: history)
+        let key = DetailKey(piece: piece, graph: graph)
         guard key != lastDetail else { return }
         if detailTask != nil { pendingDetail = true; return }
 
         let output = RegionRender.outputSize(sourceWidth: full.image.width, sourceHeight: full.image.height,
-                                             history: history, context: full.context)
+                                             graph: graph, context: full.context)
         let image = full.image, context = full.context
         // Output pixels per original pixel; at most 1 (beyond that the GPU magnifies).
         let scale = min(1, request.photoWidthOnScreen / Double(max(output.width, 1)))
         let renderer = library.renderer, original = "\(sourceID)-original"
         detailTask = Task {
             do {
-                try await renderer.renderDetail(image, context: context, sourceID: original, history: key.history,
+                try await renderer.renderDetail(image, context: context, sourceID: original, graph: key.graph,
                                                 piece: piece, scale: scale, surface: surface)
                 if surface.wanted == piece { self.lastDetail = key }
             } catch {
@@ -721,17 +678,17 @@ final class EditSession {
 
     private func scheduleSave() {
         saveTask?.cancel()
-        let history = self.history
+        let document = self.document
         saveTask = Task {
             try? await Task.sleep(for: .milliseconds(600))
             guard !Task.isCancelled else { return }
-            library.save(history, for: photoID)
+            library.save(document, for: photoID)
         }
     }
 
     func saveNow() {
         guard !library.isReadOnly else { return }
         saveTask?.cancel()
-        library.save(history, for: photoID)
+        library.save(document, for: photoID)
     }
 }
