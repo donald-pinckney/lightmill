@@ -157,7 +157,9 @@ extension EditGraph {
             if let known = types[id] { return known }
             types[id] = photo // For a cycle, which a resolved graph doesn't have.
             let mask = inputs[id]?[Link.mask].map(type)
-            let tool = nodes[id].flatMap { $0.isOn ? tools[$0.tool] : nil }
+            // One whose mask can't be used, because that's off, say, does nothing.
+            let isUsable = mask.map { $0.pixels == .mask } ?? true
+            let tool = nodes[id].flatMap { $0.isOn && isUsable ? tools[$0.tool] : nil }
             var image = inputs[id]?[Link.image].map(type)
             if tool?.isDrawn == true { image = photo }
             func report(_ kind: GraphProblem.Kind) { problems[id, default: []].append(GraphProblem(node: id, kind: kind)) }
@@ -165,7 +167,7 @@ extension EditGraph {
                 report(.maskForPicture)
                 image?.pixels = photo.pixels // Said once, not for every node after it.
             }
-            if let mask, mask.pixels != .mask { report(.pictureForMask) }
+            if !isUsable { report(.pictureForMask) }
 
             if image == nil, let mask, mask.pixels == .mask, let tool, !tool.changesMasks {
                 report(.maskForPicture)

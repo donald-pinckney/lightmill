@@ -249,6 +249,8 @@ public struct DenoiseModule: Tool {
         return m.isActive ? m : nil
     }
 
+    public static var maskStart: Self { var m = Self(); (m.luminance, m.color) = (0, 0); return m }
+
     /// Which noise it removes from a picture.
     func works(onGray isGray: Bool = false) -> (brightness: Bool, color: Bool) {
         (isActive && luminance > 0, isActive && color > 0 && !isGray)

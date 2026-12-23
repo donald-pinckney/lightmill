@@ -11,8 +11,8 @@ public struct UsableTools: Equatable, Sendable {
     private var onGray: Set<NodeID> = []
     /// Those of `onRequest` that are on their pages.
     private var requested: Set<ToolID>
-    /// What Denoise knows of its picture's noise.
-    private var noise = PictureType.Noise.known
+    /// What each Denoise knows of its picture's noise: the photo's own, and those in masks.
+    private var noise: [NodeID: PictureType.Noise] = [:]
 
     /// Tools with a page's place only in an edit that uses them, or once someone has asked for
     /// them: Highlights & Shadows does the Tone Equalizer's job, more simply. The search finds
@@ -36,14 +36,16 @@ public struct UsableTools: Equatable, Sendable {
         let light = photo.sceneReferred ? PictureType.Light.scene : .display
         let takes = graph.check(photo: PictureType(photo.isGray ? .gray(light) : .color(light))).takes
         onGray = Set(takes.filter(\.value.isGray).keys)
-        noise = takes[NodeID(.denoise)]?.noise ?? .known
-        noise.through = [] // Exposure's place makes no difference to the panels.
+        for (tool, id) in photos + masks where tool == .denoise {
+            noise[id] = takes[id]?.noise
+            noise[id]?.through = [] // Exposure's place makes no difference to the panels.
+        }
     }
 
     /// Whether a control changes something, whatever page it's on: a raw's edit pasted on a
     /// JPEG can have Denoise.
     public func canUse(_ control: EditControl) -> Bool {
-        !(control.needsColor && onGray.contains(control.node)) && control.needsNoise.map { noise[keyPath: $0] } != false
+        !(control.needsColor && onGray.contains(control.node)) && control.needsNoise.flatMap { noise[control.node]?[keyPath: $0] } != false
     }
 
     /// The same for a whole tool.
@@ -63,7 +65,7 @@ public struct UsableTools: Equatable, Sendable {
     /// one, a change that's only to color isn't one. `graph` is the edit this was made for.
     public func isChanged(_ tool: ToolID, in graph: EditGraph, from start: EditGraph) -> Bool {
         let id = NodeID(tool)
-        guard onGray.contains(id) || tool == .denoise && noise != .known else { return graph.differs(id, from: start) }
+        guard onGray.contains(id) || noise[id, default: .known] != .known else { return graph.differs(id, from: start) }
         /// The settings that do something, or nil if it does nothing.
         func used(_ graph: EditGraph) -> ToolSettings? {
             guard graph.isEnabled(id), let settings = graph.nodes[id]?.settings else { return nil }
@@ -76,7 +78,7 @@ public struct UsableTools: Equatable, Sendable {
     /// What of a tool does something to the picture it gets, or nil if nothing.
     private func working(_ module: any Tool) -> (any Tool)? {
         guard let used = onGray.contains(NodeID(type(of: module).tool)) ? module.onGray() : module else { return nil }
-        return (used as? DenoiseModule).map { $0.knowing(noise) } ?? used
+        return (used as? DenoiseModule).map { $0.knowing(noise[NodeID(.denoise)] ?? .known) } ?? used
     }
 
     /// Whether the search finds a control.

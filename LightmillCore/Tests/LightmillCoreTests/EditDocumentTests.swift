@@ -828,7 +828,8 @@ final class EditDocumentTests: XCTestCase {
                 }
                 let result = Pipeline.render(source, graph: document.graph, context: context)
                 XCTAssertFalse(result.image.pixels.contains { !$0.isFinite }, "seed \(seed)")
-                XCTAssertFalse(result.notes.contains { $0.kind == .moduleMissing }, "seed \(seed)")
+                // A mask's Denoise has nothing to do once another has taken the noise out.
+                XCTAssertFalse(result.notes.contains { $0.kind == .moduleMissing && $0.instance.operation != DenoiseModule.operation }, "seed \(seed)")
             }
         }
     }

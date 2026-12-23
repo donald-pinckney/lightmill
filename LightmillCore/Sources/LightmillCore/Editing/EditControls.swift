@@ -230,10 +230,11 @@ public enum EditControls {
 
     // MARK: Masks
 
-    /// The tools a mask can have of its own. Not those that move pixels, Tone Mapping (two tone
-    /// curves across an edge can turn tones around), or Denoise, which has to know the noise of
-    /// the picture it gets. Highlights & Shadows does the Tone Equalizer's job.
-    public static let maskTools: [ToolID] = [.exposure, .highlightsShadows, .colorCalibration, .colorMixer, .colorGrading, .localContrast, .sharpening]
+    /// The tools a mask can have of its own. Not those that move pixels, or Tone Mapping (two tone
+    /// curves across an edge can turn tones around). Highlights & Shadows does the Tone Equalizer's
+    /// job. Denoise can only take out the noise that the photo's own left, and an earlier mask's:
+    /// in a raw's default edit that's Luminance (`UsableTools`).
+    public static let maskTools: [ToolID] = [.denoise, .exposure, .highlightsShadows, .colorCalibration, .colorMixer, .colorGrading, .localContrast, .sharpening]
 
     /// The controls of a mask's own tools, with the ids that the photo's have. Each starts where
     /// it changes nothing. The first change to one adds its tool.
