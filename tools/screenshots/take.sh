@@ -60,7 +60,7 @@ xcodegen generate >/dev/null
 base=(-LightmillUITest -LightmillUITestPhotos "$only" -ApplePersistenceIgnoreState YES
       -LightmillAlbum "Sample Raws" -LightmillOpen "Canon EOS M200"
       -LightmillAlbumOrder "Canon EOS R100, Canon EOS R10, Sony ILCE-1M2, Sony DSC-RX100M7A, Sony ILCE-6400A, Panasonic DC-G100D, Sony ZV-E10M2, Nikon D5300, Sony ZV-1M2, Canon EOS M200, Fujifilm X-E5, OM System OM-5 Mark II, Fujifilm X-T30 III, Nikon D2X, Panasonic DC-FZ83"
-      -LightmillEdit "Canon EOS M200: colorbalancergb.saturation=0.2")
+      -LightmillEdit "Canon EOS M200: color_grading.saturation=0.2")
 scene_args() {
   case "$1" in
     library) echo '-LightmillCull|4,keep,reject,done' ;;

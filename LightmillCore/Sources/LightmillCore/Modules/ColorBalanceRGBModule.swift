@@ -1,15 +1,12 @@
 import Foundation
 
 /// Color balance: 4-way colour grading (shadows, midtones, highlights, global), plus
-/// chroma, vibrance, saturation, brilliance and contrast. Binary compatible with
-/// darktable's `colorbalancergb` v5 (and reads v1–v4, which are prefixes of it).
+/// chroma, vibrance, saturation, brilliance and contrast.
 ///
 /// Lightmill's colour model is its own: hue and chroma in Oklab, tonal ranges from smooth
 /// weights over perceptual lightness, and the 4 ways as lift / power / gain / offset in
 /// linear RGB. It aims for the same feel as darktable's module, not the same numbers.
-public struct ColorBalanceRGBModule: EditModule {
-    public static let operation = "colorbalancergb"
-    public static let version: Int32 = 5
+public struct ColorBalanceRGBModule: Tool {
     public static let displayName = localized("Color Grading", comment: "A module (editing tool)")
 
     /// One wheel: luminance shift, chroma (strength of the tint) and hue in degrees.
@@ -50,38 +47,37 @@ public struct ColorBalanceRGBModule: EditModule {
 
     public init() {}
 
-    public init(darktable blob: Data, version: Int32) throws {
-        guard (1...Self.version).contains(version) else {
-            throw ModuleDecodeError.unsupportedVersion(operation: Self.operation, found: version, supported: Self.version)
-        }
-        var r = BlobReader(blob, op: Self.operation)
-        func wheel() throws -> Wheel { Wheel(luminance: try r.f32(), chroma: try r.f32(), hue: try r.f32()) }
-        shadows = try wheel(); midtones = try wheel(); highlights = try wheel(); global = try wheel()
-        shadowsWeight = try r.f32(); whiteFulcrum = try r.f32(); highlightsWeight = try r.f32()
-        // darktable's field order: shadows, highlights, global, midtones for chroma;
-        // global, highlights, midtones, shadows for saturation.
-        chroma.shadows = try r.f32(); chroma.highlights = try r.f32(); chroma.global = try r.f32(); chroma.midtones = try r.f32()
-        saturation.global = try r.f32(); saturation.highlights = try r.f32(); saturation.midtones = try r.f32(); saturation.shadows = try r.f32()
-        hueAngle = try r.f32()
-        // Fields added in v2–v5 are appended, so older blobs just stop early.
-        brilliance.global = r.f32(orDefault: 0); brilliance.highlights = r.f32(orDefault: 0)
-        brilliance.midtones = r.f32(orDefault: 0); brilliance.shadows = r.f32(orDefault: 0)
-        maskGreyFulcrum = r.f32(orDefault: 0.1845)
-        vibrance = r.f32(orDefault: 0); greyFulcrum = r.f32(orDefault: 0.1845); contrast = r.f32(orDefault: 0)
-        saturationFormula = r.i32(orDefault: version < 5 ? 0 : 1)
-        try r.finish()
+    public static let tool = ToolID.colorGrading
+    /// What's for the whole picture has no range's name, except its wheel: "global".
+    ///
+    /// Not stored, as Lightmill's color model doesn't use them: the mask's gray fulcrum and
+    /// the saturation formula.
+    public static let format: [ToolSetting<Self>] = [
+        .number("chroma", \.chroma.global),
+        .number("saturation", \.saturation.global),
+        .number("vibrance", \.vibrance),
+        .number("brilliance", \.brilliance.global),
+        .number("contrast", \.contrast),
+        .number("contrast_pivot", \.greyFulcrum),
+        .number("hue_shift", \.hueAngle),
+        .number("white_level", \.whiteFulcrum),
+        .number("shadows.falloff", \.shadowsWeight),
+        .number("highlights.falloff", \.highlightsWeight),
+    ] + wheel("global", \.global)
+      + wheel("shadows", \.shadows) + range("shadows", \.shadows)
+      + wheel("midtones", \.midtones) + range("midtones", \.midtones)
+      + wheel("highlights", \.highlights) + range("highlights", \.highlights)
+
+    private static func wheel(_ name: String, _ key: WritableKeyPath<Self, Wheel>) -> [ToolSetting<Self>] {
+        [.number(name + ".hue", key.appending(path: \.hue)),
+         .number(name + ".strength", key.appending(path: \.chroma)),
+         .number(name + ".brightness", key.appending(path: \.luminance))]
     }
 
-    public func darktableBlob() -> Data {
-        var w = BlobWriter()
-        for wh in [shadows, midtones, highlights, global] { w.f32(wh.luminance); w.f32(wh.chroma); w.f32(wh.hue) }
-        w.f32(shadowsWeight); w.f32(whiteFulcrum); w.f32(highlightsWeight)
-        w.f32(chroma.shadows); w.f32(chroma.highlights); w.f32(chroma.global); w.f32(chroma.midtones)
-        w.f32(saturation.global); w.f32(saturation.highlights); w.f32(saturation.midtones); w.f32(saturation.shadows)
-        w.f32(hueAngle)
-        w.f32(brilliance.global); w.f32(brilliance.highlights); w.f32(brilliance.midtones); w.f32(brilliance.shadows)
-        w.f32(maskGreyFulcrum); w.f32(vibrance); w.f32(greyFulcrum); w.f32(contrast); w.i32(saturationFormula)
-        return w.data
+    private static func range(_ name: String, _ key: WritableKeyPath<Ranges, Float>) -> [ToolSetting<Self>] {
+        [.number(name + ".chroma", (\Self.chroma).appending(path: key)),
+         .number(name + ".saturation", (\Self.saturation).appending(path: key)),
+         .number(name + ".brilliance", (\Self.brilliance).appending(path: key))]
     }
 
     // MARK: - Processing

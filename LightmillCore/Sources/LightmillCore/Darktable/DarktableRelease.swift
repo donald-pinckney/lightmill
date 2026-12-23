@@ -5,7 +5,7 @@ import Foundation
 /// darktable upgrades a module's settings from older versions when it reads them, but
 /// can't read versions newer than its own: an edit Lightmill writes must use versions the
 /// latest darktable *release* knows, even where Lightmill follows darktable's development
-/// branch. Each module says which version that is (`EditModule.sidecarVersion`).
+/// branch. Each module says which version that is (`DarktableModule.sidecarVersion`).
 public enum DarktableRelease {
     /// The release `sidecarVersion`s are chosen for.
     public static let name = "darktable 5.6"

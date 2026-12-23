@@ -56,7 +56,7 @@ struct ToolPanel: View {
 
 /// A binding to one field of a module's settings; setting it records a history change.
 @MainActor
-func binding<M: EditModule, V>(_ session: EditSession, _ type: M.Type, _ keyPath: WritableKeyPath<M, V>) -> Binding<V> {
+func binding<M: DarktableModule, V>(_ session: EditSession, _ type: M.Type, _ keyPath: WritableKeyPath<M, V>) -> Binding<V> {
     Binding(
         get: { session.settings(type)[keyPath: keyPath] },
         set: { var m = session.settings(type); m[keyPath: keyPath] = $0; session.update(m) }
@@ -64,7 +64,7 @@ func binding<M: EditModule, V>(_ session: EditSession, _ type: M.Type, _ keyPath
 }
 
 /// A module's controls under its header; dimmed while it's switched off.
-struct ModuleSection<M: EditModule, Content: View>: View {
+struct ModuleSection<M: DarktableModule, Content: View>: View {
     let type: M.Type
     let session: EditSession
     var subtitle: LocalizedStringResource? = nil
@@ -80,7 +80,7 @@ struct ModuleSection<M: EditModule, Content: View>: View {
 }
 
 /// Module header: the name and what it's for; a power button; Reset in a menu.
-struct ModuleHeader<M: EditModule>: View {
+struct ModuleHeader<M: DarktableModule>: View {
     let type: M.Type
     let session: EditSession
     var subtitle: LocalizedStringResource? = nil

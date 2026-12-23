@@ -1,16 +1,14 @@
 import Foundation
 
 /// Tone equalizer: dodge and burn by brightness zone, with an edge-aware mask so local
-/// contrast survives. Binary compatible with darktable's `toneequal` v2.
+/// contrast survives.
 ///
 /// 1. A luminance mask is built and smoothed with a guided filter (He, Sun & Tang 2013)
 ///    so that it follows edges but ignores texture.
 /// 2. Nine user gains at -8…0 EV are interpolated with Gaussian radial basis functions
 ///    into a smooth curve, solved so the curve passes exactly through each gain.
 /// 3. Each pixel is multiplied by 2^curve(log2 mask).
-public struct ToneEqualizerModule: EditModule {
-    public static let operation = "toneequal"
-    public static let version: Int32 = 2
+public struct ToneEqualizerModule: Tool {
     public static let displayName = localized("Tone Equalizer", comment: "A module (editing tool)")
 
     /// Gains in EV for the zones at -8, -7, … 0 EV.
@@ -38,23 +36,26 @@ public struct ToneEqualizerModule: EditModule {
 
     public init() {}
 
-    public init(darktable blob: Data, version: Int32) throws {
-        guard version == Self.version else {
-            throw ModuleDecodeError.unsupportedVersion(operation: Self.operation, found: version, supported: Self.version)
-        }
-        var r = BlobReader(blob, op: Self.operation)
-        gains = try r.floats(9)
-        blending = try r.f32(); smoothing = try r.f32(); feathering = try r.f32(); quantization = try r.f32()
-        contrastBoost = try r.f32(); exposureBoost = try r.f32()
-        details = try r.i32(); method = try r.i32(); iterations = try r.i32()
-        try r.finish()
-    }
+    public static let tool = ToolID.toneEqualizer
+    /// The zones are named by their EV. Not stored: darktable's quantization, which
+    /// Lightmill doesn't do.
+    public static let format: [ToolSetting<Self>] = (0..<9).map { .number("zones.\($0 - 8)", \.gains[$0]) } + [
+        .number("curve_smoothness", \.smoothing),
+        .flag("preserve_details", \.preservesDetails),
+        .choice("brightness_measure", \.method,
+                [("euclidean_norm", 4), ("mean", 0), ("lightness", 1), ("maximum", 2), ("sum", 3), ("power_norm", 5), ("geometric_mean", 6)],
+                other: "euclidean_norm"),
+        .number("mask_smoothing", \.blending),
+        .number("edge_detection", \.feathering),
+        .number("mask_exposure", \.exposureBoost),
+        .number("mask_contrast", \.contrastBoost),
+        .whole("mask_passes", \.iterations),
+    ]
 
-    public func darktableBlob() -> Data {
-        var w = BlobWriter()
-        w.floats(gains); w.f32(blending); w.f32(smoothing); w.f32(feathering); w.f32(quantization)
-        w.f32(contrastBoost); w.f32(exposureBoost); w.i32(details); w.i32(method); w.i32(iterations)
-        return w.data
+    /// Whether the mask is smoothed. darktable's four filters are one here.
+    private var preservesDetails: Bool {
+        get { details != 0 }
+        set { details = newValue ? 4 : 0 }
     }
 
     // MARK: - Curve

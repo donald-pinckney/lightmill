@@ -56,7 +56,7 @@ final class GPUGeometryTests: XCTestCase {
     /// exactly on a pixel (along the middle row and column of a photo with an odd size), the
     /// CPU's bicubic can jump, because the neighbours whose range it's kept within change
     /// there. So the least rounding difference shows.
-    func assertMatches(_ modules: [any EditModule], exactly: Bool = false, file: StaticString = #filePath, line: UInt = #line) throws {
+    func assertMatches(_ modules: [any DarktableModule], exactly: Bool = false, file: StaticString = #filePath, line: UInt = #line) throws {
         // Tone mapping off, so the geometry is all there is.
         var h = EditHistory(items: [], order: .v50)
         for m in modules { h.record(m.historyItem()) }

@@ -1,8 +1,7 @@
 import Foundation
 
 /// Sharpening: an unsharp mask on lightness (CIE L*), the new lightness scaling each
-/// pixel's RGB so colours keep their chroma. Binary compatible with darktable's `sharpen`
-/// v1.
+/// pixel's RGB so colours keep their chroma.
 ///
 /// The unsharp mask is the classic one: detail `d = L − G_σ * L` (G a Gaussian of σ =
 /// `radius` pixels), and `L' = L + amount · sign(d) · max(|d| − threshold, 0)` with L and
@@ -11,9 +10,7 @@ import Foundation
 ///
 /// `radius` is in pixels of the full-size photo, scaled with the render (`context.scale`),
 /// so a proxy and the original sharpen alike.
-public struct SharpenModule: EditModule {
-    public static let operation = "sharpen"
-    public static let version: Int32 = 1
+public struct SharpenModule: Tool {
     public static let displayName = localized("Sharpening", comment: "A module (editing tool)")
 
     public var radius: Float = 2
@@ -22,18 +19,12 @@ public struct SharpenModule: EditModule {
 
     public init() {}
 
-    public init(darktable blob: Data, version: Int32) throws {
-        guard version == Self.version else {
-            throw ModuleDecodeError.unsupportedVersion(operation: Self.operation, found: version, supported: Self.version)
-        }
-        var r = BlobReader(blob, op: Self.operation)
-        radius = try r.f32(); amount = try r.f32(); threshold = try r.f32()
-        try r.finish()
-    }
-
-    public func darktableBlob() -> Data {
-        var w = BlobWriter(); w.f32(radius); w.f32(amount); w.f32(threshold); return w.data
-    }
+    public static let tool = ToolID.sharpening
+    public static let format: [ToolSetting<Self>] = [
+        .number("amount", \.amount),
+        .number("radius", \.radius),
+        .number("threshold", \.threshold),
+    ]
 
     /// The Gaussian's reach in pixels of a buffer at `scale`.
     public static func kernelRadius(sigma: Float) -> Int { max(1, Int((3 * sigma).rounded(.up))) }

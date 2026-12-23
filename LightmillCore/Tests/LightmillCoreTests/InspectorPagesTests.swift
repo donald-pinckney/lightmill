@@ -73,18 +73,18 @@ final class InspectorPagesTests: XCTestCase {
     /// group's sliders only while it's open.
     func testToneReadsFadersFirst() {
         var pages = InspectorPages(page: .group(.tone))
-        let zones = (0..<9).map { "toneequal.zone\($0)" }
-        XCTAssertEqual(showing(pages), zones + ["bilat.detail"])
+        let zones = (0..<9).map { "tone_equalizer.zones.\($0 - 8)" }
+        XCTAssertEqual(showing(pages), zones + ["local_contrast.detail"])
         pages.maskOpen = true
-        XCTAssertEqual(showing(pages), zones + ["toneequal.blending", "toneequal.feathering", "toneequal.exposureBoost",
-                                                "toneequal.contrastBoost", "bilat.detail"])
+        XCTAssertEqual(showing(pages), zones + ["tone_equalizer.mask_smoothing", "tone_equalizer.edge_detection", "tone_equalizer.mask_exposure",
+                                                "tone_equalizer.mask_contrast", "local_contrast.detail"])
     }
 
     /// On Grade: each wheel's hue and strength, left to right, then the sliders.
     func testGradeReadsWheelsFirst() {
         let ids = showing(InspectorPages(page: .group(.grade)))
-        XCTAssertEqual(Array(ids.prefix(7)), ["shadowsHue", "shadowsChroma", "midtonesHue", "midtonesChroma", "highlightsHue",
-                                              "highlightsChroma", "vibrance"].map { "colorbalancergb." + $0 })
+        XCTAssertEqual(Array(ids.prefix(7)), ["shadows.hue", "shadows.strength", "midtones.hue", "midtones.strength", "highlights.hue",
+                                              "highlights.strength", "vibrance"].map { "color_grading." + $0 })
         XCTAssertEqual(ids.count, EditControls.controls(in: .grade).count)
     }
 
@@ -92,12 +92,12 @@ final class InspectorPagesTests: XCTestCase {
         var pages = InspectorPages(page: .group(.color))
         pages.mixerColor = 5
         XCTAssertEqual(showing(pages), [EditControls.temperature.id, EditControls.tint.id,
-                                        "colorequal.hue5", "colorequal.saturation5", "colorequal.brightness5"])
+                                        "color_mixer.blue.hue", "color_mixer.blue.saturation", "color_mixer.blue.brightness"])
     }
 
     func testDenoiseIsOnlyForRaws() {
         let pages = InspectorPages(page: .group(.detail))
-        XCTAssertTrue(showing(pages).contains("denoiseprofile.luminance") || showing(pages).contains { $0.hasSuffix(".luminance") })
+        XCTAssertTrue(showing(pages).contains("denoise.luminance"))
         XCTAssertFalse(showing(pages, sceneReferred: false).contains { $0.hasSuffix(".luminance") })
         XCTAssertEqual(showing(InspectorPages(page: .geometry)), [])
     }

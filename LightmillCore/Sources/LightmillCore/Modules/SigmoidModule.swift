@@ -1,8 +1,7 @@
 import Foundation
 
 /// Sigmoid display transform: compresses unbounded scene light into what a display can
-/// show, with a log-logistic curve. Binary compatible with darktable's `sigmoid` v4, and
-/// reads and writes v3 (darktable 5.6, the latest release).
+/// show, with a log-logistic curve.
 ///
 /// Lightmill's curve is its own formulation of the same idea:
 ///
@@ -11,10 +10,7 @@ import Foundation
 /// with W the display white, m set by skew, and n and k solved so that middle grey
 /// (18.45%) maps to itself and the slope in log-log space at middle grey equals the
 /// contrast setting.
-public struct SigmoidModule: EditModule {
-    public static let operation = "sigmoid"
-    public static let version: Int32 = 4
-    public static let sidecarVersion: Int32 = 3
+public struct SigmoidModule: Tool {
     public static let displayName = localized("Tone Mapping", comment: "A module (editing tool)")
 
     public enum ColorProcessing: Int32, Sendable { case perChannel = 0, rgbRatio = 1 }
@@ -39,40 +35,31 @@ public struct SigmoidModule: EditModule {
 
     public init() {}
 
-    public init(darktable blob: Data, version: Int32) throws {
-        guard version == 3 || version == 4 else {
-            throw ModuleDecodeError.unsupportedVersion(operation: Self.operation, found: version, supported: Self.version)
-        }
-        var r = BlobReader(blob, op: Self.operation)
-        contrast = try r.f32(); skew = try r.f32()
-        displayWhiteTarget = try r.f32(); displayBlackTarget = try r.f32()
-        colorProcessing = try r.i32(); huePreservation = try r.f32()
-        redInset = try r.f32(); redRotation = try r.f32()
-        greenInset = try r.f32(); greenRotation = try r.f32()
-        blueInset = try r.f32(); blueRotation = try r.f32()
-        purity = try r.f32(); basePrimaries = try r.i32()
-        // v3 is v4 without the last field. It had no HDR output to follow; it's read as
-        // "follow", as Lightmill's own edits are. That changes nothing on SDR.
-        whiteTargetFromOutput = version == 4 ? try r.bool() : true
-        try r.finish()
-    }
-
-    public func darktableBlob(version: Int32) -> Data? {
-        switch version {
-        case 4: return darktableBlob()
-        case 3: return darktableBlob().dropLast(4)
-        default: return nil
-        }
-    }
-
-    public func darktableBlob() -> Data {
-        var w = BlobWriter()
-        w.f32(contrast); w.f32(skew); w.f32(displayWhiteTarget); w.f32(displayBlackTarget)
-        w.i32(colorProcessing); w.f32(huePreservation)
-        w.f32(redInset); w.f32(redRotation); w.f32(greenInset); w.f32(greenRotation)
-        w.f32(blueInset); w.f32(blueRotation); w.f32(purity); w.i32(basePrimaries); w.bool(whiteTargetFromOutput)
-        return w.data
-    }
+    public static let tool = ToolID.toneMapping
+    /// Not `whiteTargetFromOutput`: it's for HDR, which Lightmill doesn't render.
+    public static let format: [ToolSetting<Self>] = [
+        .number("contrast", \.contrast),
+        .number("skew", \.skew),
+        .number("display_white", \.displayWhiteTarget),
+        .number("display_black", \.displayBlackTarget),
+        .choice("color_processing", \.colorProcessing,
+                [("per_channel", ColorProcessing.perChannel.rawValue), ("rgb_ratio", ColorProcessing.rgbRatio.rawValue)],
+                other: "per_channel"),
+        .number("hue_preservation", \.huePreservation),
+        // The working profile is Rec. 2020.
+        .choice("primaries.base", \.basePrimaries,
+                [("rec2020", BasePrimaries.rec2020.rawValue), ("rec2020", BasePrimaries.workingProfile.rawValue),
+                 ("display_p3", BasePrimaries.displayP3.rawValue), ("adobe_rgb", BasePrimaries.adobeRGB.rawValue),
+                 ("srgb", BasePrimaries.sRGB.rawValue)],
+                other: "rec2020"),
+        .number("primaries.red.attenuation", \.redInset),
+        .number("primaries.red.rotation", \.redRotation),
+        .number("primaries.green.attenuation", \.greenInset),
+        .number("primaries.green.rotation", \.greenRotation),
+        .number("primaries.blue.attenuation", \.blueInset),
+        .number("primaries.blue.rotation", \.blueRotation),
+        .number("primaries.purity_recovery", \.purity),
+    ]
 
     /// darktable's "smooth" preset: per channel, with each primary attenuated and turned a
     /// little, so the brightest, purest colours fade smoothly to white instead of clipping

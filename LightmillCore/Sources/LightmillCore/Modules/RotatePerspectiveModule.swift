@@ -86,7 +86,6 @@ public struct WarpChain: EditModule {
     /// Stored in edits and sidecars, so it doesn't change (StoredNamesTests). Not a
     /// darktable operation, and deliberately not branded.
     public static let operation = "warps"
-    public static let version: Int32 = 1
     public static let displayName = localized("Geometry", comment: "A module (editing tool)")
 
     public struct Part: Hashable, Sendable {
@@ -96,24 +95,6 @@ public struct WarpChain: EditModule {
     public var parts: [Part] = []
 
     public init() {}
-    public init(darktable blob: Data, version: Int32) throws {
-        throw ModuleDecodeError.unsupportedVersion(operation: Self.operation, found: version, supported: Self.version)
-    }
-    /// Not darktable's (there's no such module); the parts' settings, and the lens profile
-    /// each lens part found, so anything that compares blobs sees every change.
-    public func darktableBlob() -> Data {
-        var d = Data()
-        for p in parts {
-            switch p.warp {
-            case .rotatePerspective(let m): d.append(m.darktableBlob())
-            case .lens(let m, let c):
-                d.append(m.darktableBlob())
-                d.append(Data(String(describing: [c.distortion ?? [], c.tca?.red ?? [], c.tca?.blue ?? [], c.vignetting ?? [],
-                                                  [c.calibrationCrop, c.cameraCrop, c.aspectRatio, c.centerX, c.centerY]]).utf8))
-            }
-        }
-        return d
-    }
 
     /// The warp a step does, if it's a warp that does something here.
     static func warp(_ step: PipelineStep) -> AnyWarp? {
@@ -161,7 +142,6 @@ public struct WarpChain: EditModule {
 
 /// Straightening and perspective: rotation, keystone (vertical and horizontal
 /// perspective) and shear, then a crop to the part of the result that's all photo.
-/// Binary compatible with darktable's `ashift` v5 ("rotate and perspective").
 ///
 /// The geometry is Lightmill's own, measured against darktable 5.6's "generic" lens model
 /// (renders of a dot grid): in pixel coordinates centred on the photo,
@@ -172,9 +152,7 @@ public struct WarpChain: EditModule {
 /// own (unpublished) model departs and Lightmill's is approximate. The result's canvas is the
 /// transformed photo's bounding box, and `cropLeft…cropBottom` (fractions of the canvas, as
 /// darktable stores them) choose what's kept.
-public struct RotatePerspectiveModule: WarpModule, Hashable {
-    public static let operation = "ashift"
-    public static let version: Int32 = 5
+public struct RotatePerspectiveModule: WarpModule, Tool, Hashable {
     public static let displayName = localized("Rotate & Perspective", comment: "A module (editing tool)")
 
     /// Degrees; positive turns the photo counter-clockwise.
@@ -200,31 +178,27 @@ public struct RotatePerspectiveModule: WarpModule, Hashable {
     /// darktable's saved guide lines and quad, kept as they are.
     public var guides = Data(count: Self.guideBytes)
 
-    static let guideBytes = 200 * 4 + 4 + 8 * 4
-
     public init() {}
 
-    public init(darktable blob: Data, version: Int32) throws {
-        guard version == Self.version else {
-            throw ModuleDecodeError.unsupportedVersion(operation: Self.operation, found: version, supported: Self.version)
-        }
-        var r = BlobReader(blob, op: Self.operation)
-        rotation = try r.f32(); lensShiftV = try r.f32(); lensShiftH = try r.f32(); shear = try r.f32()
-        focalLength = try r.f32(); cropFactor = try r.f32(); orthoCorrection = try r.f32(); aspect = try r.f32()
-        mode = try r.i32(); cropMode = try r.i32()
-        cropLeft = try r.f32(); cropRight = try r.f32(); cropTop = try r.f32(); cropBottom = try r.f32()
-        guides = try r.bytes(Self.guideBytes)
-        try r.finish()
-    }
+    public static let tool = ToolID.rotatePerspective
+    /// Not stored: darktable's lens model, aspect adjustment and guide lines, which
+    /// Lightmill doesn't use.
+    public static let format: [ToolSetting<Self>] = [
+        .number("rotation", \.rotation),
+        .number("vertical_perspective", \.lensShiftV),
+        .number("horizontal_perspective", \.lensShiftH),
+        .number("shear", \.shear),
+        .number("crop.left", \.cropLeft),
+        .number("crop.top", \.cropTop),
+        .number("crop.right", \.cropRight),
+        .number("crop.bottom", \.cropBottom),
+        .flag("crop.automatic", \.cropsAutomatically),
+    ]
 
-    public func darktableBlob() -> Data {
-        var w = BlobWriter()
-        w.f32(rotation); w.f32(lensShiftV); w.f32(lensShiftH); w.f32(shear)
-        w.f32(focalLength); w.f32(cropFactor); w.f32(orthoCorrection); w.f32(aspect)
-        w.i32(mode); w.i32(cropMode)
-        w.f32(cropLeft); w.f32(cropRight); w.f32(cropTop); w.f32(cropBottom)
-        w.append(guides)
-        return w.data
+    /// Whether the crop is chosen again when the angle or perspective changes.
+    private var cropsAutomatically: Bool {
+        get { cropMode != 0 }
+        set { cropMode = newValue ? 2 : 0 }
     }
 
     public var unsupportedFeatures: [String] {

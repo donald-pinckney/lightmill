@@ -1,10 +1,7 @@
 import Foundation
 
 /// Exposure: multiplies scene light by 2^EV, with an optional black-level offset.
-/// Binary compatible with darktable's `exposure` v7, and reads v6.
-public struct ExposureModule: EditModule {
-    public static let operation = "exposure"
-    public static let version: Int32 = 7
+public struct ExposureModule: Tool {
     public static let displayName = localized("Exposure", comment: "A module (editing tool)")
 
     /// 0 manual, 1 automatic (deflicker).
@@ -23,28 +20,16 @@ public struct ExposureModule: EditModule {
 
     public init() {}
 
-    public init(darktable blob: Data, version: Int32) throws {
-        guard version == 6 || version == 7 else {
-            throw ModuleDecodeError.unsupportedVersion(operation: Self.operation, found: version, supported: Self.version)
-        }
-        var r = BlobReader(blob, op: Self.operation)
-        mode = try r.i32()
-        black = try r.f32()
-        exposure = try r.f32()
-        deflickerPercentile = try r.f32()
-        deflickerTargetLevel = try r.f32()
-        compensateExposureBias = try r.bool()
-        // v6 is v7 without the last field; the compensation didn't exist before v7.
-        compensateHighlightPreservation = version == 7 ? try r.bool() : false
-        try r.finish()
-    }
-
-    public func darktableBlob() -> Data {
-        var w = BlobWriter()
-        w.i32(mode); w.f32(black); w.f32(exposure); w.f32(deflickerPercentile); w.f32(deflickerTargetLevel)
-        w.bool(compensateExposureBias); w.bool(compensateHighlightPreservation)
-        return w.data
-    }
+    public static let tool = ToolID.exposure
+    public static let format: [ToolSetting<Self>] = [
+        .number("exposure", \.exposure),
+        .number("black", \.black),
+        .flag("compensate_exposure_bias", \.compensateExposureBias),
+        .flag("compensate_highlight_preservation", \.compensateHighlightPreservation),
+        .choice("mode", \.mode, [("manual", 0), ("automatic", 1)], other: "manual"),
+        .number("automatic.percentile", \.deflickerPercentile),
+        .number("automatic.target_level", \.deflickerTargetLevel),
+    ]
 
     /// The exposure applied, in EV. Automatic mode (deflicker) puts the raw histogram's
     /// `deflickerPercentile` at `deflickerTargetLevel` EV below saturation, in place of

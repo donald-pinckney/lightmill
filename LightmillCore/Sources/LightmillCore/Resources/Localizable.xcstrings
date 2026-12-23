@@ -39,6 +39,46 @@
         }
       }
     },
+    "%@ settings are damaged: %@ is missing" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ settings are damaged: %2$@ is missing"
+          }
+        }
+      }
+    },
+    "%@ settings are damaged: %@ isn't %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ settings are damaged: %2$@ isn't %3$@"
+          }
+        }
+      }
+    },
+    "%@ settings are damaged: it has no setting called %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ settings are damaged: it has no setting called %2$@"
+          }
+        }
+      }
+    },
+    "%@ settings are from a newer Lightmill (version %lld; this one reads up to %lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ settings are from a newer Lightmill (version %2$lld; this one reads up to %3$lld)"
+          }
+        }
+      }
+    },
     "%@ strength" : {},
     "%@ v%d is from a newer darktable than Lightmill knows (it reads up to v%d)" : {
       "localizations" : {
@@ -149,9 +189,11 @@
       }
     },
     "a keyword needs a name" : {},
+    "a number" : {},
     "a shoot needs a name" : {},
     "a smart album needs a query" : {},
     "a stack needs at least two photos" : {},
+    "a whole number" : {},
     "Add Keyword" : {},
     "Add to Album" : {},
     "Added in the last %lld days" : {
@@ -237,6 +279,7 @@
     "Edited" : {},
     "Exposure" : {},
     "folder" : {},
+    "free, original or a ratio such as 3:2" : {},
     "From %@" : {},
     "Geometry" : {},
     "Grade" : {},
@@ -298,6 +341,7 @@
     "Not in the Trash" : {},
     "Not rejected" : {},
     "Not: %@" : {},
+    "one of %@" : {},
     "only folders can hold albums" : {},
     "only smart albums have a query" : {},
     "or" : {},
@@ -398,6 +442,7 @@
     },
     "target black" : {},
     "target white" : {},
+    "text" : {},
     "the color equalizer's contrast" : {},
     "the color equalizer's spatial smoothing (applied per pixel)" : {},
     "The library is open read-only." : {},
@@ -432,6 +477,7 @@
     "Tone" : {},
     "Tone Equalizer" : {},
     "Tone Mapping" : {},
+    "true or false" : {},
     "Turn %@ Off" : {},
     "Turn %@ On" : {},
     "Unmarked" : {},

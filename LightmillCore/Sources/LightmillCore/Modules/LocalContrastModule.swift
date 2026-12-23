@@ -1,7 +1,6 @@
 import Foundation
 
 /// Local contrast: brings out detail and texture without halos around strong edges.
-/// Binary compatible with darktable's `bilat` v3 (its "local contrast" module).
 ///
 /// A local Laplacian filter (Paris, Hasinoff & Kautz 2011), computed the fast way (Aubry,
 /// Paris, Hasinoff, Kautz & Durand 2014), on lightness (CIE L*, from the pixel's
@@ -21,9 +20,7 @@ import Foundation
 /// Only darktable's default mode (local Laplacian) is rendered; its highlights, shadows
 /// and midtone range at their defaults (all 213 of the user's local contrast edits but
 /// one), and the detail amount at any setting.
-public struct LocalContrastModule: EditModule {
-    public static let operation = "bilat"
-    public static let version: Int32 = 3
+public struct LocalContrastModule: Tool {
     public static let displayName = localized("Local Contrast", comment: "A module (editing tool)")
 
     /// 0 bilateral grid, 1 local Laplacian (darktable's default).
@@ -39,20 +36,10 @@ public struct LocalContrastModule: EditModule {
 
     public init() {}
 
-    public init(darktable blob: Data, version: Int32) throws {
-        guard version == Self.version else {
-            throw ModuleDecodeError.unsupportedVersion(operation: Self.operation, found: version, supported: Self.version)
-        }
-        var r = BlobReader(blob, op: Self.operation)
-        mode = try r.i32(); highlights = try r.f32(); shadows = try r.f32(); detail = try r.f32(); midtoneRange = try r.f32()
-        try r.finish()
-    }
-
-    public func darktableBlob() -> Data {
-        var w = BlobWriter()
-        w.i32(mode); w.f32(highlights); w.f32(shadows); w.f32(detail); w.f32(midtoneRange)
-        return w.data
-    }
+    public static let tool = ToolID.localContrast
+    /// Not stored: darktable's mode, highlights, shadows and midtone range, which Lightmill
+    /// doesn't render.
+    public static let format: [ToolSetting<Self>] = [.number("detail", \.detail)]
 
     public var unsupportedFeatures: [String] {
         var out: [String] = []

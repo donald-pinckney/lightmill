@@ -2,9 +2,8 @@ import Foundation
 
 /// Per-hue adjustments: for eight hues around the colour wheel (red, orange, yellow,
 /// green, cyan, blue, lavender, magenta), a hue shift, a saturation and a brightness.
-/// Stored as darktable's color equalizer (`colorequal` v4), so edits round-trip; the
-/// model is Lightmill's own, in Oklab (Björn Ottosson, 2020), and its meaning was measured
-/// against darktable 5.6 on a hue wheel:
+/// The model is Lightmill's own, in Oklab (Björn Ottosson, 2020), and its meaning was
+/// measured against darktable's color equalizer (5.6) on a hue wheel:
 ///
 /// - **Nodes** sit where darktable's do in Oklab hue (measured: 25°, 70°, 116°, 159°,
 ///   201°, 245°, 293° and 340°; evenly spaced in darktable's own colour space), moved
@@ -27,9 +26,7 @@ import Foundation
 /// darktable also smooths its corrections spatially with a guided filter; Lightmill applies
 /// them per pixel (noted for imported edits that use it). Its "contrast" and "white
 /// level" had no measurable effect on flat colours and are carried over unchanged.
-public struct ColorEqualizerModule: EditModule {
-    public static let operation = "colorequal"
-    public static let version: Int32 = 4
+public struct ColorEqualizerModule: Tool {
     public static let displayName = localized("Color Mixer", comment: "A module (editing tool)")
 
     public static let nodeNames = [
@@ -37,6 +34,8 @@ public struct ColorEqualizerModule: EditModule {
         localized("Green", comment: "A color"), localized("Cyan", comment: "A color"), localized("Blue", comment: "A color"),
         localized("Lavender", comment: "A color"), localized("Magenta", comment: "A color"),
     ]
+    /// The colors' names in stored settings.
+    static let nodeKeys = ["red", "orange", "yellow", "green", "cyan", "blue", "lavender", "magenta"]
     /// Oklab hue of each node with no node shift, as measured from darktable 5.6.
     public static let nodeHues: [Float] = [25.2, 70.5, 116.4, 159.4, 201.0, 245.4, 293.2, 340.3]
 
@@ -59,28 +58,16 @@ public struct ColorEqualizerModule: EditModule {
 
     public init() {}
 
-    public init(darktable blob: Data, version: Int32) throws {
-        guard version == Self.version else {
-            throw ModuleDecodeError.unsupportedVersion(operation: Self.operation, found: version, supported: Self.version)
-        }
-        var r = BlobReader(blob, op: Self.operation)
-        threshold = try r.f32(); smoothingHue = try r.f32(); contrast = try r.f32()
-        whiteLevel = try r.f32(); chromaSize = try r.f32(); paramSize = try r.f32()
-        useFilter = try r.bool()
-        saturation = try r.floats(8); hue = try r.floats(8); brightness = try r.floats(8)
-        hueShift = try r.f32()
-        try r.finish()
-    }
-
-    public func darktableBlob() -> Data {
-        var w = BlobWriter()
-        w.f32(threshold); w.f32(smoothingHue); w.f32(contrast)
-        w.f32(whiteLevel); w.f32(chromaSize); w.f32(paramSize)
-        w.bool(useFilter)
-        w.floats(saturation); w.floats(hue); w.floats(brightness)
-        w.f32(hueShift)
-        return w.data
-    }
+    public static let tool = ToolID.colorMixer
+    /// Not stored: darktable's smoothing, contrast and white level, which Lightmill doesn't do.
+    public static let format: [ToolSetting<Self>] = nodeKeys.enumerated().flatMap { (i: Int, color: String) -> [ToolSetting<Self>] in
+        [.number(color + ".hue", \.hue[i]),
+         .number(color + ".saturation", \.saturation[i]),
+         .number(color + ".brightness", \.brightness[i])]
+    } + [
+        .number("wheel_rotation", \.hueShift),
+        .number("saturation_threshold", \.threshold),
+    ]
 
     public var isNeutral: Bool {
         saturation.allSatisfy { $0 == 1 } && hue.allSatisfy { $0 == 0 } && brightness.allSatisfy { $0 == 1 }

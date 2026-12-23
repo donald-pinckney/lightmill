@@ -28,9 +28,9 @@ func usage() -> Never {
           --xmp <file.xmp>      the edit in a darktable sidecar
           --max <px>            fit the finished photo in this size (like darktable-cli --width/--height)
           --preview <px>        decode at this size and develop that, as the apps' previews do (faster)
-          --without <ops>       turn these modules off (comma-separated darktable names, e.g. denoiseprofile)
+          --without <tools>     turn these off (comma-separated tools, e.g. denoise, or darktable modules)
           --set <id=value,…>    set controls as a slider would (ids as in EditControls, e.g.
-                                colorbalancergb.saturation=0.2,exposure.exposure=1)
+                                color_grading.saturation=0.2,exposure.exposure=1)
           --p3                  write Display P3 instead of sRGB
           --16                  write 16 bits per channel
           --gpu                 render on the GPU
@@ -367,11 +367,15 @@ case "develop":
     print("  exposure compensation \(context.exposureBias) EV, highlight preservation \(context.highlightPreservation) EV")
     var history = try option("--xmp").map { try XMPSidecar(data: Data(contentsOf: URL(fileURLWithPath: $0))).history }
         ?? .defaults(isRaw: context.sceneReferred)
-    // Turn modules off, to find which one causes something: --without denoiseprofile,bilat
+    // Turn modules off, to find which one causes something: --without denoise,local_contrast
     if let off = option("--without")?.split(separator: ",").map(String.init) {
-        for i in history.items.indices where off.contains(history.items[i].operation) { history.items[i].enabled = false }
+        for i in history.items.indices {
+            let operation = history.items[i].operation
+            let tool = ModuleRegistry.type(for: operation)?.tool.rawValue
+            if off.contains(operation) || tool.map(off.contains) == true { history.items[i].enabled = false }
+        }
     }
-    // Set controls, as a slider would: --set colorbalancergb.saturation=0.2,exposure.exposure=1
+    // Set controls, as a slider would: --set color_grading.saturation=0.2,exposure.exposure=1
     for setting in option("--set")?.split(separator: ",") ?? [] {
         let parts = setting.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
         guard parts.count == 2, let control = EditControls.control(parts[0]), let value = Float(parts[1]) else {
@@ -387,7 +391,7 @@ case "develop":
         print("  lens correction: \(lens.lens), zoomed ×\(lens.scale)")
     }
     for item in history.pipe where item.operation == ExposureModule.operation && item.enabled {
-        if let e = try? ExposureModule(darktable: item.params, version: item.moduleVersion), e.mode == 1 {
+        if let e = try? ModuleRegistry.decode(item) as? ExposureModule, e.mode == 1 {
             print(String(format: "  automatic exposure %+.3f EV (the raw's %.2fth percentile at %.2f EV)",
                          e.effectiveExposure(context), e.deflickerPercentile, context.rawLevels?.level(atPercentile: e.deflickerPercentile) ?? .nan))
         }

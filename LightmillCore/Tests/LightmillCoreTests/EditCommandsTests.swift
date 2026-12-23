@@ -26,10 +26,10 @@ final class EditCommandsTests: XCTestCase {
 
     func testShownUnits() throws {
         var h = start
-        let sat = try XCTUnwrap(EditControls.control("colorbalancergb.saturation"))
+        let sat = try XCTUnwrap(EditControls.control("color_grading.saturation"))
         sat.set(-0.2, in: &h, context: context)
         XCTAssertEqual(sat.format(sat.value(in: h, context: context)), "−20%")
-        let blue = try XCTUnwrap(EditControls.control("colorequal.saturation5"))
+        let blue = try XCTUnwrap(EditControls.control("color_mixer.blue.saturation"))
         XCTAssertEqual(blue.format(1.2), "+20%", "the mixer's 1 is no change")
         XCTAssertEqual(blue.display.stored(20), 1.2, accuracy: 1e-6)
         EditControls.exposure.set(99, in: &h, context: context)
@@ -48,7 +48,7 @@ final class EditCommandsTests: XCTestCase {
         XCTAssertEqual(best("bsat")?.title, "Blue saturation")
         XCTAssertEqual(best("blue sat")?.title, "Blue saturation")
         XCTAssertEqual(best("vib")?.title, "Vibrance")
-        XCTAssertEqual(best("contrast")?.command, .focus(control: "sigmoid.contrast"))
+        XCTAssertEqual(best("contrast")?.command, .focus(control: "tone_mapping.contrast"))
         XCTAssertEqual(CommandPalette.score("xyz", ["Exposure"]), 0)
     }
 
@@ -107,7 +107,7 @@ final class EditCommandsTests: XCTestCase {
     func testResetsAndSwitches() throws {
         var h = start
         EditControls.exposure.set(2, in: &h, context: context)
-        let vib = try XCTUnwrap(EditControls.control("colorbalancergb.vibrance"))
+        let vib = try XCTUnwrap(EditControls.control("color_grading.vibrance"))
         vib.set(0.3, in: &h, context: context)
         XCTAssertEqual(Set(h.changedControls(from: start, context: context).map(\.title)), ["Exposure", "Vibrance"])
 
@@ -139,7 +139,7 @@ final class EditCommandsTests: XCTestCase {
     func testSteps() {
         XCTAssertEqual(EditControls.exposure.step, 0.1, accuracy: 1e-6)
         XCTAssertEqual(EditControls.temperature.step, 200, accuracy: 1e-6)
-        XCTAssertEqual(EditControls.control("colorbalancergb.saturation")!.step, 0.05, accuracy: 1e-6, "5 % of saturation")
+        XCTAssertEqual(EditControls.control("color_grading.saturation")!.step, 0.05, accuracy: 1e-6, "5 % of saturation")
     }
 }
 
