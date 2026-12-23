@@ -33,6 +33,8 @@ public struct PictureType: Equatable, Sendable {
         case .mask: return nil
         }
     }
+
+    var isGray: Bool { if case .gray = pixels { true } else { false } }
 }
 
 /// What a tool takes and gives. Every tool can take a mask besides (`Link.mask`).
@@ -54,12 +56,16 @@ public struct ToolType: Equatable, Sendable {
     /// It changes a mask (feathers it, say), which it takes by its mask input alone. Every
     /// other tool needs a picture: a tone curve means nothing on a mask.
     public var changesMasks = false
+    /// The settings that add color to a gray picture, unless they're 0. No other tool gives a
+    /// gray picture color (`EditModule.onGray`).
+    public var tints: [String] = []
 
-    public init(takesScene: Bool = false, gives: Result = .same, movesPixels: Bool = false, changesMasks: Bool = false) {
+    public init(takesScene: Bool = false, gives: Result = .same, movesPixels: Bool = false, changesMasks: Bool = false, tints: [String] = []) {
         self.takesScene = takesScene
         self.gives = gives
         self.movesPixels = movesPixels
         self.changesMasks = changesMasks
+        self.tints = tints
     }
 
     public static let standard: [ToolID: ToolType] = [
@@ -73,7 +79,7 @@ public struct ToolType: Equatable, Sendable {
         .colorCalibration: ToolType(takesScene: true),
         .sharpening: ToolType(),
         .colorMixer: ToolType(takesScene: true),
-        .colorGrading: ToolType(takesScene: true),
+        .colorGrading: ToolType(takesScene: true, tints: ["global.strength", "shadows.strength", "midtones.strength", "highlights.strength"]),
         .toneMapping: ToolType(takesScene: true, gives: .display),
         .localContrast: ToolType(),
     ]
@@ -135,6 +141,10 @@ extension EditGraph {
                 case (.display, .color): result.pixels = .color(.display)
                 case (.display, .gray): result.pixels = .gray(.display)
                 case (.same, _), (.display, .mask): break
+                }
+                if result.isGray, let light = result.light, let settings = nodes[id]?.settings.values,
+                   tool.tints.contains(where: { (settings[setting: $0]?.float ?? 0) != 0 }) {
+                    result.pixels = .color(light)
                 }
                 if tool.movesPixels { result.frame.append(id) }
             }

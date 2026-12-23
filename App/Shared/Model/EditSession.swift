@@ -319,6 +319,7 @@ final class EditSession {
 
     /// Whether a module differs from where this photo started (settings or on/off).
     func isChanged(_ operation: String) -> Bool {
+        guard !isUnavailable(operation) else { return false }
         let id = ModuleInstanceID(operation: operation, multiPriority: 0)
         let a = history.current(id), b = start.current(id)
         let onA = a?.enabled ?? false, onB = b?.enabled ?? false
@@ -474,10 +475,16 @@ final class EditSession {
     }
 
     /// White balance starts from the light the camera recorded, which isn't known until the
-    /// photo is read: a moment, usually.
+    /// photo is read: a moment, usually. And a photo without color has none to change.
     private func canSet(_ control: String) -> Bool {
-        decoded != nil || !control.hasPrefix(ColorCalibrationModule.tool.rawValue + ".")
+        if let control = EditControls.control(control), isUnavailable(control) { return false }
+        return decoded != nil || !control.hasPrefix(ColorCalibrationModule.tool.rawValue + ".")
     }
+
+    /// Whether a control, or a whole module, does nothing on this photo because the photo has
+    /// no color.
+    func isUnavailable(_ control: EditControl) -> Bool { context.isGray && control.needsColor }
+    func isUnavailable(_ operation: String) -> Bool { EditControls.isUnavailable(operation, for: context) }
 
     /// Sets one control, as a slider does (a drag's changes merge into one undo step).
     func set(_ control: EditControl, _ value: Float) {

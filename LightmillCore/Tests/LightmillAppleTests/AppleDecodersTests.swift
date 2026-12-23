@@ -92,6 +92,14 @@ final class AppleDecodersTests: XCTestCase {
         XCTAssertEqual(info.orientation, FlipModule.orientation(exif: 6))
         XCTAssertEqual(info.width, 64)
         XCTAssertFalse(info.isRaw)
+        // One channel is still a color photo: White Balance tones it as it always has.
+        let gray = try XCTUnwrap(CGContext(data: nil, width: 64, height: 48, bitsPerComponent: 8, bytesPerRow: 0,
+                                           space: CGColorSpace(name: CGColorSpace.genericGrayGamma2_2)!,
+                                           bitmapInfo: CGImageAlphaInfo.none.rawValue)?.makeImage())
+        let one = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(one, gray, nil)
+        XCTAssertTrue(CGImageDestinationFinalize(one))
+        XCTAssertFalse(try PhotoDecoding.decode(url, with: .apple).context.isGray)
         // Not a photo at all.
         let text = try write(Data("not a photo".utf8), "notes.txt")
         XCTAssertThrowsError(try PhotoInfo.read(text, with: .apple)) { XCTAssertTrue($0 is PhotoInfo.NotAPhoto, "\($0)") }

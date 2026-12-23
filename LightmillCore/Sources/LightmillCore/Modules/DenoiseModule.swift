@@ -221,6 +221,13 @@ public struct DenoiseModule: Tool {
     /// Twice the transform's: colour within its reach is over a brightness that has its own.
     public func reach(longEdge: Float) -> Int { isActive ? 2 * Self.transformReach : 0 }
 
+    /// Its luminance alone.
+    public func onGray() -> Self? {
+        var m = self
+        m.color = 0
+        return m
+    }
+
     public func process(_ image: inout ImageBuffer, context: RenderContext) {
         guard isActive, image.width > 1, image.height > 1 else { return }
         let noise = (context.noise ?? Self.estimate(image, scale: context.scale)).at(scale: context.scale)

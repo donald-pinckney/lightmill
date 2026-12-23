@@ -190,6 +190,8 @@ extension EditHistory {
         controls.filter { c in
             // Only modules that are on count: a change in a switched-off module shows nothing.
             guard isEnabled(ModuleInstanceID(operation: c.operation, multiPriority: 0)) else { return false }
+            // The same goes for color on a gray photo.
+            if context.isGray, c.needsColor { return false }
             return c.differs(c.value(in: self, context: context), c.value(in: start, context: context))
         }
     }

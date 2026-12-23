@@ -31,6 +31,10 @@ public struct RenderContext: Hashable, Sendable {
     /// TIFF), which are display-referred already: an edit without tone mapping leaves them
     /// as they are, as darktable does, rather than tone-mapping them a second time.
     public var sceneReferred = true
+    /// The photo is gray: a raw from a sensor without color filters. Its one channel is all
+    /// three of the buffer's. Every other photo is color, also a gray JPEG or TIFF: people
+    /// tone those with White Balance, as they do a black-and-white one saved in color.
+    public var isGray = false
     /// The camera and lens, from the file's metadata, for choosing a lens profile.
     public var camera: CameraInfo?
     /// The photo's noise, measured from the pipeline's input (`DenoiseModule.estimate`).
@@ -85,6 +89,9 @@ public protocol EditModule: Sendable, Hashable {
     var unsupportedFeatures: [String] { get }
     /// Pixels the module looks around each pixel (see the default below).
     func reach(longEdge: Float) -> Int
+    /// What it is on a gray picture: without what only changes color, and nil if that's all
+    /// it does. The same as on any other, unless the module says so.
+    func onGray() -> Self?
 }
 
 public extension EditModule {
@@ -94,4 +101,6 @@ public extension EditModule {
     /// module looks around each pixel. 0 for per-pixel modules. Rendering a region adds
     /// this much margin, so filters see the same neighbours they would in a whole render.
     func reach(longEdge: Float) -> Int { 0 }
+
+    func onGray() -> Self? { self }
 }

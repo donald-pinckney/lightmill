@@ -284,6 +284,7 @@ int decode_into(Decoder &raw, const ExifReader &exif, int opened, int half_size,
     // c saturates at pre_mul[c] of the output range. The smallest saturates first; Lightmill's
     // white (1.0) is there, as when clipping.
     out->camera_space = camera_space ? 1 : 0;
+    out->monochrome = monochrome ? 1 : 0;
     out->exposure = 1.0f;
     if (camera_space) {
         const float *m = raw.imgdata.color.pre_mul;

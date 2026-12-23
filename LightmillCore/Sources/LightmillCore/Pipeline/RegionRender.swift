@@ -162,14 +162,10 @@ public enum RegionRender {
         }.map(\.node)
     }
 
-    private static func plan(_ graph: EditGraph, _ context: RenderContext) -> PipelinePlan {
-        Pipeline.plan(graph, sceneReferred: context.sceneReferred, camera: context.camera)
-    }
-
     /// The finished photo's size for a source of this size: after orientation and crop.
     public static func outputSize(sourceWidth: Int, sourceHeight: Int, graph: EditGraph,
                                   context: RenderContext) -> (width: Int, height: Int) {
-        let g = geometry(sourceWidth: sourceWidth, sourceHeight: sourceHeight, plan: plan(graph, context), context: context)
+        let g = geometry(sourceWidth: sourceWidth, sourceHeight: sourceHeight, plan: Pipeline.plan(graph, for: context), context: context)
         return (g.crop.x1 - g.crop.x0, g.crop.y1 - g.crop.y0)
     }
 
@@ -183,7 +179,7 @@ public enum RegionRender {
 
     public static func shape(_ graph: EditGraph, context: RenderContext) -> Shape {
         var shape = Shape()
-        for step in plan(graph, context).path {
+        for step in Pipeline.plan(graph, for: context).path {
             switch step.module {
             case let flip as FlipModule: shape.orientation = max(flip.effective(context), 0)
             case let crop as CropModule: shape.crop = [crop.left, crop.top, crop.right, crop.bottom]
@@ -225,7 +221,7 @@ public enum RegionRender {
     /// pixel (at most 1), or nil for an empty region.
     public static func layout(sourceWidth: Int, sourceHeight: Int, graph: EditGraph, context: RenderContext,
                               region: NormalizedRect, scale: Double) -> Layout? {
-        layout(sourceWidth: sourceWidth, sourceHeight: sourceHeight, plan: plan(graph, context), context: context, region: region, scale: scale)
+        layout(sourceWidth: sourceWidth, sourceHeight: sourceHeight, plan: Pipeline.plan(graph, for: context), context: context, region: region, scale: scale)
     }
 
     static func layout(sourceWidth: Int, sourceHeight: Int, plan: PipelinePlan, context: RenderContext,

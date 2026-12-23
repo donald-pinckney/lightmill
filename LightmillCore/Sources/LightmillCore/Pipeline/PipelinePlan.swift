@@ -13,6 +13,9 @@ extension PipelinePlan {
     /// - **A mask where a picture belongs** stands for the picture it was made from.
     /// - **An input with no link** takes the photo.
     ///
+    /// On a gray picture, tools run without what only changes color (`EditModule.onGray`), or
+    /// not at all. That's not in the notes: every edit from a color photo has some.
+    ///
     /// Warps that follow one another become one step (`WarpChain`), so the photo is resampled
     /// once.
     ///
@@ -20,7 +23,7 @@ extension PipelinePlan {
     ///   - warp: a region's (`PreparedRegion.warp`), to run right after Denoise if that comes
     ///     before all geometry, and first of all if not.
     ///   - types, tool: every tool there is.
-    package init(_ given: EditGraph, sceneReferred: Bool, camera: CameraInfo?, warp: PixelWarp? = nil,
+    package init(_ given: EditGraph, sceneReferred: Bool, isGray: Bool = false, camera: CameraInfo?, warp: PixelWarp? = nil,
          types: [ToolID: ToolType] = ToolType.standard,
          tool: (ToolID) -> (any Tool.Type)? = { ModuleRegistry.type(for: $0) }) {
         var graph = given
@@ -50,7 +53,7 @@ extension PipelinePlan {
             running[.region] = (RegionWarp(warp), types[.region]!)
         }
         let links = graph.links, masked = links.filter { $0.input == Link.mask }.map(\.to)
-        let photo = PictureType(.color(sceneReferred ? .scene : .display))
+        let light = sceneReferred ? PictureType.Light.scene : .display, photo = PictureType(isGray ? .gray(light) : .color(light))
         var checked = graph.check(photo: photo, tools: types)
         while true {
             let unusable = Set(checked.problems.filter { $0.kind == .pictureForMask }.map(\.node).filter { running[$0] != nil }
@@ -88,6 +91,13 @@ extension PipelinePlan {
                 step.image = result(mask)
             } else {
                 step.image = (image ?? mask).map(picture) ?? .photo
+                if (steps[step.image]?.type ?? photo).isGray {
+                    guard let gray = module.onGray() else {
+                        results[id] = step.image
+                        return step.image
+                    }
+                    step.module = gray
+                }
                 if let mask {
                     let (undo, apply) = moves[id] ?? ([], []), frame = steps[step.image]?.type.frame ?? []
                     step.mask = PipelineStep.MaskInput(node: result(mask), shared: frame.dropLast(apply.count), undo: undo, apply: apply)
@@ -97,7 +107,7 @@ extension PipelinePlan {
                     }
                 }
             }
-            if type.movesPixels { geometry[id] = PipelineStep(instance: step.instance, module: module, opacity: nil) }
+            if type.movesPixels { geometry[id] = PipelineStep(instance: step.instance, module: step.module, opacity: nil) }
             if let before = steps[step.image], let joined = WarpChain.joining(before, step) { step = joined }
             steps[id] = step
             order.append(id)

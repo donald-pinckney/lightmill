@@ -79,6 +79,32 @@ final class GPUGraphTests: XCTestCase {
         assertMatches(gpu.image, Pipeline.render(source, plan: plan, context: context).image, what, file: file, line: line)
     }
 
+    // MARK: Gray photos
+
+    /// A gray photo stays gray, by the CPU's steps (#134), and is never mixed up with one in
+    /// color: what's kept on the GPU for the one isn't used for the other.
+    func testAGrayPhoto() throws {
+        var source = Self.image()
+        source.mapRGB { SIMD3(repeating: $0.y) }
+        let gray = RenderContext().with { $0.isGray = true }
+        var denoise = DenoiseModule(), tinted = ColorBalanceRGBModule()
+        (denoise.luminance, denoise.color) = (0.8, 1)
+        (tinted.shadows.chroma, tinted.shadows.hue) = (0.3, 250)
+        let tools: [any Tool] = [denoise, Self.lens, TestGraphs.bright, ColorCalibrationModule.whiteBalance(kelvin: 3000), SigmoidModule.smooth]
+        let graph = TestGraphs.graph(tools)
+        try check(graph, "gray", source, context: gray)
+        try check(TestGraphs.graph(tools + [tinted]), "tinted", source, context: gray)
+
+        func colored(_ context: RenderContext) throws -> Int {
+            let out = try renderer.renderDisplay(source, graph: graph, context: context, space: .sRGB, sourceKey: "p").rgba
+            return stride(from: 0, to: out.count, by: 4).filter { abs(Int(out[$0]) - Int(out[$0 + 2])) > 1 }.count
+        }
+        XCTAssertEqual(try colored(gray), 0)
+        XCTAssertGreaterThan(try colored(RenderContext()), source.pixelCount / 2)
+        XCTAssertFalse(renderer.lastStats.reusedSource)
+        XCTAssertEqual(try colored(gray), 0)
+    }
+
     // MARK: Masks
 
     func testMaskedExposure() throws {

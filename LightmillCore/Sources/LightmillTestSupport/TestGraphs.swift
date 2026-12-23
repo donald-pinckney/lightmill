@@ -50,7 +50,7 @@ public enum TestGraphs {
     public static let types = ToolType.standard.merging([BrightnessMask.tool: ToolType(gives: .mask), InverseMask.tool: ToolType(changesMasks: true)]) { a, _ in a }
 
     public static func plan(_ graph: EditGraph, _ context: RenderContext, warp: PixelWarp? = nil) -> PipelinePlan {
-        PipelinePlan(graph, sceneReferred: context.sceneReferred, camera: context.camera, warp: warp, types: types) { masks[$0] ?? ModuleRegistry.type(for: $0) }
+        PipelinePlan(graph, sceneReferred: context.sceneReferred, isGray: context.isGray, camera: context.camera, warp: warp, types: types) { masks[$0] ?? ModuleRegistry.type(for: $0) }
     }
 
     public static func node(_ tool: any Tool) -> Node {

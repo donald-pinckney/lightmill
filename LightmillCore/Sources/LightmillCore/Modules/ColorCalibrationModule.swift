@@ -236,6 +236,9 @@ public struct ColorCalibrationModule: Tool {
         return mixer * adapt
     }
 
+    /// Without color there's no light to correct for and nothing to mix.
+    public func onGray() -> Self? { nil }
+
     public func process(_ image: inout ImageBuffer, context: RenderContext) {
         let m = matrix(context: context)
         var g = SIMD3(grey[0], grey[1], grey[2])

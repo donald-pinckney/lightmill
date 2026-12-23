@@ -160,6 +160,8 @@ public struct ColorEqualizerModule: Tool {
     public static let toLMS = Oklab.m1 * RGBSpace.rec2020.toXYZ
     public static let fromLMS = RGBSpace.rec2020.fromXYZ * Oklab.m1Inv
 
+    public func onGray() -> Self? { nil }
+
     public func process(_ image: inout ImageBuffer, context: RenderContext) {
         guard !isNeutral else { return }
         let table = lut()
