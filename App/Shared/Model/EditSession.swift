@@ -431,26 +431,8 @@ final class EditSession {
         setCrop(CGRect(x: cx - w / 2, y: cy - h / 2, width: w, height: h), ratio: aspect)
     }
 
-    /// Quarter turns and flips carry the crop with the photo.
-    func rotateLeft() {
-        let r = cropRect, a = cropAspect
-        update(settings(FlipModule.self).rotatedCounterClockwise(fileOrientation: fileOrientation))
-        if r != Self.whole { setCrop(CGRect(x: r.minY, y: 1 - r.maxX, width: r.height, height: r.width), ratio: a.turned) }
-    }
-
-    func rotateRight() {
-        let r = cropRect, a = cropAspect
-        update(settings(FlipModule.self).rotatedClockwise(fileOrientation: fileOrientation))
-        if r != Self.whole { setCrop(CGRect(x: 1 - r.maxY, y: r.minX, width: r.height, height: r.width), ratio: a.turned) }
-    }
-
-    func flipHorizontally() {
-        let r = cropRect
-        update(settings(FlipModule.self).flippedHorizontally(fileOrientation: fileOrientation))
-        if r != Self.whole { setCrop(CGRect(x: 1 - r.maxX, y: r.minY, width: r.width, height: r.height)) }
-    }
-
-    static let whole = CGRect(x: 0, y: 0, width: 1, height: 1)
+    /// Turns or flips the photo, and its crop with it. One step for Undo.
+    func turn(_ turn: Turn) { change { $0.turn(turn, fileOrientation: fileOrientation) } }
 
     // MARK: Controls and commands
 

@@ -285,6 +285,15 @@ extension LightmillStore {
         try undoable(rejected ? "Reject" : "Unreject") { for p in photoIDs { try setRejected(rejected, for: p) } }
     }
 
+    /// Keeps one photo, with a star if it has none, and rejects the others it was compared with.
+    public func keep(_ photoID: String, rejecting others: [String]) throws {
+        try undoable(localized("Keep Only This", comment: "An undo step")) {
+            try setRating(max(try summary(photoID)?.rating ?? 0, 1), for: photoID)
+            try setRejected(false, for: photoID)
+            try setRejected(true, for: others)
+        }
+    }
+
     /// Adds or removes one colour label, leaving the photos' other labels alone.
     public func setColorLabel(_ label: Int, _ on: Bool, for photoIDs: [String]) throws {
         try undoable(localized("Label", comment: "An undo step")) {

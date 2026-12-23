@@ -528,6 +528,36 @@ final class OrganisationTests: XCTestCase {
         XCTAssertFalse(s.canRedo)
     }
 
+    /// What a person does in one go is undone in one go.
+    func testOneActionIsOneStep() throws {
+        let (d, p) = try device(photos: 3)
+        let s = d.store
+        let album = try s.createAlbum("A", with: [p[2], p[0]])
+        XCTAssertEqual(try s.photoIDs(inAlbum: album), [p[2], p[0]])
+        XCTAssertEqual(s.undoActionName, "New Album")
+        try s.undo()
+        XCTAssertEqual(try s.albums(), [])
+        XCTAssertFalse(s.canUndo)
+        try s.redo()
+        XCTAssertEqual(try s.photoIDs(inAlbum: album), [p[2], p[0]])
+
+        let smart = try s.createAlbum("Best", kind: .smart, query: PhotoQuery(all: [.rating(min: 4, max: 5)]))
+        try s.setQuery(PhotoQuery(all: [.rating(min: 5, max: 5)]), named: "The best", forSmartAlbum: smart)
+        XCTAssertEqual(try s.album(smart)?.name, "The best")
+        try s.undo()
+        XCTAssertEqual(try s.album(smart)?.name, "Best")
+        XCTAssertEqual(try s.album(smart)?.query, PhotoQuery(all: [.rating(min: 4, max: 5)]))
+
+        try s.setRating(3, for: [p[1]])
+        try s.setRejected(true, for: [p[0]])
+        try s.keep(p[0], rejecting: [p[1], p[2]])
+        XCTAssertEqual(try p.map { try s.summary($0)!.rejected }, [false, true, true])
+        XCTAssertEqual(try p.map { try s.summary($0)!.rating }, [1, 3, 0])
+        try s.undo()
+        XCTAssertEqual(try p.map { try s.summary($0)!.rejected }, [true, false, false])
+        XCTAssertEqual(try s.summary(p[0])?.rating, 0)
+    }
+
     func testUndoLeavesNewerRemoteChangesAlone() async throws {
         let server = InMemorySyncServer()
         let a = try Device("a", dir: dir), b = try Device("b", dir: dir)

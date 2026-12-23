@@ -434,8 +434,7 @@ struct SmartAlbumEditor: View {
 
     func save() {
         if let id = draft.albumID {
-            if name != draft.name { library.renameAlbum(id, to: name) }
-            library.setQuery(query, forSmartAlbum: id)
+            library.setQuery(query, named: name, forSmartAlbum: id)
             saved(id)
         } else if let id = library.createAlbum(name, kind: .smart, in: draft.parent, query: query) {
             saved(id)

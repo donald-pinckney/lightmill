@@ -53,17 +53,4 @@ enum CropAspect: Hashable, CaseIterable, Identifiable {
             return CGFloat(w) / CGFloat(h)
         }
     }
-
-    /// The same choice after a quarter turn.
-    var turned: CropAspect {
-        switch self {
-        case .r4x5: .r5x4
-        case .r5x4: .r4x5
-        case .r3x2: .r2x3
-        case .r2x3: .r3x2
-        case .r16x9: .r9x16
-        case .r9x16: .r16x9
-        default: self
-        }
-    }
 }

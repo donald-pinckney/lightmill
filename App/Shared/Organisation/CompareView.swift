@@ -312,9 +312,7 @@ struct CompareView: View {
     }
 
     func keepOnly(_ id: String) {
-        keep(id)
-        let others = ids.filter { $0 != id }
-        if !others.isEmpty { library.setRejected(true, for: others) }
+        library.keep(id, rejecting: ids.filter { $0 != id })
         withAnimation(.snappy(duration: 0.25)) { ids = [id] }
         chosen = id
     }

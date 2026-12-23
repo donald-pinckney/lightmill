@@ -229,8 +229,8 @@ struct MacDevelopView: View {
         switch id {
         case "before": showingOriginal.toggle()
         case "crop": startCropping()
-        case "rotate": session.rotateLeft()
-        case "flip": session.flipHorizontally()
+        case "rotate": session.turn(.left)
+        case "flip": session.turn(.flip)
         case "level": if library.canChange() { startCropping(); session.levelling = true }
         case "undo": session.undo()
         case "redo": session.redo()
