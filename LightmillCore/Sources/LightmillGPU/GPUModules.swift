@@ -181,7 +181,7 @@ extension DenoiseModule: GPUModule {
         let brightness = [floor, total.a, total.b, Self.trusted.lowerBound, Self.trusted.upperBound]
         var c = try frame.scratch("dn.c0", floatsPerPixel: 4)
         var next = try frame.scratch("dn.c1", floatsPerPixel: 4)
-        let tmp = try frame.scratch(GPUFrame.swap, floatsPerPixel: 4)
+        let tmp = try frame.spare()
         let acc = try frame.scratch("dn.acc", floatsPerPixel: 4)
         func levels(_ k: (Int) -> SIMD3<Float>) throws {
             for j in 0..<Self.levels {

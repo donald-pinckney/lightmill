@@ -42,36 +42,36 @@ bool outside_0(uint3 id_0, float device* p_0, uint thread* i_0)
 }
 
 
-#line 336
+#line 340
 float srgbEncode_0(float v_0)
 {
 
-#line 336
+#line 340
     float _S4;
 
     if(v_0 <= 0.0031308000907301903f)
     {
 
-#line 338
+#line 342
         _S4 = 12.920000076293945f * max(v_0, 0.0f);
 
-#line 338
+#line 342
     }
     else
     {
 
-#line 338
+#line 342
         _S4 = 1.0549999475479126f * pow(v_0, 0.4166666567325592f) - 0.054999999701976776f;
 
-#line 338
+#line 342
     }
 
-#line 338
+#line 342
     return _S4;
 }
 
 
-#line 345
+#line 349
 struct KernelContext_0
 {
     packed_float4 device* entryPointParams_image_0;
@@ -80,76 +80,76 @@ struct KernelContext_0
 };
 
 
-#line 345
+#line 349
 [[kernel]] void encode8(uint3 id_1 [[thread_position_in_grid]], packed_float4 device* entryPointParams_image_1 [[buffer(0)]], uint device* entryPointParams_encoded_1 [[buffer(1)]], float device* entryPointParams_p_1 [[buffer(2)]])
 {
 
-#line 345
+#line 349
     thread KernelContext_0 kernelContext_0;
 
-#line 345
+#line 349
     (&kernelContext_0)->entryPointParams_image_0 = entryPointParams_image_1;
 
-#line 345
+#line 349
     (&kernelContext_0)->entryPointParams_encoded_0 = entryPointParams_encoded_1;
 
-#line 345
+#line 349
     (&kernelContext_0)->entryPointParams_p_0 = entryPointParams_p_1;
 
-#line 350
+#line 354
     thread uint i_1;
 
-#line 350
+#line 354
     bool _S5 = outside_0(id_1, entryPointParams_p_1, &i_1);
 
-#line 350
+#line 354
     if(_S5)
     {
 
-#line 350
+#line 354
         return;
     }
 
-#line 351
+#line 355
     float3 c_0 = (float4(*((&kernelContext_0)->entryPointParams_image_0+i_1)) ).xyz;
     float _S6 = c_0.x;
 
-#line 352
+#line 356
     float _S7 = c_0.y;
 
-#line 352
+#line 356
     float _S8 = c_0.z;
 
-#line 352
+#line 356
     float _S9 = (&kernelContext_0)->entryPointParams_p_0[int(2)] * _S6 + (&kernelContext_0)->entryPointParams_p_0[int(3)] * _S7 + (&kernelContext_0)->entryPointParams_p_0[int(4)] * _S8;
     float _S10 = (&kernelContext_0)->entryPointParams_p_0[int(5)] * _S6 + (&kernelContext_0)->entryPointParams_p_0[int(6)] * _S7 + (&kernelContext_0)->entryPointParams_p_0[int(7)] * _S8;
     float _S11 = (&kernelContext_0)->entryPointParams_p_0[int(8)] * _S6 + (&kernelContext_0)->entryPointParams_p_0[int(9)] * _S7 + (&kernelContext_0)->entryPointParams_p_0[int(10)] * _S8;
 
-#line 352
+#line 356
     float3 v_1 = float3(_S9, _S10, _S11);
 
 
     float _S12 = max((&kernelContext_0)->entryPointParams_p_0[int(11)] * _S9 + (&kernelContext_0)->entryPointParams_p_0[int(12)] * _S10 + (&kernelContext_0)->entryPointParams_p_0[int(13)] * _S11, 0.0f);
     float _S13 = min(_S9, min(_S10, _S11));
 
-#line 356
+#line 360
     float3 v_2;
     if(_S13 < 0.0f)
     {
         float3 _S14 = float3(_S12) ;
 
-#line 359
+#line 363
         v_2 = _S14 + (v_1 - _S14) * float3((_S12 / max(_S12 - _S13, 9.99999971718068537e-10f))) ;
 
-#line 357
+#line 361
     }
     else
     {
 
-#line 357
+#line 361
         v_2 = v_1;
 
-#line 357
+#line 361
     }
 
 

@@ -1,4 +1,5 @@
 @testable import LightmillCore
+import LightmillTestSupport
 import XCTest
 
 /// Every tool's settings in Lightmill's own format.

@@ -1,5 +1,6 @@
 import XCTest
 import LightmillCore
+import LightmillTestSupport
 @testable import LightmillGPU
 
 /// Every GPU kernel against the CPU reference. Runs on whatever backend the platform has:
@@ -51,11 +52,13 @@ final class GPUParityTests: XCTestCase {
         let src = input ?? image()
         var cpu = src
         module.process(&cpu, context: context)
-        let frame = try renderer.frame(width: src.width, height: src.height)
-        renderer.backend.write(src.pixels, to: frame.image)
+        let frame = try renderer.frame(width: src.width, height: src.height), buffer = try frame.takeBuffer(width: src.width, height: src.height)
+        defer { frame.giveBack(buffer) }
+        renderer.backend.write(src.pixels, to: buffer)
+        frame.work(on: buffer, width: src.width, height: src.height)
         try module.encode(on: frame, context: context)
         try renderer.backend.flush()
-        let gpu = ImageBuffer(width: src.width, height: src.height, pixels: renderer.backend.read(frame.image, count: src.pixels.count))
+        let gpu = ImageBuffer(width: src.width, height: src.height, pixels: renderer.backend.read(buffer, count: src.pixels.count))
         assertMatches(gpu, cpu, tolerance: tolerance, file: file, line: line)
     }
 
@@ -287,16 +290,15 @@ final class GPUParityTests: XCTestCase {
     /// Every tool twice in one edit, with different settings: the second's mustn't reach the
     /// first, though both are queued before either runs (two Color Mixers did, #118).
     func testTwoOfEachTool() throws {
-        func check<M: DarktableModule & GPUModule>(_ name: String, _ first: M, _ second: M, tolerance: Float = 5e-4) throws {
+        var checked: Set<ToolID> = []
+        func check<M: Tool & GPUModule>(_ name: String, _ first: M, _ second: M, tolerance: Float = 5e-4) throws {
             XCTAssertNotEqual(first, second, name)
-            var h = EditHistory()
-            h.update(first)
-            h.update(second, multiPriority: 1)
-            h.record(SigmoidModule().historyItem(enabled: false))
+            let graph = EditGraph(base: .list(["first", "second"]), nodes: ["first": TestGraphs.node(first), "second": TestGraphs.node(second)])
             let src = TestScene.make(width: 120, height: 80)
-            let gpu = try renderer.render(src, history: h).image, cpu = Pipeline.render(src, history: h).image
+            let gpu = try renderer.render(src, graph: graph).image, cpu = Pipeline.render(src, graph: graph).image
             assertMatches(gpu, cpu, tolerance: tolerance)
             XCTAssertEqual(renderer.lastStats.cpuSteps, 0, name)
+            checked.insert(M.tool)
         }
         var mixer = (ColorEqualizerModule(), ColorEqualizerModule())
         mixer.0.saturation = Array(repeating: 1.6, count: 8); mixer.1.saturation = Array(repeating: 0.4, count: 8)
@@ -322,6 +324,10 @@ final class GPUParityTests: XCTestCase {
         var denoise = (DenoiseModule(), DenoiseModule())
         denoise.0.luminance = 0; denoise.1.color = 0
         try check("Denoise", denoise.0, denoise.1, tolerance: 1e-3)
+        var tone = (SigmoidModule.smooth, SigmoidModule())
+        tone.1.contrast = 1.1
+        try check("Tone Mapping", tone.0, tone.1)
+        XCTAssertEqual(checked, Set(Base.standardTools.filter { ModuleRegistry.type(for: $0) is any GPUModule.Type }))
     }
 
     func testManyDispatchesInOneBatch() throws {

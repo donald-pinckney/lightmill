@@ -1,9 +1,9 @@
 /// Random numbers from a seed, the same on every platform, so that a failure happens again.
-struct SeededRandom: RandomNumberGenerator {
+public struct SeededRandom: RandomNumberGenerator {
     var state: UInt64
-    init(_ seed: UInt64) { state = seed }
+    public init(_ seed: UInt64) { state = seed }
 
-    mutating func next() -> UInt64 {
+    public mutating func next() -> UInt64 {
         // SplitMix64 (Steele, Lea & Flood 2014).
         state &+= 0x9E37_79B9_7F4A_7C15
         var z = state
@@ -13,7 +13,7 @@ struct SeededRandom: RandomNumberGenerator {
     }
 
     /// Any finite float.
-    mutating func float() -> Float {
+    public mutating func float() -> Float {
         while true {
             let f = Float(bitPattern: UInt32(truncatingIfNeeded: next()))
             if f.isFinite { return f }

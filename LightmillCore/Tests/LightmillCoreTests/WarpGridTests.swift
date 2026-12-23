@@ -56,8 +56,11 @@ final class WarpGridTests: XCTestCase {
         }
     }
 
-    /// The renderer keeps what it made of a step for as long as the step is the same.
-    func testStepsAreTheSameOnlyWithTheSameSettings() throws {
+    /// The renderer keeps what it made of a step for as long as the step's key is the same.
+    func testStepsHaveTheSameKeyOnlyWithTheSameSettings() throws {
+        func key(_ module: any EditModule) -> Int {
+            PipelinePlan(steps: [PipelineStep(instance: ModuleInstanceID(operation: "any"), module: module, opacity: nil)], notes: []).keys(photo: 0)[.output]!
+        }
         func chain(_ modules: [any DarktableModule]) -> any EditModule {
             Self.joined(modules)!.module
         }
@@ -66,18 +69,18 @@ final class WarpGridTests: XCTestCase {
         let lens = try lens()
         var other = lens
         other.focalLength = 35
-        XCTAssertTrue(chain([lens, turned]).isEqual(to: chain([lens, turned])))
-        XCTAssertFalse(chain([lens, turned]).isEqual(to: chain([lens, more])))
-        XCTAssertFalse(chain([lens, turned]).isEqual(to: chain([other, turned])))
-        XCTAssertFalse(chain([lens, turned]).isEqual(to: turned))
-        XCTAssertFalse(ExposureModule().isEqual(to: SharpenModule()))
+        XCTAssertEqual(key(chain([lens, turned])), key(chain([lens, turned])))
+        XCTAssertNotEqual(key(chain([lens, turned])), key(chain([lens, more])))
+        XCTAssertNotEqual(key(chain([lens, turned])), key(chain([other, turned])))
+        XCTAssertNotEqual(key(chain([lens, turned])), key(turned))
+        XCTAssertNotEqual(key(ExposureModule()), key(SharpenModule()))
         // The same settings with another profile, as after an update of the profiles.
         var profile = try XCTUnwrap(lens.correction())
         var before = WarpChain(), after = WarpChain()
         before.parts = [.init(warp: .lens(lens, profile), node: "lens_correction")]
         profile.centerX += 0.01
         after.parts = [.init(warp: .lens(lens, profile), node: "lens_correction")]
-        XCTAssertFalse(before.isEqual(to: after))
+        XCTAssertNotEqual(key(before), key(after))
     }
 
     func testRedAndBlueAreOnlySplitByALens() throws {

@@ -20,7 +20,7 @@ extension PipelinePlan {
     ///   - warp: a region's (`PreparedRegion.warp`), to run right after Denoise if that comes
     ///     before all geometry, and first of all if not.
     ///   - types, tool: every tool there is.
-    init(_ given: EditGraph, sceneReferred: Bool, camera: CameraInfo?, warp: PixelWarp? = nil,
+    package init(_ given: EditGraph, sceneReferred: Bool, camera: CameraInfo?, warp: PixelWarp? = nil,
          types: [ToolID: ToolType] = ToolType.standard,
          tool: (ToolID) -> (any Tool.Type)? = { ModuleRegistry.type(for: $0) }) {
         var graph = given
@@ -112,23 +112,20 @@ extension PipelinePlan {
         }
 
         // Without those that only a joined step or a mask's picture needed.
-        var needed: Set = [inputs[.output]?[Link.image].map(picture) ?? .photo]
-        for step in order.reversed().map({ steps[$0]! }) where needed.contains(step.node) {
-            needed.insert(step.image)
-            if let mask = step.mask { needed.insert(mask.node) }
-        }
-        self.init(steps: order.filter(needed.contains).map { steps[$0]! }, notes: notes, geometry: geometry)
+        let output = inputs[.output]?[Link.image].map(picture) ?? .photo
+        self.init(steps: Self.needed(for: output, of: order.map { steps[$0]! }), notes: notes, geometry: geometry)
     }
 
     // MARK: Masks in another frame
 
-    /// A mask as it lies on the picture it's for: looked up once, through everything that
-    /// only one of them has been through. Outside of what the mask was made on it's 0.
+    /// How a mask comes to lie on the picture it's for: looked up once, through everything
+    /// that only one of them has been through. Nil if it does already. Outside of what the
+    /// mask was made on, it leads nowhere in the mask.
     ///
-    /// - Parameter photo: what the steps start from, which every frame begins with.
-    func moved(_ mask: ImageBuffer, _ input: PipelineStep.MaskInput, photo: ImageBuffer, context: RenderContext) -> ImageBuffer {
-        guard !input.undo.isEmpty || !input.apply.isEmpty else { return mask }
-        var size = (width: photo.width, height: photo.height)
+    /// - Parameter photo: the size of what the steps start from, which every frame begins with.
+    package func move(_ input: PipelineStep.MaskInput, photo: (width: Int, height: Int), context: RenderContext) -> PixelWarp? {
+        guard !input.undo.isEmpty || !input.apply.isEmpty else { return nil }
+        var size = photo
         func through(_ nodes: [NodeID]) -> [PixelGeometry] {
             nodes.compactMap { node in
                 guard let step = geometry[node]?.geometry(inputWidth: size.width, inputHeight: size.height, context: context) else { return nil }
@@ -141,12 +138,17 @@ extension PipelinePlan {
         let undo = through(input.undo.reversed())
         size = shared
         let apply = through(input.apply)
-        return mask.warped(width: size.width, height: size.height) { x, y in
+        return PixelWarp(width: size.width, height: size.height) { x, y in
             var p = (x: x, y: y)
             for step in apply.reversed() { p = step.input(p) }
             for step in undo { p = step.output(p) }
-            return p
+            return WarpSample(p)
         }
+    }
+
+    /// The mask moved so, and 0 outside of what it was made on.
+    package func moved(_ mask: ImageBuffer, _ input: PipelineStep.MaskInput, photo: (width: Int, height: Int), context: RenderContext) -> ImageBuffer {
+        move(input, photo: photo, context: context).map(mask.warped) ?? mask
     }
 }
 
@@ -167,10 +169,13 @@ extension EditGraph {
 struct RegionWarp: EditModule {
     static let displayName = WarpChain.displayName
     var warp = PixelWarp(width: 0, height: 0) { x, y in WarpSample((x, y)) }
+    /// Two warps can't be compared, so each is another one.
+    private let id = UUID()
 
     init() {}
     init(_ warp: PixelWarp) { self.warp = warp }
 
     func process(_ image: inout ImageBuffer, context: RenderContext) { image = image.warped(warp) }
-    static func == (a: RegionWarp, b: RegionWarp) -> Bool { false } // It can't be told.
+    static func == (a: RegionWarp, b: RegionWarp) -> Bool { a.id == b.id }
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }

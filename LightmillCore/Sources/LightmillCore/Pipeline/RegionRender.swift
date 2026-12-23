@@ -39,11 +39,6 @@ public struct PreparedRegion: Sendable {
     public var inner: NormalizedRect
     /// The region rendered, as fractions of the finished photo (clamped to it).
     public var region: NormalizedRect
-
-    /// `graph` as darktable's history, for the GPU renderer (until #131).
-    public var history: EditHistory { changedHistory ?? EditHistory(graph) }
-    /// The one the region was prepared from, with the same changes: much quicker.
-    var changedHistory: EditHistory?
 }
 
 /// Renders part of a photo so it looks exactly like that part of a whole render.
@@ -401,18 +396,7 @@ public extension RegionRender {
     }
 
     static func prepare(cutOut: CutOut, layout: Layout, history: EditHistory, context: RenderContext) -> PreparedRegion {
-        let graph = graph(history, context), instances = graph.darktableInstances(graph.path())
-        var region = prepare(cutOut: cutOut, layout: layout, graph: graph, context: context), history = history
-        for id in layout.warps.map(\.node) + [layout.cropNode].compactMap({ $0 }) {
-            guard let node = region.graph.nodes[id], let instance = instances[id] else { continue }
-            if node.enabled, let crop = try? CropModule(settings: node.settings) {
-                history.update(crop, multiPriority: instance.multiPriority)
-            } else {
-                history.setEnabled(false, for: instance)
-            }
-        }
-        region.changedHistory = history
-        return region
+        prepare(cutOut: cutOut, layout: layout, graph: graph(history, context), context: context)
     }
 
     static func prepare(source: ImageBuffer, history: EditHistory, context: RenderContext,

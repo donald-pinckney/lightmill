@@ -1,0 +1,261 @@
+import XCTest
+@testable import LightmillCore
+import LightmillTestSupport
+@testable import LightmillGPU
+
+/// The GPU rendering a graph: masks, results that are needed again later, and the picture it
+/// keeps for the next render. Everything is compared with the CPU's.
+final class GPUGraphTests: XCTestCase {
+    /// Counts the buffers that are made.
+    final class CountingBackend: GPUBackend {
+        let backend: GPUBackend
+        var made: [Int] = []
+        init(_ backend: GPUBackend) { self.backend = backend }
+        var deviceName: String { backend.deviceName }
+        func makeBuffer(byteCount: Int) throws -> GPUBuffer { made.append(byteCount); return try backend.makeBuffer(byteCount: byteCount) }
+        func write(_ values: [Float], to buffer: GPUBuffer) { backend.write(values, to: buffer) }
+        func read(_ buffer: GPUBuffer, count: Int) -> [Float] { backend.read(buffer, count: count) }
+        func readBytes(_ buffer: GPUBuffer, count: Int) -> [UInt8] { backend.readBytes(buffer, count: count) }
+        func encode(_ kernel: GPUKernel, buffers: [GPUBuffer], params: [Float], width: Int, height: Int) throws {
+            try backend.encode(kernel, buffers: buffers, params: params, width: width, height: height)
+        }
+        func flush() throws { try backend.flush() }
+    }
+
+    static let shared: GPUBackend? = GPUBackends.makeDefault()
+    var backend: CountingBackend!
+    var renderer: GPURenderer!
+
+    override func setUpWithError() throws {
+        guard let shared = Self.shared else { throw XCTSkip("no GPU backend on this machine") }
+        backend = CountingBackend(shared)
+        renderer = GPURenderer(backend: backend)
+        LensProfiles.shared.database = try LensDatabase(xml: [Data(GPUGeometryTests.xml.utf8)])
+    }
+
+    override func tearDown() { LensProfiles.shared.database = nil }
+
+    /// Soft and hard edges, light and dark, no two pixels alike.
+    static func image(width: Int = 240, height: Int = 160) -> ImageBuffer {
+        var img = ImageBuffer(width: width, height: height)
+        for y in 0..<height {
+            for x in 0..<width {
+                var l = 0.3 + 0.25 * sinf(Float(x) * 0.09) * cosf(Float(y) * 0.07)
+                if (x / 31 + y / 23) % 2 == 0 { l *= 2 }
+                img.setRGB(x, y, SIMD3(l * 1.1, l, l * 0.8 + 0.0005 * Float(x)))
+            }
+        }
+        return img
+    }
+
+    static let lens: LensModule = {
+        var m = LensModule()
+        (m.camera, m.cropFactor, m.lens, m.focalLength, m.aperture) = ("Testco 1", 1.5, "Testco 20mm F4", 20, 4)
+        return m
+    }()
+    static let crop: CropModule = {
+        var m = CropModule()
+        (m.left, m.top, m.right, m.bottom) = (0.1, 0.2, 0.85, 0.9)
+        return m
+    }()
+
+    /// As `GPUGeometryTests` holds geometry: 1 part in 10,000, but for one value in 5,000 (or
+    /// two, in a small picture), where a sample falls right on an edge.
+    func assertMatches(_ gpu: ImageBuffer, _ cpu: ImageBuffer, _ what: String, tolerance: Float = 1e-4, edge: Float = 0.05,
+                       file: StaticString = #filePath, line: UInt = #line) {
+        guard gpu.width == cpu.width, gpu.height == cpu.height else {
+            return XCTFail("\(what): \(gpu.width)×\(gpu.height), not \(cpu.width)×\(cpu.height)", file: file, line: line)
+        }
+        let off = zip(gpu.pixels, cpu.pixels).map { abs($0 - $1) / max(1, abs($1)) }
+        let bad = off.filter { !($0 <= tolerance) }
+        XCTAssertLessThanOrEqual(bad.count, max(2, off.count / 5_000), "\(what), worst \(off.max() ?? 0)", file: file, line: line)
+        XCTAssertFalse(bad.contains { !($0 <= edge) }, "\(what), worst \(off.max() ?? 0)", file: file, line: line)
+    }
+
+    func check(_ graph: EditGraph, _ what: String, _ source: ImageBuffer = image(), context: RenderContext = RenderContext(),
+               file: StaticString = #filePath, line: UInt = #line) throws {
+        let plan = TestGraphs.plan(graph, context)
+        let gpu = try renderer.render(source, plan: plan, context: context)
+        assertMatches(gpu.image, Pipeline.render(source, plan: plan, context: context).image, what, file: file, line: line)
+    }
+
+    // MARK: Masks
+
+    func testMaskedExposure() throws {
+        let tools: [any Tool] = [FlipModule(orientation: 5), TestGraphs.bright, Self.crop, SigmoidModule.smooth]
+        for (name, warps) in [("standing", []), ("straightened", [TestGraphs.turned]), ("with a lens", [Self.lens]), ("both", [Self.lens, TestGraphs.turned])] as [(String, [any Tool])] {
+            let before = TestGraphs.graph(warps + tools)
+            var after = before
+            after.rewire([NodeID](warps.map { NodeID(type(of: $0).tool) }) + ["orientation", "crop", "exposure", "tone_mapping"])
+            for source in [.photo, "orientation"] as [NodeID] {
+                try check(TestGraphs.masking("exposure", from: source, in: before), "\(name), before Crop, from \(source)")
+                var masked = TestGraphs.masking("exposure", from: source, in: after)
+                try check(masked, "\(name), after Crop, from \(source)")
+                masked.nodes["exposure"]!.opacity = 0.4
+                try check(masked, "\(name), after Crop, from \(source), 40%")
+            }
+        }
+    }
+
+    /// Made in a frame of its own, which is undone.
+    func testAMaskFromAnotherFrame() throws {
+        for tool in [Self.crop, TestGraphs.turned, FlipModule(orientation: 5), Self.lens] as [any Tool] {
+            var graph = TestGraphs.graph([TestGraphs.bright, Self.crop])
+            graph.nodes["other"] = TestGraphs.node(tool)
+            graph.connect(.photo, "other")
+            graph = TestGraphs.masking("exposure", from: "other", in: graph)
+            try check(graph, "\(type(of: tool)) undone")
+            graph.rewire(["crop", "exposure"])
+            try check(graph, "\(type(of: tool)) undone, then cropped")
+        }
+    }
+
+    func testMasksFromMasksAndSeveralUses() throws {
+        var graph = TestGraphs.graph([TestGraphs.bright, SharpenModule(), SigmoidModule.smooth])
+        graph = TestGraphs.masking("exposure", from: .photo, in: graph)
+        graph.nodes["mask"]!.opacity = 0.7
+        graph.nodes["inverse"] = TestGraphs.node(InverseMask())
+        graph.connect("mask", "inverse", Link.mask)
+        // The same mask on one tool, and its other half on the next two.
+        graph.connect("inverse", "sharpening", Link.mask)
+        graph.connect("inverse", "tone_mapping", Link.mask)
+        try check(graph, "one mask three times")
+        XCTAssertEqual(renderer.lastStats.gpuSteps, 3)
+    }
+
+    func testTheMixIsTheCPUs() throws {
+        let before = Self.image(width: 61, height: 37)
+        var after = before, mask = before
+        after.pixels = after.pixels.map { $0 * 3 - 0.2 }
+        // Below 0 and above 1 too.
+        for i in stride(from: 0, to: mask.pixels.count, by: 4) { mask.pixels[i] = Float(i % 173) / 100 - 0.3 }
+        func buffer(_ values: [Float]) throws -> GPUBuffer {
+            let b = try backend.makeBuffer(byteCount: values.count * 4)
+            backend.write(values, to: b)
+            return b
+        }
+        for (opacity, masked) in [(1, true), (0.35, true), (0.35, false)] as [(Float, Bool)] {
+            var cpu = after
+            if masked { Pipeline.blendInPlace(&cpu, under: before, mask: mask, opacity: opacity) } else { Pipeline.blendInPlace(&cpu, under: before, opacity: opacity) }
+            let image = try buffer(after.pixels), under = try buffer(before.pixels)
+            let maskBuffer = try masked ? buffer(stride(from: 0, to: mask.pixels.count, by: 4).map { mask.pixels[$0] }) : under
+            try backend.encode(.mix4, buffers: [image, under, maskBuffer], params: [61, 37, opacity, masked ? 1 : 0], width: 61, height: 37)
+            try backend.flush()
+            let gpu = backend.read(image, count: after.pixels.count)
+            XCTAssertLessThan(zip(gpu, cpu.pixels).map { abs($0 - $1) }.max()!, 1e-6)
+        }
+    }
+
+    /// Whatever a graph links to what, the GPU's picture is the CPU's.
+    func testAnyGraphMatches() throws {
+        var random = SeededRandom(131), masked = 0
+        let source = Self.image(width: 48, height: 36)
+        let tools: [any Tool] = [TestGraphs.bright, Self.crop, TestGraphs.turned, FlipModule(orientation: 5), Self.lens, ColorEqualizerModule(),
+                                 BrightnessMask(), BrightnessMask(), InverseMask(), SigmoidModule.smooth, SharpenModule()]
+        for trial in 0..<1000 {
+            let graph = TestGraphs.random(tools, &random), context = RenderContext()
+            let plan = TestGraphs.plan(graph, context)
+            if plan.steps.contains(where: { $0.mask != nil }) { masked += 1 }
+            assertMatches(try renderer.render(source, plan: plan, context: context).image, Pipeline.render(source, plan: plan, context: context).image,
+                          "\(trial): \(plan.steps.map(\.node)) \(graph.links.sorted())", tolerance: 5e-4)
+        }
+        XCTAssertGreaterThan(masked, 50)
+    }
+
+    /// A zoomed-in piece, whose warp and masks are the whole photo's.
+    func testAMaskedPieceMatches() throws {
+        let source = Self.image(), context = RenderContext(), region = NormalizedRect(x: 0.3, y: 0.25, width: 0.3, height: 0.3)
+        for warps in [[], [TestGraphs.turned]] as [[any Tool]] {
+            for (node, from) in [("exposure", .photo), ("sharpening", "crop")] as [(NodeID, NodeID)] {
+                let graph = TestGraphs.masking(node, from: from, in: TestGraphs.graph(warps + [TestGraphs.bright, Self.crop, SharpenModule()]))
+                let layout = try XCTUnwrap(RegionRender.layout(sourceWidth: source.width, sourceHeight: source.height, plan: TestGraphs.plan(graph, context),
+                                                               context: context, region: region, scale: 1))
+                let piece = RegionRender.prepare(cutOut: RegionRender.cutOut(source, layout), layout: layout, graph: graph, context: context)
+                let plan = TestGraphs.plan(piece.graph, piece.context, warp: piece.warp)
+                assertMatches(try renderer.render(piece.image, plan: plan, context: piece.context).image,
+                              Pipeline.render(piece.image, plan: plan, context: piece.context).image, "\(node) from \(from), \(warps.count) warps")
+            }
+        }
+    }
+
+    // MARK: Buffers
+
+    func testAnEditWithoutMasksWorksInOneBuffer() throws {
+        let source = Self.image(width: 640, height: 480), picture = 640 * 480 * 16
+        func buffers(_ graph: EditGraph) throws -> Int {
+            renderer = GPURenderer(backend: backend)
+            backend.made = []
+            try check(graph, "", source)
+            let count = backend.made.filter { $0 >= picture }.count
+            // The next render makes none.
+            backend.made = []
+            try check(graph, "", source)
+            XCTAssertEqual(backend.made.filter { $0 >= picture }, [])
+            return count
+        }
+        var graph = TestGraphs.graph([TestGraphs.bright, SharpenModule(), SigmoidModule.smooth])
+        XCTAssertEqual(try buffers(graph), 1)
+        graph.nodes["exposure"]!.opacity = 0.5; graph.nodes["sharpening"]!.opacity = 0.5; graph.nodes["tone_mapping"]!.opacity = 0.5
+        XCTAssertEqual(try buffers(graph), 2, "before and after each step")
+        XCTAssertEqual(try buffers(TestGraphs.graph([FlipModule(orientation: 3), TestGraphs.bright, Self.crop, TestGraphs.turned])), 2, "from one to the other")
+        // The photo is needed until the last step, for its mask.
+        graph = TestGraphs.masking("tone_mapping", from: "exposure", in: TestGraphs.graph([TestGraphs.bright, SharpenModule(), SigmoidModule.smooth]))
+        XCTAssertLessThanOrEqual(try buffers(graph), 3)
+    }
+
+    // MARK: The picture that's kept
+
+    func testAKeptPictureIsUsedForAsLongAsItsTheSame() throws {
+        let source = Self.image(), context = RenderContext().with { $0.noise = DenoiseModule.estimate(Self.image()) }
+        let start = TestGraphs.graph([DenoiseModule(), TestGraphs.turned, TestGraphs.bright, SigmoidModule.smooth])
+        func render(_ graph: EditGraph, _ source: ImageBuffer = source, _ context: RenderContext = context, key: String = "photo") throws -> Bool {
+            let display = try renderer.renderDisplay(source, graph: graph, context: context, space: .sRGB, sourceKey: key)
+            let cpu = OutputEncoder.rgba8(Pipeline.render(source, graph: graph, context: context).image, space: .sRGB)
+            XCTAssertEqual(display.rgba.count, cpu.count)
+            XCTAssertLessThanOrEqual(zip(display.rgba, cpu).filter { abs(Int($0) - Int($1)) > 1 }.count, 4)
+            return renderer.lastStats.reusedSource
+        }
+        XCTAssertFalse(try render(start))
+        var graph = start
+        graph.nodes["exposure"]!.settings.values["exposure"] = .number(0.3)
+        XCTAssertTrue(try render(graph))
+        XCTAssertEqual(renderer.lastStats.transfers, 0)
+        graph.nodes["rotate_perspective"]!.settings.values["rotation"] = .number(2)
+        graph.nodes["exposure"]!.opacity = 0.5
+        XCTAssertTrue(try render(graph))
+        graph.nodes["tone_mapping"]!.enabled = false
+        graph.nodes["crop"] = TestGraphs.node(Self.crop)
+        XCTAssertTrue(try render(graph))
+        // The picture kept wasn't changed by any of that.
+        XCTAssertTrue(try render(start))
+
+        // Denoise, the photo, its size, or what's known about it.
+        graph = start
+        graph.nodes["denoise"]!.settings.values["color"] = .number(0.9)
+        XCTAssertFalse(try render(graph))
+        XCTAssertFalse(try render(start), "only one is kept of each photo")
+        graph.nodes["denoise"]!.enabled = false
+        XCTAssertFalse(try render(graph))
+        XCTAssertTrue(try render(graph))
+        XCTAssertFalse(try render(start, source, key: "another"))
+        XCTAssertFalse(try render(start, Self.image(width: 200, height: 150), key: "another"))
+        XCTAssertFalse(try render(start, Self.image(width: 200, height: 150), context.with { $0.scale = 0.5 }, key: "another"))
+    }
+
+    /// A mask made from the photo or from Denoise's picture, on a tool after it, when Denoise
+    /// doesn't run again.
+    func testMasksWithAKeptPicture() throws {
+        let source = Self.image(), context = RenderContext().with { $0.noise = DenoiseModule.estimate(Self.image()) }
+        for from in [.photo, "denoise"] as [NodeID] {
+            for tools in [[DenoiseModule(), TestGraphs.bright], [TestGraphs.bright]] as [[any Tool]] {
+                let graph = TestGraphs.masking("exposure", from: from, in: TestGraphs.graph(tools + [TestGraphs.turned]))
+                let plan = TestGraphs.plan(graph, context), cpu = OutputEncoder.rgba8(Pipeline.render(source, plan: plan, context: context).image, space: .sRGB)
+                for again in [false, true] {
+                    let display = try renderer.renderDisplay(source, plan: plan, context: context, space: .sRGB, sourceKey: "\(from) \(tools.count)")
+                    XCTAssertEqual(renderer.lastStats.reusedSource, again)
+                    XCTAssertLessThanOrEqual(zip(display.rgba, cpu).filter { abs(Int($0) - Int($1)) > 1 }.count, 4, "\(from) \(tools.count) \(again)")
+                }
+            }
+        }
+    }
+}

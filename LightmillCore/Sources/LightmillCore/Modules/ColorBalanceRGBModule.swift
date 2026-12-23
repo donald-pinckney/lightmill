@@ -10,7 +10,7 @@ public struct ColorBalanceRGBModule: Tool {
     public static let displayName = localized("Color Grading", comment: "A module (editing tool)")
 
     /// One wheel: luminance shift, chroma (strength of the tint) and hue in degrees.
-    public struct Wheel: Equatable, Sendable {
+    public struct Wheel: Hashable, Sendable {
         public var luminance: Float = 0
         public var chroma: Float = 0
         public var hue: Float = 0
@@ -20,7 +20,7 @@ public struct ColorBalanceRGBModule: Tool {
     }
 
     /// Values for each tonal range.
-    public struct Ranges: Equatable, Sendable {
+    public struct Ranges: Hashable, Sendable {
         public var global: Float = 0, shadows: Float = 0, midtones: Float = 0, highlights: Float = 0
         public init(global: Float = 0, shadows: Float = 0, midtones: Float = 0, highlights: Float = 0) {
             self.global = global; self.shadows = shadows; self.midtones = midtones; self.highlights = highlights

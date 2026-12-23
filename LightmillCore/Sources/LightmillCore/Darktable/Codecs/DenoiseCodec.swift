@@ -11,7 +11,7 @@ extension DenoiseModule: DarktableModule {
     static let channelY0 = 4, channelU0V0 = 5, channelAll = 0
 
     /// `dt_iop_denoiseprofile_params_t` v12, minus the two curves Lightmill edits.
-    public struct Fields: Sendable, Equatable {
+    public struct Fields: Sendable, Hashable {
         public var radius: Float = 1, nbhood: Float = 7, shadows: Float = 1, bias: Float = 0
         public var scattering: Float = 0, centralPixelWeight: Float = 0.1, overshooting: Float = 1
         /// The noise profile darktable uses; a[0] = −1 asks darktable to pick its own.

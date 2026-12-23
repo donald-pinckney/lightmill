@@ -1,12 +1,9 @@
 @testable import LightmillCore
+import LightmillTestSupport
 import XCTest
 
 final class GraphTypesTests: XCTestCase {
-    /// Stands in for real masks, which come later: one made from a picture, and one from
-    /// another mask.
-    static let maskTool = ToolID(rawValue: "test_mask")
-    static let feather = ToolID(rawValue: "test_feather")
-    let tools = ToolType.standard.merging([maskTool: ToolType(gives: .mask), feather: ToolType(changesMasks: true)]) { a, _ in a }
+    let tools = TestGraphs.types
 
     /// Every standard tool on, in this order.
     private func graph(_ order: [ToolID] = Base.standardTools) -> EditGraph {
@@ -17,7 +14,7 @@ final class GraphTypesTests: XCTestCase {
     /// `node` with a mask made from the picture after `source`.
     private func mask(_ node: NodeID, from source: NodeID, in graph: EditGraph) -> EditGraph {
         var graph = graph
-        graph.nodes["mask"] = testNode(0, tool: Self.maskTool)
+        graph.nodes["mask"] = testNode(0, tool: BrightnessMask.tool)
         graph.connect(source, "mask")
         graph.connect("mask", node, Link.mask)
         return graph
@@ -129,7 +126,7 @@ final class GraphTypesTests: XCTestCase {
 
     func testAToolOnAMaskGivesAMask() {
         var g = mask("exposure", from: "orientation", in: graph())
-        g.nodes["feather"] = testNode(0, tool: Self.feather)
+        g.nodes["feather"] = testNode(0, tool: InverseMask.tool)
         g.connect("mask", "feather", Link.mask)
         g.connect("feather", "exposure", Link.mask)
         XCTAssertEqual(g.check(tools: tools).problems, [])

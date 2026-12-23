@@ -1,4 +1,5 @@
 @testable import LightmillCore
+import LightmillTestSupport
 import XCTest
 
 /// A device with one photo's edit: what its library would hold.

@@ -76,7 +76,7 @@ public struct ToolSetting<T> {
         self.set = set
     }
 
-    static func number(_ name: String, _ key: WritableKeyPath<T, Float>) -> ToolSetting {
+    package static func number(_ name: String, _ key: WritableKeyPath<T, Float>) -> ToolSetting {
         ToolSetting(name: name, expected: localized("a number"), get: { SettingValue($0[keyPath: key]) }, set: { tool, value in
             guard let number = value.float, number.isFinite else { return false }
             tool[keyPath: key] = number

@@ -11,7 +11,7 @@ import Foundation
 /// it puts the automatic exposure within 0.002 EV of darktable's, where counting the
 /// channels equally came out 0.13–0.15 EV brighter). Kept as the 0th…100th percentiles,
 /// small enough to travel with proxies.
-public struct RawLevels: Codable, Equatable, Sendable {
+public struct RawLevels: Codable, Hashable, Sendable {
     /// log2 of the value at each whole percentile, 0…100.
     public var percentiles: [Float]
 

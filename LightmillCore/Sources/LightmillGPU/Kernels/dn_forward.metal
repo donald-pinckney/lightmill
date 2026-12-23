@@ -42,7 +42,7 @@ bool outside_0(uint3 id_0, float device* p_0, uint thread* i_0)
 }
 
 
-#line 579
+#line 583
 struct KernelContext_0
 {
     packed_float4 device* entryPointParams_image_0;
@@ -52,53 +52,53 @@ struct KernelContext_0
 };
 
 
-#line 579
+#line 583
 [[kernel]] void dn_forward(uint3 id_1 [[thread_position_in_grid]], packed_float4 device* entryPointParams_image_1 [[buffer(0)]], packed_float4 device* entryPointParams_c_1 [[buffer(1)]], packed_float4 device* entryPointParams_acc_1 [[buffer(2)]], float device* entryPointParams_p_1 [[buffer(3)]])
 {
 
-#line 579
+#line 583
     thread KernelContext_0 kernelContext_0;
 
-#line 579
+#line 583
     (&kernelContext_0)->entryPointParams_image_0 = entryPointParams_image_1;
 
-#line 579
+#line 583
     (&kernelContext_0)->entryPointParams_c_0 = entryPointParams_c_1;
 
-#line 579
+#line 583
     (&kernelContext_0)->entryPointParams_acc_0 = entryPointParams_acc_1;
 
-#line 579
+#line 583
     (&kernelContext_0)->entryPointParams_p_0 = entryPointParams_p_1;
 
-#line 585
+#line 589
     thread uint i_1;
 
-#line 585
+#line 589
     bool _S4 = outside_0(id_1, entryPointParams_p_1, &i_1);
 
-#line 585
+#line 589
     if(_S4)
     {
 
-#line 585
+#line 589
         return;
     }
 
-#line 586
+#line 590
     float3 v_0 = (float4(*((&kernelContext_0)->entryPointParams_image_0+i_1)) ).xyz;
     float _S5 = v_0.x;
 
-#line 587
+#line 591
     float _S6 = v_0.y;
 
-#line 587
+#line 591
     float _S7 = v_0.z;
 
-#line 587
+#line 591
     *((&kernelContext_0)->entryPointParams_c_0+i_1) = packed_float4(float4((_S5 + _S6 + _S7) / 3.0f, (_S5 - _S7) / 2.0f, (_S5 + _S7) / 2.0f - _S6, 0.0f)) ;
 
-#line 587
+#line 591
     *((&kernelContext_0)->entryPointParams_acc_0+i_1) = packed_float4(float4(0.0f) ) ;
 
     return;

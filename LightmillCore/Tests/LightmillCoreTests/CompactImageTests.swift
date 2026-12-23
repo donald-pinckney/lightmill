@@ -96,8 +96,8 @@ extension RegionRenderTests {
                                               context: RenderContext())
         let fromHalves = RegionRender.prepare(cutOut: RegionRender.cutOut(CompactImage(src), layout), layout: layout,
                                               history: history, context: RenderContext())
-        let a = Pipeline.render(fromFloats.image, warp: fromFloats.warp, history: fromFloats.history, context: fromFloats.context).image
-        let b = Pipeline.render(fromHalves.image, warp: fromHalves.warp, history: fromHalves.history, context: fromHalves.context).image
+        let a = Pipeline.render(fromFloats.image, warp: fromFloats.warp, graph: fromFloats.graph, context: fromFloats.context).image
+        let b = Pipeline.render(fromHalves.image, warp: fromHalves.warp, graph: fromHalves.graph, context: fromHalves.context).image
         XCTAssertEqual(a.width, b.width)
         var worst: Float = 0
         for i in 0..<a.pixels.count where i % 4 != 3 { worst = max(worst, abs(a.pixels[i] - b.pixels[i])) }

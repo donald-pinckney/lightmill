@@ -19,14 +19,14 @@ public enum GPUKernel: String, CaseIterable, Sendable {
     case dnForward = "dn_forward", dnAtrousH = "dn_atrous_h", dnAtrousV = "dn_atrous_v"
     case dnRelative = "dn_relative", dnShrink = "dn_shrink", dnFinish = "dn_finish"
     case ceqApply = "ceq_apply"
-    case move4, warp
+    case move4, warp, warpMask = "warp_mask"
 
     public var bufferCount: Int {
         switch self {
         case .exposure, .matrix3, .sigmoid, .teqAB, .colorbalance: return 2
-        case .copy4, .mix4, .move4, .boxH, .boxV, .teqRefine, .teqApply, .encode8: return 3
+        case .copy4, .move4, .boxH, .boxV, .teqRefine, .teqApply, .encode8: return 3
         case .lcLightness, .pyrDown, .lcRemap, .gaussH, .gaussV, .dnAtrousH, .dnAtrousV, .ceqApply: return 3
-        case .warp, .teqMask, .pyrUp, .lcApply, .sharpenApply, .dnForward, .dnRelative, .dnShrink, .dnFinish: return 4
+        case .mix4, .warp, .warpMask, .teqMask, .pyrUp, .lcApply, .sharpenApply, .dnForward, .dnRelative, .dnShrink, .dnFinish: return 4
         case .lcAccumulate: return 5
         }
     }
