@@ -169,6 +169,15 @@ final class EditDocumentTests: XCTestCase {
         XCTAssertFalse(document.canUndo)
     }
 
+    /// A tool that works through a mask isn't pasted: without it, it would change the whole photo.
+    func testPasteLeavesOutWhatIsMasked() {
+        var source = EditGraph.defaults(isRaw: true), document = EditDocument(isRaw: true)
+        source.insert(TestGraphs.node(TestGraphs.bright), as: "exposure-2")
+        source = TestGraphs.masking("exposure-2", from: .photo, in: source)
+        document.paste(source)
+        XCTAssertEqual(document.graph, document.start)
+    }
+
     func testResetAllCanBeUndone() {
         var document = EditDocument(isRaw: true)
         document.change("exposure") { $0.update(TestGraphs.bright) }
