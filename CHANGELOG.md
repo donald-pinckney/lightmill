@@ -9,6 +9,8 @@ has a theme: one line naming what matters most in it.
 
 ## Unreleased
 
+- Undo takes back a pasted edit in one step, and Reset All can be undone.
+- In an edit from darktable without a tone mapping Lightmill can read, Tone Mapping's sliders show what the photo is shown with, and moving one no longer changes the others.
 - Photos from monochrome cameras stay gray: color tools that don't apply to them say so.
 - An edit from darktable with two color equalizers shows and exports the right colors: both used the second one's settings.
 

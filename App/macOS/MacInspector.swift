@@ -234,25 +234,25 @@ struct MacSlider: View {
 
 /// A module's slim header: its name in small caps, a power switch and a menu.
 struct MacModuleHeader: View {
-    let operation: String
+    let tool: ToolID
     let title: String
     let session: EditSession
 
     var body: some View {
-        let on = session.isEnabled(operation)
+        let on = session.isEnabled(tool)
         HStack(spacing: 8) {
             Text(title.uppercased()).font(.system(size: 10.5, weight: .bold)).tracking(0.8)
                 .foregroundStyle(on ? Theme.inkSecondary : Theme.inkTertiary)
             Rectangle().fill(Theme.hairline).frame(height: 1)
-            Button { session.apply([.switchModule(operation: operation, on: !on)]) } label: {
+            Button { session.apply(.switchModule(tool: tool, on: !on)) } label: {
                 Image(systemName: "power").font(.system(size: 11, weight: .bold))
                     .foregroundStyle(on ? Theme.accent : Theme.inkTertiary)
             }
             .buttonStyle(.plain)
             .help(on ? "Turn \(title) off" : "Turn \(title) on")
             Menu {
-                Button("Reset \(title)") { session.apply([.resetModule(operation: operation)]) }
-                Button(on ? "Turn Off" : "Turn On") { session.apply([.switchModule(operation: operation, on: !on)]) }
+                Button("Reset \(title)") { session.apply(.resetModule(tool: tool)) }
+                Button(on ? "Turn Off" : "Turn On") { session.apply(.switchModule(tool: tool, on: !on)) }
             } label: {
                 Image(systemName: "ellipsis").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.inkSecondary)
             }
@@ -264,7 +264,7 @@ struct MacModuleHeader: View {
 
 /// A module's header and its sliders, dimmed while it's off.
 struct MacModule<Extra: View>: View {
-    let operation: String
+    let tool: ToolID
     let title: String
     let session: EditSession
     var controls: [EditControl]
@@ -272,12 +272,12 @@ struct MacModule<Extra: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if session.isUnavailable(operation) {
+            if session.isUnavailable(tool) {
                 Text(title.uppercased()).font(.system(size: 10.5, weight: .bold)).tracking(0.8)
                     .foregroundStyle(Theme.inkTertiary).padding(.top, 6)
                 NoColorNote()
             } else {
-                MacModuleHeader(operation: operation, title: title, session: session)
+                MacModuleHeader(tool: tool, title: title, session: session)
                 VStack(alignment: .leading, spacing: 4) {
                     extra()
                     ForEach(controls) { control in
@@ -288,15 +288,15 @@ struct MacModule<Extra: View>: View {
                         }
                     }
                 }
-                .opacity(session.isEnabled(operation) ? 1 : 0.45)
+                .opacity(session.isEnabled(tool) ? 1 : 0.45)
             }
         }
     }
 }
 
 extension MacModule where Extra == EmptyView {
-    init(operation: String, title: String, session: EditSession, controls: [EditControl]) {
-        self.init(operation: operation, title: title, session: session, controls: controls, extra: { EmptyView() })
+    init(tool: ToolID, title: String, session: EditSession, controls: [EditControl]) {
+        self.init(tool: tool, title: title, session: session, controls: controls, extra: { EmptyView() })
     }
 }
 
@@ -411,8 +411,8 @@ struct MacInspector: View {
         }
     }
 
-    func controls(_ group: ToolGroup, _ operation: String) -> [EditControl] {
-        EditControls.controls(in: group).filter { $0.operation == operation }
+    func controls(_ group: ToolGroup, _ tool: ToolID) -> [EditControl] {
+        EditControls.controls(in: group).filter { $0.tool == tool }
     }
 
     @ViewBuilder
@@ -432,30 +432,30 @@ struct MacInspector: View {
 
     var editedPage: some View {
         let changed = session.changedControls()
-        let byModule = Dictionary(grouping: changed, by: \.operation)
-        let order = changed.map(\.operation).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        let byModule = Dictionary(grouping: changed, by: \.tool)
+        let order = changed.map(\.tool).reduce(into: [ToolID]()) { if !$0.contains($1) { $0.append($1) } }
         return VStack(alignment: .leading, spacing: 8) {
             if changed.isEmpty {
                 Text("Nothing differs from where this photo started. Changes show up here as you make them, each still a slider.")
                     .font(.callout).foregroundStyle(Theme.inkSecondary).padding(.top, 8)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            ForEach(order, id: \.self) { op in
-                let cs = byModule[op] ?? []
-                MacModule(operation: op, title: cs.first?.moduleName ?? op, session: session, controls: cs)
+            ForEach(order, id: \.self) { tool in
+                let cs = byModule[tool] ?? []
+                MacModule(tool: tool, title: cs.first?.moduleName ?? tool.rawValue, session: session, controls: cs)
             }
         }
     }
 
     var lightPage: some View {
-        let exposure = controls(.light, ExposureModule.operation), sigmoid = controls(.light, SigmoidModule.operation)
+        let exposure = controls(.light, ExposureModule.tool), sigmoid = controls(.light, SigmoidModule.tool)
         return VStack(alignment: .leading, spacing: 8) {
-            MacModule(operation: ExposureModule.operation, title: ExposureModule.displayName, session: session, controls: exposure) {
+            MacModule(tool: ExposureModule.tool, title: ExposureModule.displayName, session: session, controls: exposure) {
                 EmptyView()
             }
             Toggle("Undo camera exposure compensation", isOn: binding(session, ExposureModule.self, \.compensateExposureBias))
                 .font(.system(size: 12)).toggleStyle(.checkbox)
-            MacModule(operation: SigmoidModule.operation, title: SigmoidModule.displayName, session: session, controls: sigmoid)
+            MacModule(tool: SigmoidModule.tool, title: SigmoidModule.displayName, session: session, controls: sigmoid)
         }
     }
 
@@ -463,7 +463,7 @@ struct MacInspector: View {
         @Bindable var state = state
         let zones = EditControls.zones
         return VStack(alignment: .leading, spacing: 8) {
-            MacModule(operation: ToneEqualizerModule.operation, title: ToneEqualizerModule.displayName, session: session,
+            MacModule(tool: ToneEqualizerModule.tool, title: ToneEqualizerModule.displayName, session: session,
                       controls: []) {
                 ZoneEqualizer(gains: binding(session, ToneEqualizerModule.self, \.gains),
                               labels: ["−8", "−7", "−6", "−5", "−4", "−3", "−2", "−1", "0 EV"],
@@ -489,15 +489,15 @@ struct MacInspector: View {
                 }
                 .font(.system(size: 12))
             }
-            MacModule(operation: LocalContrastModule.operation, title: LocalContrastModule.displayName, session: session,
-                      controls: controls(.tone, LocalContrastModule.operation))
+            MacModule(tool: LocalContrastModule.tool, title: LocalContrastModule.displayName, session: session,
+                      controls: controls(.tone, LocalContrastModule.tool))
         }
     }
 
     var colorPage: some View {
-        let cal = controls(.color, ColorCalibrationModule.operation)
+        let cal = controls(.color, ColorCalibrationModule.tool)
         return VStack(alignment: .leading, spacing: 8) {
-            MacModule(operation: ColorCalibrationModule.operation, title: String(localized: "White Balance"), session: session, controls: cal) {
+            MacModule(tool: ColorCalibrationModule.tool, title: String(localized: "White Balance"), session: session, controls: cal) {
                 let asShot = session.settings(ColorCalibrationModule.self).isAsShot
                 Button {
                     var m = session.settings(ColorCalibrationModule.self)
@@ -513,7 +513,7 @@ struct MacInspector: View {
     }
 
     var gradePage: some View {
-        MacModule(operation: ColorBalanceRGBModule.operation, title: ColorBalanceRGBModule.displayName, session: session,
+        MacModule(tool: ColorBalanceRGBModule.tool, title: ColorBalanceRGBModule.displayName, session: session,
                   controls: EditControls.gradeSliders) {
             HStack(alignment: .top, spacing: 10) {
                 MacWheel(title: "Shadows", wheel: EditControls.shadowsWheel, session: session)
@@ -525,13 +525,13 @@ struct MacInspector: View {
     }
 
     var detailPage: some View {
-        let denoise = session.isSceneReferred ? controls(.detail, DenoiseModule.operation) : []
-        let sharpen = controls(.detail, SharpenModule.operation)
+        let denoise = session.isSceneReferred ? controls(.detail, DenoiseModule.tool) : []
+        let sharpen = controls(.detail, SharpenModule.tool)
         return VStack(alignment: .leading, spacing: 8) {
             if !denoise.isEmpty {
-                MacModule(operation: DenoiseModule.operation, title: DenoiseModule.displayName, session: session, controls: denoise)
+                MacModule(tool: DenoiseModule.tool, title: DenoiseModule.displayName, session: session, controls: denoise)
             }
-            MacModule(operation: SharpenModule.operation, title: SharpenModule.displayName, session: session, controls: sharpen)
+            MacModule(tool: SharpenModule.tool, title: SharpenModule.displayName, session: session, controls: sharpen)
             if session.isSceneReferred { LensPanel(session: session).padding(.top, 6) }
         }
     }
@@ -608,10 +608,8 @@ struct MacColorMixer: View {
     var body: some View {
         let node = state.mixerColor
         let m = session.settings(ColorEqualizerModule.self)
-        let mine = EditControls.controls(of: ColorEqualizerModule.operation)
-            .filter { $0.id.hasSuffix("\(node)") }
-        MacModule(operation: ColorEqualizerModule.operation, title: ColorEqualizerModule.displayName, session: session,
-                  controls: mine) {
+        MacModule(tool: ColorEqualizerModule.tool, title: ColorEqualizerModule.displayName, session: session,
+                  controls: EditControls.mixer(color: node)) {
             HStack(spacing: 0) {
                 ForEach(0..<8, id: \.self) { i in
                     Button { state.mixerColor = i } label: {

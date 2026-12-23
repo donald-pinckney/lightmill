@@ -796,7 +796,7 @@ struct MacRootView: View {
                 }
                 do {
                     let temp = try await Exporter.export(original: original, filename: photo.info.filename,
-                                                         history: library.edit(for: id), format: .jpeg, renderer: library.renderer)
+                                                         graph: library.edit(for: id), format: .jpeg, renderer: library.renderer)
                     try Platform.withAccess(to: folder) { folder in
                         let dest = folder.appendingPathComponent(temp.lastPathComponent)
                         try? FileManager.default.removeItem(at: dest)

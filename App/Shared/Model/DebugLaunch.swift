@@ -87,7 +87,7 @@ enum DebugLaunch {
         let names: [(EditControl) -> [String]] = [
             { [$0.id, $0.title] },
             { $0.aliases },
-            { [$0.moduleName] + (EditControls.moduleAliases[$0.operation] ?? []) },
+            { [$0.moduleName] + (EditControls.moduleAliases[$0.tool] ?? []) },
         ]
         for names in names {
             if let found = EditControls.all.first(where: { names($0).contains { $0.caseInsensitiveCompare(name) == .orderedSame } }) {
@@ -144,9 +144,9 @@ extension Library {
                 Log.library.error("-LightmillEdit: no photo named \(edit.stem, privacy: .public)")
                 continue
             }
-            var history = self.edit(for: photo)
-            edit.control.set(edit.value, in: &history, context: proxies.proxy(photo)?.renderContext ?? RenderContext())
-            save(history, for: photo)
+            var document = self.document(for: photo)
+            document.change(edit.control.node) { edit.control.set(edit.value, in: &$0, context: proxies.proxy(photo)?.renderContext ?? RenderContext()) }
+            save(document, for: photo)
         }
         var cull: CullModel?
         if let request = DebugLaunch.cull {

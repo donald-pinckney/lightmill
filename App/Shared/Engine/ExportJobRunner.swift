@@ -39,7 +39,7 @@ final class ExportJobRunner {
                 let settings = try? JSONDecoder().decode(Exporter.JobSettings.self, from: job.settings)
                 let format = settings.flatMap { Exporter.Format(rawValue: $0.format) } ?? .jpeg
                 let temp = try await Exporter.export(original: original, filename: photo.info.filename,
-                                                     history: library.edit(for: job.photoID), format: format,
+                                                     graph: library.edit(for: job.photoID), format: format,
                                                      renderer: library.renderer)
                 let dest = try Platform.withAccess(to: Self.destination) { folder -> URL in
                     let dest = folder.appendingPathComponent(temp.lastPathComponent)
