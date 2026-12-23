@@ -46,7 +46,7 @@ public enum DarktableTransfer {
                     continue
                 }
                 try store.addPhoto(info)
-                try store.saveEdit(try library.history(imageID: image.id), for: info.id)
+                try store.save(EditDocument(darktable: try library.history(imageID: image.id), isRaw: info.isRaw), for: info.id)
                 if image.rating > 0 { try store.setRating(image.rating, for: info.id) }
                 if image.rejected { try store.setRejected(true, for: info.id) }
                 if !image.colorLabels.isEmpty { try store.setColorLabels(image.colorLabels, for: info.id) }
@@ -103,7 +103,7 @@ public enum DarktableTransfer {
     public static func sidecar(for photoID: String, in store: LightmillStore, existing: Data? = nil) throws -> Data {
         var sidecar = (existing.flatMap { try? XMPSidecar(data: $0) }) ?? XMPSidecar()
         // Versions the latest darktable release reads (see DarktableRelease).
-        sidecar.setHistory(try store.edit(for: photoID).forDarktableRelease())
+        sidecar.setHistory(EditHistory(try store.graph(for: photoID)).forDarktableRelease())
         let summary = try store.summary(photoID)
         sidecar.setRating(summary?.rating ?? 0, rejected: summary?.rejected ?? false)
         sidecar.setColorLabels(summary?.colorLabels ?? [])

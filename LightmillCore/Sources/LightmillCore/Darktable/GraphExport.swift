@@ -216,6 +216,14 @@ extension EditGraph {
         let path = path(), instances = darktableInstances(path)
         var notes: [ModuleInstanceID: [RenderNote]] = [:], last: [RenderNote] = []
         for item in imported?.items ?? [] where item.enabled { notes[item.instance] = ModuleRegistry.decoderNote(item).map { [$0] } }
+        // Settings that couldn't be read are replaced by the tool's own, once it has some. A
+        // Tone Mapping that import added has once it's changed, and replaces any tone mapper.
+        var replaced: Set<ModuleInstanceID> = [], hasNewToneMapping = false
+        for (id, instance) in instances {
+            guard let node = nodes[id], let type = ModuleRegistry.type(for: node.tool) else { continue }
+            if node.imported?.converted == nil { replaced.insert(instance) }
+            else if id == NodeID(.toneMapping), let module = try? type.init(settings: node.settings) { hasNewToneMapping = !Self.isAsImported(node, module) }
+        }
 
         for id in path {
             guard let node = nodes[id], node.isOn, let instance = instances[id] else { continue }
@@ -224,6 +232,7 @@ extension EditGraph {
                 notes[instance, default: []].append(RenderNote(instance: instance, kind: kind, detail: detail))
             }
             guard let type = ModuleRegistry.tool(for: node.tool) else {
+                if replaced.contains(instance) || hasNewToneMapping && ModuleRegistry.displayTransforms.contains(instance.operation) { continue }
                 if let skipped = item.map(Self.note(skipping:)) ?? Self.missing(instance) { notes[instance, default: []].append(skipped) }
                 continue
             }

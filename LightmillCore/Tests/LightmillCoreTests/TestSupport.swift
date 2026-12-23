@@ -20,6 +20,33 @@ func temporaryDirectory(_ test: XCTestCase) throws -> URL {
     return url
 }
 
+extension LightmillStore {
+    /// Opens a photo's edit, makes one change to it and saves it, as the apps do.
+    func edit(_ photoID: String, _ change: (inout EditGraph) -> Void) throws {
+        var document = try document(for: photoID)
+        document.change(nil, change)
+        try save(document, for: photoID)
+    }
+}
+
+/// Compares with a file in Fixtures that says what has to stay the same. When it's meant to
+/// change (a new standard tool, say),
+///
+///     LIGHTMILL_WRITE_FIXTURES=1 swift test --filter <the test>
+///
+/// writes what it is now; the diff shows what changed.
+func XCTAssertPinned(_ now: String, _ name: String, file: StaticString = #filePath, line: UInt = #line) throws {
+    if ProcessInfo.processInfo.environment["LIGHTMILL_WRITE_FIXTURES"] != nil {
+        try Data(now.utf8).write(to: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/" + name))
+        return
+    }
+    let pinned = try String(contentsOf: XCTUnwrap(Bundle.module.url(forResource: "Fixtures", withExtension: nil)).appendingPathComponent(name), encoding: .utf8)
+    guard now != pinned else { return }
+    let (now, then) = (now.split(separator: "\n"), pinned.split(separator: "\n"))
+    let changed = zip(now, then).first { $0 != $1 }
+    XCTFail("\(name) differs: \(now.count) lines, not \(then.count). First: \(changed.map { "\($0)\nnot: \($1)" } ?? "")", file: file, line: line)
+}
+
 /// A small image with varied content: gradients, saturated colours, very dark and very
 /// bright pixels. Deterministic.
 func sampleImage(width: Int = 64, height: Int = 48) -> ImageBuffer {

@@ -43,17 +43,14 @@ final class DefaultsTests: XCTestCase {
         try store.addPhoto(heic)
         try store.addPhoto(raw)
 
-        XCTAssertEqual(try store.defaultEdit(for: heic.id), .defaults(isRaw: false))
-        XCTAssertEqual(try store.defaultEdit(for: raw.id), .defaults(isRaw: true))
-
-        try store.saveEdit(.defaults(isRaw: false), for: heic.id)
-        try store.saveEdit(.defaults(isRaw: true), for: raw.id)
+        try store.save(EditDocument(isRaw: false), for: heic.id)
+        try store.save(EditDocument(isRaw: true), for: raw.id)
         XCTAssertNil(try store.editTime(for: heic.id))
         XCTAssertNil(try store.editTime(for: raw.id))
 
-        try store.saveEdit(.defaults(isRaw: true), for: heic.id)
+        try store.save(EditDocument(.defaults(isRaw: true), isRaw: false), for: heic.id)
         XCTAssertNotNil(try store.editTime(for: heic.id), "raw defaults on a HEIC are an edit")
-        try store.saveEdit(.defaults(isRaw: false), for: heic.id)
+        try store.save(EditDocument(isRaw: false), for: heic.id)
         XCTAssertNil(try store.editTime(for: heic.id), "resetting to its own defaults clears it")
     }
 

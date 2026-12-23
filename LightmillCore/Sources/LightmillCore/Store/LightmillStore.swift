@@ -140,7 +140,7 @@ public struct ExportJob: Equatable, Sendable, Identifiable {
 ///
 /// Granularity is chosen so independent edits don't collide:
 /// - ratings, labels, metadata, shoot, stack and trash state are one row per field;
-/// - each module instance of an edit is its own row;
+/// - each node of an edit is its own row, and so is each link;
 /// - keywords, albums, shoots and stacks are rows of their own, and each keyword or album
 ///   membership is its own row, so concurrent adds from two devices both survive.
 ///
@@ -181,10 +181,10 @@ public final class LightmillStore {
         Table(name: "shoots", keys: ["id"], values: ["name", "source", "created_time"]),
         Table(name: "stacks", keys: ["id"], values: ["cover_photo_id"]),
         Table(name: "settings", keys: ["key"], values: ["value"]),
-        Table(name: "module_instances", keys: ["photo_id", "operation", "multi_priority"],
-              values: ["module_version", "enabled", "params", "blend_version", "blend_params", "multi_name",
-                       "multi_name_hand_edited"]),
-        Table(name: "photo_pipe", keys: ["photo_id"], values: ["order_version", "iop_list"]),
+        Table(name: "edits", keys: ["photo_id"], values: ["graph_version", "base", "imported"]),
+        Table(name: "edit_nodes", keys: ["photo_id", "node_id"],
+              values: ["tool", "priority", "settings", "opacity", "enabled", "removed", "name", "imported"]),
+        Table(name: "edit_links", keys: ["photo_id", "from_node", "to_node", "input"], values: []),
         Table(name: "originals", keys: ["photo_id", "location_id"], values: ["kind", "device_id", "provider", "locator"]),
         Table(name: "proxies", keys: ["photo_id", "kind"], values: ["format", "width", "height", "storage_key", "content_hash"]),
         Table(name: "export_jobs", keys: ["id"], values: ["photo_id", "settings", "requested_by", "requested_time",
@@ -196,8 +196,9 @@ public final class LightmillStore {
     /// Each version has a step in `upgrades` (Upgrades.swift) that makes it from the one
     /// before.
     /// 1: first version. 2: keywords as objects (replacing `photo_tags`), albums, shoots,
-    /// stacks, settings.
-    public static let schemaVersion = 2
+    /// stacks, settings. 3: edits as graphs (`edits`, `edit_nodes`, `edit_links` and
+    /// `local_edits`), instead of as darktable's modules.
+    public static let schemaVersion = 3
 
     /// The library was last used by a newer Lightmill (its version is above
     /// `schemaVersion`). It can be read, but every write throws `StoreError.newerLibrary`:
@@ -205,8 +206,9 @@ public final class LightmillStore {
     public var isReadOnly: Bool { db.writeRefusal != nil }
 
     /// Opens a device's library, making it if there isn't one and upgrading an older one.
-    /// Throws `StoreError.upgradeFailed` if a step of the upgrade fails; the library is
-    /// then as it was before that step. A newer library opens read-only (`isReadOnly`).
+    /// A copy of the older one is kept beside it (`copyPath`). Throws
+    /// `StoreError.upgradeFailed` if a step of the upgrade fails, or `noRoomToUpgrade`; the
+    /// library is then as it was before that step. A newer library opens read-only (`isReadOnly`).
     public convenience init(path: String, device: String,
                             now: @escaping () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }) throws {
         try self.init(path: path, device: device, now: now, upgrades: Self.upgrades)
@@ -229,7 +231,7 @@ public final class LightmillStore {
                 clock.observe(hlc)
             }
         }
-        try upgrade(with: upgrades)
+        try upgrade(with: upgrades, at: path)
     }
 
     /// A library newer than `newest` is opened so that this process can't write its file at
@@ -333,7 +335,7 @@ public final class LightmillStore {
                 try write(table.name, key: key, values: cols, deleted: true)
             }
         }
-        _ = try db.query("DELETE FROM local_history WHERE photo_id = ?", [.text(id)])   // this device's edit history
+        _ = try db.query("DELETE FROM local_edits WHERE photo_id = ?", [.text(id)])   // this device's undo steps
         var values: [String: SyncValue] = [:]
         for col in Self.tables["photos"]!.values { values[col] = SyncValue(row[col]) }
         try write("photos", key: ["id": .text(id)], values: values, deleted: true)
@@ -414,118 +416,6 @@ public final class LightmillStore {
 
     static func decodeLabels(_ s: String?) -> Set<Int> {
         Set((s ?? "").split(separator: ",").compactMap { Int($0) })
-    }
-
-    // MARK: Edits (as darktable's; the apps' are in EditStorage.swift)
-
-    /// The current edit of a photo. Includes this device's undo history when it's still
-    /// consistent with the synced state; changes that arrived from other devices are
-    /// appended to it as new steps, so they can be undone like local ones.
-    public func edit(for photoID: String) throws -> EditHistory {
-        let synced = try syncedInstances(photoID)
-        let order = try pipeOrder(photoID)
-        if let data = try localHistory(photoID), var local = try? decoder.decode(EditHistory.self, from: data) {
-            let current = Dictionary(local.resolved.map { ($0.instance, $0) }, uniquingKeysWith: { $1 })
-            let remote = Dictionary(synced.map { ($0.instance, $0) }, uniquingKeysWith: { $1 })
-            if current == remote {
-                local.order = order ?? local.order
-                return local
-            }
-            // Rebase: bring the local history up to the synced state.
-            for item in synced where current[item.instance] != item { local.append(item) }
-            for (id, item) in current where remote[id] == nil && item.enabled {
-                var off = item
-                off.enabled = false
-                local.append(off)
-            }
-            local.order = order ?? local.order
-            return local
-        }
-        return EditHistory(items: synced, order: order ?? .v50)
-    }
-
-    /// Saves an edit. Only module instances that changed are written (and synced), so
-    /// concurrent edits to different modules on different devices both survive.
-    public func saveEdit(_ history: EditHistory, for photoID: String) throws {
-        try save(history, local: encoder.encode(history), for: photoID)
-    }
-
-    func localHistory(_ photoID: String) throws -> Data? {
-        try db.query("SELECT history FROM local_history WHERE photo_id = ?", [.text(photoID)]).first?["history"]?.data
-    }
-
-    /// `local`: this device's undo steps, for `local_history`.
-    func save(_ history: EditHistory, local: Data, for photoID: String) throws {
-        try db.transaction {
-            let existing = Dictionary(try syncedInstances(photoID).map { ($0.instance, $0) }, uniquingKeysWith: { $1 })
-            let resolved = history.resolved
-            for item in resolved where existing[item.instance] != item {
-                try write("module_instances", key: instanceKey(photoID, item.instance), values: [
-                    "module_version": .int(Int64(item.moduleVersion)), "enabled": .int(item.enabled ? 1 : 0),
-                    "params": .blob(item.params), "blend_version": .int(Int64(item.blendVersion)),
-                    "blend_params": .blob(item.blendParams), "multi_name": .text(item.multiName),
-                    "multi_name_hand_edited": .int(item.multiNameHandEdited ? 1 : 0),
-                ])
-            }
-            var changed = resolved.contains { existing[$0.instance] != $0 }
-            let kept = Set(resolved.map(\.instance))
-            for (id, _) in existing where !kept.contains(id) {
-                try write("module_instances", key: instanceKey(photoID, id), deleted: true)
-                changed = true
-            }
-            if try pipeOrder(photoID) != history.order {
-                try write("photo_pipe", key: ["photo_id": .text(photoID)], values: [
-                    "order_version": .int(Int64(history.order.version)),
-                    "iop_list": history.order.iopList.map(SyncValue.text) ?? .null,
-                ])
-                changed = true
-            }
-            // "Edited" means different from where this photo's develop starts (raw or
-            // not): saving the defaults at import doesn't count, and resetting clears it.
-            if changed {
-                let defaults = try defaultEdit(for: photoID).resolved
-                let isDefault = Dictionary(resolved.map { ($0.instance, $0) }, uniquingKeysWith: { $1 })
-                    == Dictionary(defaults.map { ($0.instance, $0) }, uniquingKeysWith: { $1 })
-                if !isDefault {
-                    try setField(photoID, "edit_time", .double(currentDate.timeIntervalSince1970))
-                } else if try field(photoID, "edit_time").map({ $0 != .null }) ?? false {
-                    try setField(photoID, "edit_time", .null)
-                }
-            }
-            try db.query("INSERT OR REPLACE INTO local_history (photo_id, history) VALUES (?, ?)",
-                         [.text(photoID), .blob(local)])
-        }
-    }
-
-    /// Where this photo's develop starts, and what Reset goes back to: the scene-referred
-    /// defaults for a raw, the photo as it is for a JPEG or HEIC.
-    public func defaultEdit(for photoID: String) throws -> EditHistory {
-        .defaults(isRaw: try photo(photoID)?.isRaw ?? true)
-    }
-
-    /// When the photo's edit last changed away from the defaults, or nil if it's unedited.
-    public func editTime(for photoID: String) throws -> Date? {
-        try field(photoID, "edit_time").flatMap { SQLiteDatabase.Value($0).double }.map(Date.init(timeIntervalSince1970:))
-    }
-
-    func instanceKey(_ photoID: String, _ id: ModuleInstanceID) -> [String: SyncValue] {
-        ["photo_id": .text(photoID), "operation": .text(id.operation), "multi_priority": .int(Int64(id.multiPriority))]
-    }
-
-    func syncedInstances(_ photoID: String) throws -> [HistoryItem] {
-        try live("module_instances", where: "photo_id = ? ORDER BY clock", [.text(photoID)]).map { r in
-            HistoryItem(operation: r["operation"]?.string ?? "", moduleVersion: Int32(r["module_version"]?.int ?? 0),
-                        enabled: (r["enabled"]?.int ?? 1) != 0, params: r["params"]?.data ?? Data(),
-                        blendVersion: Int32(r["blend_version"]?.int ?? 0), blendParams: r["blend_params"]?.data ?? Data(),
-                        multiPriority: Int32(r["multi_priority"]?.int ?? 0), multiName: r["multi_name"]?.string ?? "",
-                        multiNameHandEdited: (r["multi_name_hand_edited"]?.int ?? 0) != 0)
-        }
-    }
-
-    func pipeOrder(_ photoID: String) throws -> ModuleOrder? {
-        try live("photo_pipe", where: "photo_id = ?", [.text(photoID)]).first.map {
-            ModuleOrder(version: Int32($0["order_version"]?.int ?? 4), iopList: $0["iop_list"]?.string)
-        }
     }
 
     // MARK: Originals
@@ -754,6 +644,11 @@ public enum StoreError: Error, Equatable, CustomStringConvertible {
     case newerLibrary
     /// The step from this version of the library to the next failed, and was undone.
     case upgradeFailed(from: Int, reason: String)
+    /// There isn't space on the disk to upgrade the library, or for the copy that's made
+    /// first. The library is as it was.
+    case noRoomToUpgrade
+    /// A row this version can't read.
+    case unreadable(String)
 
     public var description: String {
         switch self {
@@ -766,6 +661,8 @@ public enum StoreError: Error, Equatable, CustomStringConvertible {
         case .wrongKind(let what): return what
         case .newerLibrary: return localized("this library was last used by a newer version of Lightmill")
         case let .upgradeFailed(from, reason): return "upgrading the library from version \(from): \(reason)"
+        case .noRoomToUpgrade: return "upgrading the library: the disk is full"
+        case .unreadable(let table): return "a row in \(table) can't be read"
         }
     }
 }

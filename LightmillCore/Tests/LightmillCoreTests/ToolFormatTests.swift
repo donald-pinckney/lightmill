@@ -85,8 +85,7 @@ final class ToolFormatTests: XCTestCase {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let defaults = Dictionary(uniqueKeysWithValues: tools.map { ($0.tool.rawValue, $0.init().settings) })
         let now = String(decoding: try encoder.encode(defaults), as: UTF8.self) + "\n"
-        let file = try XCTUnwrap(Bundle.module.url(forResource: "Fixtures", withExtension: nil)).appendingPathComponent("tool-defaults.json")
-        XCTAssertTrue(try now == String(contentsOf: file, encoding: .utf8), "tool-defaults.json would now be:\n\(now)")
+        try XCTAssertPinned(now, "tool-defaults.json")
     }
 
     // MARK: Nothing that matters is left out

@@ -47,12 +47,15 @@ extension View {
 struct LibraryProblemView: View {
     let error: Error
 
-    var upgrading: Bool { if case StoreError.upgradeFailed = error { true } else { false } }
+    var upgrading: Bool { if case StoreError.upgradeFailed = error { true } else { noRoom } }
+    var noRoom: Bool { error as? StoreError == .noRoomToUpgrade }
 
     var body: some View {
         EmptyState(symbol: "exclamationmark.triangle",
                    title: upgrading ? "Your library couldn't be upgraded" : "Your library couldn't be opened",
-                   message: upgrading
+                   message: noRoom
+                       ? "There isn't enough free space on this device. Lightmill keeps a copy of your library before it upgrades it. Your photos and edits are still there, as they were before. Free up some space, then quit and open Lightmill again."
+                       : upgrading
                        ? "Your photos and edits are still there, as they were before. Quit and open Lightmill again, and report the problem if it keeps happening."
                        : "Lightmill couldn't read the library on this device. Your original photos aren't touched. Quit and open Lightmill again, and report the problem if it keeps happening.") {
             Text(String(describing: error))

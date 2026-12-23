@@ -1,105 +1,147 @@
 import Foundation
 
-// Edits as graphs, in rows that hold darktable's modules until the library's format changes
-// (#133). This device's undo steps are in `local_history`, which never leaves it.
+// An edit is stored as its graph: a row for the edit, one for each node that was ever
+// touched, and one for each link that isn't as its base has it. Settings are readable JSON.
+// This device's undo steps are in `local_edits`, which never leaves it.
 
 extension LightmillStore {
     /// A photo's edit, with this device's undo steps. What other devices changed since is in
     /// the edit, and isn't a step.
     public func document(for photoID: String) throws -> EditDocument {
-        let isRaw = try photo(photoID)?.isRaw ?? true
-        let graph = EditGraph(darktable: try syncedEdit(photoID), isRaw: isRaw)
-        guard let data = try localHistory(photoID), let stored = try? decoder.decode(StoredHistory.self, from: data) else {
-            return EditDocument(graph, isRaw: isRaw)
-        }
-        let (states, current) = stored.states(start: .defaults(isRaw: isRaw))
-        return EditDocument(graph, isRaw: isRaw, states: states.map { (EditGraph(darktable: $0.edit, isRaw: isRaw), $0.isStep) }, current: current)
+        let undo = try db.query("SELECT undo FROM local_edits WHERE photo_id = ?", [.text(photoID)]).first?["undo"]?.data
+        return EditDocument(try graph(for: photoID), isRaw: try photo(photoID)?.isRaw ?? true,
+                            history: undo.flatMap { try? decoder.decode(EditDocument.History.self, from: $0) } ?? .init())
     }
 
     /// Only the edit, for showing the photo.
-    public func graph(for photoID: String) throws -> EditGraph {
-        EditGraph(darktable: try syncedEdit(photoID), isRaw: try photo(photoID)?.isRaw ?? true)
-    }
+    public func graph(for photoID: String) throws -> EditGraph { try storedEdit(photoID).graph }
 
     /// Whether the photo has an edit, if only the one it started from.
-    public func hasEdit(_ photoID: String) throws -> Bool { try !syncedInstances(photoID).isEmpty || localHistory(photoID) != nil }
+    public func hasEdit(_ photoID: String) throws -> Bool {
+        try !live("edits", where: "photo_id = ?", [.text(photoID)]).isEmpty || !live("edit_nodes", where: "photo_id = ?", [.text(photoID)]).isEmpty
+    }
 
-    /// Saves an edit and its undo steps. Only the modules that changed are written (and
-    /// synced), so concurrent edits to different ones on different devices both survive.
+    /// Saves an edit and its undo steps. Only the nodes and links that changed are written
+    /// (and synced), so concurrent edits to different ones on different devices all survive.
+    /// Throws a `NewerEditError` for an edit from a newer Lightmill.
     public func save(_ document: EditDocument, for photoID: String) throws {
-        try save(EditHistory(document.graph), local: encoder.encode(StoredHistory(document)), for: photoID)
+        try db.transaction {
+            let stored = try storedEdit(photoID), graph = document.graph
+            for edit in [stored.graph, graph] where edit.isNewer { throw NewerEditError(found: edit.version, supported: EditGraph.currentVersion) }
+            if !stored.exists || graph != stored.graph {
+                try write(graph, over: stored, for: photoID)
+                // "Edited" means different from where this photo's develop starts (raw or
+                // not): saving the start at import doesn't count, and resetting clears it.
+                if graph != document.start {
+                    try setField(photoID, "edit_time", .double(currentDate.timeIntervalSince1970))
+                } else if try editTime(for: photoID) != nil {
+                    try setField(photoID, "edit_time", .null)
+                }
+            }
+            try db.query("INSERT OR REPLACE INTO local_edits (photo_id, undo) VALUES (?, ?)", [.text(photoID), .blob(encoder.encode(document.history))])
+        }
     }
 
-    private func syncedEdit(_ photoID: String) throws -> EditHistory {
-        EditHistory(items: try syncedInstances(photoID), order: try pipeOrder(photoID) ?? .v50)
+    /// When the photo's edit last changed away from the start, or nil if it's unedited.
+    public func editTime(for photoID: String) throws -> Date? {
+        try field(photoID, "edit_time").flatMap { SQLiteDatabase.Value($0).double }.map(Date.init(timeIntervalSince1970:))
+    }
+
+    // MARK: Rows
+
+    /// What's stored for a photo.
+    private struct StoredEdit {
+        /// With one link into each input, however two devices' changes came together
+        /// (`EditGraph.resolved`). That's saved with the next change, not by reading.
+        var graph = EditGraph()
+        /// Whether there's a row for the edit itself.
+        var exists = false
+        /// The links that have a row, and whether they're there.
+        var links: [Link: Bool] = [:]
+    }
+
+    private func storedEdit(_ photoID: String) throws -> StoredEdit {
+        var stored = StoredEdit()
+        if let row = try live("edits", where: "photo_id = ?", [.text(photoID)]).first {
+            stored.exists = true
+            stored.graph = EditGraph(row: row)
+        }
+        for row in try live("edit_nodes", where: "photo_id = ?", [.text(photoID)]) {
+            // One that can't be read passes its picture through, and its row stays as it is.
+            if let id = row["node_id"]?.string, let node = try? Node(row: row) { stored.graph.nodes[NodeID(id)] = node }
+        }
+        var clocks = GraphClocks()
+        for row in try db.query("SELECT * FROM edit_links WHERE photo_id = ?", [.text(photoID)]) {
+            guard let from = row["from_node"]?.string, let to = row["to_node"]?.string, let input = row["input"]?.string else { continue }
+            let link = Link(from: NodeID(from), to: NodeID(to), input: input)
+            stored.links[link] = row["deleted"]?.int == 0
+            clocks.links[link] = row["clock"]?.string.flatMap(HLC.init(encoded:))
+        }
+        if !stored.links.isEmpty {
+            var links = stored.graph.links
+            for (link, isThere) in stored.links { if isThere { links.insert(link) } else { links.remove(link) } }
+            stored.graph.links = links
+            stored.graph = stored.graph.resolved(clocks).graph
+        }
+        return stored
+    }
+
+    /// Writes what's different. The base an edit was made with stays, and what differs from
+    /// it is links.
+    private func write(_ graph: EditGraph, over stored: StoredEdit, for photoID: String) throws {
+        let base = stored.exists ? stored.graph.base : graph.base
+        if !stored.exists || graph.imported != stored.graph.imported {
+            try write("edits", key: ["photo_id": .text(photoID)], values: [
+                "graph_version": .int(Int64(graph.version)), "base": .text(try json(base)), "imported": try graph.imported.map { .text(try json($0)) } ?? .null,
+            ])
+        }
+        for id in Set(graph.nodes.keys).union(stored.graph.nodes.keys).sorted() where graph.nodes[id] != stored.graph.nodes[id] {
+            let node = graph.nodes[id]
+            try write("edit_nodes", key: ["photo_id": .text(photoID), "node_id": .text(id.rawValue)], values: node?.row() ?? [:], deleted: node == nil)
+        }
+        let links = graph.links, standing = base.links
+        for link in links.union(standing).union(stored.links.keys).sorted() where links.contains(link) != stored.links[link] ?? standing.contains(link) {
+            try write("edit_links", key: ["photo_id": .text(photoID), "from_node": .text(link.from.rawValue), "to_node": .text(link.to.rawValue),
+                                          "input": .text(link.input)], deleted: !links.contains(link))
+        }
     }
 }
 
-/// What's in `local_history`: an `EditHistory`, which is all that versions up to alpha 4 read
-/// and write, where each item is a step; and which of its items are one step.
-struct StoredHistory: Codable {
-    /// What each step wrote, in order.
-    var items: [HistoryItem]
-    /// How many of the items are in use.
-    var end: Int
-    var order: ModuleOrder
-    /// The edit through its history (`EditDocument.states`). Nil if it was written by one of
-    /// those versions, or imported from darktable.
-    var states: [State]?
-    /// Which of the states is in use.
-    var current: Int?
+/// JSON that's the same on every device.
+func json(_ value: some Encodable) throws -> String {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+    return String(decoding: try encoder.encode(value), as: UTF8.self)
+}
 
-    struct State: Codable {
-        /// How many of the items there are by then.
-        var end: Int
-        /// Nil if a step made it.
-        var isStep: Bool?
-        /// The modules that it took out, though they have items before.
-        var removed: [ModuleInstanceID]?
-        /// Its own, if it isn't the one in use.
-        var order: ModuleOrder?
+private func value<T: Decodable>(_ type: T.Type = T.self, json column: SQLiteDatabase.Value?) throws -> T? {
+    try column?.string.map { try JSONDecoder().decode(T.self, from: Data($0.utf8)) }
+}
+
+extension Node {
+    func row() throws -> [String: SyncValue] {
+        ["tool": .text(tool.rawValue), "priority": .double(priority), "settings": .text(try json(settings)),
+         // As its shortest number, as in the settings: 0.3.
+         "opacity": .double(Double("\(opacity)") ?? Double(opacity)), "enabled": .int(enabled ? 1 : 0), "removed": .int(deleted ? 1 : 0),
+         "name": name.map(SyncValue.text) ?? .null, "imported": try imported.map { .text(try json($0)) } ?? .null]
     }
 
-    init(_ document: EditDocument) {
-        let edits = document.states
-        let steps = edits.indices.filter { edits[$0].isStep }
-        let current = document.done == 0 ? 0 : steps[document.done - 1]
-        order = EditHistory(edits[current].edit).order
-        items = []
-        var states: [State] = [], last: [ModuleInstanceID: HistoryItem] = [:]
-        for (edit, isStep) in edits {
-            let edit = EditHistory(edit), now = edit.byInstance
-            items += edit.items.filter { last[$0.instance] != $0 }
-            let removed = last.keys.filter { now[$0] == nil }.sorted { "\($0)" < "\($1)" }
-            states.append(State(end: items.count, isStep: isStep ? nil : false, removed: removed.isEmpty ? nil : removed,
-                                order: edit.order == order ? nil : edit.order))
-            last = now
+    init(row: [String: SQLiteDatabase.Value]) throws {
+        guard let tool = row["tool"]?.string, let priority = row["priority"]?.double, let settings = try value(ToolSettings.self, json: row["settings"]) else {
+            throw StoreError.unreadable("edit_nodes")
         }
-        end = states[current].end
-        (self.states, self.current) = (states, current)
-    }
-
-    /// The edit through its history, and which state of it is in use.
-    ///
-    /// - Parameter start: the photo's. Undo stops there, and doesn't take it apart.
-    func states(start: EditHistory) -> (edits: [(edit: EditHistory, isStep: Bool)], current: Int) {
-        guard let states, let current else {
-            let startsThere = end >= start.items.count
-                && EditHistory(items: items, end: start.items.count, order: order).byInstance == start.byInstance
-            let first = startsThere ? start.items.count : 0
-            return ((first...items.count).map { (EditHistory(items: items, end: $0, order: order), $0 > first) }, min(end, items.count) - first)
-        }
-        var edits: [(EditHistory, Bool)] = [], now: [ModuleInstanceID: HistoryItem] = [:], from = 0
-        for state in states {
-            for id in state.removed ?? [] { now[id] = nil }
-            for item in items[from..<state.end] { now[item.instance] = item }
-            from = state.end
-            edits.append((EditHistory(items: Array(now.values), order: state.order ?? order), state.isStep ?? true))
-        }
-        return (edits, current)
+        self.init(tool: ToolID(rawValue: tool), priority: priority, settings: settings, opacity: row["opacity"]?.double.map { Float($0) } ?? 1,
+                  enabled: row["enabled"]?.int != 0, name: row["name"]?.string, imported: try value(json: row["imported"]))
+        deleted = row["removed"]?.int == 1
     }
 }
 
-extension EditHistory {
-    var byInstance: [ModuleInstanceID: HistoryItem] { Dictionary(uniqueKeysWithValues: resolved.map { ($0.instance, $0) }) }
+private extension EditGraph {
+    /// The edit of a row in `edits`, without its nodes and links. If this version can't read
+    /// its base, it's from a newer one, whatever version it says.
+    init(row: [String: SQLiteDatabase.Value]) {
+        let base = try? value(Base.self, json: row["base"])
+        self.init(base: base ?? .standard(Base.currentStandard), imported: (try? value(json: row["imported"])) ?? nil)
+        version = max(Int(row["graph_version"]?.int ?? 1), base == nil ? Self.currentVersion + 1 : 1)
+    }
 }

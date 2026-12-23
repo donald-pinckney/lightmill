@@ -1,4 +1,5 @@
 import XCTest
+import LightmillTestSupport
 @testable import LightmillCore
 
 final class OrganisationTests: XCTestCase {
@@ -263,15 +264,12 @@ final class OrganisationTests: XCTestCase {
 
         // Saving Lightmill's defaults (as import does) isn't an edit; changing them is;
         // going back to the defaults clears it.
-        try s.saveEdit(.defaults(isRaw: true), for: p[0])
+        try s.save(EditDocument(isRaw: true), for: p[0])
         XCTAssertEqual(try ids(s, PhotoQuery(all: [.edited(true)])), [])
-        var h = EditHistory.defaults(isRaw: true)
-        var e = ExposureModule(); e.exposure = 1.5
-        h.update(e)
-        try s.saveEdit(h, for: p[0])
+        try s.edit(p[0]) { $0.update(TestGraphs.bright) }
         XCTAssertEqual(try ids(s, PhotoQuery(all: [.edited(true)])), [p[0]])
         XCTAssertNotNil(try s.editTime(for: p[0]))
-        try s.saveEdit(.defaults(isRaw: true), for: p[0])
+        try s.save(EditDocument(isRaw: true), for: p[0])
         XCTAssertEqual(try ids(s, PhotoQuery(all: [.edited(true)])), [])
     }
 
@@ -941,8 +939,9 @@ final class OrganisationTests: XCTestCase {
         XCTAssertEqual(try store.importStatus(info.id), .inLibrary)
         // Rated, edited, keyworded, in an album, then trashed and deleted for good…
         try store.setRating(4, for: info.id)
-        var edit = EditHistory.defaults(isRaw: true); var e = ExposureModule(); e.exposure = 2; edit.update(e)
-        try store.saveEdit(edit, for: info.id)
+        try store.save(EditDocument(isRaw: info.isRaw), for: info.id)
+        try store.edit(info.id) { $0.connect("orientation", "tone_equalizer") }
+        try store.edit(info.id) { $0.update(TestGraphs.bright) }
         let keyword = try store.addKeyword(path: ["places", "iceland"], to: [info.id])
         let album = try store.createAlbum("Trip")
         try store.addPhotos([info.id], toAlbum: album)
@@ -953,7 +952,10 @@ final class OrganisationTests: XCTestCase {
         try store.addPhoto(info)
         XCTAssertEqual(try store.importStatus(info.id), .inLibrary)
         XCTAssertEqual(try store.summary(info.id)?.rating, 0)
-        XCTAssertTrue(try store.edit(for: info.id).items.isEmpty)
+        XCTAssertFalse(try store.hasEdit(info.id))
+        XCTAssertFalse(try store.document(for: info.id).canUndo)
+        try store.save(EditDocument(isRaw: info.isRaw), for: info.id)
+        XCTAssertEqual(try store.graph(for: info.id), .defaults(isRaw: info.isRaw))
         XCTAssertEqual(try store.photos(matching: PhotoQuery(all: [.keyword(keyword)])).count, 0)
         XCTAssertEqual(try store.photos(matching: PhotoQuery(all: [.album(album)])).count, 0)
         try store.removePhoto(info.id)

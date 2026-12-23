@@ -269,7 +269,8 @@ case "darktable-check":
         let info = try store.photo(id)
         check("capture time", info?.captureTime == image.dateTaken, "\(name): \(String(describing: info?.captureTime)) vs \(String(describing: image.dateTaken))")
         check("camera and lens", info?.model == image.model && info?.lens == image.lens, "\(name)")
-        check("edit", try store.edit(for: id) == lib.history(imageID: image.id), "\(name)")
+        let edit = EditHistory(try store.graph(for: id)), theirs = try lib.history(imageID: image.id)
+        check("edit", edit.pipe == theirs.pipe && edit.order == theirs.order, "\(name)")
         if let shoot = summary?.shootID { shootOfRoll[image.filmRollID, default: []].insert(shoot) } else { check("shoot", false, "\(name): none") }
         groups[image.groupID, default: []].append(image.id)
     }

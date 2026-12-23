@@ -51,30 +51,26 @@ final class StoreTests: XCTestCase {
         XCTAssertTrue(try d.store.photos().isEmpty)
     }
 
-    func testEditKeepsLocalUndoHistory() throws {
+    /// A change to one tool writes that node and nothing else: the settings by name, no link
+    /// rows, and nothing of darktable's.
+    func testOnlyWhatChangedIsWritten() throws {
         let d = try Device("mac", dir: dir)
         let p = photo()
         try d.store.addPhoto(p)
-        var h = EditHistory.defaults(isRaw: true)
-        h.update(exposure(1))
-        h.update(SigmoidModule())
-        h.update(exposure(1.5))
-        try d.store.saveEdit(h, for: p.id)
-        let loaded = try d.store.edit(for: p.id)
-        XCTAssertEqual(loaded, h, "undo steps survive a reload")
-        XCTAssertEqual(loaded.settings(ExposureModule.self)?.exposure, 1.5)
-    }
-
-    func testOnlyChangedInstancesAreWritten() throws {
-        let d = try Device("mac", dir: dir)
-        let p = photo()
-        try d.store.addPhoto(p)
-        var h = EditHistory.defaults(isRaw: true)
-        try d.store.saveEdit(h, for: p.id)
+        try d.store.save(EditDocument(isRaw: true), for: p.id)
+        XCTAssertNil(try d.store.editTime(for: p.id))
         let before = d.store.pendingChangeCount
-        h.update(exposure(2))
-        try d.store.saveEdit(h, for: p.id)
-        XCTAssertEqual(d.store.pendingChangeCount - before, 2, "the changed module, and the photo's edit time")
+        try d.store.save(try d.store.document(for: p.id), for: p.id)
+        XCTAssertEqual(d.store.pendingChangeCount, before, "nothing changed")
+        try d.store.edit(p.id) { $0.update(exposure(2)) }
+        XCTAssertEqual(d.store.pendingChangeCount - before, 2, "the changed node, and the photo's edit time")
+        try d.store.edit(p.id) { $0.nodes["exposure"]!.opacity = 0.3 }
+        let row = try XCTUnwrap(d.store.db.query("SELECT * FROM edit_nodes WHERE node_id = 'exposure'").first)
+        XCTAssertEqual(row["settings"], .text(#"{"automatic":{"percentile":50,"target_level":-4},"black_level":0,"compensate_exposure_bias":false,"compensate_highlight_preservation":true,"exposure":2,"mode":"manual","version":1}"#))
+        XCTAssertEqual([row["tool"], row["priority"], row["opacity"], row["enabled"], row["removed"], row["name"], row["imported"]],
+                       [.text("exposure"), .double(5), .double(0.3), .int(1), .int(0), .null, .null])
+        XCTAssertEqual(try d.store.db.query("SELECT * FROM edit_links").count, 0)
+        XCTAssertEqual(try d.store.db.query("SELECT graph_version, base, imported FROM edits"), [["graph_version": .int(1), "base": .text(#"{"standard":1}"#), "imported": .null]])
     }
 
     func testClockSurvivesReopening() throws {
@@ -95,19 +91,19 @@ final class StoreTests: XCTestCase {
         let mac = try Device("mac", dir: dir), ipad = try Device("ipad", dir: dir, start: 1_000_005)
         let p = photo()
         try mac.store.addPhoto(p)
-        try mac.store.saveEdit(.defaults(isRaw: true), for: p.id)
+        try mac.store.save(EditDocument(isRaw: true), for: p.id)
         try await mac.store.sync(with: server)
         try await ipad.store.sync(with: server)
         XCTAssertEqual(try ipad.store.summary(p.id)?.info, p)
-        XCTAssertEqual(try ipad.store.edit(for: p.id).resolved, try mac.store.edit(for: p.id).resolved)
+        XCTAssertEqual(try ipad.store.graph(for: p.id), try mac.store.graph(for: p.id))
 
         // Offline on both: the Mac changes exposure and rates; the iPad adds a tone
         // equalizer and labels. Everything survives.
         mac.advance(); ipad.advance()
-        var mh = try mac.store.edit(for: p.id); mh.update(exposure(1.2)); try mac.store.saveEdit(mh, for: p.id)
+        try mac.store.edit(p.id) { $0.update(exposure(1.2)) }
         try mac.store.setRating(5, for: p.id)
         var teq = ToneEqualizerModule(); teq.gains[8] = -1
-        var ih = try ipad.store.edit(for: p.id); ih.update(teq); try ipad.store.saveEdit(ih, for: p.id)
+        try ipad.store.edit(p.id) { $0.update(teq) }
         try ipad.store.setColorLabels([2], for: p.id)
 
         try await mac.store.sync(with: server)
@@ -115,15 +111,14 @@ final class StoreTests: XCTestCase {
         try await mac.store.sync(with: server)
 
         for d in [mac, ipad] {
-            let e = try d.store.edit(for: p.id)
-            XCTAssertEqual(e.settings(ExposureModule.self)?.exposure, 1.2)
-            XCTAssertEqual(e.settings(ToneEqualizerModule.self)?.gains[8], -1)
+            let e = try d.store.graph(for: p.id)
+            XCTAssertEqual(e.settings(ExposureModule.self).exposure, 1.2)
+            XCTAssertEqual(e.settings(ToneEqualizerModule.self).gains[8], -1)
             let s = try XCTUnwrap(d.store.summary(p.id))
             XCTAssertEqual(s.rating, 5)
             XCTAssertEqual(s.colorLabels, [2])
         }
-        XCTAssertEqual(try mac.store.edit(for: p.id).resolved.sorted { $0.instance.description < $1.instance.description },
-                       try ipad.store.edit(for: p.id).resolved.sorted { $0.instance.description < $1.instance.description })
+        XCTAssertEqual(try mac.store.graph(for: p.id), try ipad.store.graph(for: p.id))
     }
 
     func testSameFieldLaterChangeWins() async throws {
@@ -151,37 +146,6 @@ final class StoreTests: XCTestCase {
         try await b.store.sync(with: server); try await a.store.sync(with: server)
         XCTAssertEqual(try a.store.keywordPaths(for: p.id), [["keep"]])
         XCTAssertEqual(try a.store.photos().map(\.id), [p.id])
-    }
-
-    func testRemoteChangesBecomeUndoableSteps() async throws {
-        let server = InMemorySyncServer()
-        let a = try Device("a", dir: dir), b = try Device("b", dir: dir)
-        let p = photo()
-        try a.store.addPhoto(p)
-        var h = EditHistory.defaults(isRaw: true); h.update(exposure(1)); try a.store.saveEdit(h, for: p.id)
-        try await a.store.sync(with: server); try await b.store.sync(with: server)
-        b.advance(); var bh = try b.store.edit(for: p.id); bh.update(exposure(3)); try b.store.saveEdit(bh, for: p.id)
-        try await b.store.sync(with: server); try await a.store.sync(with: server)
-
-        var rebased = try a.store.edit(for: p.id)
-        XCTAssertEqual(rebased.settings(ExposureModule.self)?.exposure, 3)
-        XCTAssertEqual(rebased.items.count, h.items.count + 1, "remote change appended to local history")
-        rebased.end -= 1   // undo it
-        XCTAssertEqual(rebased.settings(ExposureModule.self)?.exposure, 1)
-    }
-
-    func testRemovedModuleOnAnotherDeviceIsRemovedHere() async throws {
-        let server = InMemorySyncServer()
-        let a = try Device("a", dir: dir), b = try Device("b", dir: dir)
-        let p = photo()
-        try a.store.addPhoto(p)
-        var h = EditHistory.defaults(isRaw: true); h.update(ToneEqualizerModule()); try a.store.saveEdit(h, for: p.id)
-        try await a.store.sync(with: server); try await b.store.sync(with: server)
-        b.advance(); var bh = try b.store.edit(for: p.id); bh.end -= 1   // undo the tone equalizer on b
-        try b.store.saveEdit(bh, for: p.id)
-        try await b.store.sync(with: server); try await a.store.sync(with: server)
-        let ah = try a.store.edit(for: p.id)
-        XCTAssertFalse(ah.pipe.contains { $0.operation == "toneequal" && $0.enabled })
     }
 
     func testRemoteChangesAreValidated() throws {
@@ -423,7 +387,7 @@ final class DarktableTransferTests: XCTestCase {
         XCTAssertEqual(s.colorLabels, [1])
         XCTAssertEqual(s.info.maker, "Fujifilm")
         XCTAssertEqual(s.info.orientation, 6)
-        XCTAssertEqual(try store.edit(for: id).settings(ExposureModule.self)?.exposure, 0.9)
+        XCTAssertEqual(try store.graph(for: id).settings(ExposureModule.self).exposure, 0.9)
         XCTAssertEqual(try store.keywordPaths(for: id), [["places", "iceland", "skógafoss"]])
         XCTAssertEqual(try store.originals(for: id).count, 1)
 

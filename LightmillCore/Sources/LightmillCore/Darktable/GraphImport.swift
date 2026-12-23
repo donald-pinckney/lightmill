@@ -45,7 +45,7 @@ extension EditGraph {
             if ModuleRegistry.handledByDecoder.contains(operation) { continue }
 
             if let type, let node = Self.node(reading: item) {
-                let id = NodeID(type.tool.rawValue + number)
+                let id = NodeID(importing: instance)
                 nodes[id] = node
                 path.append(id)
                 continue
@@ -158,6 +158,12 @@ extension EditGraph {
 extension NodeID {
     /// The as-shot balance that stands for the input profile's blue mapping.
     static let blueMapping = NodeID("color_calibration#colorin")
+
+    /// The node of a darktable module that isn't converted to another tool: `exposure#1`.
+    init(importing instance: ModuleInstanceID) {
+        let tool = ModuleRegistry.type(for: instance.operation)?.tool ?? ToolID(darktable: instance.operation)
+        self.init(tool.rawValue + (instance.multiPriority == 0 ? "" : "#\(instance.multiPriority)"))
+    }
 }
 
 extension ToolID {

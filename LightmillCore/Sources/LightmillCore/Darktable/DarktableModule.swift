@@ -1,8 +1,7 @@
 import Foundation
 
 /// A tool that darktable has a module for: its settings as darktable's binary format, a C
-/// struct with a version. Used to import and export, and by `EditHistory`, which still
-/// holds darktable's data. Lightmill's own format is `Tool.settings`.
+/// struct with a version. Used only to import and export. Lightmill's own format is `Tool.settings`.
 ///
 /// Each tool's codec is in `Codecs/`, over the fields of its module type. Fields only
 /// darktable uses are kept there too, so that writing gives back what was read.

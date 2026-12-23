@@ -3,10 +3,10 @@ import Foundation
 
 /// `Pipeline.plan` and `Pipeline.render` as they were before the edit graph, when a render was
 /// worked out from darktable's history: what the graph's renders have to equal, to the bit.
+/// That's how alpha 4 and earlier show the edits in a version 2 library.
 ///
 /// A copy, so that comparing with it means something: `Pipeline.plan(history)` makes a graph
-/// now. Don't change it with the pipeline. It goes when darktable's history isn't what's
-/// stored any more (#133).
+/// now. Don't change it with the pipeline.
 enum FrozenPipeline {
     struct Plan {
         var steps: [PipelineStep]

@@ -64,12 +64,13 @@ public enum SettingValue: Equatable, Sendable, Codable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.singleValueContainer()
-        if c.decodeNil() { self = .null }
-        else if let v = try? c.decode(Bool.self) { self = .bool(v) }
-        else if let v = try? c.decode(Double.self) { self = .number(v) }
+        // The most common first: each wrong guess takes longer than reading the value.
+        if let v = try? c.decode(Double.self) { self = .number(v) }
         else if let v = try? c.decode(String.self) { self = .text(v) }
-        else if let v = try? c.decode([SettingValue].self) { self = .list(v) }
-        else { self = .object(try c.decode([String: SettingValue].self)) }
+        else if let v = try? c.decode(Bool.self) { self = .bool(v) }
+        else if let v = try? c.decode([String: SettingValue].self) { self = .object(v) }
+        else if c.decodeNil() { self = .null }
+        else { self = .list(try c.decode([SettingValue].self)) }
     }
 
     public func encode(to encoder: Encoder) throws {

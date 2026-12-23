@@ -228,7 +228,7 @@ final class EditDocumentTests: XCTestCase {
         history.update(CropModule())
         history.update(ToneEqualizerModule())
         history.end -= 1
-        try store.saveEdit(history, for: photo.id)
+        try store.save(EditDocument(darktable: history, isRaw: true), for: photo.id)
         var document = try store.document(for: photo.id)
         XCTAssertEqual(document.graph, EditGraph(darktable: history, isRaw: true))
         XCTAssertTrue(document.canRedo)
@@ -245,7 +245,7 @@ final class EditDocumentTests: XCTestCase {
         // An edit from an earlier Lightmill starts with the defaults, which stay.
         var edit = EditHistory.defaults(isRaw: true)
         edit.update(TestGraphs.bright)
-        try store.saveEdit(edit, for: photo.id)
+        try store.save(EditDocument(darktable: edit, isRaw: true), for: photo.id)
         document = try store.document(for: photo.id)
         document.undo()
         XCTAssertEqual(document.graph, .defaults(isRaw: true))
@@ -259,12 +259,11 @@ final class EditDocumentTests: XCTestCase {
         for (n, (name, history)) in DarktableGraphTests.histories.enumerated() {
             let photo = PhotoInfo(key: PhotoKey(contentHash: String(format: "%016x", n)), filename: n % 2 == 0 ? "\(n).RAF" : "\(n).JPG")
             try store.addPhoto(photo)
-            try store.saveEdit(history, for: photo.id)
-            let graph = EditGraph(darktable: history, isRaw: photo.isRaw), document = try store.document(for: photo.id)
+            let graph = EditGraph(darktable: history, isRaw: photo.isRaw), document = EditDocument(darktable: history, isRaw: photo.isRaw)
             XCTAssertEqual(document.graph, graph, name)
-            XCTAssertEqual(try store.graph(for: photo.id), graph, name)
             try store.save(document, for: photo.id)
-            let opened = try store.document(for: photo.id), kept = try store.edit(for: photo.id)
+            XCTAssertEqual(try store.graph(for: photo.id), graph, name)
+            let opened = try store.document(for: photo.id), kept = EditHistory(opened.graph)
             XCTAssertEqual(opened.graph, graph, name)
             XCTAssertEqual(opened.steps, document.steps, name)
             XCTAssertEqual(kept.byInstance, history.byInstance, name)
@@ -297,20 +296,20 @@ final class EditDocumentTests: XCTestCase {
         let photo = PhotoInfo(key: PhotoKey(contentHash: "00000000000000c2"), filename: "A.RAF")
         try store.addPhoto(photo)
         let agx = ToneMappingConversionTests.agx(contrast: 3.5), id = agx.instance
-        try store.saveEdit(EditHistory(items: [agx]), for: photo.id)
+        try store.save(EditDocument(darktable: EditHistory(items: [agx]), isRaw: true), for: photo.id)
         var document = try store.document(for: photo.id)
         XCTAssertTrue(document.graph.isEnabled("tone_mapping"))
         let contrast = EditControls.control("tone_mapping.contrast")!
         XCTAssertEqual(contrast.value(in: document.graph, context: context), 1.68, accuracy: 1e-4)
         document.change(contrast.node) { contrast.set(2.5, in: &$0, context: context) }
         try store.save(document, for: photo.id)
-        XCTAssertEqual(try store.edit(for: photo.id).forDarktableRelease().current(id)?.enabled, false)
+        XCTAssertEqual(EditHistory(try store.graph(for: photo.id)).forDarktableRelease().current(id)?.enabled, false)
         document = try store.document(for: photo.id)
         XCTAssertEqual(contrast.value(in: document.graph, context: context), 2.5)
         document.undo()
         try store.save(document, for: photo.id)
         XCTAssertEqual(EditHistory(document.graph).items, [agx])
-        XCTAssertEqual(try store.edit(for: photo.id).forDarktableRelease().resolved, [agx])
+        XCTAssertEqual(EditHistory(try store.graph(for: photo.id)).forDarktableRelease().resolved, [agx])
         // Pasted over, darktable doesn't tone map twice.
         document.paste(.defaults(isRaw: true))
         XCTAssertEqual(EditHistory(document.graph).current(id)?.enabled, false)
@@ -474,8 +473,7 @@ final class EditDocumentTests: XCTestCase {
                     back.redo()
                     XCTAssertEqual(back.graph, document.graph, at)
                 }
-                // The edit is always one that the library gives back the same.
-                XCTAssertEqual(EditGraph(darktable: EditHistory(document.graph), isRaw: true), document.graph, at)
+                XCTAssertTrue(document.graph.resolved().dropped.isEmpty, at)
                 XCTAssertNil(document.graph.path().first { document.graph.nodes[$0] == nil && Base.standard(1).nodes.contains($0) == false }, at)
             }
         }
