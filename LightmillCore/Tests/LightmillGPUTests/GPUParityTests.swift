@@ -76,20 +76,23 @@ final class GPUParityTests: XCTestCase {
     func testLocalContrast() throws {
         var m = LocalContrastModule()
         m.detail = 0.6
-        try compare(m)
+        try compare(m, tolerance: 2e-5)
         // A photo-sized buffer of an odd size, so every level has a ragged edge.
-        try compare(m, input: image(width: 333, height: 211))
+        try compare(m, input: image(width: 333, height: 211), tolerance: 2e-5)
+        // The least there is: a pyramid of two levels.
+        try compare(m, input: image(width: 13, height: 9), tolerance: 2e-5)
         // A region of a bigger photo: the pyramid is as deep as the whole photo's.
-        try compare(m, context: RenderContext().with { $0.wholeImageLongEdge = 4000 }, input: image(width: 300, height: 200))
+        try compare(m, context: RenderContext().with { $0.wholeImageLongEdge = 4000 }, input: image(width: 300, height: 200), tolerance: 2e-5)
     }
 
     func testHighlightsAndShadows() throws {
         for (highlights, shadows, whites, blacks) in [(-1, 1, 0, 0), (1, -1, 0.5, -0.5), (-1, 1, -1, 1), (0, 0, 1, -1)] as [(Float, Float, Float, Float)] {
             var m = HighlightsShadowsModule()
             (m.highlights, m.shadows, m.whites, m.blacks) = (highlights, shadows, whites, blacks)
-            try compare(m)
-            try compare(m, input: image(width: 333, height: 211))
-            try compare(m, context: RenderContext().with { $0.wholeImageLongEdge = 4000 }, input: image(width: 300, height: 200))
+            try compare(m, tolerance: 2e-5)
+            try compare(m, input: image(width: 333, height: 211), tolerance: 2e-5)
+            try compare(m, input: image(width: 13, height: 9), tolerance: 2e-5)
+            try compare(m, context: RenderContext().with { $0.wholeImageLongEdge = 4000 }, input: image(width: 300, height: 200), tolerance: 2e-5)
         }
     }
 

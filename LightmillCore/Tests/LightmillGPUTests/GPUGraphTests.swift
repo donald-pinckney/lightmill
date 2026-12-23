@@ -229,6 +229,33 @@ final class GPUGraphTests: XCTestCase {
         XCTAssertLessThanOrEqual(try buffers(graph), 3)
     }
 
+    /// A tool's scratch buffers are free for the next one, which mostly finds what it needs
+    /// among them. Dragging a slider makes no buffers but the small ones for its tables.
+    func testToolsShareTheirScratchBuffers() throws {
+        let source = Self.image(width: 640, height: 480), pixels = 640 * 480
+        var local = LocalContrastModule(), tones = HighlightsShadowsModule()
+        (local.detail, tones.highlights, tones.shadows) = (0.6, -1, 1)
+        func bytes(_ tools: [any Tool]) throws -> Int {
+            renderer = GPURenderer(backend: backend)
+            backend.made = []
+            var graph = TestGraphs.graph(tools + [SigmoidModule.smooth])
+            let context = RenderContext().with { $0.noise = DenoiseModule.estimate(source) }
+            _ = try renderer.renderDisplay(source, graph: graph, context: context, space: .sRGB)
+            let made = backend.made.reduce(0, +)
+            backend.made = []
+            for exposure in [0.4, 0.5] {
+                graph.nodes["exposure"]?.settings.values["exposure"] = .number(exposure)
+                _ = try renderer.renderDisplay(source, graph: graph, context: context, space: .sRGB)
+            }
+            XCTAssertEqual(backend.made.filter { $0 > 16_384 }, [], "\(tools.map { type(of: $0) })")
+            return made
+        }
+        let start = try bytes([DenoiseModule(), TestGraphs.bright, SharpenModule()])
+        let both = try bytes([DenoiseModule(), TestGraphs.bright, tones, local, SharpenModule()])
+        // Alone, either needs more than 8 numbers a pixel.
+        XCTAssertLessThan(both - start, 5 * 4 * pixels)
+    }
+
     // MARK: The picture that's kept
 
     func testAKeptPictureIsUsedForAsLongAsItsTheSame() throws {

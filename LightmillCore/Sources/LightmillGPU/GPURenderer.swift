@@ -18,7 +18,9 @@ public final class GPUFrame {
     public private(set) var image: GPUBuffer
     /// Buffers for pictures that nothing needs now.
     private var free: [GPUBuffer]
+    /// The scratch buffers in use, by name, and those that aren't.
     private var scratch: [String: GPUBuffer] = [:]
+    private var freeScratch: [GPUBuffer] = []
 
     init(backend: GPUBackend, width: Int, height: Int) throws {
         self.backend = backend
@@ -61,17 +63,40 @@ public final class GPUFrame {
         return buffer
     }
 
-    /// A named scratch buffer of `floatsPerPixel` floats per pixel, created on first use.
+    /// Lets the next module use every scratch buffer: a module's are only good until then.
+    /// Kernels run in the order they're queued, so it can already write to them.
+    func releaseScratch() {
+        // By name, so that the same render takes the same buffers again.
+        freeScratch += scratch.sorted { $0.key < $1.key }.map(\.value)
+        scratch = [:]
+    }
+
+    /// A named scratch buffer of `floatsPerPixel` floats per pixel, until the module is done.
     public func scratch(_ name: String, floatsPerPixel: Int) throws -> GPUBuffer {
         if let b = scratch[name], b.byteCount >= width * height * floatsPerPixel * 4 { return b }
         return try scratch(name, floats: max(capacity, width * height) * floatsPerPixel)
     }
 
     /// A named scratch buffer of `floats` floats (for buffers not the frame's size, such
-    /// as pyramid levels).
+    /// as pyramid levels), until the module is done.
+    ///
+    /// It takes the smallest free buffer that's large enough, but not one more than four times
+    /// too large, which something else will need. If one is just too small, the new one
+    /// replaces it.
     public func scratch(_ name: String, floats: Int) throws -> GPUBuffer {
         if let b = scratch[name], b.byteCount >= floats * 4 { return b }
-        let b = try backend.makeBuffer(byteCount: max(floats, 1) * 4)
+        let bytes = max(floats, 1) * 4
+        func free(_ sizes: ClosedRange<Int>, _ better: (Int, Int) -> Bool) -> GPUBuffer? {
+            freeScratch.indices.filter { sizes.contains(freeScratch[$0].byteCount) }.min { better(freeScratch[$0].byteCount, freeScratch[$1].byteCount) }
+                .map { freeScratch.remove(at: $0) }
+        }
+        let b: GPUBuffer
+        if let fits = free(bytes...4 * bytes, <) {
+            b = fits
+        } else {
+            _ = free(bytes / 2...bytes, >)
+            b = try backend.makeBuffer(byteCount: bytes)
+        }
         scratch[name] = b
         return b
     }
@@ -281,6 +306,7 @@ public final class GPURenderer {
         let job = Job(renderer: self, source: source, plan: plan, context: context)
         let picture = try job.run(sourceKey: sourceKey), f = try job.frame()
         f.resize(width: picture.width, height: picture.height)
+        f.releaseScratch()
         // If a CPU step came last, one upload is still cheaper than encoding on the CPU.
         let encoded = try f.scratch("encoded", floatsPerPixel: 1)
         try f.run(.encode8, [job.onGPU(picture), encoded], space.encodeParameters)
@@ -380,6 +406,7 @@ public final class GPURenderer {
                     picture = try copy(picture, into: f.takeBuffer(width: picture.width, height: picture.height), from: f)
                 }
                 picture.onCPU = nil
+                f.releaseScratch()
                 f.work(on: picture.onGPU!, width: picture.width, height: picture.height)
                 try module.encode(on: f, context: context)
                 if mixes, let before {
