@@ -14,15 +14,27 @@ extension EditGraph {
     /// as itself, and the module it came from is switched off. Tools that were never touched,
     /// and what import added, aren't written.
     ///
+    /// Highlights & Shadows, which darktable has no module for, is written as a Tone Equalizer
+    /// of its own beside the edit's, as close as that comes.
+    ///
     /// Settings are written at the versions Lightmill follows, like its own edits;
     /// `EditHistory.forDarktableRelease` takes them to the ones a sidecar needs. For a graph
     /// that has been resolved.
     public func forDarktable() -> (history: EditHistory, notes: [RenderNote]) {
-        let path = path(), instances = darktableInstances(path)
+        var graph = self, approximate: Set<NodeID> = []
+        for (id, node) in nodes where node.tool == .highlightsShadows {
+            guard let tones = try? HighlightsShadowsModule(settings: node.settings) else { continue }
+            guard !tones.isNeutral else { graph.nodes[id] = nil; continue }
+            graph.nodes[id]!.tool = .toneEqualizer
+            graph.nodes[id]!.settings = tones.asToneEqualizer.settings
+            graph.nodes[id]!.name = node.name ?? HighlightsShadowsModule.displayName
+            approximate.insert(id)
+        }
+        let nodes = graph.nodes, path = path(), instances = graph.darktableInstances(path)
         var raw = imported?.items ?? []
         var kept: [HistoryItem] = [], tools: [HistoryItem] = [], switchedOff: [HistoryItem] = []
-        // What's written, in the order it runs here.
-        var order: [ModuleInstanceID] = []
+        // What's written, in the order it runs here, and what of that darktable didn't have.
+        var order: [ModuleInstanceID] = [], new: [ModuleInstanceID] = []
         var notes: [RenderNote] = []
 
         for id in path {
@@ -64,11 +76,13 @@ extension EditGraph {
                     if !node.isOn { continue }
                 }
             }
+            if node.isOn, approximate.contains(id) { note(localized("stands for Highlights & Shadows, which it only comes close to")) }
             if !written.holdsSettings { note(localized("darktable can't hold some of its settings")) }
             if !written.holdsOpacity { note(localized("its opacity isn't written for darktable, where it applies fully")) }
             let item = written.item
             tools.append(item)
             order.append(instance)
+            if id != NodeID(importing: instance) { new.append(instance) }
         }
         for (id, node) in nodes.sorted(by: { $0.key < $1.key }) where !node.deleted && !path.contains(id) {
             notes.append(RenderNote(instance: ModuleInstanceID(operation: node.tool.rawValue), kind: .partial,
@@ -88,7 +102,7 @@ extension EditGraph {
 
         let items = raw + kept + tools + switchedOff
         var seen: Set<ModuleInstanceID> = []
-        return (EditHistory(items: items, order: Self.moduleOrder(imported?.order ?? .v50, running: order.filter { seen.insert($0).inserted })), notes)
+        return (EditHistory(items: items, order: Self.moduleOrder(imported?.order ?? .v50, running: order.filter { seen.insert($0).inserted }, new: new)), notes)
     }
 
     /// A node of one of our tools as an item. What a conversion came from is up to the caller.
@@ -175,14 +189,16 @@ extension EditGraph {
     }
 
     /// `order`, or if it wouldn't run these instances in this order, a custom one that does:
-    /// they swap places among themselves.
-    private static func moduleOrder(_ order: ModuleOrder, running instances: [ModuleInstanceID]) -> ModuleOrder {
-        guard PipeOrder.sorted(instances, by: order) != instances else { return order }
+    /// they swap places among themselves. darktable doesn't run a second instance that isn't
+    /// in a list at all (seen with darktable-cli 5.6), so any `new` one gets the order a list.
+    private static func moduleOrder(_ order: ModuleOrder, running instances: [ModuleInstanceID], new: [ModuleInstanceID]) -> ModuleOrder {
+        let listed = Set(order.instances ?? []), isInOrder = PipeOrder.sorted(instances, by: order) == instances
+        if isInOrder, new.allSatisfy({ $0.multiPriority == 0 || listed.contains($0) }) { return order }
         let all = Set(PipeOrder.v50.map { ModuleInstanceID(operation: $0) }).union(order.instances ?? []).union(instances)
         var list = PipeOrder.sorted(Array(all), by: order)
         let moving = Set(instances)
         for (place, instance) in zip(list.indices.filter { moving.contains(list[$0]) }, instances) { list[place] = instance }
-        return ModuleOrder(version: 0, iopList: list.map { "\($0.operation),\($0.multiPriority)" }.joined(separator: ","))
+        return ModuleOrder(version: isInOrder && order == .v50 ? order.version : 0, iopList: list.map { "\($0.operation),\($0.multiPriority)" }.joined(separator: ","))
     }
 }
 

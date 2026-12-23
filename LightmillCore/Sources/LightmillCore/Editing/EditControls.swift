@@ -232,6 +232,10 @@ public enum EditControls {
         exposure,
         .field(ExposureModule.self, \.black, localized("Black level"), id: "black_level", group: .light, range: -0.05...0.05,
                display: ValueDisplay(decimals: 3), aliases: ["black point"]),
+        tones(\.highlights, localized("Highlights"), id: "highlights"),
+        tones(\.shadows, localized("Shadows"), id: "shadows"),
+        tones(\.whites, localized("Whites"), id: "whites"),
+        tones(\.blacks, localized("Blacks"), id: "blacks"),
         .field(SigmoidModule.self, \.contrast, localized("Contrast"), id: "contrast", group: .light, range: 0.5...3, default: 1.5,
                display: .plain, aliases: ["ctr"]),
         .field(SigmoidModule.self, \.skew, localized("Skew"), id: "skew", group: .light, range: -1...1, display: .plain,
@@ -241,13 +245,19 @@ public enum EditControls {
                display: ValueDisplay(decimals: 0, unit: "%", signed: false), aliases: ["hue preservation"]),
     ]
 
+    /// One of Highlights & Shadows' four, from −100 to +100.
+    static func tones(_ key: WritableKeyPath<HighlightsShadowsModule, Float>, _ name: String, id: String) -> EditControl {
+        .field(HighlightsShadowsModule.self, key, name, id: id, group: .light, range: -1...1, display: ValueDisplay(scale: 100, decimals: 0))
+    }
+
     // MARK: Tone
 
     /// The tone equalizer's zones, darkest first, as the inspector's faders label them.
     public static let zoneNames = ["−8 EV", "−7 EV", "−6 EV", "−5 EV", "−4 EV", "−3 EV", "−2 EV", "−1 EV", "0 EV"]
-    static let zoneAliases: [[String]] = [["blacks", "deepest shadows"], ["deep shadows"], ["shadows"], ["low shadows"],
-                                          ["midtones low", "lower mids"], ["midtones"], ["upper mids"], ["highlights"],
-                                          ["whites", "brightest"]]
+    /// Not "shadows" or "highlights" alone: those are sliders of their own, on Light.
+    static let zoneAliases: [[String]] = [["deepest shadows"], ["deep shadows"], ["mid shadows"], ["low shadows"],
+                                          ["midtones low", "lower mids"], ["midtones"], ["upper mids"], ["low highlights"],
+                                          ["brightest"]]
 
     // Built in parts, with types spelled out: as one expression, Swift on Linux couldn't
     // type-check it in time.

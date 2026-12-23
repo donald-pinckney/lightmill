@@ -80,7 +80,7 @@ final class InspectorPagesTests: XCTestCase {
         let wheels = [EditControls.shadowsWheel, EditControls.midtonesWheel, EditControls.highlightsWheel].flatMap { [$0.hue, $0.strength] }
         XCTAssertEqual(of(.colorGrading), (EditControls.gradeSliders + wheels).map(\.id).sorted())
         // The other tools' are drawn by tool, on the page of their group.
-        let pages: [ToolGroup: Set<ToolID>] = [.light: [.exposure, .toneMapping], .tone: [.toneEqualizer, .localContrast], .color: [.colorCalibration, .colorMixer],
+        let pages: [ToolGroup: Set<ToolID>] = [.light: [.exposure, .highlightsShadows, .toneMapping], .tone: [.toneEqualizer, .localContrast], .color: [.colorCalibration, .colorMixer],
                                                .grade: [.colorGrading], .detail: [.denoise, .sharpening], .geometry: []]
         for group in ToolGroup.allCases { XCTAssertEqual(Set(EditControls.controls(in: group).map(\.tool)), pages[group], "\(group)") }
     }
@@ -102,6 +102,14 @@ final class InspectorPagesTests: XCTestCase {
         pages.maskOpen = true
         XCTAssertEqual(showing(pages), zones + ["tone_equalizer.mask_smoothing", "tone_equalizer.edge_detection", "tone_equalizer.mask_exposure",
                                                 "tone_equalizer.mask_contrast", "local_contrast.detail"])
+    }
+
+    /// On Light: Highlights, Shadows, Whites and Blacks come between Exposure and Tone Mapping.
+    func testLightReadsInOrder() {
+        XCTAssertEqual(showing(InspectorPages(page: .group(.light))), [
+            "exposure.exposure", "exposure.black_level", "highlights_shadows.highlights", "highlights_shadows.shadows", "highlights_shadows.whites",
+            "highlights_shadows.blacks", "tone_mapping.contrast", "tone_mapping.skew", "tone_mapping.hue_preservation",
+        ])
     }
 
     /// On Grade: each wheel's hue and strength, left to right, then the sliders.

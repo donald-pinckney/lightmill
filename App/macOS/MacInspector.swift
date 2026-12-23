@@ -252,6 +252,7 @@ struct MacModuleHeader: View {
         HStack(spacing: 8) {
             Text(title.uppercased()).font(.system(size: 10.5, weight: .bold)).tracking(0.8)
                 .foregroundStyle(on ? Theme.inkSecondary : Theme.inkTertiary)
+                .fixedSize() // One line: the rule beside it takes what's left.
             Rectangle().fill(Theme.hairline).frame(height: 1)
             Button { session.apply(.switchModule(tool: tool, on: !on)) } label: {
                 Image(systemName: "power").font(.system(size: 11, weight: .bold))
@@ -456,6 +457,8 @@ struct MacInspector: View {
             }
             Toggle("Undo camera exposure compensation", isOn: binding(session, ExposureModule.self, \.compensateExposureBias))
                 .font(.system(size: 12)).toggleStyle(.checkbox)
+            MacModule(tool: HighlightsShadowsModule.tool, title: HighlightsShadowsModule.displayName, session: session,
+                      controls: controls(.light, HighlightsShadowsModule.tool))
             MacModule(tool: SigmoidModule.tool, title: SigmoidModule.displayName, session: session, controls: sigmoid)
         }
     }
@@ -483,7 +486,7 @@ struct MacInspector: View {
                         .allowsHitTesting(false)
                     }
                     .accessibilityRepresentation { AccessibleSliders(controls: zones, session: session) }
-                HStack { Text("Shadows"); Spacer(); Text("Highlights") }
+                HStack { Text("Darker"); Spacer(); Text("Brighter") }
                     .font(.caption2).foregroundStyle(Theme.inkSecondary)
                 DisclosureGroup("Mask", isExpanded: $state.maskOpen) {
                     VStack(spacing: 4) { ForEach(EditControls.mask) { MacSlider(control: $0, session: session) } }.padding(.top, 4)

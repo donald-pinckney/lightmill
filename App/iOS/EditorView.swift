@@ -187,7 +187,7 @@ struct EditorView: View {
     /// Tabs with a tool changed from where the photo started.
     var editedTabs: Set<ToolTab> {
         let tools: [ToolTab: [ToolID]] = [
-            .light: [ExposureModule.tool, SigmoidModule.tool],
+            .light: [ExposureModule.tool, HighlightsShadowsModule.tool, SigmoidModule.tool],
             .tone: [ToneEqualizerModule.tool, LocalContrastModule.tool],
             .color: [ColorCalibrationModule.tool, ColorEqualizerModule.tool],
             .grade: [ColorBalanceRGBModule.tool],

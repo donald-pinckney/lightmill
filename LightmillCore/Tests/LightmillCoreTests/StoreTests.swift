@@ -398,7 +398,7 @@ final class DarktableTransferTests: XCTestCase {
         // Export: a sidecar darktable can read, keeping what was already in the file.
         try store.setRating(5, for: id)
         let existing = try Data(contentsOf: raws.appendingPathComponent("DSCF0001.RAF.xmp"))
-        let out = try XMPSidecar(data: DarktableTransfer.sidecar(for: id, in: store, existing: existing))
+        let out = try XMPSidecar(data: DarktableTransfer.sidecar(for: id, in: store, existing: existing).data)
         XCTAssertEqual(out.rating, 5)
         XCTAssertEqual(out.colorLabels, [1])
         XCTAssertEqual(out.history.settings(ExposureModule.self)?.exposure, 0.9)

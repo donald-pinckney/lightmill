@@ -183,8 +183,7 @@ final class HighlightsShadowsTests: XCTestCase {
 
     // MARK: In an edit
 
-    /// It isn't a darktable module: an edit that has it renders, says nothing about it, and is
-    /// written for darktable without it.
+    /// It isn't a darktable module: an edit that has it renders, and says nothing about it.
     func testAnEditThatHasIt() {
         let plain = EditGraph(darktable: EditHistory(.defaults(isRaw: true)), isRaw: true)
         var graph = plain
@@ -194,9 +193,126 @@ final class HighlightsShadowsTests: XCTestCase {
         let steps = plan.steps.map(\.node), at = steps.firstIndex(of: "highlights_shadows")
         XCTAssertEqual(at, steps.firstIndex(of: "exposure").map { $0 + 1 })
         XCTAssertEqual(plan.notes, Pipeline.plan(plain).notes)
-        let (history, notes) = graph.forDarktable()
-        XCTAssertEqual(history, plain.forDarktable().history)
-        XCTAssertEqual(notes.map(\.instance.operation), ["highlights_shadows"], "and the notes say so")
+    }
+
+    /// All four are copied, pasted, undone and reset together, and one alone by its slider.
+    func testCopyPasteUndoAndReset() {
+        let tones = Self.tones(-0.8, 0.6, -0.4, 0.2), context = RenderContext()
+        let start = EditGraph.defaults(isRaw: true)
+        var source = EditDocument(isRaw: true), target = EditDocument(isRaw: true)
+        for (control, value) in zip(EditControls.controls(of: .highlightsShadows), [-0.8, 0.6, -0.4, 0.2] as [Float]) {
+            source.change(control.node) { control.set(value, in: &$0, context: context) }
+        }
+        XCTAssertEqual(source.graph.settings(Module.self), tones)
+        target.paste(source.graph)
+        XCTAssertEqual(target.graph.settings(Module.self), tones)
+        XCTAssertTrue(target.graph.isEnabled(NodeID(.highlightsShadows)))
+        target.undo()
+        XCTAssertEqual(target.graph, target.start)
+        target.redo()
+        source.change { $0.apply(.reset(control: "highlights_shadows.shadows"), start: start, context: context) }
+        XCTAssertEqual(source.graph.settings(Module.self), Self.tones(-0.8, 0, -0.4, 0.2))
+        target.reset([NodeID(.highlightsShadows)])
+        XCTAssertFalse(target.graph.isEnabled(NodeID(.highlightsShadows)))
+        XCTAssertEqual(target.graph.settings(Module.self), Module())
+        target.undo()
+        XCTAssertEqual(target.graph.settings(Module.self), tones)
+        target.resetAll()
+        XCTAssertEqual(target.graph, target.start)
+    }
+
+    // MARK: For darktable
+
+    /// How much brighter the Tone Equalizer written for darktable makes grays, in EV, and how
+    /// much these settings do.
+    func forDarktable(_ module: Module, _ grays: [Float]) -> (written: [Float], wanted: [Float]) {
+        var equalizer = module.asToneEqualizer
+        equalizer.details = 0 // Each pixel alone: these are the curves for wide areas.
+        var image = picture(grays.count, 1) { x, _ in grays[x] }
+        equalizer.process(&image, context: RenderContext())
+        let curve = module.curve
+        return (zip(Module.brightness(image), grays).map { $0 - $1 }, grays.map { curve($0) - $0 })
+    }
+
+    /// From −4 to +3 EV from middle gray.
+    func distance(_ module: Module) -> Float {
+        let (written, wanted) = forDarktable(module, (0...224).map { Float($0) / 32 - 4 })
+        return zip(written, wanted).map { abs($0 - $1) }.max()!
+    }
+
+    func testTheToneEqualizerForDarktableIsClose() {
+        for (name, module, _) in Self.single { XCTAssertLessThan(distance(module), 0.1, name) }
+        XCTAssertLessThan(distance(Self.tones(-1, 1)), 0.1)
+        XCTAssertLessThan(distance(Self.tones(-1, 1, -1, 1)), 0.4)
+        // At their limits, two sliders that change the same side the same way together ask for
+        // more than the 2 EV that darktable's Tone Equalizer can do, and it's off by the rest.
+        // This is what it comes to, not what it should be.
+        for (module, off) in [(Self.tones(0, 1, 0, 1), 0.28), (Self.tones(1, 0, 1, 0), 1.23), (Self.tones(0, -1, 0, -1), 1.90),
+                              (Self.tones(-1, 0, -1, 0), 0.04)] as [(Module, Float)] {
+            XCTAssertEqual(distance(module), off, accuracy: 0.02, "\(module)")
+        }
+        // Within its 2 EV, any settings are close.
+        for module in Self.many {
+            XCTAssertLessThanOrEqual(module.asToneEqualizer.gains.map(abs).max()!, Module.largestGain)
+            let wanted = forDarktable(module, (0...224).map { Float($0) / 32 - 4 }).wanted
+            if wanted.allSatisfy({ abs($0) <= Module.largestGain }) { XCTAssertLessThan(distance(module), 0.1, "\(module)") }
+        }
+    }
+
+    func testTheToneEqualizerForDarktableNeverInverts() {
+        let grays = (0...1024).map { Float($0) / 64 - 8 }
+        for module in Self.many {
+            let after = zip(grays, forDarktable(module, grays).written).map { $0 + $1 }
+            XCTAssertGreaterThan(zip(after.dropFirst(), after).map { ($0 - $1) * 64 }.min()!, 0.1, "\(module)")
+        }
+    }
+
+    /// Every setting at its limits and at 0, and 300 in between.
+    static let many: [Module] = {
+        var random = SeededRandom(147)
+        func any() -> Float { .random(in: -1...1, using: &random) }
+        var all: [Module] = []
+        for a: Float in [-1, 0, 1] { for b: Float in [-1, 0, 1] { for c: Float in [-1, 0, 1] { for d: Float in [-1, 0, 1] { all.append(tones(a, b, c, d)) } } } }
+        for _ in 0..<300 { all.append(tones(any(), any(), any(), any())) }
+        return all
+    }()
+
+    /// It's a second Tone Equalizer, before the edit's own, which stays as it is. darktable
+    /// only runs it if the module order lists it.
+    func testItIsWrittenBesideTheEditsToneEqualizer() throws {
+        let tones = Self.tones(-1, 1), second = ModuleInstanceID(operation: "toneequal", multiPriority: 1)
+        var own = ToneEqualizerModule()
+        own.gains[3] = 0.7
+        for hasOwn in [false, true] {
+            var plain = EditGraph.defaults(isRaw: true)
+            if hasOwn { plain.update(own) }
+            var graph = plain
+            graph.update(tones)
+            let (history, notes) = graph.forDarktable()
+            let item = try XCTUnwrap(history.current(second))
+            XCTAssertEqual(item.multiName, "Highlights & Shadows")
+            XCTAssertEqual(try ModuleRegistry.decode(item)?.settings, tones.asToneEqualizer.settings)
+            XCTAssertEqual(history.items.filter { $0.instance != second }, plain.forDarktable().history.items)
+            if hasOwn { XCTAssertEqual(history.settings(ToneEqualizerModule.self), own) }
+            XCTAssertEqual(notes, [RenderNote(instance: second, kind: .partial, detail: "stands for Highlights & Shadows, which it only comes close to")])
+            let listed = try XCTUnwrap(history.order.instances)
+            XCTAssertEqual(Set(listed).count, PipeOrder.v50.count + 1)
+            if hasOwn { XCTAssertLessThan(listed.firstIndex(of: second)!, listed.firstIndex(of: ModuleInstanceID(operation: "toneequal"))!) }
+            // Read back, both run, in this order.
+            let steps = Pipeline.plan(EditGraph(darktable: history, isRaw: true)).steps.map(\.instance)
+            XCTAssertEqual(steps.filter { $0.operation == "toneequal" }, hasOwn ? [second, ModuleInstanceID(operation: "toneequal")] : [second])
+
+            graph.setEnabled(false, NodeID(.highlightsShadows))
+            XCTAssertEqual(graph.forDarktable().history.current(second)?.enabled, false)
+            XCTAssertEqual(graph.forDarktable().notes, [])
+            graph.update(Module())
+            XCTAssertEqual(graph.forDarktable().history, plain.forDarktable().history, "it does nothing, so it isn't written")
+            XCTAssertEqual(graph.forDarktable().notes, [])
+        }
+        // An import can have a second one already.
+        var imported = EditGraph(darktable: EditHistory(items: [own.historyItem(multiPriority: 1)]), isRaw: true)
+        imported.update(tones)
+        XCTAssertEqual(imported.forDarktable().history.items.map(\.multiPriority).sorted(), [1, 2])
     }
 
     /// The panel's switch and Reset work on it, though darktable has no module for it.

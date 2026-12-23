@@ -31,7 +31,7 @@ final class ToolFormatTests: XCTestCase {
         let workedOut = ["color_calibration.temperature", "color_calibration.tint"]
         let context = RenderContext(asShotIlluminant: Chromaticity.daylight(kelvin: 5500))
         for control in EditControls.all {
-            let type = try XCTUnwrap(ModuleRegistry.type(for: control.tool))
+            let type = try XCTUnwrap(ModuleRegistry.tool(for: control.tool))
             XCTAssertTrue(control.id.hasPrefix(type.tool.rawValue + "."), control.id)
             let name = String(control.id.dropFirst(type.tool.rawValue.count + 1))
             for end in [control.range.lowerBound, control.range.upperBound] {
@@ -342,8 +342,9 @@ final class ToolFormatTests: XCTestCase {
         colorbalancergb.midtonesLuminance colorbalancergb.highlightsLuminance colorbalancergb.shadowsSaturation \
         colorbalancergb.highlightsSaturation denoiseprofile.luminance denoiseprofile.color sharpen.amount sharpen.radius sharpen.threshold
         """.split(separator: " ").map(String.init)
-        // The catalog had these controls, in this order.
-        XCTAssertEqual(old.map { EditControls.control($0)?.id }, EditControls.all.prefix(old.count).map(\.id))
+        // The catalog had these controls, in this order. Highlights & Shadows came later.
+        let known = EditControls.all.filter { $0.tool != .highlightsShadows }
+        XCTAssertEqual(old.map { EditControls.control($0)?.id }, known.prefix(old.count).map(\.id))
         for control in EditControls.all { XCTAssertEqual(EditControls.control(control.id)?.id, control.id) }
         XCTAssertNil(EditControls.control("sigmoid.nothing"))
     }

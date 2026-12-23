@@ -67,7 +67,7 @@ struct ToolPanel: View {
 
 /// A binding to one field of a module's settings; setting it changes the edit.
 @MainActor
-func binding<M: DarktableModule, V>(_ session: EditSession, _ type: M.Type, _ keyPath: WritableKeyPath<M, V>) -> Binding<V> {
+func binding<M: Tool, V>(_ session: EditSession, _ type: M.Type, _ keyPath: WritableKeyPath<M, V>) -> Binding<V> {
     Binding(
         get: { session.settings(type)[keyPath: keyPath] },
         set: { var m = session.settings(type); m[keyPath: keyPath] = $0; session.update(m) }
@@ -76,7 +76,7 @@ func binding<M: DarktableModule, V>(_ session: EditSession, _ type: M.Type, _ ke
 
 /// A module's controls under its header; dimmed while it's switched off. Nothing for one
 /// that can't do anything to this photo.
-struct ModuleSection<M: DarktableModule, Content: View>: View {
+struct ModuleSection<M: Tool, Content: View>: View {
     let type: M.Type
     let session: EditSession
     var subtitle: LocalizedStringResource? = nil
@@ -94,7 +94,7 @@ struct ModuleSection<M: DarktableModule, Content: View>: View {
 }
 
 /// Module header: the name and what it's for; a power button; Reset in a menu.
-struct ModuleHeader<M: DarktableModule>: View {
+struct ModuleHeader<M: Tool>: View {
     let type: M.Type
     let session: EditSession
     var subtitle: LocalizedStringResource? = nil
@@ -151,6 +151,12 @@ struct LightPanel: View {
             Toggle("Undo camera exposure compensation", isOn: binding(session, ExposureModule.self, \.compensateExposureBias))
                 .font(.subheadline).tint(Theme.accent)
         }
+        ModuleSection(type: HighlightsShadowsModule.self, session: session, subtitle: "Brighten or darken the light and dark parts, keeping detail") {
+            ForEach(EditControls.controls(of: .highlightsShadows)) { control in
+                LightmillSlider(title: .verbatim(control.title), value: Binding(get: { session.value(control) }, set: { session.set(control, $0) }),
+                             range: control.range, defaultValue: session.startValue(control), format: control.format)
+            }
+        }
         ModuleSection(type: SigmoidModule.self, session: session, subtitle: "Fits the scene's range to the screen") {
             LightmillSlider(title: "Contrast", value: binding(session, SigmoidModule.self, \.contrast), range: 0.5...3,
                          defaultValue: session.startValue(SigmoidModule.self, \.contrast), format: { Formats.number($0, digits: 2) })
@@ -173,9 +179,9 @@ struct TonePanel: View {
                           labels: ["−8", "−7", "−6", "−5", "−4", "−3", "−2", "−1", "0 EV"])
                 .frame(height: 220)
             HStack {
-                Text("Shadows").font(.caption)
+                Text("Darker").font(.caption)
                 Spacer()
-                Text("Highlights").font(.caption)
+                Text("Brighter").font(.caption)
             }.foregroundStyle(Theme.inkSecondary)
             DisclosureGroup("Mask") {
                 LightmillSlider(title: "Smoothing", value: binding(session, ToneEqualizerModule.self, \.blending), range: 1...30,

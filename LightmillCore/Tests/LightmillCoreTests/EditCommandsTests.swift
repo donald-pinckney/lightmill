@@ -29,7 +29,7 @@ final class EditCommandsTests: XCTestCase {
     func testEveryControlReachesItsSetting() throws {
         for control in EditControls.all {
             let old = EditControls.renamed.filter { $0.value == control.id }.map(\.key)
-            XCTAssertTrue(!old.isEmpty || control.id == "exposure.exposure", control.id)
+            XCTAssertTrue(!old.isEmpty || control.id == "exposure.exposure" || control.tool == .highlightsShadows, control.id)
             for id in old + [control.id] { XCTAssertEqual(EditControls.control(id)?.id, control.id, id) }
             XCTAssertTrue(palette.suggestions(for: control.title, edit: (start, context), limit: 40).contains { $0.command == .focus(control: control.id) }, control.id)
             var graph = start
@@ -69,6 +69,20 @@ final class EditCommandsTests: XCTestCase {
         XCTAssertEqual(best("vib")?.title, "Vibrance")
         XCTAssertEqual(best("contrast")?.command, .focus(control: "tone_mapping.contrast"))
         XCTAssertEqual(CommandPalette.score("xyz", ["Exposure"]), 0)
+    }
+
+    /// Before the Tone Equalizer's zones, Color Grading's sliders and Black level.
+    func testHighlightsShadowsWhitesAndBlacksAreFound() throws {
+        for name in ["highlights", "shadows", "whites", "blacks"] {
+            for typed in [name, String(name.dropLast()), String(name.prefix(4))] {
+                XCTAssertEqual(best(typed)?.command, .focus(control: "highlights_shadows." + name), typed)
+            }
+            // The only thing with just that name.
+            XCTAssertEqual(EditControls.all.filter { $0.searchNames.contains { $0.lowercased() == name } }.map(\.id), ["highlights_shadows." + name])
+        }
+        let highlights = try XCTUnwrap(EditControls.control("highlights_shadows.highlights"))
+        XCTAssertEqual([-1, -0.35, 0, 1].map(highlights.format), ["−100", "−35", "±0", "+100"])
+        XCTAssertEqual(highlights.display.parse("-35"), -0.35)
     }
 
     /// Every fader and wheel the panel draws is in the search, with its value.
