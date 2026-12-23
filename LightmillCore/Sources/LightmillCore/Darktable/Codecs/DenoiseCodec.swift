@@ -56,13 +56,17 @@ extension DenoiseModule: DarktableModule {
         }
     }
 
-    static func mean(_ v: [Float]) -> Float { v.reduce(0, +) / Float(max(v.count, 1)) }
+    /// Exactly the points' own value when they're all the same.
+    static func mean(_ v: [Float]) -> Float {
+        guard let first = v.first, v.contains(where: { $0 != first }) else { return v.first ?? 0 }
+        return v.reduce(0, +) / Float(v.count)
+    }
 
     public func darktableBlob() -> Data {
         var f = darktable
         // A curve darktable left alone keeps its shape; one Lightmill changed becomes flat.
         func curve(_ ch: Int, _ v: Float) {
-            if abs(Self.mean(f.y[ch]) - v) > 1e-4 { f.y[ch] = Array(repeating: v, count: Self.bands) }
+            if Self.mean(f.y[ch]) != v { f.y[ch] = Array(repeating: v, count: Self.bands) }
         }
         if f.mode == 1 || f.mode == 4, f.waveletColorMode == 1 {
             curve(Self.channelY0, luminance); curve(Self.channelU0V0, color)

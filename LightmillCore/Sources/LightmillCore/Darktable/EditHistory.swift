@@ -98,9 +98,8 @@ public struct EditHistory: Equatable, Sendable, Codable {
 
     /// The resolved stack sorted into pipe order.
     public var pipe: [HistoryItem] {
-        let stack = resolved
-        let position = PipeOrder.positions(for: order, instances: stack.map(\.instance))
-        return stack.sorted { (position[$0.instance] ?? .infinity) < (position[$1.instance] ?? .infinity) }
+        let stack = Dictionary(uniqueKeysWithValues: resolved.map { ($0.instance, $0) })
+        return PipeOrder.sorted(Array(stack.keys), by: order).map { stack[$0]! }
     }
 
     /// Records a change the way darktable does: anything past `end` is discarded, and a
@@ -174,6 +173,16 @@ public enum PipeOrder {
             }
         }
         return result
+    }
+
+    /// Instances in pipe order. Two that a custom list leaves out can have the same position:
+    /// they go in v5.0's order, not in the order they were first used.
+    static func sorted(_ instances: [ModuleInstanceID], by order: ModuleOrder) -> [ModuleInstanceID] {
+        let position = positions(for: order, instances: instances)
+        func key(_ id: ModuleInstanceID) -> (Double, Int, String, Int32) {
+            (position[id] ?? .infinity, v50Index[id.operation] ?? v50.count, id.operation, id.multiPriority)
+        }
+        return instances.sorted { key($0) < key($1) }
     }
 
     static func nearestListedPosition(for op: String, in listed: [ModuleInstanceID: Double]) -> Double {

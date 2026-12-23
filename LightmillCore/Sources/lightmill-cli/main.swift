@@ -51,8 +51,9 @@ func usage() -> Never {
       lightmill-cli highlights <raw>…                      how much of each raw is blown
       lightmill-cli library <library.db>                   list film rolls and images
       lightmill-cli history <library.db> <image id>        show an image's edit, decoded
-      lightmill-cli survey <library.db>                    how Lightmill handles every edit in a library, and
-                                                        whether darktable's sidecars match it
+      lightmill-cli survey <library.db>                    how Lightmill handles every edit in a library,
+                                                        whether each becomes a graph and comes back with
+                                                        nothing lost, and whether darktable's sidecars match
       lightmill-cli xmp <file.xmp>                         show a sidecar's edit, decoded
       lightmill-cli lens-db <folder> [<camera> <lens> <focal>]
                                                         download lensfun's database into a folder (or use
@@ -432,8 +433,9 @@ case "history":
     describe(try lib.history(imageID: id))
 
 case "survey":
-    // How Lightmill would handle every edit in a real darktable library, and whether the XMP
-    // sidecars darktable wrote decode to the same edit as the library holds.
+    // How Lightmill would handle every edit in a real darktable library, whether each one's
+    // conversion to a graph and back loses nothing, and whether the XMP sidecars darktable
+    // wrote decode to the same edit as the library holds.
     guard let path = args.first else { usage() }
     let lib = try DarktableLibrary(path: path, readOnly: true)
     let images = try lib.images()
@@ -442,6 +444,7 @@ case "survey":
     var sidecarsFound = 0, sidecarsMatching = 0, sidecarsMissing = 0
     var sidecarErrors: [String: Int] = [:], sidecarMismatches: [String: Int] = [:]
     var mismatchExamples: [String] = []
+    var conversionProblems: [String: Int] = [:], converted = 0, nodes = 0, nodesWithOriginal = 0
     for img in images {
         let history: EditHistory
         do { history = try lib.history(imageID: img.id) } catch {
@@ -450,7 +453,14 @@ case "survey":
         }
         if !history.items.isEmpty {
             edited += 1
-            let plan = Pipeline.plan(history, sceneReferred: PhotoInfo.isRaw(filename: img.filename))
+            let isRaw = PhotoInfo.isRaw(filename: img.filename)
+            let problems = ConversionCheck.problems(history, isRaw: isRaw)
+            if problems.isEmpty { converted += 1 }
+            for problem in Set(problems) { conversionProblems[problem, default: 0] += 1 }
+            let graph = EditGraph(darktable: history, isRaw: isRaw)
+            nodes += graph.nodes.count
+            nodesWithOriginal += graph.nodes.values.filter { $0.imported?.item != nil }.count
+            let plan = Pipeline.plan(history, sceneReferred: isRaw)
             if plan.notes.isEmpty { exact += 1 }
             var seen = Set<String>()
             for note in plan.notes {
@@ -509,6 +519,8 @@ case "survey":
     if !historyErrors.isEmpty { print("histories that couldn't be read:"); table(historyErrors) }
     print("\nnotes (images affected):")
     table(imagesByNote)
+    print("\nedits that become a graph and come back with nothing lost: \(converted) of \(edited) (\(nodesWithOriginal) of \(nodes) nodes keep darktable's item)")
+    if !conversionProblems.isEmpty { print("what differs (edits affected):"); table(conversionProblems) }
     print("\nsidecars: \(sidecarsFound) found, \(sidecarsMatching) match the library, \(sidecarsMissing) edited images without one")
     if !sidecarMismatches.isEmpty { print("sidecars that differ from the library:"); table(sidecarMismatches) }
     for e in mismatchExamples { print("  e.g. \(e)") }

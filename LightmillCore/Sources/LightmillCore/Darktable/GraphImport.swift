@@ -1,0 +1,174 @@
+import Foundation
+
+// A darktable edit becomes a graph once, when it's imported. darktable's own data stays with
+// the nodes that need it (`DarktableItem`), so that `EditGraph.forDarktable` gives back what
+// was read.
+
+extension EditGraph {
+    /// A darktable edit as one of Lightmill's: each module that's a tool here with its
+    /// settings, what's rendered as another tool as that tool, and the rest kept.
+    ///
+    /// The same edit gives the same graph on every device.
+    ///
+    /// - Parameter isRaw: whether the photo is a raw, which gets the default tone mapping if
+    ///   the edit has none. One developed elsewhere is left without, as darktable does.
+    public init(darktable history: EditHistory, isRaw: Bool) {
+        let pipe = history.pipe, on = pipe.filter(\.enabled)
+        let items = Dictionary(uniqueKeysWithValues: pipe.map { ($0.instance, $0) })
+        let workingSpace = Pipeline.darktableWorkingSpace(on)
+        var nodes: [NodeID: Node] = [:], path: [NodeID] = []
+
+        // Another tone mapper (AgX) is the edit's Tone Mapping, unless there's a sigmoid item:
+        // that takes over, on or off.
+        var agx: (instance: ModuleInstanceID, node: Node)?
+        let hasSigmoid = items[ModuleInstanceID(operation: SigmoidModule.operation)] != nil
+        if !hasSigmoid, let item = (on + pipe).first(where: { ToneMappingConversion.converted.contains($0.operation) }),
+           let node = Self.node(converting: item, toneMapping: nil, workingSpace: workingSpace) {
+            agx = (item.instance, node)
+        }
+
+        let standard = Base.standardTools.map { ModuleInstanceID(operation: ModuleRegistry.type(for: $0)!.operation) }
+        for instance in PipeOrder.sorted(Array(Set(items.keys).union(standard)), by: history.order) {
+            let operation = instance.operation, number = instance.multiPriority == 0 ? "" : "#\(instance.multiPriority)"
+            let type = ModuleRegistry.type(for: operation)
+            if instance == agx?.instance {
+                nodes[NodeID(.toneMapping)] = agx?.node
+                path.append(NodeID(.toneMapping))
+                continue
+            }
+            // A standard tool the edit doesn't use (or can't be read) is there, off.
+            let isStandard = type != nil && number.isEmpty && !(operation == SigmoidModule.operation && agx != nil)
+            guard let item = items[instance] else {
+                if isStandard { path.append(NodeID(type!.tool)) }
+                continue
+            }
+            if ModuleRegistry.handledByDecoder.contains(operation) { continue }
+
+            if let type, let node = Self.node(reading: item, number: number) {
+                let id = NodeID(type.tool.rawValue + number)
+                nodes[id] = node
+                path.append(id)
+                continue
+            }
+            // Shadows & highlights is Tone Equalizer's job, before tone mapping (where
+            // darktable runs it after, on display values).
+            let before = operation == ShadowsHighlightsConversion.operation
+                ? path.lastIndex { nodes[$0]?.tool == .toneMapping && nodes[$0]?.isOn == true } : nil
+            let toneMapping = before.flatMap { try? SigmoidModule(settings: nodes[path[$0]]!.settings) }
+            if !hasSigmoid || !ToneMappingConversion.converted.contains(operation),
+               let node = Self.node(converting: item, toneMapping: toneMapping, workingSpace: workingSpace) {
+                let id = NodeID("\(node.tool)#\(operation)\(number)")
+                nodes[id] = node
+                path.insert(id, at: before ?? path.endIndex)
+                continue
+            }
+            if isStandard { path.append(NodeID(type!.tool)) }
+            let id = NodeID("\(ToolID(darktable: operation))\(number)")
+            nodes[id] = Node(tool: ToolID(darktable: operation), priority: Base.priority(besideDarktables: operation),
+                             settings: ToolSettings(version: 1), enabled: item.enabled, name: item.givenName, imported: DarktableItem(item))
+            path.append(id)
+        }
+
+        if let colorin = on.last(where: { $0.operation == "colorin" }), Pipeline.colorinBlueMapping(colorin) {
+            // See `Pipeline.balancingAsShotForBlueMapping`.
+            var balance = ColorCalibrationModule()
+            balance.illuminant = ColorCalibrationModule.Illuminant.asShot.rawValue
+            nodes[.blueMapping] = Node(tool: .colorCalibration, priority: 0, settings: balance.settings,
+                                       imported: DarktableItem(nil, converted: balance.settings))
+            path.insert(.blueMapping, at: 0)
+        }
+
+        // A raw edit with no tone mapping at all (some darktable edits) gets the default so
+        // it's viewable. One that has tone mapping switched off is left without.
+        let hasToneMapping = nodes.values.contains { $0.tool == .toneMapping && $0.isOn }
+        let choseNone = pipe.contains { !$0.enabled && ModuleRegistry.displayTransforms.contains($0.operation) }
+        if isRaw, !hasToneMapping, !choseNone {
+            let id = NodeID(.toneMapping), settings = SigmoidModule.smooth.settings
+            nodes[id] = Node(tool: .toneMapping, priority: Base.priority(of: .toneMapping)!, settings: settings,
+                             imported: DarktableItem(nil, converted: settings))
+            // In its standard place, or last if something after that would change the picture.
+            let place = path.firstIndex(of: id)!
+            if path[place...].dropFirst().contains(where: { nodes[$0].map { $0.isOn && !$0.tool.isDarktables } ?? false }) {
+                path.remove(at: place)
+                path.append(id)
+            }
+        }
+
+        let raw = pipe.filter { ModuleRegistry.handledByDecoder.contains($0.operation) }
+        let standardBase = Base.standard(Base.currentStandard)
+        self.init(base: path == standardBase.nodes ? standardBase : .list(path), nodes: nodes,
+                  imported: raw.isEmpty && history.order == .v50 ? nil : DarktableEdit(order: history.order, items: raw))
+    }
+
+    /// A module that's a tool here, with its settings. Nil if they can't be read, or have a
+    /// number that isn't one, which can't be stored.
+    private static func node(reading item: HistoryItem, number: String) -> Node? {
+        guard let module = try? ModuleRegistry.decode(item), let rebuilt = try? module.rebuilt() else { return nil }
+        let tool = type(of: module).tool
+        var node = Node(tool: tool, priority: Base.priority(of: tool)!, settings: module.settings, opacity: item.uniformOpacity,
+                        enabled: item.enabled, name: item.givenName)
+        // Whether the settings are enough is tried out, not known for each tool.
+        if rebuilt.historyItem(for: node, multiPriority: item.multiPriority) != item { node.imported = DarktableItem(item) }
+        return node
+    }
+
+    /// A module that's rendered as another tool, as that tool. Nil if it isn't, or if there's
+    /// nothing to convert.
+    private static func node(converting item: HistoryItem, toneMapping: SigmoidModule?, workingSpace: RGBSpace) -> Node? {
+        guard let module = try? conversion(of: item, toneMapping: toneMapping, workingSpace: workingSpace)?.module.rebuilt() else { return nil }
+        let tool = type(of: module).tool
+        // Shadows & highlights is put right before tone mapping, not in its tool's place.
+        let priority = item.operation == ShadowsHighlightsConversion.operation
+            ? Base.priority(of: .toneMapping)! - 0.5 : Base.priority(of: tool)!
+        return Node(tool: tool, priority: priority, settings: module.settings, enabled: item.enabled, name: item.givenName,
+                    imported: DarktableItem(item, converted: module.settings))
+    }
+
+    static func conversion(of item: HistoryItem, toneMapping: SigmoidModule?,
+                           workingSpace: RGBSpace) -> (module: any DarktableModule, detail: String)? {
+        if let made = ToneMappingConversion.convert(item) { return (made.module, made.detail) }
+        if let toneMapping, let made = ShadowsHighlightsConversion.convert(item, toneMapping: toneMapping) { return (made.module, made.detail) }
+        if let made = PrimariesConversion.convert(item, workingSpace: workingSpace) { return (made.module, made.detail) }
+        return nil
+    }
+}
+
+extension NodeID {
+    /// The as-shot balance that stands for the input profile's blue mapping.
+    static let blueMapping = NodeID("color_calibration#colorin")
+}
+
+extension ToolID {
+    /// A node that only keeps the data of a darktable module Lightmill doesn't have, or can't
+    /// read. It passes its picture through.
+    init(darktable operation: String) { self.init("darktable.\(operation)") }
+    var isDarktables: Bool { rawValue.hasPrefix("darktable.") }
+}
+
+private extension Base {
+    /// Between the standard tools a darktable module runs between in its v5.0 order.
+    static func priority(besideDarktables operation: String) -> Double {
+        let index = PipeOrder.v50Index[operation] ?? .max
+        return Double(standardTools.filter { PipeOrder.v50Index[ModuleRegistry.type(for: $0)!.operation]! <= index }.count) + 0.5
+    }
+}
+
+extension HistoryItem {
+    /// The name the person gave it. darktable also names instances after presets.
+    var givenName: String? { multiNameHandEdited && !multiName.isEmpty ? multiName : nil }
+    var uniformOpacity: Float { BlendSettings(darktable: blendParams)?.uniformOpacity().opacity ?? 1 }
+}
+
+extension DarktableModule {
+    /// The module made from its settings alone, without what only darktable uses. Throws a
+    /// `ToolSettingsError` if they can't be stored.
+    func rebuilt() throws -> Self { try Self(settings: settings) }
+
+    /// These settings as a new item, switched on and named as the node is.
+    func historyItem(for node: Node, multiPriority: Int32) -> HistoryItem {
+        var item = historyItem(enabled: node.isOn, multiPriority: multiPriority)
+        item.multiName = node.name ?? ""
+        item.multiNameHandEdited = node.name != nil
+        return item
+    }
+}

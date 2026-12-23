@@ -263,6 +263,7 @@
     "Crop" : {},
     "curve gamma" : {},
     "Cyan" : {},
+    "darktable can't hold some of its settings" : {},
     "Delete" : {},
     "Delete Keyword" : {},
     "Deleted album" : {},
@@ -298,6 +299,9 @@
     "Image %lld isn't in the library." : {},
     "In an album" : {},
     "In the Trash" : {},
+    "it isn't connected to the finished photo; left out for darktable" : {},
+    "its mask isn't written for darktable, where it applies to the whole image" : {},
+    "its opacity isn't written for darktable, where it applies fully" : {},
     "Keep hue" : {},
     "keyword" : {},
     "Label" : {},
@@ -366,6 +370,7 @@
     "Rename Label" : {},
     "Rename Shoot" : {},
     "Reorder" : {},
+    "replaces settings from darktable that Lightmill can't read" : {},
     "Reset %@" : {},
     "rgb primaries converted to a color mix (purity red %@, green %@, blue %@)" : {
       "localizations" : {
@@ -461,6 +466,7 @@
       }
     },
     "this library was last used by a newer version of Lightmill" : {},
+    "this version of Lightmill can't write %@ for darktable; left out" : {},
     "tint" : {},
     "Tint" : {},
     "toe power beyond %f–%f" : {

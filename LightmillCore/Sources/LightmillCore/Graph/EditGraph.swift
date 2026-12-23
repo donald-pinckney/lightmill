@@ -56,13 +56,26 @@ public struct Link: Hashable, Sendable, Codable, Comparable {
     public static func < (a: Link, b: Link) -> Bool { (a.to, a.input, a.from) < (b.to, b.input, b.from) }
 }
 
-/// darktable's own data for a node that was imported.
+/// What a node was in the darktable edit it was imported from. Only import, export and the
+/// notes read it. A node that its settings alone would write back exactly has none.
 public struct DarktableItem: Equatable, Sendable, Codable {
-    public var item: HistoryItem
-    public init(_ item: HistoryItem) { self.item = item }
+    /// darktable's item, byte for byte. Nil if its edit has none for this node: the default
+    /// tone mapping, say, that import added.
+    public var item: HistoryItem?
+    /// What import made of it, if it's more than the item's settings read: a conversion to
+    /// another tool, or a node that was added. While the node still has these settings, it
+    /// goes back as it came. Worked out again they could be others: when a conversion gets
+    /// better, or the tone mapping it was fitted to has changed since.
+    public var converted: ToolSettings?
+
+    public init(_ item: HistoryItem?, converted: ToolSettings? = nil) {
+        self.item = item
+        self.converted = converted
+    }
 }
 
-/// What a darktable edit had that isn't a tool here: its module order and raw stages.
+/// What a darktable edit had that isn't a tool here: its module order, and its raw stages
+/// and bookkeeping (`ModuleRegistry.handledByDecoder`) in pipe order.
 public struct DarktableEdit: Equatable, Sendable, Codable {
     public var order: ModuleOrder
     public var items: [HistoryItem]

@@ -50,26 +50,33 @@ public enum ShadowsHighlightsConversion {
     public static func convert(_ item: HistoryItem, toneMapping: SigmoidModule) -> Result? {
         guard let p = settings(item), p.shadows != 0 || p.highlights != 0 || p.white != 0 else { return nil }
         let curve = toneMapping.curve
+        // The tone curve (`SigmoidModule.Curve`) in double precision, and the results
+        // rounded: edits store them, and must get the same ones on every device, whose math
+        // libraries can differ in a number's last digit.
+        func display(_ x: Double) -> Double {
+            let t = Double(curve.logK) - Double(curve.n) * log(max(max(x, 0) + Double(curve.fog), 1e-30))
+            return Double(curve.white) * pow(1 / (1 + exp(min(t, 80))), Double(curve.m))
+        }
+        func rounded(_ ev: Double) -> Float { Float((ev * 10_000).rounded() / 10_000) }
         // Scene value (grey) for a display L*, through the tone curve (it rises steadily).
-        func scene(forL l: Float) -> Float {
-            let target = labY(l) * 1
-            var lo: Float = -30, hi: Float = 16
+        func scene(forL l: Double) -> Double {
+            let target = labY(l)
+            var lo = -30.0, hi = 16.0
             for _ in 0..<60 {
                 let mid = (lo + hi) / 2
-                if curve(exp2f(mid)) < target { lo = mid } else { hi = mid }
+                if display(exp2(mid)) < target { lo = mid } else { hi = mid }
             }
-            return exp2f((lo + hi) / 2)
+            return exp2((lo + hi) / 2)
         }
         // The mask reads a grey's Euclidean norm, √3 × its value; zone 0 EV sits at L* 98.
-        let boost = -log2f(scene(forL: 98) * Float(3).squareRoot())
+        let boost = rounded(-log2(scene(forL: 98) * 3.0.squareRoot()))
         var module = ToneEqualizerModule()
         module.exposureBoost = boost
         module.gains = (0..<9).map { i in
-            let zone = Float(i) - 8
-            let x = exp2f(zone - boost) / Float(3).squareRoot()
-            let l = labL(curve(x))
+            let x = exp2(Double(i) - 8 - Double(boost)) / 3.0.squareRoot()
+            let l = Float(labL(display(x)))
             let target = min(max(lightness(l, shadows: p.shadows, highlights: p.highlights, whitePoint: p.white), 0.5), 99.9)
-            return min(max(log2f(scene(forL: target) / x), -2), 2)
+            return rounded(min(max(log2(scene(forL: Double(target)) / x), -2), 2))
         }
         let (shadows, highlights) = (String(format: "%+.0f", p.shadows), String(format: "%+.0f", p.highlights))
         var detail = localized("shadows & highlights converted to Tone Equalizer (shadows \(shadows), highlights \(highlights)")
@@ -81,13 +88,13 @@ public enum ShadowsHighlightsConversion {
 
     // MARK: - CIE L*
 
-    static func labL(_ y: Float) -> Float {
-        let t = y > 0.008856 ? cbrtf(y) : 7.787 * y + 16 / 116
+    static func labL(_ y: Double) -> Double {
+        let t = y > 0.008856 ? cbrt(y) : 7.787 * y + 16 / 116
         return 116 * t - 16
     }
 
-    static func labY(_ l: Float) -> Float {
-        l > 8 ? powf((l + 16) / 116, 3) : l / 903.3
+    static func labY(_ l: Double) -> Double {
+        l > 8 ? pow((l + 16) / 116, 3) : l / 903.3
     }
 
     static func interpolate(_ x: Float, _ xs: [Float], _ ys: [Float]) -> Float {
