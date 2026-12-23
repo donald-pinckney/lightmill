@@ -22,10 +22,8 @@ extension PipelinePlan {
     /// once.
     ///
     /// - Parameters:
-    ///   - warp: a region's (`PreparedRegion.warp`), to run right after Denoise if that comes
-    ///     before all geometry, and first of all if not.
     ///   - types, tool: every tool there is.
-    package init(_ given: EditGraph, sceneReferred: Bool, isGray: Bool = false, camera: CameraInfo?, warp: PixelWarp? = nil,
+    package init(_ given: EditGraph, sceneReferred: Bool, isGray: Bool = false, camera: CameraInfo?,
          types: [ToolID: ToolType] = ToolType.standard,
          tool: (ToolID) -> (any Tool.Type)? = { ModuleRegistry.tool(for: $0) }) {
         var graph = given
@@ -47,13 +45,6 @@ extension PipelinePlan {
             }
         }
         var notes = given.notes(camera: camera, read: read)
-        var types = types
-        if let warp {
-            let still = graph.path().prefix { running[$0]?.type.movesPixels != true }
-            graph.insertRegion(after: still.last { running[$0]?.module is DenoiseModule } ?? .photo)
-            types[.region] = ToolType(movesPixels: true)
-            running[.region] = (RegionWarp(warp), types[.region]!)
-        }
         let links = graph.links, masked = links.filter { $0.input == Link.mask }.map(\.to)
         let light = sceneReferred ? PictureType.Light.scene : .display, photo = PictureType(isGray ? .gray(light) : .color(light))
         var checked = graph.check(photo: photo, tools: types)
@@ -191,7 +182,7 @@ extension PipelinePlan {
 extension Pipeline {
     /// What makes a node's mask, and how that comes to lie on the finished photo. Also for a mask
     /// that no tool uses yet. Nil if the node gives none, because it's off, say.
-    package static func plan(maskOf node: NodeID, _ graph: EditGraph, context: RenderContext, warp: PixelWarp?,
+    package static func plan(maskOf node: NodeID, _ graph: EditGraph, context: RenderContext,
                              planning: Planning) -> (plan: PipelinePlan, input: PipelineStep.MaskInput)? {
         // A tool that takes the finished photo and that mask. It never runs.
         var graph = graph
@@ -199,48 +190,85 @@ extension Pipeline {
         graph.nodes[user] = Node(tool: .sharpening, priority: 0, settings: SharpenModule().settings)
         graph.links = graph.links.subtracting([Link(from: last, to: .output)])
             .union([Link(from: last, to: user), Link(from: node, to: user, input: Link.mask), Link(from: user, to: .output)])
-        let plan = planning(graph, context, warp)
+        let plan = planning(graph, context)
         guard let step = plan.steps.last, step.node == user, let input = step.mask else { return nil }
         return (plan.upTo(input.node), input)
     }
 
+    /// The same for a piece of the photo.
+    package static func plan(maskOf node: NodeID, in region: PreparedRegion, planning: Planning) -> (plan: PipelinePlan, input: PipelineStep.MaskInput)? {
+        plan(maskOf: node, region.graph, context: region.context) { planning($0, $1).of(region.piece) }
+    }
+
     /// A node's mask as it lies on the finished photo, for showing where it is: the first of each
     /// pixel's four numbers, 0…1. Nil if the node gives none, because it's off, say.
-    ///
-    /// - Parameter warp: a region's (`PreparedRegion.warp`), in place of the edit's own warps.
-    public static func mask(of node: NodeID, photo: ImageBuffer, warp: PixelWarp? = nil, graph: EditGraph, context: RenderContext = RenderContext(),
-                            planning: Planning = { plan($0, for: $1, warp: $2) }) -> ImageBuffer? {
-        guard let (plan, input) = plan(maskOf: node, graph, context: context, warp: warp, planning: planning) else { return nil }
+    public static func mask(of node: NodeID, photo: ImageBuffer, graph: EditGraph, context: RenderContext = RenderContext(),
+                            planning: Planning = { plan($0, for: $1) }) -> ImageBuffer? {
+        plan(maskOf: node, graph, context: context, planning: planning).map { mask($0, $1, photo: photo, context: context) }
+    }
+
+    /// The same for a piece of the photo.
+    public static func mask(of node: NodeID, in region: PreparedRegion, planning: Planning = { plan($0, for: $1) }) -> ImageBuffer? {
+        plan(maskOf: node, in: region, planning: planning).map { mask($0, $1, photo: region.image, context: region.context) }
+    }
+
+    private static func mask(_ plan: PipelinePlan, _ input: PipelineStep.MaskInput, photo: ImageBuffer, context: RenderContext) -> ImageBuffer {
         let size = (photo.width, photo.height)
         return plan.drawn(input, photo: size, context: context)?.image()
             ?? plan.moved(render(photo, plan: plan, context: context).image, input, photo: size, context: context)
     }
 }
 
-private extension ToolID { static let region = ToolID("region") }
-private extension NodeID { static let region = NodeID(.region) }
+// MARK: A piece of a photo
 
-extension EditGraph {
-    /// Puts the place for a region's warp after a node on the path, or after the photo.
-    fileprivate mutating func insertRegion(after before: NodeID) {
-        let path = [.photo] + path() + [.output]
-        let after = path[path.firstIndex(of: before)! + 1]
-        nodes[.region] = Node(tool: .region, priority: 0, settings: ToolSettings(version: 1))
-        links = links.subtracting([Link(from: before, to: after)]).union([Link(from: before, to: .region), Link(from: .region, to: after)])
+extension PipelinePlan {
+    /// The frame that a step's result is in: the last one of the picture's own that it has been
+    /// through.
+    func frame(of step: PipelineStep, in frames: [RegionRender.Frame]) -> Int {
+        let been = Set(zip(step.type.frame, steps.last?.type.frame ?? []).prefix { $0 == $1 }.map(\.0))
+        return frames.lastIndex { been.contains($0.node) } ?? 0
+    }
+
+    /// With each step's filter as large as in its whole frame, at this scale.
+    func sized(by frames: [RegionRender.Frame], scale: Double) -> PipelinePlan {
+        var plan = self
+        for i in steps.indices { plan.steps[i].longEdge = Float(Double(frames[frame(of: steps[i], in: frames)].longEdge) * scale) }
+        return plan
+    }
+
+    /// What to run for a piece of the photo: the same, but the steps that move pixels make only
+    /// what the piece needs.
+    func of(_ piece: RegionRender.Piece) -> PipelinePlan {
+        var plan = sized(by: piece.frames, scale: piece.scale)
+        func on(_ step: PipelineStep, _ nodes: [NodeID]) -> PipelineStep {
+            guard let geometry = piece.geometry(nodes) else { return step }
+            var own = PipelineStep(instance: step.instance, module: PieceGeometry(geometry), opacity: nil, node: step.node, image: step.image, type: step.type)
+            own.longEdge = step.longEdge
+            return own
+        }
+        plan.steps = plan.steps.map { on($0, ($0.module as? WarpChain)?.parts.map(\.node) ?? [$0.node]) }
+        for (node, step) in geometry { plan.geometry[node] = on(step, [node]) }
+        return plan
     }
 }
 
-/// A region's warp, which does what the edit's own warps would.
-struct RegionWarp: EditModule {
+/// A step that moves pixels, in a piece of a photo.
+struct PieceGeometry: EditModule {
     static let displayName = WarpChain.displayName
-    var warp = PixelWarp(width: 0, height: 0) { x, y in WarpSample((x, y)) }
+    var geometry = PixelGeometry.nothing
     /// Two warps can't be compared, so each is another one.
     private let id = UUID()
 
     init() {}
-    init(_ warp: PixelWarp) { self.warp = warp }
+    init(_ geometry: PixelGeometry) { self.geometry = geometry }
 
-    func process(_ image: inout ImageBuffer, context: RenderContext) { image = image.warped(warp) }
-    static func == (a: RegionWarp, b: RegionWarp) -> Bool { a.id == b.id }
+    func process(_ image: inout ImageBuffer, context: RenderContext) {
+        switch geometry {
+        case .nothing: break
+        case .move(let move): image = image.moved(move)
+        case .warp(let warp): image = image.warped(warp)
+        }
+    }
+    static func == (a: PieceGeometry, b: PieceGeometry) -> Bool { a.id == b.id }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }

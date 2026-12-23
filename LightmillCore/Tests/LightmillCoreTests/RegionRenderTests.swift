@@ -69,7 +69,7 @@ final class RegionRenderTests: XCTestCase {
                                     width: Double(pixels.w) / Double(whole.width), height: Double(pixels.h) / Double(whole.height))
         let prepared = try XCTUnwrap(RegionRender.prepare(source: src, graph: graph, context: context,
                                                           region: region, scale: 1), file: file, line: line)
-        let part = Pipeline.render(prepared.image, warp: prepared.warp, graph: prepared.graph, context: prepared.context).image
+        let part = Pipeline.render(prepared).image
         let ox = Int((prepared.inner.x * Double(part.width)).rounded())
         let oy = Int((prepared.inner.y * Double(part.height)).rounded())
         XCTAssertEqual(Int((prepared.inner.width * Double(part.width)).rounded()), pixels.w, file: file, line: line)
@@ -197,8 +197,8 @@ final class RegionRenderTests: XCTestCase {
         let prepared = try XCTUnwrap(RegionRender.prepare(source: src, graph: graph, context: RenderContext().with { $0.noise = noise },
                                                           region: region, scale: 0.5))
         XCTAssertEqual(prepared.context.scale, 0.5, accuracy: 0.02)
-        XCTAssertEqual(prepared.context.wholeImageLongEdge ?? 0, 150, accuracy: 3)
-        let part = Pipeline.render(prepared.image, warp: prepared.warp, graph: prepared.graph, context: prepared.context).image
+        for step in prepared.plan({ Pipeline.plan($0, for: $1) }).steps { XCTAssertEqual(step.longEdge ?? 0, 150, accuracy: 3) }
+        let part = Pipeline.render(prepared).image
         let half = Pipeline.render(src.resampled(maxEdge: 150), graph: graph,
                                    context: RenderContext(scale: 0.5).with { $0.noise = noise }).image
 

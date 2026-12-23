@@ -1,3 +1,4 @@
+import LightmillTestSupport
 import XCTest
 import LightmillCore
 
@@ -19,6 +20,16 @@ final class PreviewSlotsTests: XCTestCase {
     func crop(_ h: inout EditGraph) {
         var c = CropModule(); c.left = 0.2; c.bottom = 0.8
         h.update(c)
+    }
+
+    /// The same tools in another order put things in other places.
+    func testTheShapeFollowsTheOrder() {
+        let turned = subject { $0 = TestGraphs.graph([TestGraphs.turned, TestGraphs.cropped]) }
+        XCTAssertEqual(turned, subject { $0 = TestGraphs.graph([TestGraphs.turned, FlipModule(orientation: 0), TestGraphs.cropped]) })
+        XCTAssertNotEqual(turned, subject {
+            $0 = TestGraphs.graph([TestGraphs.turned, TestGraphs.cropped])
+            $0.rewire(["crop", "rotate_perspective"])
+        })
     }
 
     func testAPieceThatFinishesAfterTheViewZoomedOutIsNotShown() {

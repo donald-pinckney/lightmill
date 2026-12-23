@@ -26,7 +26,6 @@ final class GraphRenderTests: XCTestCase {
             XCTAssertFalse(settings(step.module).isEmpty, what, file: file, line: line)
             XCTAssertEqual(settings(step.module), settings(want.module), "\(what), \(step.instance)", file: file, line: line)
         }
-        XCTAssertEqual(plan.leading, before.leading, what, file: file, line: line)
         XCTAssertEqual(plan.measuresNoise, before.measuresNoise, what, file: file, line: line)
         XCTAssertEqual(plan.path.map(\.node), plan.steps.map(\.node), what, file: file, line: line)
     }
@@ -413,50 +412,53 @@ final class GraphRenderTests: XCTestCase {
                 try assertRegionMatches(TestGraphs.masking(node, from: source, wide, in: graph), tolerance: 2e-3, "\(name), \(node) from \(source)")
             }
         }
-        // Denoise, which runs before the region's warp.
+        // Denoise, which runs before the photo is straightened.
         let denoised = TestGraphs.graph([DenoiseModule(), TestGraphs.turned] + tools)
         try assertRegionMatches(TestGraphs.masking("exposure", from: "denoise", wide, in: denoised), tolerance: 2e-3, "from Denoise")
         try assertRegionMatches(TestGraphs.masking("denoise", from: .photo, wide, in: denoised), tolerance: 2e-3, "on Denoise")
     }
 
+    /// Every order of the tools that move pixels, on the CPU: also Crop before Rotate &
+    /// Perspective (#187). Those that size themselves from their picture come after them all, and
+    /// between them.
+    func testAZoomedInPieceMatchesInAnyOrder() throws {
+        let filters: [any Tool] = [Self.edited(ToneEqualizerModule.self), SharpenModule()]
+        let graph = TestGraphs.graph(TestGraphs.geometry(lens: Self.edited(LensModule.self)) + filters)
+        for order in TestGraphs.orders(["lens_correction", "rotate_perspective", "orientation", "crop"]) {
+            for order in [order + ["tone_equalizer", "sharpening"], Array(order[..<2]) + ["tone_equalizer"] + order[2...] + ["sharpening"]] {
+                var graph = graph
+                graph.rewire(order)
+                try assertRegionMatches(graph, tolerance: 2e-3, "\(order)", isSmall: false)
+                let circle = GradientMaskTests.radial(SIMD2(0.4, 0.5), rotation: 15)
+                try assertRegionMatches(GradientMaskTests.masking("tone_equalizer", circle, in: graph), tolerance: 2e-3, "\(order), through a gradient", isSmall: false)
+            }
+        }
+    }
+
     /// A region's margin is what the longest way through the graph needs, not all of it.
     func testMarginsFollowTheGraph() {
         func margins(_ graph: EditGraph) -> [Int] {
-            let g = RegionRender.geometry(sourceWidth: 600, sourceHeight: 400, plan: TestGraphs.plan(graph, Self.context()), context: Self.context())
-            return [g.sourceReach, g.reach]
+            RegionRender.frames(sourceWidth: 600, sourceHeight: 400, plan: TestGraphs.plan(graph, Self.context()), context: Self.context()).map(\.reach)
         }
         let sharpen = SharpenModule().reach(longEdge: 600), denoise = DenoiseModule().reach(longEdge: 600)
         var wide = BrightnessMask()
         let graph = TestGraphs.graph([DenoiseModule(), TestGraphs.bright, SharpenModule()])
-        XCTAssertEqual(margins(graph), [0, denoise + sharpen])
+        XCTAssertEqual(margins(graph), [denoise + sharpen])
         for (radius, more) in [(1, 0), (denoise + 5, 5)] as [(Int, Int)] {
             wide.radius = Float(radius)
-            XCTAssertEqual(margins(TestGraphs.masking("exposure", from: .photo, wide, in: graph)), [0, denoise + sharpen + more], "beside Denoise")
+            XCTAssertEqual(margins(TestGraphs.masking("exposure", from: .photo, wide, in: graph)), [denoise + sharpen + more], "beside Denoise")
         }
         wide.radius = 7
-        XCTAssertEqual(margins(TestGraphs.masking("exposure", from: "denoise", wide, in: graph)), [0, denoise + 7 + sharpen])
+        XCTAssertEqual(margins(TestGraphs.masking("exposure", from: "denoise", wide, in: graph)), [denoise + 7 + sharpen])
         let turned = TestGraphs.graph([DenoiseModule(), TestGraphs.turned, TestGraphs.bright, SharpenModule()])
         XCTAssertEqual(margins(turned), [denoise, sharpen])
         XCTAssertEqual(margins(TestGraphs.masking("exposure", from: "rotate_perspective", wide, in: turned)), [denoise, 7 + sharpen])
-    }
-
-    /// What a region relies on: each filter that takes its size from the photo is on the side
-    /// of Crop that the region expects. True for every tool in Lightmill's order.
-    func testRegionsKnowEveryFilterInTheStandardOrder() {
-        var tools: [ToolID: any Tool] = [:]
-        for tool in ToolFormatTests.edited + [HighlightsShadowsTests.tones(-1)] as [any Tool] { tools[type(of: tool).tool] = tool }
-        XCTAssertEqual(Set(tools.keys), Set(Base.standardTools))
-        var graph = TestGraphs.graph(Array(tools.values))
-        XCTAssertEqual(RegionRender.misplaced(Pipeline.plan(graph)), [])
-        graph.rewire(["local_contrast", "crop", "highlights_shadows", "tone_equalizer", "sharpening"])
-        XCTAssertEqual(RegionRender.misplaced(Pipeline.plan(graph)), ["local_contrast", "highlights_shadows", "tone_equalizer"])
-        graph.nodes["crop"]!.enabled = false
-        XCTAssertEqual(RegionRender.misplaced(Pipeline.plan(graph)), [], "without a crop it's all the same")
-        // One that isn't known yet.
-        var wide = BrightnessMask()
-        wide.radius = 3
-        graph = TestGraphs.masking("exposure", from: .photo, wide, in: TestGraphs.graph([TestGraphs.bright, Self.edited(CropModule.self)]))
-        XCTAssertEqual(RegionRender.misplaced(TestGraphs.plan(graph, Self.context())), ["mask"])
+        // Each filter in the frame it's in.
+        let both = TestGraphs.graph([DenoiseModule(), TestGraphs.turned, SharpenModule(), TestGraphs.cropped, SigmoidModule.smooth])
+        var before = both
+        before.rewire(["denoise", "rotate_perspective", "sharpening", "crop", "tone_mapping"])
+        XCTAssertEqual(margins(both), [denoise, 0, sharpen])
+        XCTAssertEqual(margins(before), [denoise, sharpen, 0])
     }
 
     /// At half the size, a masked edit looks as it does at full size: within what the proxy
@@ -501,7 +503,7 @@ extension XCTestCase {
     }
 
     /// A piece of the photo rendered on its own, against the same piece of a whole render.
-    func assertRegionMatches(_ graph: EditGraph, tolerance: Float, _ what: String, file: StaticString = #filePath, line: UInt = #line) throws {
+    func assertRegionMatches(_ graph: EditGraph, tolerance: Float, _ what: String, isSmall: Bool = true, file: StaticString = #filePath, line: UInt = #line) throws {
         let source = RegionRenderTests.source(width: 240, height: 160), pixels = (x: 30, y: 40, w: 30, h: 25)
         let context = RenderContext(fileOrientation: 6, asShotIlluminant: Chromaticity.daylight(kelvin: 5500)).with { $0.noise = DenoiseModule.estimate(source) }
         let whole = GraphRenderTests.render(graph, source, context).image
@@ -509,11 +511,11 @@ extension XCTestCase {
                                     width: Double(pixels.w) / Double(whole.width), height: Double(pixels.h) / Double(whole.height))
         let layout = try XCTUnwrap(RegionRender.layout(sourceWidth: source.width, sourceHeight: source.height, plan: TestGraphs.plan(graph, context),
                                                        context: context, region: region, scale: 1), file: file, line: line)
-        if graph.nodes["denoise"] == nil { // It looks 62 pixels far.
-            XCTAssertLessThan(layout.sourceWidth * layout.sourceHeight, source.pixelCount / 2, what, file: file, line: line)
+        if graph.nodes["denoise"] == nil, isSmall { // It looks 62 pixels far.
+            XCTAssertLessThan(layout.source.width * layout.source.height, source.pixelCount / 2, what, file: file, line: line)
         }
         let prepared = RegionRender.prepare(cutOut: RegionRender.cutOut(source, layout), layout: layout, graph: graph, context: context)
-        let part = Pipeline.render(prepared.image, plan: TestGraphs.plan(prepared.graph, prepared.context, warp: prepared.warp), context: prepared.context).image
+        let part = Pipeline.render(prepared) { TestGraphs.plan($0, $1) }.image
         let ox = Int((prepared.inner.x * Double(part.width)).rounded()), oy = Int((prepared.inner.y * Double(part.height)).rounded())
         var worst: Float = 0
         for y in 0..<pixels.h {

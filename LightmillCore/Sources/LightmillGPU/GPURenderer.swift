@@ -297,7 +297,7 @@ public final class GPURenderer {
     }
 
     /// Renders a piece of a photo, as `Pipeline.render` does.
-    public func render(_ region: PreparedRegion, planning: Pipeline.Planning = { Pipeline.plan($0, for: $1, warp: $2) }) throws -> RenderResult {
+    public func render(_ region: PreparedRegion, planning: Pipeline.Planning = { Pipeline.plan($0, for: $1) }) throws -> RenderResult {
         let job = try job(for: region, planning: planning, smallKey: nil), image = try job.onCPU(job.run(sourceKey: nil))
         lastStats = job.stats
         return RenderResult(image: image, notes: job.plan.notes)
@@ -305,7 +305,7 @@ public final class GPURenderer {
 
     /// A piece's render, once that of the small copy it takes its coarse levels from is done.
     private func job(for region: PreparedRegion, planning: Pipeline.Planning, smallKey: String?) throws -> Job {
-        let job = Job(renderer: self, source: region.image, plan: planning(region.graph, region.context, region.warp), context: region.context)
+        let job = Job(renderer: self, source: region.image, plan: region.plan(planning), context: region.context)
         guard let small = region.small else { return job }
         // They share a frame: the small one fits in the piece's, and isn't larger by much if
         // the piece is tiny.
@@ -320,14 +320,13 @@ public final class GPURenderer {
     /// Renders for the screen: the edit, then 8-bit encoding into `space`, on the GPU.
     ///
     /// - Parameters:
-    ///   - warp: a region's (`PreparedRegion.warp`), in place of the edit's own warps.
     ///   - sourceKey: names `source` (for example the photo and preview size). When an
     ///     earlier render had the same one, the picture already on the GPU is used instead of
     ///     uploading `source` again, so it must change whenever the photo or its size does.
-    public func renderDisplay(_ source: ImageBuffer, warp: PixelWarp? = nil, graph: EditGraph,
+    public func renderDisplay(_ source: ImageBuffer, graph: EditGraph,
                               context: RenderContext = RenderContext(),
                               space: OutputEncoder.Space, sourceKey: String? = nil) throws -> DisplayImage {
-        let plan = Pipeline.plan(graph, for: context, warp: warp)
+        let plan = Pipeline.plan(graph, for: context)
         return try renderDisplay(source, plan: plan, context: context, space: space, sourceKey: sourceKey)
     }
 
@@ -345,12 +344,12 @@ public final class GPURenderer {
     /// `deliver` gets the encoded buffer (RGBA8, 4 bytes a pixel) and its size.
     /// When this returns, everything, including what `deliver` queued, has finished.
     @discardableResult
-    public func renderDisplay(_ source: ImageBuffer, warp: PixelWarp? = nil, graph: EditGraph,
+    public func renderDisplay(_ source: ImageBuffer, graph: EditGraph,
                               context: RenderContext = RenderContext(),
                               space: OutputEncoder.Space, sourceKey: String? = nil,
                               deliver: (_ encoded: GPUBuffer, _ width: Int, _ height: Int) throws -> Void)
         throws -> (width: Int, height: Int, notes: [RenderNote]) {
-        let plan = Pipeline.plan(graph, for: context, warp: warp)
+        let plan = Pipeline.plan(graph, for: context)
         let encoded = try encodeDisplay(source, plan: plan, context: context, space: space, sourceKey: sourceKey)
         try deliver(encoded.buffer, encoded.width, encoded.height)
         try finish()
@@ -365,7 +364,7 @@ public final class GPURenderer {
     ///     doesn't change while the view moves over the photo.
     @discardableResult
     public func renderDisplay(_ region: PreparedRegion, space: OutputEncoder.Space, sourceKey: String? = nil, smallKey: String? = nil,
-                              planning: Pipeline.Planning = { Pipeline.plan($0, for: $1, warp: $2) },
+                              planning: Pipeline.Planning = { Pipeline.plan($0, for: $1) },
                               deliver: (_ encoded: GPUBuffer, _ width: Int, _ height: Int) throws -> Void)
         throws -> (width: Int, height: Int, notes: [RenderNote]) {
         let job = try job(for: region, planning: planning, smallKey: smallKey)
@@ -378,15 +377,22 @@ public final class GPURenderer {
     /// A node's mask as it lies on the finished photo (`Pipeline.mask`), for showing where it is.
     /// It stays on the GPU, as with `renderDisplay`: `deliver` gets one float per pixel, 0…1.
     /// Nil, and nothing is delivered, if the node gives no mask.
-    ///
-    /// - Parameters:
-    ///   - source: the photo, or a region's `image`.
-    ///   - warp: the region's.
     @discardableResult
-    public func renderMask(of node: NodeID, photo source: ImageBuffer, warp: PixelWarp? = nil, graph: EditGraph, context: RenderContext = RenderContext(),
-                           planning: Pipeline.Planning = { Pipeline.plan($0, for: $1, warp: $2) },
+    public func renderMask(of node: NodeID, photo source: ImageBuffer, graph: EditGraph, context: RenderContext = RenderContext(),
+                           planning: Pipeline.Planning = { Pipeline.plan($0, for: $1) },
                            deliver: (_ mask: GPUBuffer, _ width: Int, _ height: Int) throws -> Void) throws -> (width: Int, height: Int)? {
-        guard let (plan, input) = Pipeline.plan(maskOf: node, graph, context: context, warp: warp, planning: planning) else { return nil }
+        try Pipeline.plan(maskOf: node, graph, context: context, planning: planning).map { try renderMask($0, $1, photo: source, context: context, deliver: deliver) }
+    }
+
+    /// The same for a piece of a photo.
+    @discardableResult
+    public func renderMask(of node: NodeID, in region: PreparedRegion, planning: Pipeline.Planning = { Pipeline.plan($0, for: $1) },
+                           deliver: (_ mask: GPUBuffer, _ width: Int, _ height: Int) throws -> Void) throws -> (width: Int, height: Int)? {
+        try Pipeline.plan(maskOf: node, in: region, planning: planning).map { try renderMask($0, $1, photo: region.image, context: region.context, deliver: deliver) }
+    }
+
+    private func renderMask(_ plan: PipelinePlan, _ input: PipelineStep.MaskInput, photo source: ImageBuffer, context: RenderContext,
+                            deliver: (_ mask: GPUBuffer, _ width: Int, _ height: Int) throws -> Void) throws -> (width: Int, height: Int) {
         let job = Job(renderer: self, source: source, plan: plan, context: context), photo = (source.width, source.height)
         let mask: Mask, size: (width: Int, height: Int)
         if let drawn = plan.drawn(input, photo: photo, context: context) {
@@ -536,7 +542,7 @@ public final class GPURenderer {
                     // Nothing needs the picture that the last one makes.
                     f.coarse = .tell(level: level, change, andNothingElse: step.node == plan.result)
                 }
-                try module.encode(on: f, context: context)
+                try module.encode(on: f, context: step.context(context))
                 f.coarse = nil
                 if mixes, let before {
                     let maskBuffer = try mask.map { try self.buffer($0) }

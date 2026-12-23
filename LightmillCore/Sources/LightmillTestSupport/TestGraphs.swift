@@ -49,8 +49,8 @@ public enum TestGraphs {
     static let masks: [ToolID: any Tool.Type] = [BrightnessMask.tool: BrightnessMask.self, InverseMask.tool: InverseMask.self]
     public static let types = ToolType.standard.merging([BrightnessMask.tool: ToolType(gives: .mask), InverseMask.tool: ToolType(changesMasks: true)]) { a, _ in a }
 
-    public static func plan(_ graph: EditGraph, _ context: RenderContext, warp: PixelWarp? = nil) -> PipelinePlan {
-        PipelinePlan(graph, sceneReferred: context.sceneReferred, isGray: context.isGray, camera: context.camera, warp: warp, types: types) { masks[$0] ?? ModuleRegistry.tool(for: $0) }
+    public static func plan(_ graph: EditGraph, _ context: RenderContext) -> PipelinePlan {
+        PipelinePlan(graph, sceneReferred: context.sceneReferred, isGray: context.isGray, camera: context.camera, types: types) { masks[$0] ?? ModuleRegistry.tool(for: $0) }
     }
 
     public static func node(_ tool: any Tool) -> Node {
@@ -89,6 +89,14 @@ public enum TestGraphs {
             }
         } + [Link(from: ids.last!, to: .output)])
         return graph
+    }
+
+    /// The four tools that move pixels.
+    public static func geometry(lens: LensModule) -> [any Tool] { [lens, turned, FlipModule(orientation: 6), cropped] }
+
+    /// These in every order.
+    public static func orders(_ ids: [NodeID]) -> [[NodeID]] {
+        ids.isEmpty ? [[]] : ids.flatMap { first in orders(ids.filter { $0 != first }).map { [first] + $0 } }
     }
 
     public static let bright: ExposureModule = { var e = ExposureModule(); e.exposure = 1.5; return e }()

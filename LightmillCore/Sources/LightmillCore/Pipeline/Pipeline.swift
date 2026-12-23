@@ -48,6 +48,13 @@ public struct PipelineStep: @unchecked Sendable {
     /// It makes a mask from a picture: with less opacity, or through another mask, there's
     /// less of the mask, and not a bit of the picture in it.
     public var makesMask = false
+    /// The long edge of the whole picture it's part of, in a piece of a photo or a small copy.
+    var longEdge: Float?
+
+    /// The render's context as this step needs it.
+    package func context(_ context: RenderContext) -> RenderContext {
+        longEdge == nil ? context : context.with { $0.wholeImageLongEdge = longEdge }
+    }
 
     /// The gradient it makes, which is only drawn where a later step uses it (`PipelinePlan.drawn`).
     /// Nil for any other step, and for a gradient through another mask.
@@ -83,12 +90,6 @@ public struct PipelinePlan: Sendable {
 
     /// Whether the render needs `RenderContext.noise`.
     public var measuresNoise: Bool { steps.contains { ($0.module as? DenoiseModule)?.isActive == true } }
-
-    /// How many steps, up to and including Denoise, come before the photo's geometry. They
-    /// see the photo as decoded, whatever is straightened, cropped or adjusted after them.
-    var leading: Int {
-        steps.prefix { $0.type.frame.isEmpty }.lastIndex { $0.module is DenoiseModule }.map { $0 + 1 } ?? 0
-    }
 
     /// The steps the finished photo itself goes through, without those that make masks.
     var path: [PipelineStep] {
@@ -150,6 +151,7 @@ public struct PipelinePlan: Sendable {
             hasher.combine(ObjectIdentifier(type(of: step.module)))
             hasher.combine(step.module)
             hasher.combine(step.opacity)
+            hasher.combine(step.longEdge)
             hasher.combine(keys[step.image])
             if let mask = step.mask {
                 hasher.combine(keys[mask.node])
@@ -171,18 +173,14 @@ public enum Pipeline {
     ///   - isGray: whether the photo is gray (`RenderContext.isGray`).
     ///   - camera: the photo's camera and lens, for a Lens Correction that leaves them to the
     ///     photo (`LensModule.hasBeenSet`).
-    ///   - warp: a region's (`PreparedRegion.warp`), in place of the edit's own warps.
-    public static func plan(_ graph: EditGraph, sceneReferred: Bool = true, isGray: Bool = false, camera: CameraInfo? = nil,
-                            warp: PixelWarp? = nil) -> PipelinePlan {
-        // A warp can't be compared with the last one's.
-        if let warp { return PipelinePlan(graph, sceneReferred: sceneReferred, isGray: isGray, camera: camera, warp: warp) }
+    public static func plan(_ graph: EditGraph, sceneReferred: Bool = true, isGray: Bool = false, camera: CameraInfo? = nil) -> PipelinePlan {
         let key = PlanKey(graph: graph, sceneReferred: sceneReferred, isGray: isGray, camera: camera, lensProfiles: LensProfiles.shared.revision)
         return plans.value(for: key) { PipelinePlan(graph, sceneReferred: sceneReferred, isGray: isGray, camera: camera) }
     }
 
     /// The same, with all that a plan takes from the photo.
-    public static func plan(_ graph: EditGraph, for context: RenderContext, warp: PixelWarp? = nil) -> PipelinePlan {
-        plan(graph, sceneReferred: context.sceneReferred, isGray: context.isGray, camera: context.camera, warp: warp)
+    public static func plan(_ graph: EditGraph, for context: RenderContext) -> PipelinePlan {
+        plan(graph, sceneReferred: context.sceneReferred, isGray: context.isGray, camera: context.camera)
     }
 
     /// Everything a plan depends on. Each frame of a drag asks for the same plan several times:
@@ -197,17 +195,15 @@ public enum Pipeline {
     private static let plans = Recent<PlanKey, PipelinePlan>(limit: 4)
 
     /// Renders on the CPU. This is the reference implementation.
-    ///
-    /// - Parameter warp: a region's (`PreparedRegion.warp`), in place of the edit's own warps.
-    public static func render(_ source: ImageBuffer, warp: PixelWarp? = nil, graph: EditGraph,
+    public static func render(_ source: ImageBuffer, graph: EditGraph,
                               context: RenderContext = RenderContext()) -> RenderResult {
-        render(source, plan: plan(graph, for: context, warp: warp), context: context)
+        render(source, plan: plan(graph, for: context), context: context)
     }
 
     /// Renders a piece of a photo.
     ///
     /// - Parameter planning: what makes the plans for the piece and for the small copy.
-    public static func render(_ region: PreparedRegion, planning: Planning = { plan($0, for: $1, warp: $2) }) -> RenderResult {
+    public static func render(_ region: PreparedRegion, planning: Planning = { plan($0, for: $1) }) -> RenderResult {
         var coarse: [NodeID: CoarseLevels] = [:]
         if let small = region.small {
             var changes: [NodeID: Plane] = [:]
@@ -216,10 +212,10 @@ public enum Pipeline {
             for (node, change) in changes { coarse[node] = .take(change, at: small.places[node]!, level: small.level) }
         }
         var none: [NodeID: Plane] = [:]
-        return render(region.image, plan: planning(region.graph, region.context, region.warp), context: region.context, coarse: coarse, changes: &none)
+        return render(region.image, plan: region.plan(planning), context: region.context, coarse: coarse, changes: &none)
     }
 
-    public typealias Planning = (EditGraph, RenderContext, PixelWarp?) -> PipelinePlan
+    public typealias Planning = (EditGraph, RenderContext) -> PipelinePlan
 
     package static func render(_ source: ImageBuffer, plan: PipelinePlan, context: RenderContext) -> RenderResult {
         var none: [NodeID: Plane] = [:]
@@ -275,6 +271,7 @@ public enum Pipeline {
     }
 
     private static func process(_ step: PipelineStep, _ image: inout ImageBuffer, context: RenderContext, coarse: CoarseLevels?) -> Plane? {
+        let context = step.context(context)
         if let coarse, let tool = step.module as? any PyramidTool { return tool.process(&image, context: context, coarse: coarse) }
         if context.pixelScale != nil, case .warp(let warp) = step.geometry(inputWidth: image.width, inputHeight: image.height, context: context) {
             image = image.warpedToNearest(warp)

@@ -67,8 +67,8 @@ public extension PipelineStep {
         case is any WarpModule:
             let parts = WarpChain.parts(self)
             return parts.isEmpty ? .nothing : .warp(WarpChain.pixelWarp(parts, inputWidth: w, inputHeight: h))
-        case let region as RegionWarp:
-            return .warp(region.warp)
+        case let step as PieceGeometry:
+            return step.geometry
         default:
             return nil
         }
@@ -77,9 +77,79 @@ public extension PipelineStep {
 
 /// Whole pixels moved: a flip, a quarter turn or a crop. Output (x, y) is the input's pixel
 /// at `origin + x · right + y · down`.
-public struct PixelMove: Sendable {
+public struct PixelMove: Hashable, Sendable {
+    public struct Step: Hashable, Sendable { public var x, y: Int }
     public var width, height: Int
-    public var origin, right, down: (x: Int, y: Int)
+    public var origin, right, down: Step
+
+    init(width: Int, height: Int, origin: (Int, Int) = (0, 0), right: (Int, Int) = (1, 0), down: (Int, Int) = (0, 1)) {
+        (self.width, self.height) = (width, height)
+        (self.origin, self.right, self.down) = (Step(x: origin.0, y: origin.1), Step(x: right.0, y: right.1), Step(x: down.0, y: down.1))
+    }
+
+    /// The input's pixels that these of the output are.
+    func input(_ part: PixelRect) -> PixelRect {
+        func at(_ x: Int, _ y: Int) -> (x: Int, y: Int) { (origin.x + x * right.x + y * down.x, origin.y + x * right.y + y * down.y) }
+        return PixelRect(at(part.x0, part.y0), at(part.x1 - 1, part.y1 - 1))
+    }
+
+    /// Where these pixels of the input end up, which can be outside of the output.
+    func output(_ part: PixelRect) -> PixelRect {
+        func at(_ x: Int, _ y: Int) -> (x: Int, y: Int) {
+            let x = x - origin.x, y = y - origin.y
+            return (x * right.x + y * right.y, x * down.x + y * down.y)
+        }
+        return PixelRect(at(part.x0, part.y0), at(part.x1 - 1, part.y1 - 1))
+    }
+
+    /// The same turn or flip, of only this part of an input.
+    func on(x: Range<Int>, y: Range<Int>) -> PixelMove {
+        PixelMove(width: right.x == 0 ? y.count : x.count, height: right.x == 0 ? x.count : y.count,
+                  origin: (right.x + down.x < 0 ? x.upperBound - 1 : x.lowerBound, right.y + down.y < 0 ? y.upperBound - 1 : y.lowerBound),
+                  right: (right.x, right.y), down: (down.x, down.y))
+    }
+}
+
+/// Whole pixels of an image, from one corner up to the other.
+struct PixelRect: Hashable, Sendable {
+    var x0, y0, x1, y1: Int
+    var width: Int { x1 - x0 }
+    var height: Int { y1 - y0 }
+    var longEdge: Int { max(width, height) }
+}
+
+extension PixelRect {
+    /// From one corner's pixel to the other's, whichever way.
+    init(_ a: (x: Int, y: Int), _ b: (x: Int, y: Int)) {
+        self.init(x0: min(a.x, b.x), y0: min(a.y, b.y), x1: max(a.x, b.x) + 1, y1: max(a.y, b.y) + 1)
+    }
+}
+
+extension ImageBuffer {
+    func moved(_ move: PixelMove) -> ImageBuffer {
+        var out = [Float](repeating: 0, count: move.width * move.height * 4)
+        let w = width, step = 4 * (move.right.y * w + move.right.x)
+        pixels.withUnsafeBufferPointer { src in
+            out.withUnsafeMutableBufferPointer { dst in
+                let s = src.baseAddress!, d = dst.baseAddress!
+                Parallel.forChunks(count: move.height, minChunk: 16) { rows in
+                    for y in rows {
+                        var p = s + 4 * ((move.origin.y + y * move.down.y) * w + move.origin.x + y * move.down.x), q = d + 4 * y * move.width
+                        if step == 4 {
+                            q.update(from: p, count: 4 * move.width)
+                            continue
+                        }
+                        for x in 0..<move.width {
+                            if x > 0 { p += step }
+                            q[0] = p[0]; q[1] = p[1]; q[2] = p[2]; q[3] = p[3]
+                            q += 4
+                        }
+                    }
+                }
+            }
+        }
+        return ImageBuffer(width: move.width, height: move.height, pixels: out)
+    }
 }
 
 /// An image made by looking every output pixel up somewhere in the input, in between its

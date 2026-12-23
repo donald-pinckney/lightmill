@@ -211,9 +211,38 @@ final class GPUGraphTests: XCTestCase {
                 let layout = try XCTUnwrap(RegionRender.layout(sourceWidth: source.width, sourceHeight: source.height, plan: TestGraphs.plan(graph, context),
                                                                context: context, region: region, scale: 1))
                 let piece = RegionRender.prepare(cutOut: RegionRender.cutOut(source, layout), layout: layout, graph: graph, context: context)
-                let plan = TestGraphs.plan(piece.graph, piece.context, warp: piece.warp)
-                assertMatches(try renderer.render(piece.image, plan: plan, context: piece.context).image,
-                              Pipeline.render(piece.image, plan: plan, context: piece.context).image, "\(node) from \(from), \(warps.count) warps")
+                assertMatches(try renderer.render(piece) { TestGraphs.plan($0, $1) }.image, Pipeline.render(piece) { TestGraphs.plan($0, $1) }.image, "\(node) from \(from), \(warps.count) warps")
+            }
+        }
+    }
+
+    /// In every order of the tools that move pixels, with the filters anywhere between them, and a
+    /// mask from any step before: as in the whole photo, and as on the CPU (#187).
+    func testAPieceMatchesInAnyOrder() throws {
+        let source = Self.image(width: 480, height: 320), context = RenderContext()
+        let tones = GPUSmallCopyTests.tones, local = GPUSmallCopyTests.local
+        var zones = ToneEqualizerModule(), random = SeededRandom(187)
+        (zones.gains, zones.blending) = ([1, 0.8, 0.5, 0.2, 0, -0.3, -0.6, -0.8, -1], 3)
+        let all = TestGraphs.graph(TestGraphs.geometry(lens: Self.lens) + [TestGraphs.bright, tones, zones, local, SharpenModule()])
+        let filters: [NodeID] = ["exposure", "highlights_shadows", "tone_equalizer", "local_contrast", "sharpening"]
+        for (n, geometry) in TestGraphs.orders(["lens_correction", "rotate_perspective", "orientation", "crop"]).enumerated() {
+            for between in [false, true] {
+                var order = geometry + filters
+                if between { for id in filters { order.removeAll { $0 == id }; order.insert(id, at: Int.random(in: 0...order.count, using: &random)) } }
+                var graph = all
+                graph.rewire(order)
+                if between, let masked = filters.randomElement(using: &random), let i = order.firstIndex(of: masked) {
+                    graph = TestGraphs.masking(masked, from: ([.photo] + order[..<i]).randomElement(using: &random)!, BrightnessMask(threshold: 0.2, radius: 3), in: graph)
+                    if n % 2 == 0 { graph.nodes["mask"] = TestGraphs.node(GPUGradientTests.radial) }
+                }
+                let what = "\(n): \(graph.path()), \(graph.links.filter { $0.to == "mask" || $0.input == Link.mask })", plan = TestGraphs.plan(graph, context)
+                let whole = try renderer.render(source, plan: plan, context: context).image
+                let part = NormalizedRect(x: 150 / Double(whole.width), y: 120 / Double(whole.height), width: 50 / Double(whole.width), height: 40 / Double(whole.height))
+                let piece = try XCTUnwrap(RegionRender.prepare(source: source, graph: graph, plan: plan, context: context, region: part, scale: 1))
+                let gpu = try renderer.render(piece) { TestGraphs.plan($0, $1) }.image
+                let x = Int((piece.inner.x * Double(gpu.width)).rounded()), y = Int((piece.inner.y * Double(gpu.height)).rounded())
+                assertMatches(gpu.cropped(x: x, y: y, width: 50, height: 40), whole.cropped(x: 150, y: 120, width: 50, height: 40), what, tolerance: 2e-3)
+                if n % 4 == 0 { assertMatches(gpu, Pipeline.render(piece) { TestGraphs.plan($0, $1) }.image, "\(what), on the CPU", tolerance: 2e-3) }
             }
         }
     }
