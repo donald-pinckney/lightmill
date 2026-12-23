@@ -143,7 +143,7 @@ public struct LensModule: WarpModule, Tool, Hashable {
     public func onGray() -> Self? {
         var m = self
         m.corrections &= ~1
-        return m
+        return m.corrections == 0 ? nil : m
     }
 
     // MARK: Profile

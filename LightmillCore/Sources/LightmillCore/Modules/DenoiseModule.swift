@@ -225,7 +225,7 @@ public struct DenoiseModule: Tool {
     public func onGray() -> Self? {
         var m = self
         m.color = 0
-        return m
+        return m.isActive ? m : nil
     }
 
     public func process(_ image: inout ImageBuffer, context: RenderContext) {

@@ -317,8 +317,8 @@ final class EditSession {
     /// reset goes back to, and what the Edited view compares against.
     var start: EditGraph { document.start }
 
-    /// Whether a tool differs from where this photo started (settings or on/off).
-    func isChanged(_ tool: ToolID) -> Bool { tools.canUse(tool) && graph.differs(NodeID(tool), from: start) }
+    /// Whether a tool does something else to this photo than where it started.
+    func isChanged(_ tool: ToolID) -> Bool { tools.isChanged(tool, in: graph, from: start) }
 
     // MARK: Cropping on the photo
 
