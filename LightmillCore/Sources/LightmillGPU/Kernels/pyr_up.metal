@@ -3,7 +3,7 @@
 #include <metal_texture>
 using namespace metal;
 
-#line 387 "Shaders/Kernels.slang"
+#line 393 "Shaders/Kernels.slang"
 constant array<float, int(5)> LC_TAPS_0 = { { 0.0625f, 0.25f, 0.375f, 0.25f, 0.0625f } };
 
 #line 16
@@ -45,111 +45,111 @@ bool outside_0(uint3 id_0, float device* p_0, uint thread* i_0)
 }
 
 
-#line 401
+#line 407
 float expand_0(float device* coarse_0, int cw_0, int ch_0, int plane_0, int x_0, int y_0)
 {
 
-#line 401
+#line 407
     int jy_0 = (y_0 - int(1)) >> 1U;
 
-#line 401
+#line 407
     float v_0 = 0.0f;
 
 
     for(;;)
     {
 
-#line 404
+#line 410
         int _S4 = int(2) * jy_0;
 
-#line 404
+#line 410
         if(_S4 <= (y_0 + int(2)))
         {
         }
         else
         {
 
-#line 404
+#line 410
             break;
         }
 
-#line 404
+#line 410
         float v_1;
         if(_S4 < (y_0 - int(2)))
         {
 
-#line 405
+#line 411
             v_1 = v_0;
 
-#line 405
+#line 411
             jy_0 = jy_0 + int(1);
 
-#line 405
+#line 411
             v_0 = v_1;
 
-#line 404
+#line 410
             continue;
         }
         float _S5 = 2.0f * LC_TAPS_0[_S4 - y_0 + int(2)];
         int _S6 = plane_0 * ch_0 + clamp(jy_0, int(0), ch_0 - int(1));
 
-#line 407
+#line 413
         int jx_0 = (x_0 - int(1)) >> 1U;
 
-#line 407
+#line 413
         v_1 = v_0;
         for(;;)
         {
 
-#line 408
+#line 414
             int _S7 = int(2) * jx_0;
 
-#line 408
+#line 414
             if(_S7 <= (x_0 + int(2)))
             {
             }
             else
             {
 
-#line 408
+#line 414
                 break;
             }
 
-#line 409
+#line 415
             if(_S7 < (x_0 - int(2)))
             {
 
-#line 409
+#line 415
                 jx_0 = jx_0 + int(1);
 
-#line 408
+#line 414
                 continue;
             }
 
-#line 408
+#line 414
             v_1 = v_1 + _S5 * (2.0f * LC_TAPS_0[_S7 - x_0 + int(2)]) * *(coarse_0+uint(_S6 * cw_0 + clamp(jx_0, int(0), cw_0 - int(1))));
 
-#line 408
+#line 414
             jx_0 = jx_0 + int(1);
 
-#line 408
+#line 414
         }
 
-#line 404
+#line 410
         jy_0 = jy_0 + int(1);
 
-#line 404
+#line 410
         v_0 = v_1;
 
-#line 404
+#line 410
     }
 
-#line 414
+#line 420
     return v_0;
 }
 
 
-#line 449
+#line 455
 struct KernelContext_0
 {
     float device* entryPointParams_coarse_0;
@@ -159,49 +159,49 @@ struct KernelContext_0
 };
 
 
-#line 449
+#line 455
 [[kernel]] void pyr_up(uint3 id_1 [[thread_position_in_grid]], float device* entryPointParams_coarse_1 [[buffer(0)]], float device* entryPointParams_base_1 [[buffer(1)]], float device* entryPointParams_dst_1 [[buffer(2)]], float device* entryPointParams_p_1 [[buffer(3)]])
 {
 
-#line 449
+#line 455
     thread KernelContext_0 kernelContext_0;
 
-#line 449
+#line 455
     (&kernelContext_0)->entryPointParams_coarse_0 = entryPointParams_coarse_1;
 
-#line 449
+#line 455
     (&kernelContext_0)->entryPointParams_base_0 = entryPointParams_base_1;
 
-#line 449
+#line 455
     (&kernelContext_0)->entryPointParams_dst_0 = entryPointParams_dst_1;
 
-#line 449
+#line 455
     (&kernelContext_0)->entryPointParams_p_0 = entryPointParams_p_1;
 
-#line 455
+#line 461
     thread uint i_1;
 
-#line 455
+#line 461
     bool _S8 = outside_0(id_1, entryPointParams_p_1, &i_1);
 
-#line 455
+#line 461
     if(_S8)
     {
 
-#line 455
+#line 461
         return;
     }
 
-#line 456
+#line 462
     float device* _S9 = (&kernelContext_0)->entryPointParams_dst_0+i_1;
 
-#line 456
+#line 462
     float _S10 = *((&kernelContext_0)->entryPointParams_base_0+i_1);
 
-#line 456
+#line 462
     float _S11 = expand_0((&kernelContext_0)->entryPointParams_coarse_0, int((&kernelContext_0)->entryPointParams_p_0[int(2)]), int((&kernelContext_0)->entryPointParams_p_0[int(3)]), int(0), int(id_1.x), int(id_1.y));
 
-#line 456
+#line 462
     *_S9 = _S10 + _S11;
     return;
 }

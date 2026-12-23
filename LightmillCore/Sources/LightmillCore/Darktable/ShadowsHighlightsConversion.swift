@@ -78,6 +78,7 @@ public enum ShadowsHighlightsConversion {
             let target = min(max(lightness(l, shadows: p.shadows, highlights: p.highlights, whitePoint: p.white), 0.5), 99.9)
             return rounded(min(max(log2(scene(forL: Double(target)) / x), -2), 2))
         }
+        module.canInvert = module.wouldInvert
         let (shadows, highlights) = (String(format: "%+.0f", p.shadows), String(format: "%+.0f", p.highlights))
         var detail = localized("shadows & highlights converted to Tone Equalizer (shadows \(shadows), highlights \(highlights)")
         if p.white != 0 { detail += localized(", white point \(String(format: "%+.1f", p.white))") }

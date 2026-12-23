@@ -200,6 +200,20 @@ final class GPUParityTests: XCTestCase {
         try compare(m, input: TestScene.make(width: 120, height: 80))
     }
 
+    /// With lines in its curve, where darker tones would come out brighter.
+    func testToneEqualizerThatWouldInvert() throws {
+        for (gains, contrast) in [([0, 0, 0, 0, 2, -2, 0, 0, 0], 0), ([0, 0, 2, 2, 2, 0, -2, -2, -2], 0.5), ([2, -2, 2, -2, 2, -2, 2, -2, 2], 0)] as [([Float], Float)] {
+            var m = ToneEqualizerModule()
+            m.gains = gains
+            m.contrastBoost = contrast
+            XCTAssertFalse(m.lines().isEmpty)
+            // The curve is steep, and so is what a mask that's off in its last digits comes to.
+            try compare(m, input: TestScene.make(width: 120, height: 80), tolerance: 5e-4)
+            m.canInvert = true
+            try compare(m, input: TestScene.make(width: 120, height: 80), tolerance: 5e-4)
+        }
+    }
+
     func testToneEqualizerVariants() throws {
         var m = ToneEqualizerModule()
         m.gains = [0, 0, 0.5, 0.5, 0.2, 0, 0, -0.3, -0.5]

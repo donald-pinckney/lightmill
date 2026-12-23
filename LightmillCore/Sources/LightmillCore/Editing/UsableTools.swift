@@ -93,6 +93,7 @@ extension EditGraph {
     /// Whether a tool is on, or off with settings of its own.
     func uses(_ tool: ToolID) -> Bool {
         guard let node = nodes[NodeID(tool)], !node.deleted else { return false }
-        return node.enabled || node.settings != ModuleRegistry.tool(for: tool)?.init().settings
+        guard !node.enabled, let type = ModuleRegistry.tool(for: tool), let module = try? type.init(settings: node.settings) else { return true }
+        return module.settings != type.init().settings
     }
 }

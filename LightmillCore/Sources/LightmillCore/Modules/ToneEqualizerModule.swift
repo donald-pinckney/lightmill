@@ -6,7 +6,8 @@ import Foundation
 /// 1. A luminance mask is built and smoothed with a guided filter (He, Sun & Tang 2013)
 ///    so that it follows edges but ignores texture.
 /// 2. Nine user gains at -8…0 EV are interpolated with Gaussian radial basis functions
-///    into a smooth curve, solved so the curve passes exactly through each gain.
+///    into a smooth curve, solved so the curve passes exactly through each gain. Where that
+///    would make darker tones brighter than lighter ones, it's straightened (`Line`).
 /// 3. Each pixel is multiplied by 2^curve(log2 mask).
 public struct ToneEqualizerModule: Tool {
     public static let displayName = localized("Tone Equalizer", comment: "A module (editing tool)")
@@ -29,6 +30,10 @@ public struct ToneEqualizerModule: Tool {
     /// Luminance estimator: 0 mean, 1 HSL lightness, 2 max, 3 sum, 4 euclidean norm, 5 power norm, 6 geometric mean.
     public var method: Int32 = 4
     public var iterations: Int32 = 1
+    /// The curve turns tones inside out, as darktable's does: for an edit that came from there
+    /// like that, and has to look as it did. Once someone changes the curve to one that doesn't,
+    /// it can't any more (`settle`).
+    public var canInvert = false
 
     public static let zoneNames = ["−8 EV", "−7 EV", "−6 EV", "−5 EV", "−4 EV", "−3 EV", "−2 EV", "−1 EV", "0 EV"]
     public static let zoneLabels = ["Noise", "Ultra-deep blacks", "Deep blacks", "Blacks", "Shadows", "Midtones",
@@ -50,7 +55,13 @@ public struct ToneEqualizerModule: Tool {
         .number("mask_exposure", \.exposureBoost),
         .number("mask_contrast", \.contrastBoost),
         .whole("mask_passes", \.iterations),
+        .flag("can_invert", \.canInvert),
     ]
+    /// Version 1 always followed darktable.
+    public static let upgrades: [SettingsUpgrade] = [{ values in
+        values["can_invert"] = .bool(false)
+        values["can_invert"] = .bool(try Self(settings: ToolSettings(version: 2, values: values)).wouldInvert)
+    }]
 
     /// Whether the mask is smoothed. darktable's four filters are one here.
     private var preservesDetails: Bool {
@@ -87,6 +98,79 @@ public struct ToneEqualizerModule: Tool {
             sum += weights[i] * expf(d * d * k)
         }
         return sum
+    }
+
+    // MARK: - Keeping tones in order
+
+    /// A part of the curve that's a straight line: `offset + slope · mask` between two values of
+    /// the mask, in EV. It goes in where brightness would fall as the scene gets brighter.
+    public struct Line: Equatable, Sendable {
+        public var from, to, offset, slope: Float
+    }
+
+    /// The parts of the curve that are straightened.
+    public func lines() -> [Line] { canInvert ? [] : straightened() }
+
+    /// Whether the curve would turn tones inside out somewhere.
+    var wouldInvert: Bool { !straightened().isEmpty }
+
+    public mutating func settle() { canInvert = canInvert && wouldInvert }
+
+    /// How fast brightness rises along a line, per EV of the scene, once the curve would fall
+    /// about as fast or faster. Up to there it's less, so that nothing jumps as a fader moves.
+    private static let leastSlope = 0.15
+
+    /// The lines that keep darker tones darker, or none if the curve does that by itself. It's
+    /// the closest curve that rises everywhere, so nothing else changes: isotonic regression, by
+    /// pooling adjacent violators (Ayer, Brunk, Ewing, Reid & Silverman, "An empirical
+    /// distribution function for sampling with incomplete information", Annals of Mathematical
+    /// Statistics 26, 1955).
+    private func straightened() -> [Line] {
+        guard gains.contains(where: { $0 != 0 }) else { return [] }
+        let weights = curveWeights().map(Double.init), sigma = Double(max(smoothing, 0.1)), contrast = exp2(Double(contrastBoost))
+        func change(_ mask: Double) -> Double {
+            let e = min(max(mask, -8), 0)
+            return zip(weights, Self.centers).reduce(0) { sum, zone in
+                let d = e - Double(zone.1)
+                return sum + zone.0 * exp(-d * d / (2 * sigma * sigma))
+            }
+        }
+        /// The brightness that comes out, for one of the mask.
+        func after(_ mask: Double) -> Double { mask / contrast + change(mask) }
+
+        let perEV = 32, inside = (0...8 * perEV).map { Double($0) / Double(perEV) - 8 }
+        let changes = inside.map(change), range = changes.max()! - changes.min()!
+        let slopes = zip(inside.dropFirst(), inside).map { (after($0) - after($1)) * Double(perEV) * contrast }
+        guard range < 1000, contrast.isNormal, let steepestFall = slopes.min(), steepestFall < -1e-4 else { return [] }
+        let slope = min(Self.leastSlope, -steepestFall / 2) / contrast
+
+        // Beyond the zones the change stays as it is at the end, and a line can go on until
+        // brightness has caught up.
+        let step = contrast / Double(perEV)
+        let beyond = (1...Int(range * 1.3 * Double(perEV)) + perEV).map { Double($0) * step }
+        let masks = beyond.reversed().map { -8 - $0 } + inside + beyond
+        var pools: [(first: Int, last: Int, sum: Double, weight: Double)] = []
+        for (i, mask) in masks.enumerated() {
+            let weight = mask < -8 || mask > 0 ? contrast : 1
+            pools.append((i, i, (after(mask) - slope * mask) * weight, weight))
+            while pools.count > 1, case let (a, b) = (pools[pools.count - 2], pools[pools.count - 1]), a.sum / a.weight > b.sum / b.weight {
+                pools.removeLast(2)
+                pools.append((a.first, b.last, a.sum + b.sum, a.weight + b.weight))
+            }
+        }
+        return pools.filter { $0.first < $0.last && $0.first > 0 && $0.last < masks.count - 1 }.map { pool in
+            let offset = pool.sum / pool.weight
+            /// Where the curve meets the line, between two samples on either side of it.
+            func meeting(_ i: Int) -> Float {
+                var (low, high) = (masks[i], masks[i + 1])
+                for _ in 0..<30 {
+                    let middle = (low + high) / 2
+                    if after(middle) - slope * middle < offset { low = middle } else { high = middle }
+                }
+                return Float((low + high) / 2)
+            }
+            return Line(from: meeting(pool.first - 1), to: meeting(pool.last), offset: Float(offset), slope: Float(slope - 1 / contrast))
+        }
     }
 
     // MARK: - Processing
@@ -171,14 +255,16 @@ public struct ToneEqualizerModule: Tool {
             }
         }
 
-        let weights = curveWeights()
+        let weights = curveWeights(), lines = lines()
         let sigma = max(smoothing, 0.1)
         image.pixels.withUnsafeMutableBufferPointer { buf in
             mask.withUnsafeBufferPointer { m in
                 let p = buf.baseAddress!, mp = m.baseAddress!
                 Parallel.forChunks(count: w * h) { range in
                     for i in range {
-                        let gain = exp2f(Self.curve(at: mp[i], weights: weights, sigma: sigma))
+                        var change = Self.curve(at: mp[i], weights: weights, sigma: sigma)
+                        for line in lines where mp[i] > line.from && mp[i] < line.to { change = line.offset + line.slope * mp[i] }
+                        let gain = exp2f(change)
                         p[4 * i] *= gain; p[4 * i + 1] *= gain; p[4 * i + 2] *= gain
                     }
                 }

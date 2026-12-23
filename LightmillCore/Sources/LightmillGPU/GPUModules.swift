@@ -62,7 +62,9 @@ extension ToneEqualizerModule: GPUModule {
                 try frame.run(.teqRefine, [mask, pair])
             }
         }
-        try frame.run(.teqApply, [frame.image, mask], [max(smoothing, 0.1)] + curveWeights())
+        let lines = lines()
+        try frame.run(.teqApply, [frame.image, mask], [max(smoothing, 0.1)] + curveWeights()
+            + [Float(lines.count)] + lines.flatMap { [$0.from, $0.to, $0.offset, $0.slope] })
     }
 }
 

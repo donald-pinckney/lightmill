@@ -60,6 +60,8 @@ extension EditGraph {
     /// inserted where its priority says.
     public mutating func update(_ tool: some Tool, of id: NodeID? = nil) {
         let type = type(of: tool).tool, id = id ?? NodeID(type)
+        var tool = tool
+        tool.settle()
         var node = nodes[id] ?? Node(tool: type, priority: Base.priority(of: type) ?? .infinity, settings: tool.settings)
         node.settings = tool.settings
         (node.enabled, node.deleted) = (true, false)

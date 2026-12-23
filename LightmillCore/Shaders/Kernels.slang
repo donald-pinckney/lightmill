@@ -223,8 +223,9 @@ KERNEL void teq_refine(uint3 id : SV_DispatchThreadID,
     pair[i] = float2(q, q * q);
 }
 
-/// image *= 2^curve(mask), curve = Σ wᵢ · exp(−(e − cᵢ)² / 2σ²), cᵢ = i − 8.
-///                                                            p: w, h, sigma, w0 … w8
+/// image *= 2^curve(mask), curve = Σ wᵢ · exp(−(e − cᵢ)² / 2σ²), cᵢ = i − 8, or between the ends
+/// of one of n lines, offset + slope · mask.
+///             p: w, h, sigma, w0 … w8, n, then for each line from, to, offset, slope
 KERNEL void teq_apply(uint3 id : SV_DispatchThreadID,
                       uniform RWStructuredBuffer<float4> image,
                       uniform RWStructuredBuffer<float> mask,
@@ -238,6 +239,11 @@ KERNEL void teq_apply(uint3 id : SV_DispatchThreadID,
     for (int c = 0; c < 9; c++) {
         float d = e - (float(c) - 8.0);
         sum += p[3 + c] * exp(d * d * kk);
+    }
+    float m = mask[i];
+    for (int l = 0; l < int(p[12]); l++) {
+        int o = 13 + 4 * l;
+        if (m > p[o] && m < p[o + 1]) sum = p[o + 2] + p[o + 3] * m;
     }
     float4 v = image[i];
     image[i] = float4(v.xyz * exp2(sum), v.w);
