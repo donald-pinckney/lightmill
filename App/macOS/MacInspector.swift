@@ -11,12 +11,21 @@ final class InspectorState {
     /// The page showing (remembered between launches), and what's open on it.
     private var pages = InspectorPages(page: .from(LocalData.defaults.string(forKey: "inspector.page") ?? "Light")) {
         didSet {
-            if pages.page != oldValue.page { LocalData.defaults.set(pages.page.key, forKey: "inspector.page") }
+            if pages.chosen != oldValue.chosen { LocalData.defaults.set(pages.chosen.key, forKey: "inspector.page") }
             // Geometry has no sliders: let go of another page's, so ← → move between photos.
             if pages.isCropping, !oldValue.isCropping { active = nil }
         }
     }
     var page: Page { pages.page }
+    /// The pages with something on them for the photo in Develop. Stored, so that the menus
+    /// are only worked out again when it changes.
+    private(set) var available = Page.all
+    /// Follows what the photo's edit can use (`EditSession.tools`).
+    func use(_ tools: UsableTools) {
+        pages.tools = tools
+        let now = Page.all.filter(pages.has)
+        if now != available { available = now }
+    }
     /// The Tone page's Mask group is open.
     var maskOpen: Bool {
         get { pages.maskOpen }
@@ -35,12 +44,12 @@ final class InspectorState {
     func toggleCropping() { closeCommandBar(); pages.toggleCropping() }
     /// The controls on the page showing, in reading order, for ↑ ↓ between them.
     func visibleControls(_ session: EditSession) -> [EditControl] {
-        pages.controls(changed: session.changedControls(), photo: session.context)
+        pages.controls(changed: session.changedControls())
     }
     /// Goes to a control, wherever it is, and makes it the active one. `changed` is what
     /// the Edited page lists.
-    func focus(_ control: EditControl, changed: [EditControl], photo: RenderContext = RenderContext()) {
-        pages.reveal(control, changed: changed, photo: photo)
+    func focus(_ control: EditControl, changed: [EditControl]) {
+        pages.reveal(control, changed: changed)
         activate(control.id)
     }
     /// Makes a control active from the keyboard, and brings it to the middle of the page.
@@ -262,7 +271,8 @@ struct MacModuleHeader: View {
     }
 }
 
-/// A module's header and its sliders, dimmed while it's off.
+/// A module's header and its sliders, dimmed while it's off. Nothing for one that can't do
+/// anything to this photo.
 struct MacModule<Extra: View>: View {
     let tool: ToolID
     let title: String
@@ -271,22 +281,12 @@ struct MacModule<Extra: View>: View {
     @ViewBuilder var extra: () -> Extra
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if session.isUnavailable(tool) {
-                Text(title.uppercased()).font(.system(size: 10.5, weight: .bold)).tracking(0.8)
-                    .foregroundStyle(Theme.inkTertiary).padding(.top, 6)
-                NoColorNote()
-            } else {
+        if session.tools.canUse(tool) {
+            VStack(alignment: .leading, spacing: 4) {
                 MacModuleHeader(tool: tool, title: title, session: session)
                 VStack(alignment: .leading, spacing: 4) {
                     extra()
-                    ForEach(controls) { control in
-                        if session.isUnavailable(control) {
-                            NoColorNote(control: control.title)
-                        } else {
-                            MacSlider(control: control, session: session)
-                        }
-                    }
+                    ForEach(controls) { MacSlider(control: $0, session: session) }
                 }
                 .opacity(session.isEnabled(tool) ? 1 : 0.45)
             }
@@ -338,7 +338,7 @@ struct MacInspector: View {
                     }
                 }
                 Divider()
-                if let control = state.active.flatMap(EditControls.control), !session.isUnavailable(control) {
+                if let control = state.active.flatMap(EditControls.control), session.tools.canUse(control) {
                     ActiveControlReadout(control: control, session: session).editControls(library)
                 }
                 // The search's box, which opens over what's above it.
@@ -367,7 +367,8 @@ struct MacInspector: View {
 
     var rail: some View {
         VStack(spacing: 4) {
-            ForEach(Array(InspectorState.Page.all.enumerated()), id: \.element) { i, p in
+            // Numbered as they all are, so that a page keeps its key.
+            ForEach(Array(InspectorState.Page.all.enumerated()).filter { state.available.contains($0.element) }, id: \.element) { i, p in
                 let selected = state.page == p
                 Button { state.show(p) } label: {
                     VStack(spacing: 2) {
@@ -412,7 +413,7 @@ struct MacInspector: View {
     }
 
     func controls(_ group: ToolGroup, _ tool: ToolID) -> [EditControl] {
-        EditControls.controls(in: group).filter { $0.tool == tool }
+        EditControls.controls(in: group).filter { $0.tool == tool && session.tools.shows($0) }
     }
 
     @ViewBuilder
@@ -525,7 +526,7 @@ struct MacInspector: View {
     }
 
     var detailPage: some View {
-        let denoise = session.isSceneReferred ? controls(.detail, DenoiseModule.tool) : []
+        let denoise = controls(.detail, DenoiseModule.tool)
         let sharpen = controls(.detail, SharpenModule.tool)
         return VStack(alignment: .leading, spacing: 8) {
             if !denoise.isEmpty {

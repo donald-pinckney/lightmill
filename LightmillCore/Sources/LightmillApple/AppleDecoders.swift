@@ -135,6 +135,7 @@ enum AppleDecoding {
         }
         context.scale = Float(image.width) / Float(max(w, 1))
         context.sceneReferred = false   // developed already (by the camera or an app)
+        context.isGray = cgImage.colorSpace?.model == .monochrome
         return DecodedPhoto(image: image, context: context, fullWidth: w, fullHeight: h, decoder: .imageIO)
     }
 

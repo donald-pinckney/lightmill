@@ -104,13 +104,13 @@ public struct GraphProblem: Equatable, Sendable {
 }
 
 extension EditGraph {
-    /// The type of every node's result, and the problems, by node. A node that's off,
-    /// deleted or of a tool this version doesn't know passes on what it takes. For a graph
-    /// that has been resolved.
+    /// The type of every node's result and of the picture it takes, and the problems, by node.
+    /// A node that's off, deleted or of a tool this version doesn't know passes on what it
+    /// takes. For a graph that has been resolved.
     public func check(photo: PictureType = PictureType(.color(.scene)),
-                      tools: [ToolID: ToolType] = ToolType.standard) -> (types: [NodeID: PictureType], problems: [GraphProblem]) {
+                      tools: [ToolID: ToolType] = ToolType.standard) -> (types: [NodeID: PictureType], takes: [NodeID: PictureType], problems: [GraphProblem]) {
         let inputs = Dictionary(grouping: links, by: \.to).mapValues { Dictionary($0.map { ($0.input, $0.from) }, uniquingKeysWith: min) }
-        var types: [NodeID: PictureType] = [.photo: photo]
+        var types: [NodeID: PictureType] = [.photo: photo], takes: [NodeID: PictureType] = [:]
         var problems: [NodeID: [GraphProblem]] = [:]
 
         func type(of id: NodeID) -> PictureType {
@@ -131,6 +131,7 @@ extension EditGraph {
                 image = PictureType(photo.pixels, frame: mask.frame)
             }
             var result = image ?? mask ?? photo
+            takes[id] = result
             if let tool {
                 if tool.takesScene, result.light == .display, photo.light == .scene { report(.sceneToolAfterToneMapping) }
                 if let image, let mask, mask.pixels == .mask, mask.frame != image.frame {
@@ -153,6 +154,6 @@ extension EditGraph {
             return result
         }
         for id in inputs.keys.sorted() { _ = type(of: id) }
-        return (types, problems.sorted { $0.key < $1.key }.flatMap(\.value))
+        return (types, takes, problems.sorted { $0.key < $1.key }.flatMap(\.value))
     }
 }

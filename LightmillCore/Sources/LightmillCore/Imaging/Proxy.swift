@@ -27,8 +27,8 @@ public struct ProxyMetadata: Codable, Equatable, Sendable {
     /// `RenderContext.camera`: the camera and lens, for lens corrections that take them
     /// from the photo. Nil in proxies from before revision 4.
     public var camera: CameraInfo?
-    /// `RenderContext.isGray`. Nil in proxies from before it was recorded, which `Proxy`
-    /// tells from their pixels.
+    /// `RenderContext.isGray`. Nil in proxies from before it was recorded: `Proxy` tells a
+    /// raw's from its pixels, and the others are remade.
     public var isGray: Bool?
 
     /// The decoder revision this proxy was made with.
@@ -38,8 +38,10 @@ public struct ProxyMetadata: Codable, Equatable, Sendable {
     /// remaking.
     public var isOutdated: Bool {
         if madeWithDecoderRevision < Proxy.pixelRevision { return true }
+        // Revision 9 knows JPEGs and the like with one gray channel, which only the file tells.
+        if sceneReferred == false { return madeWithDecoderRevision < 9 }
         // Revision 8 names the lens of raws that had none; nothing else changed.
-        return madeWithDecoderRevision < 8 && sceneReferred != false && (camera?.lens ?? "").isEmpty
+        return madeWithDecoderRevision < 8 && (camera?.lens ?? "").isEmpty
     }
 
     public init(fullWidth: Int, fullHeight: Int, exposureBias: Float = 0, fileOrientation: Int32 = 0,
@@ -101,7 +103,9 @@ public struct Proxy: Equatable, Sendable {
     ///   shadows purple (#3). Monochrome raws decoded by LibRaw, not Apple's decoder (#18).
     /// - 8: 2026-12-22. Raws whose lens had no name get one (#74). Only proxies without a
     ///   lens are remade (`ProxyMetadata.isOutdated`).
-    public static let decoderRevision = 8
+    /// - 9: 2026-12-23. JPEG, HEIC, PNG and TIFF: whether the file has one gray channel
+    ///   (#149). Raws' proxies aren't remade.
+    public static let decoderRevision = 9
     /// The last revision that changed every photo's pixels: proxies from before it are all
     /// remade.
     static let pixelRevision = 7
@@ -318,8 +322,10 @@ public enum ProxyCodec {
                 throw Failure(description: "damaged proxy header")
             }
             guard let images else { throw Failure(description: "this device can't open \(encoding.name) proxies") }
-            let image = try images.decode(Data(bytes[(at + 1)...]), as: encoding)
+            var image = try images.decode(Data(bytes[(at + 1)...]), as: encoding)
             guard image.width == w, image.height == h else { throw Failure(description: "damaged proxy data") }
+            // Rounded to 8 bits, a gray's three channels can be a level apart.
+            if metadata.isGray == true { image.mapRGB { SIMD3(repeating: $0.y) } }
             return Proxy(image: image, metadata: metadata)
         }
         let rowBytes = w * 6

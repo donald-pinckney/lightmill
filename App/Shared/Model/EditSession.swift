@@ -16,9 +16,16 @@ final class EditSession {
 
     private var document: EditDocument {
         // A line being drawn was drawn on the photo as it was.
-        didSet { if levelling, document.graph != oldValue.graph { levelling = false } }
+        didSet {
+            guard document.graph != oldValue.graph else { return }
+            if levelling { levelling = false }
+            updateTools()
+        }
     }
     var graph: EditGraph { document.graph }
+    /// The tools and controls that can do something to this photo, as it's edited now: the
+    /// panels show no others.
+    private(set) var tools: UsableTools
     /// Where the preview lives on a Metal device: on the GPU, drawn straight to the screen
     /// by `MetalPreview`. Nil otherwise, when `preview` and `original` images are used.
     let surface: PreviewSurface?
@@ -112,7 +119,9 @@ final class EditSession {
         photoID = photo.id
         filename = photo.info.filename
         self.library = library
-        document = library.document(for: photo.id)
+        let document = library.document(for: photo.id)
+        self.document = document
+        tools = UsableTools(document.graph, photo: Self.unread)
         surface = library.makePreviewSurface()
     }
 
@@ -309,7 +318,7 @@ final class EditSession {
     var start: EditGraph { document.start }
 
     /// Whether a tool differs from where this photo started (settings or on/off).
-    func isChanged(_ tool: ToolID) -> Bool { !isUnavailable(tool) && graph.differs(NodeID(tool), from: start) }
+    func isChanged(_ tool: ToolID) -> Bool { tools.canUse(tool) && graph.differs(NodeID(tool), from: start) }
 
     // MARK: Cropping on the photo
 
@@ -440,7 +449,17 @@ final class EditSession {
 
     /// What the photo's decode says about it, for controls that start from the photo
     /// (white balance's As Shot).
-    var context: RenderContext { decoded?.context ?? RenderContext() }
+    var context: RenderContext { decoded?.context ?? Self.unread }
+
+    /// What's taken for a photo's until it's read, usually a moment: gray if the last one was.
+    /// Otherwise the tools for color would flash by between two gray photos.
+    private static var unread = RenderContext()
+
+    /// The photo was read, or its edit changed.
+    private func updateTools() {
+        let now = UsableTools(graph, photo: context)
+        if now != tools { tools = now }
+    }
 
     /// A control's value now; exactly `startValue` when it's the same setting.
     func value(_ control: EditControl) -> Float {
@@ -459,16 +478,11 @@ final class EditSession {
     }
 
     /// White balance starts from the light the camera recorded, which isn't known until the
-    /// photo is read: a moment, usually. And a photo without color has none to change.
+    /// photo is read: a moment, usually. And a gray picture has none to change.
     private func canSet(_ control: String) -> Bool {
-        if let control = EditControls.control(control), isUnavailable(control) { return false }
+        if let control = EditControls.control(control), !tools.canUse(control) { return false }
         return decoded != nil || !control.hasPrefix(ColorCalibrationModule.tool.rawValue + ".")
     }
-
-    /// Whether a control, or a whole tool, does nothing on this photo because the photo has
-    /// no color.
-    func isUnavailable(_ control: EditControl) -> Bool { context.isGray && control.needsColor }
-    func isUnavailable(_ tool: ToolID) -> Bool { EditControls.isUnavailable(tool, for: context) }
 
     /// Sets one control, as a slider does (a drag's changes merge into one undo step).
     func set(_ control: EditControl, _ value: Float) {
@@ -523,6 +537,8 @@ final class EditSession {
         }.value
         decoded = photo
         interactive = small
+        Self.unread.isGray = photo.context.isGray
+        updateTools()
         sourceID = UUID()
         lastShown = nil
     }

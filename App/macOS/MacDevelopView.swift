@@ -51,6 +51,7 @@ struct MacDevelopView: View {
         // The Geometry page crops: also when Develop opens on it, or moves to another photo.
         .onChange(of: inspector.isCropping, initial: true) { syncCropping() }
         .onChange(of: session.levelling) { _, on in if on { takeKeyboard() } }
+        .onChange(of: session.tools, initial: true) { inspector.use(session.tools) }
         .onChange(of: inspector.active) { _, id in if id != nil, !inspector.commandBarOpen { takeKeyboard() } }
         .onKeyPress(.upArrow) { guard !TextEntry.active else { return .ignored }; return vertical(-1) }
         .onKeyPress(.downArrow) { guard !TextEntry.active else { return .ignored }; return vertical(1) }
@@ -129,7 +130,7 @@ struct MacDevelopView: View {
 
     /// None if the one from the photo before isn't for this one.
     var activeControl: EditControl? {
-        inspector.active.flatMap(EditControls.control).flatMap { session.isUnavailable($0) ? nil : $0 }
+        inspector.active.flatMap(EditControls.control).flatMap { session.tools.canUse($0) ? $0 : nil }
     }
 
     /// Gives Develop's keys the keyboard (the photo takes it).
@@ -204,11 +205,11 @@ struct MacDevelopView: View {
         for f in Exporter.Format.allCases {
             actions.append(CommandAction(id: "export." + f.rawValue, title: String(localized: "Export \(f.rawValue)…"), aliases: ["export", "save"]))
         }
-        for p in InspectorState.Page.all {
+        for p in inspector.available {
             actions.append(CommandAction(id: "page." + p.key, title: p == .edited ? String(localized: "Show Edited") : String(localized: "Show \(p.title) Tools"),
                                          aliases: p == .edited ? ["edited", "changes", "what changed"] : ["go " + p.title.lowercased()]))
         }
-        return CommandPalette(controls: EditControls.all.filter { $0.applies(to: session.context) }, actions: actions)
+        return CommandPalette(controls: EditControls.all.filter(session.tools.shows), actions: actions)
     }
 
     /// Runs a palette row: going to a control here, edits through the session.
@@ -216,7 +217,7 @@ struct MacDevelopView: View {
         switch command {
         case .focus(let id):
             guard let c = EditControls.control(id) else { return }
-            inspector.focus(c, changed: session.changedControls(), photo: session.context)
+            inspector.focus(c, changed: session.changedControls())
         case .action(let id):
             perform(id)
         default:

@@ -2,8 +2,8 @@
 import LightmillTestSupport
 import XCTest
 
-/// Photos from monochrome cameras: gray in the graph, and left gray by every tool but Color
-/// Grading's tints (#134).
+/// Photos with one gray channel: gray in the graph, left gray by every tool but Color
+/// Grading's tints (#134), and without the tools that do nothing to them (#149).
 final class GrayPhotoTests: XCTestCase {
     override func setUpWithError() throws {
         LensProfiles.shared.database = try LensDatabase(xml: [Data(LensCorrectionTests.xml.utf8)])
@@ -176,13 +176,15 @@ final class GrayPhotoTests: XCTestCase {
     func testOlderProxiesAreToldByTheirPixels() throws {
         XCTAssertTrue(try proxy(Self.image) { $0.isGray = nil }.isGray)
         XCTAssertFalse(try proxy(sampleImage()) { $0.isGray = nil }.isGray)
-        XCTAssertFalse(try proxy(Self.image) { ($0.isGray, $0.sceneReferred) = (nil, false) }.isGray, "a black-and-white JPEG")
+        XCTAssertFalse(try proxy(Self.image) { ($0.isGray, $0.sceneReferred) = (nil, false) }.isGray, "a black-and-white JPEG, until it's remade")
     }
 
     // MARK: Controls
 
-    /// The controls that are said not to apply are the ones that change nothing.
-    func testTheControlsThatDontApply() {
+    static func tools(_ graph: EditGraph, _ photo: RenderContext = context) -> UsableTools { UsableTools(graph, photo: photo) }
+
+    /// The controls that are said to do nothing are the ones that change nothing.
+    func testTheControlsThatDoNothing() {
         func plan(_ edit: EditGraph) -> [NodeID: Int] { Pipeline.plan(edit, isGray: true).keys(photo: 0) }
         // Everything on, so that each control shows, and a tint for what only changes color.
         var all = Self.start
@@ -194,22 +196,122 @@ final class GrayPhotoTests: XCTestCase {
             let now = control.value(in: edit, context: Self.context), range = control.range
             control.set(now < (range.lowerBound + range.upperBound) / 2 ? range.upperBound : range.lowerBound, in: &edit, context: Self.context)
             XCTAssertNotEqual(edit, all, control.id)
-            XCTAssertEqual(plan(edit) != plan(all), control.applies(to: Self.context), control.id)
-            XCTAssertTrue(control.applies(to: Self.inColor), control.id)
+            XCTAssertEqual(plan(edit) != plan(all), Self.tools(all).canUse(control), control.id)
+            XCTAssertTrue(Self.tools(all, Self.inColor).shows(control), control.id)
         }
-        let unavailable = Set(EditControls.all.map(\.tool)).filter { EditControls.isUnavailable($0, for: Self.context) }
-        XCTAssertEqual(unavailable, [ColorCalibrationModule.tool, ColorEqualizerModule.tool])
-        XCTAssertFalse(EditControls.isUnavailable(ColorCalibrationModule.tool, for: Self.inColor))
-        XCTAssertFalse(EditControls.isUnavailable(ToolID(darktable: "hazeremoval"), for: Self.context), "a module Lightmill doesn't have")
     }
 
-    func testTheInspectorPassesThemOver() {
-        XCTAssertEqual(InspectorPages(page: .group(.color)).controls(changed: [], photo: Self.context).map(\.id), [])
-        XCTAssertEqual(InspectorPages(page: .group(.detail)).controls(changed: [], photo: Self.context).map(\.id),
-                       ["denoise.luminance", "sharpening.amount", "sharpening.radius", "sharpening.threshold"])
+    /// Whether a tool can be used is whether it would run, switched on: wherever the edit has
+    /// it, and for one it doesn't have, wherever it would go.
+    func testAToolThatCanBeUsedRuns() {
+        var random = SeededRandom(149), found: [Bool: Int] = [:]
+        for _ in 0..<200 {
+            var order = Base.standardTools.map { NodeID($0) }.shuffled(using: &random)
+            order.removeLast(Int.random(in: 0...6, using: &random))
+            var edit = EditGraph(base: .list(order))
+            if Bool.random(using: &random) { edit.update(Bool.random(using: &random) ? Self.tinted : Self.contrast) }
+            if Bool.random(using: &random) { edit.setEnabled(false, "color_grading") }
+            let tools = Self.tools(edit)
+            for tool in [Self.whiteBalance, Self.mixer, LensModule()] as [any Tool] {
+                let id = type(of: tool).tool
+                var on = edit
+                on.update(tool)
+                let runs = Pipeline.plan(on, isGray: true).steps.contains { $0.node == NodeID(id) }
+                XCTAssertEqual(tools.canUse(id), runs, "\(id) in \(order)")
+                if id != .lensCorrection { found[runs, default: 0] += 1 }
+            }
+        }
+        XCTAssertGreaterThan(found[true] ?? 0, 20)
+        XCTAssertGreaterThan(found[false] ?? 0, 20)
+    }
+
+    /// One left out of the picture's way, with a tint of its own, does nothing where it is, and
+    /// doesn't count for those after where it would go.
+    func testAToolThatIsNotConnectedHasNoSay() {
+        var edit = TestGraphs.graph([Self.whiteBalance, Self.tinted])
+        edit.rewire(["color_calibration"])
+        XCTAssertFalse(Self.tools(edit).canUse(.colorCalibration))
+        edit.rewire(["color_grading", "color_calibration"])
+        XCTAssertTrue(Self.tools(edit).canUse(.colorCalibration))
+        XCTAssertTrue(Self.tools(edit).canUse(EditControls.temperature))
+        XCTAssertTrue(Self.tools(edit).canUse(.colorMixer), "inserted after the tint")
+        XCTAssertFalse(Self.tools(edit).canUse(EditControls.colorNoise), "and Denoise before it")
+    }
+
+    func testWhatAGrayPhotoShows() {
+        let tools = Self.tools(Self.start)
+        XCTAssertEqual(ToolGroup.allCases.filter(tools.shows), [.light, .tone, .grade, .detail, .geometry])
+        XCTAssertEqual(Base.standardTools.filter { !tools.canUse($0) }, [.colorCalibration, .colorMixer])
+        XCTAssertTrue(tools.canUse(ToolID(darktable: "hazeremoval")), "a module Lightmill doesn't have")
+        XCTAssertEqual([1, 2, 4].map { tools.canUse(lensCorrection: $0) }, [false, true, true])
+        XCTAssertEqual([1, 2, 4].map { Self.tools(Self.start, Self.inColor).canUse(lensCorrection: $0) }, [true, true, true])
+        // A JPEG with one channel.
+        let jpeg = Self.tools(.defaults(isRaw: false), Self.context.with { $0.sceneReferred = false })
+        XCTAssertEqual(ToolGroup.allCases.filter(jpeg.shows), [.light, .tone, .grade, .detail, .geometry])
+        XCTAssertFalse(EditControls.controls(of: .denoise).contains(where: jpeg.shows))
+        XCTAssertTrue(ToolGroup.allCases.allSatisfy(Self.tools(Self.start, Self.inColor).shows))
+    }
+
+    // MARK: Pages
+
+    func testThePagesShowOnlyWhatWorks() {
+        var pages = InspectorPages(page: .group(.detail))
+        pages.tools = Self.tools(Self.start)
+        XCTAssertEqual(pages.controls(changed: []).map(\.id), ["denoise.luminance", "sharpening.amount", "sharpening.radius", "sharpening.threshold"])
+        XCTAssertEqual(InspectorPages.Page.all.filter { !pages.has($0) }, [.group(.color)])
         var pasted = Self.start
         pasted.update(Self.whiteBalance)
         XCTAssertEqual(pasted.changedControls(from: Self.start, context: Self.context).map(\.id), [])
         XCTAssertFalse(pasted.changedControls(from: Self.start, context: Self.inColor).isEmpty)
+    }
+
+    /// From a color photo to a gray one with Color open shows Light, and back, Color again.
+    func testColorComesBackWithAColorPhoto() {
+        let gray = Self.tools(Self.start), color = Self.tools(Self.start, Self.inColor)
+        var pages = InspectorPages(page: .group(.color))
+        XCTAssertEqual(pages.page, .group(.color))
+        pages.tools = gray
+        XCTAssertEqual(pages.page, .group(.light))
+        XCTAssertEqual(pages.controls(changed: []).map(\.tool).first, .exposure)
+        pages.tools = color
+        XCTAssertEqual(pages.page, .group(.color))
+        // Cropping in between changes nothing.
+        pages.tools = gray
+        pages.toggleCropping()
+        XCTAssertTrue(pages.isCropping)
+        pages.toggleCropping()
+        XCTAssertEqual(pages.page, .group(.light))
+        pages.tools = color
+        XCTAssertEqual(pages.page, .group(.color))
+        // Choosing another page does.
+        pages.tools = gray
+        pages.show(.group(.grade))
+        pages.tools = color
+        XCTAssertEqual(pages.page, .group(.grade))
+    }
+
+    /// ⌘3 on a gray photo does nothing, on any page.
+    func testAPageThatIsNotThereCannotBeShown() {
+        for page in InspectorPages.Page.all where page != .group(.color) {
+            var pages = InspectorPages(page: page)
+            pages.tools = Self.tools(Self.start)
+            let before = pages
+            pages.show(.group(.color))
+            XCTAssertEqual(pages, before)
+        }
+    }
+
+    /// In an edit whose own order has a tint before White Balance, the page comes and goes with
+    /// the tint.
+    func testATintBeforeWhiteBalanceBringsThePageBack() {
+        var edit = TestGraphs.graph([Self.whiteBalance, Self.tinted])
+        edit.rewire(["color_mixer", "color_grading", "color_calibration"])
+        var pages = InspectorPages(page: .group(.color))
+        pages.tools = Self.tools(edit)
+        XCTAssertEqual(pages.controls(changed: []).map(\.id), ["color_calibration.temperature", "color_calibration.tint"])
+        XCTAssertTrue(edit.changedControls(from: EditGraph(), context: Self.context).contains { $0.id == EditControls.temperature.id })
+        edit.update(Self.contrast)
+        pages.tools = Self.tools(edit)
+        XCTAssertEqual(pages.page, .group(.light))
     }
 }

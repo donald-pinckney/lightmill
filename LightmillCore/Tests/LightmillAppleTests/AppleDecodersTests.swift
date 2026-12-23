@@ -3,7 +3,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import LightmillApple
-import LightmillCore
+@testable import LightmillCore
 import LightmillTestSupport
 import UniformTypeIdentifiers
 import XCTest
@@ -92,17 +92,63 @@ final class AppleDecodersTests: XCTestCase {
         XCTAssertEqual(info.orientation, FlipModule.orientation(exif: 6))
         XCTAssertEqual(info.width, 64)
         XCTAssertFalse(info.isRaw)
-        // One channel is still a color photo: White Balance tones it as it always has.
-        let gray = try XCTUnwrap(CGContext(data: nil, width: 64, height: 48, bitsPerComponent: 8, bytesPerRow: 0,
-                                           space: CGColorSpace(name: CGColorSpace.genericGrayGamma2_2)!,
-                                           bitmapInfo: CGImageAlphaInfo.none.rawValue)?.makeImage())
-        let one = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil))
-        CGImageDestinationAddImage(one, gray, nil)
-        XCTAssertTrue(CGImageDestinationFinalize(one))
-        XCTAssertFalse(try PhotoDecoding.decode(url, with: .apple).context.isGray)
         // Not a photo at all.
         let text = try write(Data("not a photo".utf8), "notes.txt")
         XCTAssertThrowsError(try PhotoInfo.read(text, with: .apple)) { XCTAssertTrue($0 is PhotoInfo.NotAPhoto, "\($0)") }
+    }
+
+    /// A file with one gray channel is a gray photo, whatever its format, depth and profile
+    /// (#149), with exactly equal channels at any size and in its proxy. White Balance leaves
+    /// it alone, from the file to the picture. One saved in color is a color photo, also when
+    /// it's black and white.
+    func testFilesWithOneChannelAreGray() throws {
+        let images = ProxyCodec.images
+        ProxyCodec.images = ImageIOProxyImages()
+        defer { ProxyCodec.images = images }
+        var edit = EditGraph.defaults(isRaw: false)
+        let untouched = edit
+        edit.update(ColorCalibrationModule.whiteBalance(kelvin: 3000))
+
+        func image(_ space: CGColorSpace, bits: Int = 8, channels: Int = 1, alpha: Bool = false) throws -> CGImage {
+            let width = 256, height = 32, samples = channels + (alpha ? 1 : 0)
+            var data = Data()
+            for _ in 0..<height { for x in 0..<width { for sample in 0..<samples {
+                let v = sample == channels ? 255 : UInt8(x)
+                data.append(contentsOf: [UInt8](repeating: v, count: bits / 8))
+            } } }
+            return try XCTUnwrap(CGImage(width: width, height: height, bitsPerComponent: bits, bitsPerPixel: bits * samples,
+                                         bytesPerRow: width * samples * bits / 8, space: space,
+                                         bitmapInfo: CGBitmapInfo(rawValue: (alpha ? CGImageAlphaInfo.last : .none).rawValue),
+                                         provider: CGDataProvider(data: data as CFData)!, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+        }
+        func check(_ image: CGImage, _ type: UTType, isGray: Bool, _ label: String) throws {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("lightmill-\(UUID().uuidString).\(type.preferredFilenameExtension!)")
+            defer { try? FileManager.default.removeItem(at: url) }
+            let dest = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, type.identifier as CFString, 1, nil), label)
+            CGImageDestinationAddImage(dest, image, nil)
+            XCTAssertTrue(CGImageDestinationFinalize(dest), label)
+            let photo = try PhotoDecoding.decode(url, with: .apple)
+            let proxy = Proxy(from: photo.image, metadata: ProxyMetadata(fullWidth: photo.fullWidth, fullHeight: photo.fullHeight, context: photo.context), maxEdge: 64)
+            let photos = [photo, try PhotoDecoding.decode(url, DecodeRequest(maxEdge: 100), with: .apple),
+                          DecodedPhoto(proxy: try ProxyCodec.decode(ProxyCodec.encode(proxy, as: .jpeg)))]
+            for photo in photos {
+                XCTAssertEqual(photo.context.isGray, isGray, label)
+                XCTAssertTrue(photo.image.hasEqualChannels, label)
+                let now = Pipeline.render(photo.image, graph: edit, context: photo.context).image
+                XCTAssertEqual(now == Pipeline.render(photo.image, graph: untouched, context: photo.context).image, isGray, label)
+            }
+        }
+        let spaces = [CGColorSpace(name: CGColorSpace.genericGrayGamma2_2)!, CGColorSpace(name: CGColorSpace.linearGray)!,
+                      CGColorSpace(calibratedGrayWhitePoint: [0.9642, 1, 0.8249], blackPoint: [0, 0, 0], gamma: 1.8)!]
+        for (i, space) in spaces.enumerated() {
+            for type in [UTType.jpeg, .png, .tiff, .heic] { try check(image(space), type, isGray: true, "\(type) \(i)") }
+            for type in [UTType.png, .tiff] { try check(image(space, bits: 16), type, isGray: true, "\(type) \(i), 16 bits") }
+        }
+        try check(image(spaces[0], alpha: true), .png, isGray: true, "with alpha")
+        let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
+        for type in [UTType.jpeg, .tiff] { try check(image(sRGB, channels: 3), type, isGray: false, "\(type) in color") }
+        let palette = (0...255).flatMap { [UInt8](repeating: UInt8($0), count: 3) }
+        try check(image(XCTUnwrap(CGColorSpace(indexedBaseSpace: sRGB, last: 255, colorTable: palette))), .png, isGray: false, "a palette of grays")
     }
 }
 #endif
