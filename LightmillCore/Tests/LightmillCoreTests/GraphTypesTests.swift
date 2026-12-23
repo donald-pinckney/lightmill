@@ -1,0 +1,119 @@
+@testable import LightmillCore
+import XCTest
+
+final class GraphTypesTests: XCTestCase {
+    /// Stands in for real masks, which come later: one made from a picture, and one from
+    /// another mask.
+    static let maskTool = ToolID(rawValue: "test_mask")
+    static let feather = ToolID(rawValue: "test_feather")
+    let tools = ToolType.standard.merging([maskTool: ToolType(gives: .mask), feather: ToolType()]) { a, _ in a }
+
+    /// Every standard tool on, in this order.
+    private func graph(_ order: [ToolID] = Base.standardTools) -> EditGraph {
+        let nodes = order.map { (NodeID($0), testNode(Base.priority(of: $0)!, tool: $0)) }
+        return EditGraph(base: .list(nodes.map(\.0)), nodes: Dictionary(uniqueKeysWithValues: nodes))
+    }
+
+    /// `node` with a mask made from the picture after `source`.
+    private func mask(_ node: NodeID, from source: NodeID, in graph: EditGraph) -> EditGraph {
+        var graph = graph
+        graph.nodes["mask"] = testNode(0, tool: Self.maskTool)
+        graph.connect(source, "mask")
+        graph.connect("mask", node, Link.mask)
+        return graph
+    }
+
+    func testEveryStandardToolHasAType() {
+        XCTAssertEqual(Set(ToolType.standard.keys), Set(Base.standardTools))
+    }
+
+    func testTheStandardPipelineHasNoProblems() {
+        let (types, problems) = graph().check(tools: tools)
+        XCTAssertEqual(problems, [])
+        XCTAssertEqual(types["denoise"], PictureType(.color(.scene)))
+        XCTAssertEqual(types["exposure"], PictureType(.color(.scene), frame: ["lens_correction", "rotate_perspective", "orientation"]))
+        XCTAssertEqual(types["color_grading"]?.pixels, .color(.scene))
+        XCTAssertEqual(types["tone_mapping"]?.pixels, .color(.display))
+        XCTAssertEqual(types[.output], PictureType(.color(.display), frame: ["lens_correction", "rotate_perspective", "orientation", "crop"]))
+    }
+
+    func testFramesFollowTheOrderTheToolsAreIn() {
+        let types = graph([.crop, .exposure, .orientation, .rotatePerspective, .lensCorrection]).check().types
+        XCTAssertEqual(types["exposure"]?.frame, ["crop"])
+        XCTAssertEqual(types[.output]?.frame, ["crop", "orientation", "rotate_perspective", "lens_correction"])
+    }
+
+    func testWhatIsOffPassesItsPictureThrough() {
+        var g = graph()
+        g.nodes["crop"]?.enabled = false
+        g.delete("lens_correction")
+        g.nodes["tone_mapping"]?.enabled = false
+        g.nodes["orientation"] = nil // never touched
+        g.nodes["film"] = testNode(5, tool: ToolID(rawValue: "from_the_future"))
+        g.insert(g.nodes["film"]!, as: "film")
+        let (types, problems) = g.check()
+        XCTAssertEqual(types[.output], PictureType(.color(.scene), frame: ["rotate_perspective"]))
+        XCTAssertEqual(problems, [])
+    }
+
+    func testAGrayPhotoStaysGray() {
+        XCTAssertEqual(graph().check(photo: PictureType(.gray(.scene))).types[.output]?.pixels, .gray(.display))
+    }
+
+    func testASceneToolAfterToneMappingIsNoted() {
+        let g = graph([.toneMapping, .crop, .sharpening, .localContrast, .exposure])
+        XCTAssertEqual(g.check().problems, [GraphProblem(node: "exposure", kind: .sceneToolAfterToneMapping)])
+        // A JPEG is a display's picture from the start, and every tool is offered for it.
+        XCTAssertEqual(g.check(photo: PictureType(.color(.display))).problems, [])
+        var off = g
+        off.nodes["exposure"]?.enabled = false
+        XCTAssertEqual(off.check().problems, [])
+    }
+
+    func testMasksAndPicturesDontMix() {
+        var g = graph()
+        g.connect("exposure", "crop", Link.mask)
+        XCTAssertEqual(g.check(tools: tools).problems, [GraphProblem(node: "crop", kind: .pictureForMask)])
+
+        g = mask("exposure", from: "orientation", in: graph())
+        g.connect("mask", "sharpening")
+        XCTAssertEqual(g.check(tools: tools).problems.map(\.kind), [.maskForPicture])
+        XCTAssertEqual(g.check(tools: tools).problems.map(\.node), ["sharpening"])
+    }
+
+    /// The point of the types: one mask, on an Exposure before Crop and on one after it.
+    func testAMaskedAdjustmentBeforeAndAfterCrop() {
+        let before = mask("exposure", from: "orientation", in: graph())
+        XCTAssertEqual(before.check(tools: tools).problems, [])
+        XCTAssertEqual(before.check(tools: tools).types["mask"], PictureType(.mask, frame: ["lens_correction", "rotate_perspective", "orientation"]))
+
+        let after = mask("color_mixer", from: "orientation", in: graph())
+        XCTAssertEqual(after.check(tools: tools).problems, [GraphProblem(node: "color_mixer", kind: .maskInAnotherFrame(undo: [], apply: ["crop"]))])
+
+        // Drawn on the finished picture, for a tool near the start.
+        var late = mask("denoise", from: "lens_correction", in: graph([.denoise, .crop, .toneMapping]))
+        late.nodes["lens_correction"] = testNode(2, tool: .lensCorrection)
+        late.nodes["orientation"] = testNode(4, tool: .orientation)
+        late.connect("orientation", "lens_correction")
+        XCTAssertEqual(late.check(tools: tools).problems,
+                       [GraphProblem(node: "denoise", kind: .maskInAnotherFrame(undo: ["lens_correction", "orientation"], apply: []))])
+    }
+
+    func testAMaskThroughAnotherOrderOfTheSameGeometry() {
+        var g = graph([.lensCorrection, .orientation, .crop, .exposure])
+        g.nodes["crop2"] = testNode(7, tool: .crop)
+        g.connect("lens_correction", "crop2")
+        g = mask("exposure", from: "crop2", in: g)
+        XCTAssertEqual(g.check(tools: tools).problems,
+                       [GraphProblem(node: "exposure", kind: .maskInAnotherFrame(undo: ["crop2"], apply: ["orientation", "crop"]))])
+    }
+
+    func testAToolOnAMaskGivesAMask() {
+        var g = mask("exposure", from: "orientation", in: graph())
+        g.nodes["feather"] = testNode(0, tool: Self.feather)
+        g.connect("mask", "feather", Link.mask)
+        g.connect("feather", "exposure", Link.mask)
+        XCTAssertEqual(g.check(tools: tools).problems, [])
+        XCTAssertEqual(g.check(tools: tools).types["feather"]?.pixels, .mask)
+    }
+}
