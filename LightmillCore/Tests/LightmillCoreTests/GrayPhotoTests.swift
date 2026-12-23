@@ -249,6 +249,7 @@ final class GrayPhotoTests: XCTestCase {
         let jpeg = Self.tools(.defaults(isRaw: false), Self.context.with { $0.sceneReferred = false })
         XCTAssertEqual(ToolGroup.allCases.filter(jpeg.shows), [.light, .tone, .grade, .detail, .geometry])
         XCTAssertFalse(EditControls.controls(of: .denoise).contains(where: jpeg.shows))
+        for photo in [tools, jpeg] { XCTAssertEqual(EditControls.controls(of: .highlightsShadows).filter(photo.shows).count, 4) }
         XCTAssertTrue(ToolGroup.allCases.allSatisfy(Self.tools(Self.start, Self.inColor).shows))
     }
 

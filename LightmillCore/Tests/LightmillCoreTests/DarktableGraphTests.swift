@@ -306,7 +306,8 @@ final class DarktableGraphTests: XCTestCase {
             }
             check("defaults")
             var edit = EditGraph(darktable: history, isRaw: isRaw)
-            for control in EditControls.all {
+            // darktable has no module for Highlights & Shadows.
+            for control in EditControls.all where control.tool != .highlightsShadows {
                 for step in 0...20 {
                     let range = control.range
                     control.set(range.lowerBound + (range.upperBound - range.lowerBound) * Float(step) / 20, in: &edit, context: context)

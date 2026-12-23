@@ -50,9 +50,33 @@ final class EditStorageTests: XCTestCase {
         while opened.canUndo { opened.undo() }
         XCTAssertEqual(opened.graph, opened.start)
         // darktable's sidecar has the rest of the edit.
-        let sidecar = try XMPSidecar(data: DarktableTransfer.sidecar(for: id, in: store)).history
+        let sidecar = try XMPSidecar(data: DarktableTransfer.sidecar(for: id, in: store).data).history
         XCTAssertEqual(sidecar.settings(ExposureModule.self)?.exposure, 1.5)
         XCTAssertEqual(sidecar.items.count, EditHistory.defaults(isRaw: true).items.count)
+    }
+
+    /// Highlights & Shadows is kept as it is, on this device and others, though a sidecar only
+    /// has a Tone Equalizer that comes close.
+    func testHighlightsAndShadowsAreSaved() async throws {
+        let store = try device("a"), other = try device("b"), server = InMemorySyncServer()
+        let tones = HighlightsShadowsTests.tones(-0.8, 0.65, -0.35, 0.2)
+        try store.edit(id) { $0.update(tones) }
+        let graph = try store.graph(for: id)
+        let (sidecar, notes) = try DarktableTransfer.sidecar(for: id, in: store)
+        XCTAssertEqual(notes.map(\.instance), [ModuleInstanceID(operation: "toneequal", multiPriority: 1)])
+        // Written again over the first, it's the same.
+        let rewritten = try DarktableTransfer.sidecar(for: id, in: store, existing: sidecar).data
+        XCTAssertEqual(try XMPSidecar(data: rewritten).history, try XMPSidecar(data: sidecar).history)
+        try await store.sync(with: server); try await other.sync(with: server)
+        let again = try LightmillStore(path: dir.appendingPathComponent("a.db").path, device: "a")
+        for opened in [again, other] {
+            XCTAssertEqual(try opened.graph(for: id), graph)
+            XCTAssertEqual(try opened.document(for: id).graph.settings(HighlightsShadowsModule.self), tones)
+        }
+        // As the edit of a photo that isn't in the library yet, the sidecar's is a Tone Equalizer.
+        let read = EditGraph(darktable: try XMPSidecar(data: sidecar).history, isRaw: true)
+        XCTAssertEqual(read.nodes["tone_equalizer#1"]?.settings, tones.asToneEqualizer.settings)
+        XCTAssertNil(read.nodes["highlights_shadows"])
     }
 
     /// Every setting of every tool, and all that a node can have.

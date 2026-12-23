@@ -99,15 +99,17 @@ public enum DarktableTransfer {
 
     /// A darktable sidecar for a Lightmill photo: its edit, rating, labels and tags. Pass the
     /// existing sidecar's contents to keep everything else in it. darktable reads it when
-    /// the folder is imported (or with "load sidecar file").
-    public static func sidecar(for photoID: String, in store: LightmillStore, existing: Data? = nil) throws -> Data {
+    /// the folder is imported (or with "load sidecar file"). With it, notes about what of the
+    /// edit it doesn't have, or not exactly.
+    public static func sidecar(for photoID: String, in store: LightmillStore, existing: Data? = nil) throws -> (data: Data, notes: [RenderNote]) {
         var sidecar = (existing.flatMap { try? XMPSidecar(data: $0) }) ?? XMPSidecar()
         // Versions the latest darktable release reads (see DarktableRelease).
-        sidecar.setHistory(EditHistory(try store.graph(for: photoID)).forDarktableRelease())
+        let (history, notes) = try store.graph(for: photoID).forDarktable()
+        sidecar.setHistory(history.forDarktableRelease())
         let summary = try store.summary(photoID)
         sidecar.setRating(summary?.rating ?? 0, rejected: summary?.rejected ?? false)
         sidecar.setColorLabels(summary?.colorLabels ?? [])
         sidecar.setTags(try store.keywordPaths(for: photoID).map { $0.joined(separator: "|") })
-        return sidecar.data()
+        return (sidecar.data(), notes)
     }
 }

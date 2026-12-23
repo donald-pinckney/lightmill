@@ -606,6 +606,8 @@
     "Before/after: \\   Next/previous: → ←" : {},
     "Black level" : {},
     "Brighten or darken by zone, keeping local contrast" : {},
+    "Brighten or darken the light and dark parts, keeping detail" : {},
+    "Brighter" : {},
     "Brightness of the scene, in stops" : {},
     "Bring in raw files from Files or Photos. Your originals stay where they are." : {},
     "Brings out texture and detail, without halos" : {},
@@ -729,7 +731,30 @@
     "Cull Unmarked Photos" : {},
     "Culling %@" : {},
     "Cut" : {},
+    "Darker" : {},
     "darktable keeps its library in ~/.config/darktable/library.db (on a Mac, ~/.config/darktable or ~/Library/Application Support/darktable). Lightmill finds each photo by file name inside the folder you choose, including subfolders." : {},
+    "darktable won't show %lld photos exactly as Lightmill does: %@" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "darktable won't show %1$lld photo exactly as Lightmill does: %2$@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "darktable won't show %1$lld photos exactly as Lightmill does: %2$@"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Date" : {},
     "Delete" : {},
     "Delete “%@”?" : {},

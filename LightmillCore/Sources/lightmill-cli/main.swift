@@ -30,9 +30,7 @@ func usage() -> Never {
           --preview <px>        decode at this size and develop that, as the apps' previews do (faster)
           --without <tools>     turn these off (comma-separated tools, e.g. denoise, or darktable modules)
           --set <id=value,…>    set controls as a slider would (ids as in EditControls, e.g.
-                                color_grading.saturation=0.2,exposure.exposure=1), and
-                                highlights_shadows.highlights, .shadows, .whites and .blacks,
-                                each -1 to 1
+                                color_grading.saturation=0.2,exposure.exposure=1)
           --p3                  write Display P3 instead of sRGB
           --16                  write 16 bits per channel
           --gpu                 render on the GPU
@@ -379,23 +377,11 @@ case "develop":
         }
     }
     // Set controls, as a slider would: --set color_grading.saturation=0.2,exposure.exposure=1
-    // A tool that darktable has no module for has no controls yet, and is set in the graph:
-    // --set highlights_shadows.highlights=-1,highlights_shadows.shadows=1
-    var ownTools: [NodeID: Node] = [:]
     for setting in option("--set")?.split(separator: ",") ?? [] {
         let parts = setting.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
         guard parts.count == 2, let value = Float(parts[1]) else { fail("--set: \(setting) (expected id=value)") }
-        if let control = EditControls.control(parts[0]) {
-            document.change(control.node) { control.set(value, in: &$0, context: context) }
-            continue
-        }
-        let name = parts[0].split(separator: ".", maxSplits: 1).map(String.init)
-        guard name.count == 2, let tool = ModuleRegistry.tool(for: ToolID(rawValue: name[0])), !(tool is any DarktableModule.Type),
-              let priority = Base.priority(of: tool.tool), tool.init().settings.values[name[1]] != nil else {
-            fail("--set: no control called \(parts[0])")
-        }
-        ownTools[NodeID(tool.tool), default: Node(tool: tool.tool, priority: priority, settings: tool.init().settings)]
-            .settings.values[name[1]] = SettingValue(value)
+        guard let control = EditControls.control(parts[0]) else { fail("--set: no control called \(parts[0])") }
+        document.change(control.node) { control.set(value, in: &$0, context: context) }
     }
     print("  light: " + [EditControls.temperature, EditControls.tint].map { "\($0.title.lowercased()) \($0.format($0.value(in: document.graph, context: context)))" }.joined(separator: ", "))
     if args.contains("--correct-lens") {
@@ -404,8 +390,7 @@ case "develop":
         document.change { $0.update(lens) }
         print("  lens correction: \(lens.lens), zoomed ×\(lens.scale)")
     }
-    var edit = document.graph
-    for (id, node) in ownTools { edit.insert(node, as: id) }
+    let edit = document.graph
     for id in edit.path() where edit.nodes[id]?.tool == .exposure && edit.isEnabled(id) {
         let e = edit.settings(ExposureModule.self, of: id)
         if e.mode == 1 {

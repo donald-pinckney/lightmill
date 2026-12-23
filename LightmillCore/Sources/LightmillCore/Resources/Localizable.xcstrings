@@ -239,6 +239,7 @@
     "bilateral grid mode (rendered as local Laplacian)" : {},
     "Black level" : {},
     "black relative exposure" : {},
+    "Blacks" : {},
     "Blue" : {},
     "brightness" : {},
     "but not" : {},
@@ -424,6 +425,7 @@
     "slope" : {},
     "stack" : {},
     "Stack" : {},
+    "stands for Highlights & Shadows, which it only comes close to" : {},
     "strong perspective (approximate)" : {},
     "Taken in the last %lld days" : {
       "localizations" : {
@@ -494,6 +496,7 @@
     "White Balance & Color" : {},
     "white balance in the legacy white balance module isn't applied; Lightmill starts from camera reference" : {},
     "white relative exposure" : {},
+    "Whites" : {},
     "Yellow" : {},
     "Zone %@" : {}
   },

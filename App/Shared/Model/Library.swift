@@ -439,21 +439,31 @@ final class Library {
     }
 
     /// Writes darktable sidecars next to the originals this device has, keeping anything
-    /// else already in them. Returns how many were written.
+    /// else already in them, and says what of the edits they don't have. Returns how many
+    /// were written.
     @discardableResult
     func exportDarktableSidecars(for ids: [String]) -> Int {
-        var written = 0
+        var written = 0, incomplete = 0, notes: [String] = []
         attempt("Couldn't write sidecars") {
             for id in ids {
                 guard let summary = photos.first(where: { $0.id == id }), let raw = originalURL(for: id) else { continue }
                 try Platform.withAccess(to: raw) { raw in
                     let xmp = raw.deletingLastPathComponent()
                         .appendingPathComponent(DarktableTransfer.sidecarName(for: raw, version: summary.info.key.version))
-                    let data = try DarktableTransfer.sidecar(for: id, in: store, existing: try? Data(contentsOf: xmp))
-                    try data.write(to: xmp, options: .atomic)
+                    let sidecar = try DarktableTransfer.sidecar(for: id, in: store, existing: try? Data(contentsOf: xmp))
+                    try sidecar.data.write(to: xmp, options: .atomic)
                     written += 1
+                    if !sidecar.notes.isEmpty { incomplete += 1 }
+                    for note in sidecar.notes {
+                        let text = "\(ModuleRegistry.type(for: note.instance.operation)?.displayName ?? note.instance.operation): \(note.detail)"
+                        if !notes.contains(text) { notes.append(text) }
+                    }
                 }
             }
+        }
+        if incomplete > 0 {
+            toast = Toast(message: "darktable won't show \(incomplete) photos exactly as Lightmill does: \(notes.joined(separator: "; "))",
+                          undoable: false, warning: true)
         }
         return written
     }

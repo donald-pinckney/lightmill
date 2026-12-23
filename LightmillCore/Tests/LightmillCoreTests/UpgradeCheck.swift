@@ -32,7 +32,7 @@ enum UpgradeCheck {
         }
 
         // The sidecar for darktable: each module as it was, byte for byte, in the same order.
-        let sidecar = try XMPSidecar(data: DarktableTransfer.sidecar(for: photoID, in: store)).history, was = old.edit.forDarktableRelease()
+        let sidecar = try XMPSidecar(data: DarktableTransfer.sidecar(for: photoID, in: store).data).history, was = old.edit.forDarktableRelease()
         if sidecar.pipe != was.pipe { problems.append("the sidecar's modules differ") }
         if sidecar.order != was.order { problems.append("the sidecar's module order differs") }
 

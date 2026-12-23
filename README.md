@@ -29,6 +29,7 @@ On iPhone: the library, the editor's dial, and culling with a thumb.
 **Develop**
 - Raw decoding with LibRaw, then a scene-referred pipeline of modules, each one job:
   - exposure and tone mapping;
+  - highlights, shadows, whites and blacks;
   - the tone equalizer;
   - local contrast;
   - white balance;
