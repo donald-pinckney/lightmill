@@ -21,9 +21,30 @@ extension LightmillStore {
         try !live("edits", where: "photo_id = ?", [.text(photoID)]).isEmpty || !live("edit_nodes", where: "photo_id = ?", [.text(photoID)]).isEmpty
     }
 
-    /// Saves an edit and its undo steps. Only the nodes and links that changed are written
-    /// (and synced), so concurrent edits to different ones on different devices all survive.
-    /// Throws a `NewerEditError` for an edit from a newer Lightmill.
+    /// Takes in what has changed in the library since the document was opened or last saved.
+    /// Its own unsaved changes stay (`EditDocument.merge`).
+    public func refresh(_ document: inout EditDocument, for photoID: String) throws {
+        let stored = try storedEdit(photoID)
+        document.merge(stored.graph, stored.clocks)
+    }
+
+    /// Saves what was changed in a document since it was opened or last saved, with its undo
+    /// steps, and takes in what has changed in the library since. For an edit that's open:
+    /// another device's changes can arrive at any time.
+    public func save(merging document: inout EditDocument, for photoID: String) throws {
+        var merged = document
+        try db.transaction {
+            try refresh(&merged, for: photoID)
+            try save(merged, for: photoID)
+        }
+        merged.saved = merged.graph
+        document = merged
+    }
+
+    /// Makes this the photo's edit, whatever the library has, and saves its undo steps. Only
+    /// the nodes and links that changed are written (and synced), so concurrent edits to
+    /// different ones on different devices all survive. Throws a `NewerEditError` for an
+    /// edit from a newer Lightmill.
     public func save(_ document: EditDocument, for photoID: String) throws {
         try db.transaction {
             let stored = try storedEdit(photoID), graph = document.graph
@@ -58,6 +79,8 @@ extension LightmillStore {
         var exists = false
         /// The links that have a row, and whether they're there.
         var links: [Link: Bool] = [:]
+        /// When each of those changed.
+        var clocks = GraphClocks()
     }
 
     private func storedEdit(_ photoID: String) throws -> StoredEdit {
@@ -70,18 +93,17 @@ extension LightmillStore {
             // One that can't be read passes its picture through, and its row stays as it is.
             if let id = row["node_id"]?.string, let node = try? Node(row: row) { stored.graph.nodes[NodeID(id)] = node }
         }
-        var clocks = GraphClocks()
         for row in try db.query("SELECT * FROM edit_links WHERE photo_id = ?", [.text(photoID)]) {
             guard let from = row["from_node"]?.string, let to = row["to_node"]?.string, let input = row["input"]?.string else { continue }
             let link = Link(from: NodeID(from), to: NodeID(to), input: input)
             stored.links[link] = row["deleted"]?.int == 0
-            clocks.links[link] = row["clock"]?.string.flatMap(HLC.init(encoded:))
+            stored.clocks.links[link] = row["clock"]?.string.flatMap(HLC.init(encoded:))
         }
         if !stored.links.isEmpty {
             var links = stored.graph.links
             for (link, isThere) in stored.links { if isThere { links.insert(link) } else { links.remove(link) } }
             stored.graph.links = links
-            stored.graph = stored.graph.resolved(clocks).graph
+            stored.graph = stored.graph.resolved(stored.clocks).graph
         }
         return stored
     }

@@ -83,6 +83,22 @@ extension EditGraph {
         return (graph, dropped)
     }
 
+    /// This edit, as the library has it, with changes made to an earlier one that aren't saved
+    /// yet: what sync would come to if they were saved now. So where both changed a node or
+    /// a link, the unsaved change stays: it's the newest.
+    func merging(changesFrom old: EditGraph, to new: EditGraph, _ clocks: GraphClocks) -> EditGraph {
+        // One from a newer Lightmill isn't changed.
+        if new == old || isNewer { return self }
+        if self == old { return new }
+        var merged = self, clocks = clocks
+        for id in Set(old.nodes.keys).union(new.nodes.keys) where old.nodes[id] != new.nodes[id] { merged.nodes[id] = new.nodes[id] }
+        if new.imported != old.imported { merged.imported = new.imported }
+        let added = new.links.subtracting(old.links)
+        merged.links = links.subtracting(old.links.subtracting(new.links)).union(added)
+        for link in added { clocks.links[link] = HLC(millis: .max, device: "") }
+        return merged.resolved(clocks).graph
+    }
+
     /// Where a link goes.
     private struct Input: Hashable, Comparable {
         let node: NodeID, name: String
