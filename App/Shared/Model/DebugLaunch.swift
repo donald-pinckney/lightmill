@@ -146,7 +146,7 @@ extension Library {
             }
             var document = self.document(for: photo)
             document.change(edit.control.node) { edit.control.set(edit.value, in: &$0, context: proxies.proxy(photo)?.renderContext ?? RenderContext()) }
-            save(document, for: photo)
+            save(&document, for: photo)
         }
         var cull: CullModel?
         if let request = DebugLaunch.cull {

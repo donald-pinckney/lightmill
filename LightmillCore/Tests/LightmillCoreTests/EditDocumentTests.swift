@@ -451,6 +451,152 @@ final class EditDocumentTests: XCTestCase {
         }
     }
 
+    /// Another device's change arrives while a slider is dragged here, before anything of the
+    /// drag is saved. Both stay, whether the open edit takes it in first or, with the photo
+    /// closed at that moment, only saving does.
+    func testAChangeArrivingDuringADrag() async throws {
+        let saturation = try XCTUnwrap(EditControls.control("color_grading.saturation"))
+        for isTakenIn in [true, false] {
+            var (devices, sync) = try await devices("a", "b")
+            func drag(_ ev: Float) { devices[0].document.change("exposure") { EditControls.exposure.set(ev, in: &$0, context: context) } }
+            drag(1); drag(1.2)
+            devices[1].document.change("color_grading") { saturation.set(0.4, in: &$0, context: context) }
+            try devices[1].store.save(merging: &devices[1].document, for: Self.photo.id)
+            try await sync()
+            if isTakenIn {
+                try devices[0].store.refresh(&devices[0].document, for: Self.photo.id)
+                XCTAssertEqual(saturation.value(in: devices[0].document.graph, context: context), 0.4)
+                XCTAssertEqual(devices[0].document.graph.settings(ExposureModule.self).exposure, 1.2)
+                drag(1.5)
+            }
+            try devices[0].store.save(merging: &devices[0].document, for: Self.photo.id)
+            try await sync()
+            var expected = EditGraph.defaults(isRaw: true)
+            EditControls.exposure.set(isTakenIn ? 1.5 : 1.2, in: &expected, context: context)
+            saturation.set(0.4, in: &expected, context: context)
+            for device in devices { XCTAssertEqual(try device.store.graph(for: Self.photo.id), expected) }
+            XCTAssertEqual(devices[0].document.graph, expected)
+            // The drag is one step, and only this device's.
+            for var document in [devices[0].document, try devices[0].store.document(for: Self.photo.id)] {
+                document.undo()
+                XCTAssertEqual(document.graph.settings(ExposureModule.self).exposure, 0.7)
+                XCTAssertEqual(document.graph.nodes["color_grading"], expected.nodes["color_grading"])
+                XCTAssertFalse(document.canUndo)
+                document.redo()
+                XCTAssertEqual(document.graph, expected)
+            }
+            // Undone, saved and synced, the other's is still there.
+            devices[0].document.undo()
+            try devices[0].store.save(merging: &devices[0].document, for: Self.photo.id)
+            try await sync()
+            expected.nodes["exposure"] = EditGraph.defaults(isRaw: true).nodes["exposure"]
+            for device in devices { XCTAssertEqual(try device.store.graph(for: Self.photo.id), expected) }
+        }
+    }
+
+    /// Both devices change the same tool: the change saved last stays, on both, as when
+    /// nothing is open.
+    func testAChangeArrivingToTheSameTool() async throws {
+        var (devices, sync) = try await devices("a", "b")
+        func set(_ d: Int, _ ev: Float) { devices[d].document.change("exposure") { EditControls.exposure.set(ev, in: &$0, context: context) } }
+        func save(_ d: Int) throws { try devices[d].store.save(merging: &devices[d].document, for: Self.photo.id) }
+        func shown() throws -> [Float] {
+            for i in devices.indices { try devices[i].store.refresh(&devices[i].document, for: Self.photo.id) }
+            return devices.map { $0.document.graph.settings(ExposureModule.self).exposure }
+        }
+        set(0, 1); set(1, 3)
+        try save(1); try await sync()
+        XCTAssertEqual(try shown(), [1, 3])
+        try save(0); try await sync()
+        XCTAssertEqual(try shown(), [1, 1])
+        // The slider is still held here when the other's next one arrives. Going on is a new
+        // step, back to the other's.
+        set(1, -2)
+        try save(1); try await sync()
+        XCTAssertEqual(try shown(), [-2, -2])
+        set(0, 0.5); set(0, 0.4)
+        devices[0].document.undo()
+        XCTAssertEqual(devices[0].document.graph.settings(ExposureModule.self).exposure, -2)
+        // A slider put back to where it was is a change like any other.
+        set(0, 2); try save(0); try await sync()
+        XCTAssertEqual(try shown(), [2, 2])
+        set(0, -2); set(1, 1)
+        try save(1); try await sync(); try save(0); try await sync()
+        XCTAssertEqual(try shown(), [-2, -2])
+        // One undone before it was saved isn't one.
+        set(0, 2); devices[0].document.undo(); set(1, 1)
+        try save(1); try await sync(); try save(0); try await sync()
+        XCTAssertEqual(try shown(), [1, 1])
+    }
+
+    /// Both devices add a tool in the same place, and one of them hasn't saved it yet.
+    func testALinkArrivingBeforeOneIsSaved() async throws {
+        var (devices, sync) = try await devices("a", "b")
+        for (d, id) in [(0, "exposure-1"), (1, "exposure-2")] as [(Int, NodeID)] {
+            devices[d].document.change { $0.insert(TestGraphs.node(TestGraphs.bright), as: id) }
+        }
+        try devices[1].store.save(merging: &devices[1].document, for: Self.photo.id)
+        try await sync()
+        try devices[0].store.refresh(&devices[0].document, for: Self.photo.id)
+        let line: [NodeID] = ["exposure", "exposure-1", "exposure-2"]
+        XCTAssertEqual(devices[0].document.graph.path().filter { line.contains($0) }, line)
+        try devices[0].store.save(merging: &devices[0].document, for: Self.photo.id)
+        try await sync()
+        for device in devices { XCTAssertEqual(try device.store.graph(for: Self.photo.id), devices[0].document.graph) }
+        devices[0].document.undo()
+        XCTAssertNil(devices[0].document.graph.nodes["exposure-1"])
+        XCTAssertNotNil(devices[0].document.graph.nodes["exposure-2"])
+        // What a newer Lightmill saved meanwhile is shown, and not changed.
+        devices[0].document.change("exposure") { $0.update(TestGraphs.bright) }
+        try devices[0].store.db.execute("UPDATE edits SET graph_version = 2")
+        try devices[0].store.refresh(&devices[0].document, for: Self.photo.id)
+        XCTAssertEqual(devices[0].document.graph, try devices[0].store.graph(for: Self.photo.id))
+        XCTAssertThrowsError(try devices[0].store.save(merging: &devices[0].document, for: Self.photo.id)) { XCTAssert($0 is NewerEditError) }
+    }
+
+    /// Whatever two devices change, links too: it's the same whether this one saved just
+    /// before the other's changes arrived or just after, on both and for undo.
+    func testSavingJustAfterIsSavingJustBefore() async throws {
+        for seed in 0..<40 as Range<UInt64> {
+            var results: [[EditGraph]] = []
+            for isSavedBefore in [true, false] {
+                var random = SeededRandom(seed), (devices, sync) = try await devices("a", "b")
+                func save(_ d: Int) throws { try devices[d].store.save(merging: &devices[d].document, for: Self.photo.id) }
+                func change(_ d: Int) {
+                    for n in 0..<Int.random(in: 1...4, using: &random) {
+                        switch Int.random(in: 0..<10, using: &random) {
+                        case 0..<4:
+                            let control = Self.controls.randomElement(using: &random)!, value = Float.random(in: control.range, using: &random)
+                            devices[d].document.change(control.node) { control.set(value, in: &$0, context: context) }
+                        case 4: devices[d].document.reset([NodeID(Base.standardTools.randomElement(using: &random)!)])
+                        case 5: devices[d].document.paste(EditGraph(darktable: DarktableGraphTests.histories.randomElement(using: &random)!.history, isRaw: true))
+                        case 6: devices[d].document.resetAll()
+                        case 7, 8:
+                            let tool = Self.tools.randomElement(using: &random)!
+                            devices[d].document.change { $0.insert(TestGraphs.node(tool), as: NodeID("\(type(of: tool).tool)-\(d)\(n)")) }
+                        default: devices[d].document.undo()
+                        }
+                    }
+                }
+                change(0); try save(0); try await sync()
+                try devices[1].store.refresh(&devices[1].document, for: Self.photo.id)
+                change(1); try save(1); change(0)
+                if isSavedBefore { try save(0) }
+                try await sync()
+                if seed % 2 == 0 { try devices[0].store.refresh(&devices[0].document, for: Self.photo.id) }
+                try save(0); try await sync()
+                XCTAssertEqual(try devices[0].store.graph(for: Self.photo.id), devices[0].document.graph, "seed \(seed)")
+                XCTAssertEqual(try devices[1].store.graph(for: Self.photo.id), devices[0].document.graph, "seed \(seed)")
+                XCTAssertTrue(devices[0].document.graph.resolved().dropped.isEmpty, "seed \(seed)")
+                var states = [devices[0].document.graph]
+                while devices[0].document.canUndo { devices[0].document.undo(); states.append(devices[0].document.graph) }
+                while devices[0].document.canRedo { devices[0].document.redo(); states.append(devices[0].document.graph) }
+                results.append(states)
+            }
+            XCTAssertEqual(results[0], results[1], "seed \(seed)")
+        }
+    }
+
     /// Random edits, pastes, resets, undo and redo on two devices, saved, synced and opened
     /// again in between, against a plain list of what each step changed.
     func testAnySequence() async throws {

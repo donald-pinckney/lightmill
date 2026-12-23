@@ -522,12 +522,19 @@ final class EditSession {
     /// as it is for a JPEG or HEIC.
     func resetAll() { edit { $0.resetAll() } }
 
-    /// Picks up changes that arrived from other devices.
+    /// Picks up changes that arrived from other devices. This device's that aren't saved yet
+    /// stay.
     func reloadFromStore() {
-        let latest = library.document(for: photoID)
-        guard latest.graph != graph else { return }
+        var latest = document
+        library.refresh(&latest, for: photoID)
+        show(latest)
+    }
+
+    /// The edit after the library's changes were taken in.
+    private func show(_ latest: EditDocument) {
+        let isChanged = latest.graph != graph
         document = latest
-        render()
+        if isChanged { render() }
     }
 
     // MARK: Rendering
@@ -719,17 +726,18 @@ final class EditSession {
 
     private func scheduleSave() {
         saveTask?.cancel()
-        let document = self.document
         saveTask = Task {
             try? await Task.sleep(for: .milliseconds(600))
             guard !Task.isCancelled else { return }
-            library.save(document, for: photoID)
+            saveNow()
         }
     }
 
     func saveNow() {
         guard !library.isReadOnly, !graph.isNewer else { return }
         saveTask?.cancel()
-        library.save(document, for: photoID)
+        var saved = document
+        library.save(&saved, for: photoID)
+        show(saved)
     }
 }

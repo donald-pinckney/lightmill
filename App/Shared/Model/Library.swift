@@ -650,8 +650,12 @@ final class Library {
 
     private func isRaw(_ id: String) -> Bool { photo(id)?.info.isRaw ?? true }
 
-    func save(_ document: EditDocument, for id: String) {
-        attempt("Couldn't save the edit") { try store.save(document, for: id) }
+    /// Takes in what other devices changed since. Unsaved changes stay.
+    func refresh(_ document: inout EditDocument, for id: String) { try? store.refresh(&document, for: id) }
+
+    /// Saves what's changed in a photo's edit, and takes in what other devices changed since.
+    func save(_ document: inout EditDocument, for id: String) {
+        attempt("Couldn't save the edit") { try store.save(merging: &document, for: id) }
         editsRevision += 1
     }
 
@@ -673,7 +677,7 @@ final class Library {
             let before = document(for: id)
             var after = before
             after.paste(source)
-            if after.graph != before.graph { save(after, for: id); changed += 1 }
+            if after.graph != before.graph { save(&after, for: id); changed += 1 }
         }
         cloud.scheduleSoon()
         toast = Toast(message: changed == 0 ? "Those photos already have that edit" : "Pasted the edit onto \(changed) photos",

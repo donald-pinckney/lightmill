@@ -9,6 +9,9 @@ public struct EditDocument: Sendable {
     /// Whether the photo is a raw, which decides where its develop starts.
     public let isRaw: Bool
     public private(set) var graph: EditGraph
+    /// The edit as the library had it when this was last read from it or saved to it. What
+    /// `graph` has different isn't saved yet.
+    var saved: EditGraph
     /// This device's changes, oldest first. Those from `done` on have been undone.
     private(set) var steps: [Step] = []
     private(set) var done = 0
@@ -18,6 +21,7 @@ public struct EditDocument: Sendable {
     public init(_ graph: EditGraph, isRaw: Bool) {
         self.isRaw = isRaw
         self.graph = graph
+        saved = graph
     }
 
     /// The edit of a photo that has none yet.
@@ -96,6 +100,16 @@ public struct EditDocument: Sendable {
 
     /// Pastes another photo's edit over this one (`EditGraph.paste`).
     public mutating func paste(_ source: EditGraph) { change { $0.paste(source) } }
+
+    /// Takes in what the library has now, which another device may have changed. This
+    /// device's changes that aren't saved yet stay, and so do its steps.
+    mutating func merge(_ library: EditGraph, _ clocks: GraphClocks) {
+        let merged = library.merging(changesFrom: saved, to: graph, clocks)
+        // If another device changed the tool that's being changed here, what follows is a
+        // step of its own, which goes back to the other's.
+        if let node = joining, merged.nodes[node] != graph.nodes[node] { joining = nil }
+        (graph, saved) = (merged, library)
+    }
 
     // MARK: Undo
 
