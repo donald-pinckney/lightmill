@@ -41,9 +41,9 @@ public struct RenderContext: Hashable, Sendable {
     public var isGray = false
     /// The camera and lens, from the file's metadata, for choosing a lens profile.
     public var camera: CameraInfo?
-    /// The photo's noise, measured from the pipeline's input (`DenoiseModule.estimate`).
-    /// The renderers fill it in when the edit denoises, so a denoise that runs after
-    /// other modules still sees the decoded photo's noise, and the GPU needn't measure.
+    /// The photo's noise as decoded, measured from the pipeline's input (`DenoiseModule.estimate`).
+    /// The renderers fill it in when the edit denoises, so the GPU needn't measure. A Denoise that
+    /// runs after other tools gets what they made of it (`PipelineStep.context`).
     public var noise: NoiseProfile?
 
     public init(scale: Float = 1, exposureBias: Float = 0, fileOrientation: Int32 = 0,

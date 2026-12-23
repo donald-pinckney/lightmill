@@ -95,10 +95,13 @@ public struct EditControl: Identifiable {
     public let display: ValueDisplay
     /// A custom reading (Tone Mapping's skew in words); nil uses `display`.
     public let words: ((Float) -> String)?
-    /// Only on raws (scene-referred edits): denoise and lens corrections.
+    /// Only on raws (scene-referred edits): Denoise. A JPEG can have it from an edit pasted on it
+    /// or darktable's, but its noise is only guessed at, so it isn't offered.
     public let rawOnly: Bool
     /// It only changes color, so it does nothing to a gray picture (`EditModule.onGray`).
     public internal(set) var needsColor = false
+    /// It removes noise, which has to be known.
+    var needsNoise: KeyPath<PictureType.Noise, Bool>?
     /// Its range is a circle (a wheel's hue): a step past one end comes in at the other.
     var wraps = false
     /// How far two values can be apart and still be the same setting (see `differs`).
@@ -156,10 +159,11 @@ extension EditControl {
     static func field<M: Tool>(_ type: M.Type, _ key: WritableKeyPath<M, Float>, _ name: String, id: String,
                                group: ToolGroup, range: ClosedRange<Float>, default def: Float = 0,
                                display: ValueDisplay, aliases: [String] = [], words: ((Float) -> String)? = nil,
-                               rawOnly: Bool = false, needsColor: Bool = false) -> EditControl {
+                               rawOnly: Bool = false, needsColor: Bool = false,
+                               needsNoise: KeyPath<PictureType.Noise, Bool>? = nil) -> EditControl {
         EditControl(id: M.tool.rawValue + "." + id, title: name, aliases: aliases, group: group, tool: M.tool,
                     node: NodeID(M.tool), moduleName: M.displayName, range: range, defaultValue: def, display: display, words: words,
-                    rawOnly: rawOnly, needsColor: needsColor,
+                    rawOnly: rawOnly, needsColor: needsColor, needsNoise: needsNoise,
                     read: { edit, node, _ in edit.settings(M.self, of: node)[keyPath: key] },
                     write: { edit, node, value, _ in
                         var m = edit.settings(M.self, of: node)
@@ -440,12 +444,12 @@ public enum EditControls {
     public static let colorNoise = EditControl.field(
         DenoiseModule.self, \.color, localized("Color noise"), id: "color", group: .detail, range: 0...1, default: 0.5,
         display: ValueDisplay(scale: 100, decimals: 0, unit: "%", signed: false), aliases: ["colour noise", "chroma noise"],
-        rawOnly: true, needsColor: true)
+        rawOnly: true, needsColor: true, needsNoise: \.color)
 
     static let detail: [EditControl] = [
         .field(DenoiseModule.self, \.luminance, localized("Luminance noise"), id: "luminance", group: .detail, range: 0...1, default: 0.5,
                display: ValueDisplay(scale: 100, decimals: 0, unit: "%", signed: false), aliases: ["denoise", "noise", "grain"],
-               rawOnly: true),
+               rawOnly: true, needsNoise: \.brightness),
         colorNoise,
         .field(SharpenModule.self, \.amount, localized("Sharpen amount"), id: "amount", group: .detail, range: 0...2, default: 0.5,
                display: ValueDisplay(scale: 100, decimals: 0, unit: "%", signed: false), aliases: ["sharpen", "sharpness"]),

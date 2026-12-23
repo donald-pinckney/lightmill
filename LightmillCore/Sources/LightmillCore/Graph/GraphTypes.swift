@@ -1,6 +1,7 @@
 import Foundation
 
-/// What a node's result is: what the pixels mean, and which frame they're in.
+/// What a node's result is: what the pixels mean, which frame they're in, and what's known of
+/// its noise.
 public struct PictureType: Equatable, Sendable {
     /// Light as it was in front of the camera, without an upper limit, or as a display
     /// shows it.
@@ -20,10 +21,23 @@ public struct PictureType: Equatable, Sendable {
     /// decoded. A frame is named by those nodes and not by a fixed list, so tools can be in
     /// any order.
     public var frame: [NodeID]
+    public var noise: Noise
 
-    public init(_ pixels: Pixels, frame: [NodeID] = []) {
+    /// Whether a picture's noise is the photo's as decoded, which is measured. Denoise can only
+    /// remove noise whose strength it knows.
+    public struct Noise: Equatable, Sendable {
+        public var brightness, color: Bool
+        /// The nodes that changed the light since, and the noise with it in a way that can be
+        /// worked out (`ToolType.NoiseEffect.carries`), in order.
+        public var through: [NodeID] = []
+
+        public static let known = Noise(brightness: true, color: true), unknown = Noise(brightness: false, color: false)
+    }
+
+    public init(_ pixels: Pixels, frame: [NodeID] = [], noise: Noise = .known) {
         self.pixels = pixels
         self.frame = frame
+        self.noise = noise
     }
 
     /// Nil for a mask.
@@ -48,6 +62,19 @@ public struct ToolType: Equatable, Sendable {
         case mask
     }
 
+    /// What a tool does to what's known of its picture's noise.
+    public enum NoiseEffect: Equatable, Sendable {
+        /// Nothing is known after it: most tools.
+        case loses
+        /// It leaves the noise as it is.
+        case keeps
+        /// It multiplies the light, and the noise with it (`ExposureModule.carry`).
+        case carries
+        /// It removes noise, from brightness and color each if its settings say so
+        /// (`DenoiseModule.works`). What it leaves alone is as known as before.
+        case removes
+    }
+
     /// It's made for a scene's light; otherwise either will do.
     public var takesScene = false
     public var gives = Result.same
@@ -62,26 +89,30 @@ public struct ToolType: Equatable, Sendable {
     /// The settings that add color to a gray picture, unless they're 0. No other tool gives a
     /// gray picture color (`EditModule.onGray`).
     public var tints: [String] = []
+    /// On the whole picture. Through a mask or at less opacity, two kinds of noise are mixed, and
+    /// a tool that keeps or carries it loses it.
+    public var noise = NoiseEffect.loses
 
     public init(takesScene: Bool = false, gives: Result = .same, movesPixels: Bool = false, changesMasks: Bool = false, isDrawn: Bool = false,
-                tints: [String] = []) {
+                tints: [String] = [], noise: NoiseEffect = .loses) {
         self.takesScene = takesScene
         self.gives = gives
         self.movesPixels = movesPixels
         self.changesMasks = changesMasks
         self.isDrawn = isDrawn
         self.tints = tints
+        self.noise = noise
     }
 
     public static let standard: [ToolID: ToolType] = [
-        .denoise: ToolType(takesScene: true),
+        .denoise: ToolType(takesScene: true, noise: .removes),
         .lensCorrection: ToolType(movesPixels: true),
         .rotatePerspective: ToolType(movesPixels: true),
-        .orientation: ToolType(movesPixels: true),
-        .exposure: ToolType(takesScene: true),
+        .orientation: ToolType(movesPixels: true, noise: .keeps),
+        .exposure: ToolType(takesScene: true, noise: .carries),
         .highlightsShadows: ToolType(takesScene: true),
         .toneEqualizer: ToolType(takesScene: true),
-        .crop: ToolType(movesPixels: true),
+        .crop: ToolType(movesPixels: true, noise: .keeps),
         .colorCalibration: ToolType(takesScene: true),
         .sharpening: ToolType(),
         .colorMixer: ToolType(takesScene: true),
@@ -104,6 +135,8 @@ public struct GraphProblem: Equatable, Sendable {
         /// The mask has been through other geometry than the picture. To fit, it goes back
         /// through `undo`, in that order, then through `apply`.
         case maskInAnotherFrame(undo: [NodeID], apply: [NodeID])
+        /// Denoise should remove noise whose strength isn't known: it leaves that alone.
+        case unknownNoise
     }
 
     public var node: NodeID
@@ -136,7 +169,7 @@ extension EditGraph {
 
             if image == nil, let mask, mask.pixels == .mask, let tool, !tool.changesMasks {
                 report(.maskForPicture)
-                image = PictureType(photo.pixels, frame: mask.frame)
+                image = PictureType(photo.pixels, frame: mask.frame, noise: .unknown)
             }
             var result = image ?? mask ?? photo
             takes[id] = result
@@ -156,6 +189,19 @@ extension EditGraph {
                    tool.tints.contains(where: { (settings[setting: $0]?.float ?? 0) != 0 }) {
                     result.pixels = .color(light)
                 }
+                // The balance import adds for darktable's blue mapping is a part of the photo's decode.
+                let isDecode = id == .blueMapping && nodes[id]!.settings == nodes[id]!.imported?.converted
+                switch isDecode ? .keeps : tool.noise {
+                case .removes:
+                    guard let works = nodes[id].flatMap({ try? DenoiseModule(settings: $0.settings) })?.works(onGray: result.isGray) else { break }
+                    if works.brightness && !result.noise.brightness || works.color && !result.noise.color { report(.unknownNoise) }
+                    if works.brightness { result.noise.brightness = false }
+                    if works.color { result.noise.color = false }
+                case .keeps where mask == nil && nodes[id]!.opacity >= 1: break
+                case .carries where mask == nil && nodes[id]!.opacity >= 1: result.noise.through.append(id)
+                case .loses, .keeps, .carries: result.noise = .unknown
+                }
+                if result.pixels == .mask || !result.noise.brightness && !result.noise.color { result.noise = .unknown }
                 if tool.movesPixels { result.frame.append(id) }
             }
             types[id] = result

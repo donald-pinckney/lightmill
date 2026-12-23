@@ -26,7 +26,12 @@ enum UpgradeCheck {
         // 3e-7 (#134 changed that). Both render them as color here, to compare only the edits.
         context.isGray = false
         context.noise = context.noise ?? DenoiseModule.estimate(picture, scale: context.scale)
-        let before = FrozenPipeline.render(picture, history: old.edit, context: context).image, now = Pipeline.render(picture, graph: graph, context: context).image
+        // A Denoise after other tools was wrong then (#161), so it's left out of both.
+        let without = old.edit.withoutLateDenoise(isRaw: old.isRaw)
+        let before = FrozenPipeline.render(picture, history: without ?? old.edit, context: context).image
+        var compared = graph
+        if without != nil { for (id, node) in graph.nodes where node.tool == .denoise { compared.nodes[id]!.enabled = false } }
+        let now = Pipeline.render(picture, graph: compared, context: context).image
         if before.width != now.width || before.height != now.height || !zip(before.pixels, now.pixels).allSatisfy({ $0.bitPattern == $1.bitPattern }) {
             problems.append("the picture differs")
         }

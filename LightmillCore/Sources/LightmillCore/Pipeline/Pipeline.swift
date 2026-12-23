@@ -50,10 +50,16 @@ public struct PipelineStep: @unchecked Sendable {
     public var makesMask = false
     /// The long edge of the whole picture it's part of, in a piece of a photo or a small copy.
     var longEdge: Float?
+    /// For Denoise: what changed the light since its noise was measured (`PictureType.Noise.through`).
+    var light: [ExposureModule] = []
 
-    /// The render's context as this step needs it.
+    /// The render's context as this step needs it: `RenderContext.noise` is that of its picture.
     package func context(_ context: RenderContext) -> RenderContext {
-        longEdge == nil ? context : context.with { $0.wholeImageLongEdge = longEdge }
+        if longEdge == nil && light.isEmpty { return context }
+        return context.with {
+            $0.wholeImageLongEdge = longEdge ?? $0.wholeImageLongEdge
+            $0.noise = $0.noise.map { light.reduce($0) { $1.carry($0, context: context) } }
+        }
     }
 
     /// The gradient it makes, which is only drawn where a later step uses it (`PipelinePlan.drawn`).

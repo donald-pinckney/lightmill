@@ -6,9 +6,7 @@ import LightmillCore
 
 extension ExposureModule: GPUModule {
     public func encode(on frame: GPUFrame, context: RenderContext) throws {
-        let ev = effectiveExposure(context)
-        let scale = 1 / (exp2f(-ev) - black)
-        try frame.run(.exposure, [frame.image], [black, scale])
+        try frame.run(.exposure, [frame.image], [black, gain(context)])
     }
 }
 

@@ -30,11 +30,11 @@ final class GraphTypesTests: XCTestCase {
         let (types, takes, problems) = graph().check(tools: tools)
         XCTAssertEqual(problems, [])
         XCTAssertEqual(types["denoise"], PictureType(.color(.scene)))
-        XCTAssertEqual(types["exposure"], PictureType(.color(.scene), frame: ["lens_correction", "rotate_perspective", "orientation"]))
+        XCTAssertEqual(types["exposure"], PictureType(.color(.scene), frame: ["lens_correction", "rotate_perspective", "orientation"], noise: .unknown))
         XCTAssertEqual(types["color_grading"]?.pixels, .color(.scene))
         XCTAssertEqual(types["tone_mapping"]?.pixels, .color(.display))
         XCTAssertEqual(takes["tone_mapping"]?.pixels, .color(.scene))
-        XCTAssertEqual(types[.output], PictureType(.color(.display), frame: ["lens_correction", "rotate_perspective", "orientation", "crop"]))
+        XCTAssertEqual(types[.output], PictureType(.color(.display), frame: ["lens_correction", "rotate_perspective", "orientation", "crop"], noise: .unknown))
     }
 
     func testFramesFollowTheOrderTheToolsAreIn() {
@@ -52,7 +52,7 @@ final class GraphTypesTests: XCTestCase {
         g.nodes["film"] = testNode(5, tool: ToolID(rawValue: "from_the_future"))
         g.insert(g.nodes["film"]!, as: "film")
         let (types, _, problems) = g.check()
-        XCTAssertEqual(types[.output], PictureType(.color(.scene), frame: ["rotate_perspective"]))
+        XCTAssertEqual(types[.output], PictureType(.color(.scene), frame: ["rotate_perspective"], noise: .unknown))
         XCTAssertEqual(problems, [])
     }
 
@@ -123,7 +123,7 @@ final class GraphTypesTests: XCTestCase {
     func testAMaskedAdjustmentBeforeAndAfterCrop() {
         let before = mask("exposure", from: "orientation", in: graph())
         XCTAssertEqual(before.check(tools: tools).problems, [])
-        XCTAssertEqual(before.check(tools: tools).types["mask"], PictureType(.mask, frame: ["lens_correction", "rotate_perspective", "orientation"]))
+        XCTAssertEqual(before.check(tools: tools).types["mask"], PictureType(.mask, frame: ["lens_correction", "rotate_perspective", "orientation"], noise: .unknown))
 
         let after = mask("color_mixer", from: "orientation", in: graph())
         XCTAssertEqual(after.check(tools: tools).problems, [GraphProblem(node: "color_mixer", kind: .maskInAnotherFrame(undo: [], apply: ["crop"]))])

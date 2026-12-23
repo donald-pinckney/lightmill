@@ -15,6 +15,12 @@ public struct NoiseProfile: Sendable, Hashable, Codable {
     public var b: [SIMD3<Float>]
     /// The render scale the levels were measured at.
     public var scale: Float
+    /// What was done to the light since: multiplied by `gain`, then `offset` added. The numbers
+    /// above are for the light as measured, where `plausible` can judge them; `at(scale:)` gives
+    /// those for the light as it is now. Not stored.
+    private(set) var gain: Float = 1, offset: Float = 0
+
+    private enum CodingKeys: CodingKey { case a, b, scale }
 
     public init(a: [SIMD3<Float>], b: [SIMD3<Float>], scale: Float = 1) {
         self.a = a
@@ -98,6 +104,21 @@ public struct NoiseProfile: Sendable, Hashable, Codable {
     /// Profiles are made `plausible` first, including ones measured before that rule and
     /// stored in proxies.
     public func at(scale target: Float) -> NoiseProfile {
+        let p = measured(at: target)
+        guard gain != 1 || offset != 0 else { return p }
+        // x becomes y = g·x + o, so σ² = a·x + b becomes g²·(a·(y − o)/g + b).
+        return NoiseProfile(a: p.a.map { pointwiseMax($0 * gain, .zero) },
+                            b: zip(p.a, p.b).map { pointwiseMax(gain * gain * $1 - gain * offset * $0, .zero) }, scale: p.scale)
+    }
+
+    /// The noise once its light is multiplied by `gain` and has `offset` added.
+    func carried(gain g: Float, offset o: Float) -> NoiseProfile {
+        var p = self
+        (p.gain, p.offset) = (gain * g, offset * g + o)
+        return p
+    }
+
+    private func measured(at target: Float) -> NoiseProfile {
         let steps = log2(max(scale, 1e-6) / max(target, 1e-6))
         guard steps > 0.02 else { return plausible() }
         var p = plausible()
@@ -225,6 +246,20 @@ public struct DenoiseModule: Tool {
     public func onGray() -> Self? {
         var m = self
         m.color = 0
+        return m.isActive ? m : nil
+    }
+
+    /// Which noise it removes from a picture.
+    func works(onGray isGray: Bool = false) -> (brightness: Bool, color: Bool) {
+        (isActive && luminance > 0, isActive && color > 0 && !isGray)
+    }
+
+    /// What it is on a picture of which only this much is known: without what needs more, and nil
+    /// if that's all it does.
+    func knowing(_ noise: PictureType.Noise) -> Self? {
+        var m = self
+        if !noise.brightness, works().brightness { m.luminance = 0 }
+        if !noise.color, works().color { m.color = 0 }
         return m.isActive ? m : nil
     }
 

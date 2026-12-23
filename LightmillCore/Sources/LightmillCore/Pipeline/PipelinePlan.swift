@@ -14,6 +14,8 @@ extension PipelinePlan {
     /// - **A mask where a picture belongs** stands for the picture it was made from. For a
     ///   gradient that's the photo.
     /// - **An input with no link** takes the photo.
+    /// - **Denoise where the picture's noise isn't known** (`PictureType.Noise`) leaves that noise
+    ///   alone, and the notes say so.
     ///
     /// On a gray picture, tools run without what only changes color (`EditModule.onGray`), or
     /// not at all. That's not in the notes: every edit from a color photo has some.
@@ -96,6 +98,22 @@ extension PipelinePlan {
                         return step.image
                     }
                     step.module = gray
+                }
+                if let denoise = step.module as? DenoiseModule, denoise.isActive {
+                    let noise = checked.takes[id]!.noise
+                    guard let usable = denoise.knowing(noise) else {
+                        notes.append(RenderNote(instance: step.instance, kind: .moduleMissing,
+                                                detail: localized("the tools before it changed the noise in ways it can't follow; skipped")))
+                        results[id] = step.image
+                        return step.image
+                    }
+                    if usable != denoise {
+                        notes.append(RenderNote(instance: step.instance, kind: .partial, detail: noise.color
+                            ? localized("the tools before it changed the luminance noise in ways it can't follow; only color noise is reduced")
+                            : localized("the tools before it changed the color noise in ways it can't follow; only luminance noise is reduced")))
+                    }
+                    step.module = usable
+                    step.light = noise.through.compactMap { running[$0]?.module as? ExposureModule }
                 }
                 if let mask {
                     let (undo, apply) = moves[id] ?? ([], []), frame = steps[step.image]?.type.frame ?? []

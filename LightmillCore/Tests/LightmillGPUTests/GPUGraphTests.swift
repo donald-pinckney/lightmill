@@ -92,6 +92,31 @@ final class GPUGraphTests: XCTestCase {
         XCTAssertEqual(try colored(gray), 0)
     }
 
+    // MARK: Denoise after other tools
+
+    /// It gets the photo's noise as they left it (#161), by the CPU's steps.
+    func testDenoiseWhereItIsntFirst() throws {
+        let source = Self.image(), context = RenderContext().with { $0.noise = DenoiseModule.estimate(source) }
+        var denoise = DenoiseModule(), luminance = DenoiseModule(), color = DenoiseModule(), exposure = ExposureModule()
+        denoise.luminance = 1
+        (luminance.color, color.luminance) = (0, 0)
+        func graph(_ tools: [any Tool]) -> EditGraph {
+            let ids = tools.indices.map { NodeID("n\($0)") }
+            return EditGraph(base: .list(ids), nodes: Dictionary(uniqueKeysWithValues: zip(ids, tools.map(TestGraphs.node))))
+        }
+        func render(_ tools: [any Tool]) throws -> ImageBuffer { try renderer.render(source, plan: Pipeline.plan(graph(tools)), context: context).image }
+        for ev in [-2, 2, 4] as [Float] {
+            exposure.exposure = ev
+            try check(graph([exposure, denoise]), "\(ev) EV", context: context)
+            let after = try render([exposure, denoise]), before = try render([denoise, exposure])
+            XCTAssertLessThan(zip(after.pixels, before.pixels).map { abs($0 - $1) }.max()! / exp2f(ev), 1e-5, "\(ev) EV")
+        }
+        exposure.black = 0.002
+        try check(graph([exposure, denoise]), "with a black level", context: context)
+        try check(graph([color, exposure, luminance]), "in two", context: context)
+        try check(graph([SigmoidModule.smooth, denoise]), "where it can't run", context: context)
+    }
+
     // MARK: Masks
 
     func testMaskedExposure() throws {
