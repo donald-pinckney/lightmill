@@ -446,7 +446,14 @@ final class EditSession {
 
     /// The photo was read, or its edit changed.
     private func updateTools() {
-        let now = UsableTools(graph, photo: context)
+        let now = UsableTools(graph, photo: context, before: tools)
+        if now != tools { tools = now }
+    }
+
+    /// Puts a tool on its page that's otherwise there only in edits that use it.
+    func show(_ tool: ToolID) {
+        var now = tools
+        now.show(tool)
         if now != tools { tools = now }
     }
 

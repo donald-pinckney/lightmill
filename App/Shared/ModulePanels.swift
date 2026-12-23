@@ -75,7 +75,7 @@ func binding<M: Tool, V>(_ session: EditSession, _ type: M.Type, _ keyPath: Writ
 }
 
 /// A module's controls under its header; dimmed while it's switched off. Nothing for one
-/// that can't do anything to this photo.
+/// that isn't on its page for this photo (`UsableTools`).
 struct ModuleSection<M: Tool, Content: View>: View {
     let type: M.Type
     let session: EditSession
@@ -83,7 +83,7 @@ struct ModuleSection<M: Tool, Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        if session.tools.canUse(M.tool) {
+        if session.tools.shows(M.tool) {
             VStack(alignment: .leading, spacing: 10) {
                 ModuleHeader(type: type, session: session, subtitle: subtitle)
                 VStack(alignment: .leading, spacing: 6) { content }

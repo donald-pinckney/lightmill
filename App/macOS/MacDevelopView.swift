@@ -46,6 +46,9 @@ struct MacDevelopView: View {
         }
         .cullingKeys(library, targets: { [session.photoID] }, previous: { arrow(-1) }, next: { arrow(1) }, focusable: false)
         .onAppear { takeKeyboard() }
+        #if DEBUG
+        .onAppear { if let c = DebugLaunch.focusControl { session.show(c.tool) } }
+        #endif
         .onChange(of: inspector.typing) { _, id in if id == nil, !inspector.commandBarOpen { takeKeyboard() } }
         .onChange(of: inspector.commandBarOpen) { _, open in if !open { takeKeyboard() } }
         // The Geometry page crops: also when Develop opens on it, or moves to another photo.
@@ -130,7 +133,7 @@ struct MacDevelopView: View {
 
     /// None if the one from the photo before isn't for this one.
     var activeControl: EditControl? {
-        inspector.active.flatMap(EditControls.control).flatMap { session.tools.canUse($0) ? $0 : nil }
+        inspector.active.flatMap(EditControls.control).flatMap { session.tools.canAdjust($0) ? $0 : nil }
     }
 
     /// Gives Develop's keys the keyboard (the photo takes it).
@@ -209,7 +212,7 @@ struct MacDevelopView: View {
             actions.append(CommandAction(id: "page." + p.key, title: p == .edited ? String(localized: "Show Edited") : String(localized: "Show \(p.title) Tools"),
                                          aliases: p == .edited ? ["edited", "changes", "what changed"] : ["go " + p.title.lowercased()]))
         }
-        return CommandPalette(controls: EditControls.all.filter(session.tools.shows), actions: actions)
+        return CommandPalette(controls: EditControls.all.filter(session.tools.finds), actions: actions)
     }
 
     /// Runs a palette row: going to a control here, edits through the session.
@@ -217,9 +220,19 @@ struct MacDevelopView: View {
         switch command {
         case .focus(let id):
             guard let c = EditControls.control(id) else { return }
+            session.show(c.tool)
+            inspector.use(session.tools)
             inspector.focus(c, changed: session.changedControls())
         case .action(let id):
             perform(id)
+        case .switchModule(let tool, _):
+            let wasThere = session.tools.shows(tool)
+            session.apply(command)
+            // One that wasn't on its page yet: go and see it.
+            if !wasThere, session.tools.shows(tool), let group = EditControls.controls(of: tool).first?.group {
+                inspector.use(session.tools)
+                inspector.show(.group(group))
+            }
         default:
             session.apply(command)
         }
