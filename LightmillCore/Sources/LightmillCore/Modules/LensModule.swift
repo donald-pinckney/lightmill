@@ -1,12 +1,10 @@
 import Foundation
 
 /// Lens correction: distortion, lateral chromatic aberration and vignetting, from the
-/// lens's lensfun profile. Binary compatible with darktable's `lens` v10; like darktable,
-/// the settings name the camera and lens (lensfun's names) and the focal length, aperture
-/// and focus distance, and the profile is looked up when rendering (`LensProfiles`).
-public struct LensModule: WarpModule, Hashable {
-    public static let operation = "lens"
-    public static let version: Int32 = 10
+/// lens's lensfun profile. Like darktable's, the settings name the camera and lens
+/// (lensfun's names) and the focal length, aperture and focus distance, and the profile is
+/// looked up when rendering (`LensProfiles`).
+public struct LensModule: WarpModule, Tool, Hashable {
     public static let displayName = localized("Lens Correction", comment: "A module (editing tool)")
 
     /// 0 embedded metadata, 1 lensfun, 2 only manual vignette.
@@ -36,18 +34,40 @@ public struct LensModule: WarpModule, Hashable {
     /// lens. Not stored.
     public var fitsFrame = false
 
-    static let tailBytes = 4 * 4 + 4 + 4 + 4 + 4 + 3 * 4 + 2 * 4
-    static let defaultTail: Data = {
-        var w = BlobWriter()
-        for _ in 0..<4 { w.f32(1) }            // cor_dist_ft, cor_vig_ft, cor_ca_r_ft, cor_ca_b_ft
-        w.f32(1); w.i32(1); w.f32(1)           // scale_md_v1, md_version, scale_md
-        w.i32(1)                               // has_been_set
-        w.f32(0); w.f32(0.5); w.f32(0.5)       // v_strength, v_radius, v_steepness
-        w.f32(0); w.f32(0)                     // reserved
-        return w.data
-    }()
-
     public init() {}
+
+    public static let tool = ToolID.lensCorrection
+    /// Not stored: darktable's other methods (the file's own metadata, a manual vignette)
+    /// and its distort mode, which are written as no corrections, as that's what Lightmill
+    /// does for them; and the lens geometry it can convert to.
+    public static let format: [ToolSetting<Self>] = [
+        .flag("distortion", \.[corrects: 4]),
+        .flag("vignetting", \.[corrects: 2]),
+        .flag("chromatic_aberration", \.[corrects: 1]),
+        .number("zoom", \.scale),
+        .flag("lens_from_photo", \.usesPhotosLens),
+        .text("camera", \.camera),
+        .text("lens", \.lens),
+        .number("crop_factor", \.cropFactor),
+        .number("focal_length", \.focalLength),
+        .number("aperture", \.aperture),
+        .number("focus_distance", \.distance),
+        .flag("manual_chromatic_aberration.enabled", \.tcaOverride),
+        .number("manual_chromatic_aberration.red", \.tcaRed),
+        .number("manual_chromatic_aberration.blue", \.tcaBlue),
+    ]
+
+    /// Whether it does one of the `corrections`.
+    private subscript(corrects bit: Int32) -> Bool {
+        get { method == 1 && inverse == 0 && corrections & bit != 0 }
+        set { corrections = newValue ? corrections | bit : corrections & ~bit }
+    }
+
+    /// The camera, lens, focal length and aperture are the photo's own, not the ones here.
+    private var usesPhotosLens: Bool {
+        get { !hasBeenSet }
+        set { hasBeenSet = !newValue }
+    }
 
     /// Settings for a photo of this size: its camera and lens found in the database, all
     /// corrections on, zoomed just enough to fill the frame. The zoom is stored, as
@@ -94,15 +114,6 @@ public struct LensModule: WarpModule, Hashable {
         return m
     }
 
-    /// darktable's `has_been_set`: whether the camera, lens, focal length, aperture and
-    /// distance were set for this photo. When they weren't (an edit copied from another
-    /// photo, or darktable's default), darktable takes them from the photo itself each
-    /// time it renders, and so does Lightmill (`forPhoto`).
-    public var hasBeenSet: Bool {
-        guard tail.count >= 32 else { return true }
-        return tail.subdata(in: 28..<32).withUnsafeBytes { $0.loadUnaligned(as: Int32.self) } != 0
-    }
-
     /// These settings for `info`'s photo when they weren't set for it: its own camera,
     /// lens, focal length and aperture, the rest (which corrections, scale, mode) as they
     /// are. A lens the database doesn't know gets no correction, as in darktable.
@@ -119,39 +130,6 @@ public struct LensModule: WarpModule, Hashable {
         // where the stored scale would leave edges empty).
         m.fitsFrame = true
         return m
-    }
-
-    public init(darktable blob: Data, version: Int32) throws {
-        guard version == Self.version else {
-            throw ModuleDecodeError.unsupportedVersion(operation: Self.operation, found: version, supported: Self.version)
-        }
-        var r = BlobReader(blob, op: Self.operation)
-        method = try r.i32(); corrections = try r.i32(); inverse = try r.i32()
-        scale = try r.f32(); cropFactor = try r.f32(); focalLength = try r.f32(); aperture = try r.f32(); distance = try r.f32()
-        targetGeometry = try r.i32()
-        camera = Self.string(try r.bytes(128)); lens = Self.string(try r.bytes(128))
-        tcaOverride = try r.bool(); tcaRed = try r.f32(); tcaBlue = try r.f32()
-        tail = try r.bytes(Self.tailBytes)
-        try r.finish()
-    }
-
-    public func darktableBlob() -> Data {
-        var w = BlobWriter()
-        w.i32(method); w.i32(corrections); w.i32(inverse)
-        w.f32(scale); w.f32(cropFactor); w.f32(focalLength); w.f32(aperture); w.f32(distance)
-        w.i32(targetGeometry)
-        w.append(Self.chars(camera)); w.append(Self.chars(lens))
-        w.bool(tcaOverride); w.f32(tcaRed); w.f32(tcaBlue)
-        w.append(tail)
-        return w.data
-    }
-
-    static func string(_ d: Data) -> String {
-        String(decoding: d.prefix { $0 != 0 }, as: UTF8.self)
-    }
-
-    static func chars(_ s: String) -> Data {
-        var d = Data(s.utf8.prefix(127)); d.append(contentsOf: [UInt8](repeating: 0, count: 128 - d.count)); return d
     }
 
     // MARK: Profile

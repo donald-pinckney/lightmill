@@ -255,7 +255,7 @@ final class EditSession {
     // MARK: Editing
 
     /// Current settings of a module (defaults if it isn't in the edit yet).
-    func settings<M: EditModule>(_ type: M.Type, instance: Int32 = 0) -> M {
+    func settings<M: DarktableModule>(_ type: M.Type, instance: Int32 = 0) -> M {
         history.settings(type, multiPriority: instance) ?? M()
     }
 
@@ -266,7 +266,7 @@ final class EditSession {
 
     /// Applies a change. Consecutive changes to the same module merge into one history
     /// item, so a slider drag is one undo step.
-    func update<M: EditModule>(_ module: M, instance: Int32 = 0) {
+    func update<M: DarktableModule>(_ module: M, instance: Int32 = 0) {
         history.update(module, multiPriority: instance)
         changed()
     }
@@ -284,7 +284,7 @@ final class EditSession {
     /// Puts a module back where this photo's develop started, as Reset All does: on a raw,
     /// its starting settings; on a JPEG or HEIC, or for a module the start doesn't use,
     /// default settings and switched off.
-    func reset<M: EditModule>(_ type: M.Type, instance: Int32 = 0) {
+    func reset<M: DarktableModule>(_ type: M.Type, instance: Int32 = 0) {
         let before = history
         history.reset(ModuleInstanceID(operation: M.operation, multiPriority: instance), to: library.defaultEdit(for: photoID))
         if history != before { changed() }
@@ -469,14 +469,14 @@ final class EditSession {
     func startValue(_ control: EditControl) -> Float { control.value(in: start, context: context) }
 
     /// The same for one field of a module's settings.
-    func startValue<M: EditModule, V>(_ type: M.Type, _ keyPath: KeyPath<M, V>) -> V {
+    func startValue<M: DarktableModule, V>(_ type: M.Type, _ keyPath: KeyPath<M, V>) -> V {
         (start.settings(type) ?? M())[keyPath: keyPath]
     }
 
     /// White balance starts from the light the camera recorded, which isn't known until the
     /// photo is read: a moment, usually.
     private func canSet(_ control: String) -> Bool {
-        decoded != nil || !control.hasPrefix(ColorCalibrationModule.operation + ".")
+        decoded != nil || !control.hasPrefix(ColorCalibrationModule.tool.rawValue + ".")
     }
 
     /// Sets one control, as a slider does (a drag's changes merge into one undo step).

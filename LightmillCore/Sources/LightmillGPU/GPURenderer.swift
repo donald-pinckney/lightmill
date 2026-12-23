@@ -431,12 +431,16 @@ public final class GPURenderer {
 /// A step and its settings, for telling whether a kept source still fits the edit.
 struct StepSignature: Equatable {
     let instance: ModuleInstanceID
-    let params: Data
+    let module: any EditModule
     let opacity: Float?
 
     init(_ step: PipelineStep) {
         instance = step.instance
-        params = step.module.darktableBlob()
+        module = step.module
         opacity = step.opacity
+    }
+
+    static func == (a: StepSignature, b: StepSignature) -> Bool {
+        a.instance == b.instance && a.opacity == b.opacity && a.module.isEqual(to: b.module)
     }
 }

@@ -72,6 +72,13 @@ public enum PrimariesConversion {
 }
 
 extension Pipeline {
+    /// The input profile's `blue_mapping` (v7: after the profile type, its 512-byte file
+    /// name, the intent and the gamut clipping).
+    static func colorinBlueMapping(_ item: HistoryItem) -> Bool {
+        guard item.moduleVersion == 7, item.params.count >= 528 else { return false }
+        return item.params.subdata(in: 524..<528).withUnsafeBytes { $0.loadUnaligned(as: Int32.self) } != 0
+    }
+
     /// darktable's working space for an edit, from its input profile (`type_work`, after
     /// the profile type, its file name, intent, gamut clipping and blue mapping):
     /// linear Rec.2020 unless it chose another.

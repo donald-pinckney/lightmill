@@ -76,7 +76,7 @@ public struct ValueDisplay: Sendable, Equatable {
 /// agent tools and the node editor's inspectors all read and write controls, rather than
 /// each wiring its own bindings to module settings.
 public struct EditControl: Identifiable {
-    /// Stable, for remembering the active control: "<operation>.<field>".
+    /// Its tool and the setting it's of, by their stored names ("color_grading.saturation").
     public let id: String
     public let title: String
     /// Other names people type: "ev", "wb", "kelvin", "vib".
@@ -148,12 +148,12 @@ public struct EditControl: Identifiable {
 }
 
 extension EditControl {
-    /// A control over one `Float` field of a module.
-    static func field<M: EditModule>(_ type: M.Type, _ key: WritableKeyPath<M, Float>, _ name: String, id: String,
+    /// A control over one stored setting: `id` is its name in the tool's `format`.
+    static func field<M: DarktableModule>(_ type: M.Type, _ key: WritableKeyPath<M, Float>, _ name: String, id: String,
                                      group: ToolGroup, range: ClosedRange<Float>, default def: Float = 0,
                                      display: ValueDisplay, aliases: [String] = [], words: ((Float) -> String)? = nil,
                                      rawOnly: Bool = false) -> EditControl {
-        EditControl(id: M.operation + "." + id, title: name, aliases: aliases, group: group, operation: M.operation,
+        EditControl(id: M.tool.rawValue + "." + id, title: name, aliases: aliases, group: group, operation: M.operation,
                     moduleName: M.displayName, range: range, defaultValue: def, display: display, words: words,
                     rawOnly: rawOnly,
                     read: { h, _ in (h.settings(M.self) ?? M())[keyPath: key] },
@@ -165,7 +165,39 @@ extension EditControl {
 public enum EditControls {
     public static let all: [EditControl] = light + tone + color + grade + detail
 
-    public static func control(_ id: String) -> EditControl? { all.first { $0.id == id } }
+    /// The control with this id, or that had it before the tools had names of their own.
+    public static func control(_ id: String) -> EditControl? {
+        let id = renamed[id] ?? id
+        return all.first { $0.id == id }
+    }
+
+    /// The ids controls had until alpha 4, by darktable's names, and theirs now.
+    static let renamed: [String: String] = {
+        var ids = [
+            "sigmoid.contrast": "tone_mapping.contrast", "sigmoid.skew": "tone_mapping.skew", "sigmoid.hue": "tone_mapping.hue_preservation",
+            "toneequal.blending": "tone_equalizer.mask_smoothing", "toneequal.feathering": "tone_equalizer.edge_detection",
+            "toneequal.exposureBoost": "tone_equalizer.mask_exposure", "toneequal.contrastBoost": "tone_equalizer.mask_contrast",
+            "bilat.detail": "local_contrast.detail",
+            "channelmixerrgb.temperature": "color_calibration.temperature", "channelmixerrgb.tint": "color_calibration.tint",
+            "colorbalancergb.vibrance": "color_grading.vibrance", "colorbalancergb.chroma": "color_grading.chroma",
+            "colorbalancergb.saturation": "color_grading.saturation", "colorbalancergb.contrast": "color_grading.contrast",
+            "colorbalancergb.hueAngle": "color_grading.hue_shift",
+            "colorbalancergb.shadowsSaturation": "color_grading.shadows.saturation",
+            "colorbalancergb.highlightsSaturation": "color_grading.highlights.saturation",
+            "denoiseprofile.luminance": "denoise.luminance", "denoiseprofile.color": "denoise.color",
+            "sharpen.amount": "sharpening.amount", "sharpen.radius": "sharpening.radius", "sharpen.threshold": "sharpening.threshold",
+        ]
+        for range in ["shadows", "midtones", "highlights"] {
+            for (old, new) in [("Hue", "hue"), ("Chroma", "strength"), ("Luminance", "brightness")] {
+                ids["colorbalancergb.\(range)\(old)"] = "color_grading.\(range).\(new)"
+            }
+        }
+        for zone in 0..<9 { ids["toneequal.zone\(zone)"] = "tone_equalizer.zones.\(zone - 8)" }
+        for (i, color) in ColorEqualizerModule.nodeKeys.enumerated() {
+            for value in ["hue", "saturation", "brightness"] { ids["colorequal.\(value)\(i)"] = "color_mixer.\(color).\(value)" }
+        }
+        return ids
+    }()
 
     /// Other names for modules, as people type them.
     public static let moduleAliases: [String: [String]] = [
@@ -197,7 +229,7 @@ public enum EditControls {
         .field(SigmoidModule.self, \.skew, localized("Skew"), id: "skew", group: .light, range: -1...1, display: .plain,
                aliases: ["contrast balance"],
                words: { $0 < -0.05 ? localized("more highlight contrast") : $0 > 0.05 ? localized("more shadow contrast") : localized("balanced") }),
-        .field(SigmoidModule.self, \.huePreservation, localized("Keep hue"), id: "hue", group: .light, range: 0...100, default: 100,
+        .field(SigmoidModule.self, \.huePreservation, localized("Keep hue"), id: "hue_preservation", group: .light, range: 0...100, default: 100,
                display: ValueDisplay(decimals: 0, unit: "%", signed: false), aliases: ["hue preservation"]),
     ]
 
@@ -214,7 +246,7 @@ public enum EditControls {
     public static let zones: [EditControl] = (0..<9).map { (i: Int) -> EditControl in
         let names: [String] = zoneAliases[i]
         let aliases: [String] = names.map { "zone " + $0 } + names
-        return EditControl.field(ToneEqualizerModule.self, \.gains[i], localized("Zone \(zoneNames[i])"), id: "zone\(i)", group: .tone,
+        return EditControl.field(ToneEqualizerModule.self, \.gains[i], localized("Zone \(zoneNames[i])"), id: "zones.\(i - 8)", group: .tone,
                                  range: -2...2, display: .ev, aliases: aliases)
     }
 
@@ -222,13 +254,13 @@ public enum EditControls {
 
     /// The Tone Equalizer's Mask group.
     public static let mask: [EditControl] = [
-        .field(ToneEqualizerModule.self, \.blending, localized("Mask smoothing"), id: "blending", group: .tone, range: 1...30, default: 5,
+        .field(ToneEqualizerModule.self, \.blending, localized("Mask smoothing"), id: "mask_smoothing", group: .tone, range: 1...30, default: 5,
                display: ValueDisplay(decimals: 0, unit: "%", signed: false)),
-        .field(ToneEqualizerModule.self, \.feathering, localized("Edge detection"), id: "feathering", group: .tone, range: 0.1...10, default: 1,
+        .field(ToneEqualizerModule.self, \.feathering, localized("Edge detection"), id: "edge_detection", group: .tone, range: 0.1...10, default: 1,
                display: ValueDisplay(decimals: 1, signed: false)),
-        .field(ToneEqualizerModule.self, \.exposureBoost, localized("Mask exposure"), id: "exposureBoost", group: .tone, range: -4...4,
+        .field(ToneEqualizerModule.self, \.exposureBoost, localized("Mask exposure"), id: "mask_exposure", group: .tone, range: -4...4,
                display: ValueDisplay(decimals: 1, unit: "EV")),
-        .field(ToneEqualizerModule.self, \.contrastBoost, localized("Mask contrast"), id: "contrastBoost", group: .tone, range: -2...2,
+        .field(ToneEqualizerModule.self, \.contrastBoost, localized("Mask contrast"), id: "mask_contrast", group: .tone, range: -2...2,
                display: ValueDisplay(decimals: 1, unit: "EV")),
     ]
 
@@ -248,7 +280,7 @@ public enum EditControls {
                              default def: Float, display: ValueDisplay, tolerance: Float, aliases: [String]) -> EditControl {
         typealias M = ColorCalibrationModule
         return EditControl(
-            id: M.operation + "." + id, title: name, aliases: aliases, group: .color, operation: M.operation,
+            id: M.tool.rawValue + "." + id, title: name, aliases: aliases, group: .color, operation: M.operation,
             moduleName: M.displayName, range: range, defaultValue: def, display: display, words: nil, rawOnly: false,
             tolerance: tolerance,
             read: { h, context in Float((h.settings(M.self) ?? M()).whiteBalance(context: context)[keyPath: key]) },
@@ -267,7 +299,7 @@ public enum EditControls {
                 m.x = original.x; m.y = original.y
                 m.fluorescentType = original.fluorescentType; m.ledType = original.ledType
                 m.adaptation = original.adaptation
-                if m.darktableBlob() != h.settings(M.self)?.darktableBlob() { h.update(m) }
+                if m != h.settings(M.self) { h.update(m) }
             })
     }
 
@@ -286,13 +318,13 @@ public enum EditControls {
     static let color: [EditControl] = [temperature, tint] + mixer
 
     static let mixer: [EditControl] = (0..<8).flatMap { (i: Int) -> [EditControl] in
-        let n = ColorEqualizerModule.nodeNames[i]
+        let n = ColorEqualizerModule.nodeNames[i], color = ColorEqualizerModule.nodeKeys[i]
         return [
-            .field(ColorEqualizerModule.self, \.hue[i], localized("\(n) hue"), id: "hue\(i)", group: .color, range: -60...60,
+            .field(ColorEqualizerModule.self, \.hue[i], localized("\(n) hue"), id: color + ".hue", group: .color, range: -60...60,
                    display: .degrees, aliases: [n.lowercased() + " h"]),
-            .field(ColorEqualizerModule.self, \.saturation[i], localized("\(n) saturation"), id: "saturation\(i)", group: .color,
+            .field(ColorEqualizerModule.self, \.saturation[i], localized("\(n) saturation"), id: color + ".saturation", group: .color,
                    range: 0...2, default: 1, display: mixerDisplay, aliases: [n.lowercased() + " sat", n.lowercased() + " s"]),
-            .field(ColorEqualizerModule.self, \.brightness[i], localized("\(n) brightness"), id: "brightness\(i)", group: .color,
+            .field(ColorEqualizerModule.self, \.brightness[i], localized("\(n) brightness"), id: color + ".brightness", group: .color,
                    range: 0...2, default: 1, display: mixerDisplay,
                    aliases: [n.lowercased() + " lum", n.lowercased() + " luminance", n.lowercased() + " l"]),
         ]
@@ -311,11 +343,11 @@ public enum EditControls {
 
     static func wheel(_ key: WritableKeyPath<ColorBalanceRGBModule, ColorBalanceRGBModule.Wheel>, _ name: String, _ id: String) -> Wheel {
         typealias G = ColorBalanceRGBModule
-        var hue = EditControl.field(G.self, key.appending(path: \.hue), localized("\(name) hue"), id: id + "Hue", group: .grade, range: 0...360,
+        var hue = EditControl.field(G.self, key.appending(path: \.hue), localized("\(name) hue"), id: id + ".hue", group: .grade, range: 0...360,
                                     display: ValueDisplay(decimals: 0, unit: "°", signed: false), aliases: [name.lowercased() + " tint"])
         hue.wraps = true
         // 0…0.5 reads 0…100 %.
-        let strength = EditControl.field(G.self, key.appending(path: \.chroma), localized("\(name) strength"), id: id + "Chroma", group: .grade,
+        let strength = EditControl.field(G.self, key.appending(path: \.chroma), localized("\(name) strength"), id: id + ".strength", group: .grade,
                                          range: 0...0.5, display: ValueDisplay(scale: 200, decimals: 0, unit: "%", signed: false),
                                          aliases: [name.lowercased() + " chroma"])
         return Wheel(hue: hue, strength: strength)
@@ -333,12 +365,12 @@ public enum EditControls {
             .field(G.self, \.saturation.global, localized("Saturation"), id: "saturation", group: .grade, range: -1...1, display: pct,
                    aliases: ["sat"]),
             .field(G.self, \.contrast, localized("Grade contrast"), id: "contrast", group: .grade, range: -1...1, display: pct),
-            .field(G.self, \.hueAngle, localized("Hue shift"), id: "hueAngle", group: .grade, range: -180...180, display: .degrees),
-            .field(G.self, \.shadows.luminance, localized("Shadows brightness"), id: "shadowsLuminance", group: .grade, range: -1...1, display: pct),
-            .field(G.self, \.midtones.luminance, localized("Midtones brightness"), id: "midtonesLuminance", group: .grade, range: -1...1, display: pct),
-            .field(G.self, \.highlights.luminance, localized("Highlights brightness"), id: "highlightsLuminance", group: .grade, range: -1...1, display: pct),
-            .field(G.self, \.saturation.shadows, localized("Shadows saturation"), id: "shadowsSaturation", group: .grade, range: -1...1, display: pct),
-            .field(G.self, \.saturation.highlights, localized("Highlights saturation"), id: "highlightsSaturation", group: .grade, range: -1...1, display: pct),
+            .field(G.self, \.hueAngle, localized("Hue shift"), id: "hue_shift", group: .grade, range: -180...180, display: .degrees),
+            .field(G.self, \.shadows.luminance, localized("Shadows brightness"), id: "shadows.brightness", group: .grade, range: -1...1, display: pct),
+            .field(G.self, \.midtones.luminance, localized("Midtones brightness"), id: "midtones.brightness", group: .grade, range: -1...1, display: pct),
+            .field(G.self, \.highlights.luminance, localized("Highlights brightness"), id: "highlights.brightness", group: .grade, range: -1...1, display: pct),
+            .field(G.self, \.saturation.shadows, localized("Shadows saturation"), id: "shadows.saturation", group: .grade, range: -1...1, display: pct),
+            .field(G.self, \.saturation.highlights, localized("Highlights saturation"), id: "highlights.saturation", group: .grade, range: -1...1, display: pct),
         ]
     }()
 

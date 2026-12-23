@@ -1,0 +1,245 @@
+{
+  "color_calibration" : {
+    "adaptation" : "cat16",
+    "light" : {
+      "kelvin" : 5003,
+      "kind" : "daylight",
+      "x" : 0.333,
+      "y" : 0.333
+    },
+    "mix" : {
+      "blue" : {
+        "blue" : 1,
+        "green" : 0,
+        "normalize" : false,
+        "red" : 0
+      },
+      "gray" : {
+        "blue" : 0,
+        "green" : 0,
+        "normalize" : true,
+        "red" : 0
+      },
+      "green" : {
+        "blue" : 0,
+        "green" : 1,
+        "normalize" : false,
+        "red" : 0
+      },
+      "red" : {
+        "blue" : 0,
+        "green" : 0,
+        "normalize" : false,
+        "red" : 1
+      }
+    },
+    "version" : 1
+  },
+  "color_grading" : {
+    "brilliance" : 0,
+    "chroma" : 0,
+    "contrast" : 0,
+    "contrast_pivot" : 0.1845,
+    "global" : {
+      "brightness" : 0,
+      "hue" : 0,
+      "strength" : 0
+    },
+    "highlights" : {
+      "brightness" : 0,
+      "brilliance" : 0,
+      "chroma" : 0,
+      "falloff" : 1,
+      "hue" : 0,
+      "saturation" : 0,
+      "strength" : 0
+    },
+    "hue_shift" : 0,
+    "midtones" : {
+      "brightness" : 0,
+      "brilliance" : 0,
+      "chroma" : 0,
+      "hue" : 0,
+      "saturation" : 0,
+      "strength" : 0
+    },
+    "saturation" : 0,
+    "shadows" : {
+      "brightness" : 0,
+      "brilliance" : 0,
+      "chroma" : 0,
+      "falloff" : 1,
+      "hue" : 0,
+      "saturation" : 0,
+      "strength" : 0
+    },
+    "version" : 1,
+    "vibrance" : 0,
+    "white_level" : 0
+  },
+  "color_mixer" : {
+    "blue" : {
+      "brightness" : 1,
+      "hue" : 0,
+      "saturation" : 1
+    },
+    "cyan" : {
+      "brightness" : 1,
+      "hue" : 0,
+      "saturation" : 1
+    },
+    "green" : {
+      "brightness" : 1,
+      "hue" : 0,
+      "saturation" : 1
+    },
+    "lavender" : {
+      "brightness" : 1,
+      "hue" : 0,
+      "saturation" : 1
+    },
+    "magenta" : {
+      "brightness" : 1,
+      "hue" : 0,
+      "saturation" : 1
+    },
+    "orange" : {
+      "brightness" : 1,
+      "hue" : 0,
+      "saturation" : 1
+    },
+    "red" : {
+      "brightness" : 1,
+      "hue" : 0,
+      "saturation" : 1
+    },
+    "saturation_threshold" : 0.1,
+    "version" : 1,
+    "wheel_rotation" : 0,
+    "yellow" : {
+      "brightness" : 1,
+      "hue" : 0,
+      "saturation" : 1
+    }
+  },
+  "crop" : {
+    "aspect_ratio" : "free",
+    "bottom" : 1,
+    "left" : 0,
+    "right" : 1,
+    "top" : 0,
+    "version" : 1
+  },
+  "denoise" : {
+    "color" : 0.5,
+    "luminance" : 0.5,
+    "strength" : 1,
+    "version" : 1
+  },
+  "exposure" : {
+    "automatic" : {
+      "percentile" : 50,
+      "target_level" : -4
+    },
+    "black" : 0,
+    "compensate_exposure_bias" : false,
+    "compensate_highlight_preservation" : true,
+    "exposure" : 0,
+    "mode" : "manual",
+    "version" : 1
+  },
+  "lens_correction" : {
+    "aperture" : 0,
+    "camera" : "",
+    "chromatic_aberration" : true,
+    "crop_factor" : 1,
+    "distortion" : true,
+    "focal_length" : 0,
+    "focus_distance" : 1000,
+    "lens" : "",
+    "lens_from_photo" : false,
+    "manual_chromatic_aberration" : {
+      "blue" : 1,
+      "enabled" : false,
+      "red" : 1
+    },
+    "version" : 1,
+    "vignetting" : true,
+    "zoom" : 1
+  },
+  "local_contrast" : {
+    "detail" : 0.25,
+    "version" : 1
+  },
+  "orientation" : {
+    "orientation" : "from_file",
+    "version" : 1
+  },
+  "rotate_perspective" : {
+    "crop" : {
+      "automatic" : true,
+      "bottom" : 1,
+      "left" : 0,
+      "right" : 1,
+      "top" : 0
+    },
+    "horizontal_perspective" : 0,
+    "rotation" : 0,
+    "shear" : 0,
+    "version" : 1,
+    "vertical_perspective" : 0
+  },
+  "sharpening" : {
+    "amount" : 0.5,
+    "radius" : 2,
+    "threshold" : 0.5,
+    "version" : 1
+  },
+  "tone_equalizer" : {
+    "brightness_measure" : "euclidean_norm",
+    "curve_smoothness" : 1.4142135,
+    "edge_detection" : 1,
+    "mask_contrast" : 0,
+    "mask_exposure" : 0,
+    "mask_passes" : 1,
+    "mask_smoothing" : 5,
+    "preserve_details" : true,
+    "version" : 1,
+    "zones" : {
+      "-1" : 0,
+      "-2" : 0,
+      "-3" : 0,
+      "-4" : 0,
+      "-5" : 0,
+      "-6" : 0,
+      "-7" : 0,
+      "-8" : 0,
+      "0" : 0
+    }
+  },
+  "tone_mapping" : {
+    "color_processing" : "per_channel",
+    "contrast" : 1.5,
+    "display_black" : 0.0152,
+    "display_white" : 100,
+    "hue_preservation" : 100,
+    "primaries" : {
+      "base" : "rec2020",
+      "blue" : {
+        "attenuation" : 0,
+        "rotation" : 0
+      },
+      "green" : {
+        "attenuation" : 0,
+        "rotation" : 0
+      },
+      "purity_recovery" : 0,
+      "red" : {
+        "attenuation" : 0,
+        "rotation" : 0
+      }
+    },
+    "skew" : 0,
+    "version" : 1
+  }
+}

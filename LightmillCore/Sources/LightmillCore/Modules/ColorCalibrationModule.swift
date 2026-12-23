@@ -1,16 +1,11 @@
 import Foundation
 
 /// Color calibration: white balance by chromatic adaptation (the scene illuminant is
-/// mapped to neutral), followed by an RGB channel mixer. Binary compatible with
-/// darktable's `channelmixerrgb` v4, and reads and writes v3 (darktable 5.6, the latest
-/// release).
+/// mapped to neutral), followed by an RGB channel mixer.
 ///
 /// Lightmill's raw decoder delivers "camera reference" data (D65 renders neutral), which is
 /// the modern darktable workflow, so this module is where white balance happens.
-public struct ColorCalibrationModule: EditModule {
-    public static let operation = "channelmixerrgb"
-    public static let version: Int32 = 4
-    public static let sidecarVersion: Int32 = 3
+public struct ColorCalibrationModule: Tool {
     public static let displayName = localized("White Balance & Color", comment: "A module (editing tool)")
 
     public enum Illuminant: Int32, Sendable, CaseIterable {
@@ -47,40 +42,41 @@ public struct ColorCalibrationModule: EditModule {
 
     public init() {}
 
-    public init(darktable blob: Data, version: Int32) throws {
-        guard version == 3 || version == 4 else {
-            throw ModuleDecodeError.unsupportedVersion(operation: Self.operation, found: version, supported: Self.version)
-        }
-        var r = BlobReader(blob, op: Self.operation)
-        red = try r.floats(4); green = try r.floats(4); blue = try r.floats(4)
-        saturation = try r.floats(4); lightness = try r.floats(4); grey = try r.floats(4)
-        normalizeR = try r.bool(); normalizeG = try r.bool(); normalizeB = try r.bool()
-        normalizeSaturation = try r.bool(); normalizeLightness = try r.bool(); normalizeGrey = try r.bool()
-        illuminant = try r.i32(); fluorescentType = try r.i32(); ledType = try r.i32(); adaptation = try r.i32()
-        x = try r.f32(); y = try r.f32(); temperature = try r.f32(); gamut = try r.f32(); clip = try r.bool()
-        algorithmVersion = try r.i32()
-        // v4 added the colour checker's position on screen (UI only; no effect on the
-        // render). v3 has none.
-        if version == 4 { checkerBoxSet = try r.bool(); checkerBox = try r.floats(8) }
-        try r.finish()
-    }
+    public static let tool = ToolID.colorCalibration
+    /// The light is stored as it's chosen, in darktable's frame (see `matrix`): the
+    /// temperature and tint people set are worked out from it (`whiteBalance`), and
+    /// `light.kelvin` isn't the same number as theirs.
+    ///
+    /// Not stored: the colorfulness and brightness mixes, the gamut settings and the color
+    /// checker, which Lightmill doesn't use. Lights darktable measured or chose from a list
+    /// (fluorescent, LED, detected) are the custom light they came to.
+    public static let format: [ToolSetting<Self>] = [
+        .choice("light.kind", \.illuminant,
+                [("as_shot", Illuminant.asShot.rawValue), ("as_shot", Illuminant.fromWhiteBalance.rawValue),
+                 ("custom", Illuminant.custom.rawValue), ("custom", Illuminant.fluorescent.rawValue),
+                 ("custom", Illuminant.led.rawValue), ("custom", Illuminant.detectSurfaces.rawValue),
+                 ("custom", Illuminant.detectEdges.rawValue),
+                 ("daylight", Illuminant.daylight.rawValue), ("black_body", Illuminant.blackBody.rawValue),
+                 ("incandescent", Illuminant.a.rawValue), ("equal_energy", Illuminant.e.rawValue),
+                 ("none", Illuminant.pipeline.rawValue)],
+                other: "none"),
+        .number("light.kelvin", \.temperature),
+        .number("light.x", \.x),
+        .number("light.y", \.y),
+        .choice("adaptation", \.adaptation,
+                [("cat16", Adaptation.cat16.rawValue), ("bradford", Adaptation.linearBradford.rawValue),
+                 ("bradford", Adaptation.fullBradford.rawValue), ("xyz", Adaptation.xyz.rawValue),
+                 ("none", Adaptation.none.rawValue)],
+                other: "none"),
+    ] + mix("red", \.red, \.normalizeR) + mix("green", \.green, \.normalizeG) + mix("blue", \.blue, \.normalizeB)
+      + mix("gray", \.grey, \.normalizeGrey)
 
-    public func darktableBlob(version: Int32) -> Data? {
-        switch version {
-        case 4: return darktableBlob()
-        case 3: return darktableBlob().dropLast(4 + 8 * 4)
-        default: return nil
-        }
-    }
-
-    public func darktableBlob() -> Data {
-        var w = BlobWriter()
-        for row in [red, green, blue, saturation, lightness, grey] { w.floats(row) }
-        for b in [normalizeR, normalizeG, normalizeB, normalizeSaturation, normalizeLightness, normalizeGrey] { w.bool(b) }
-        w.i32(illuminant); w.i32(fluorescentType); w.i32(ledType); w.i32(adaptation)
-        w.f32(x); w.f32(y); w.f32(temperature); w.f32(gamut); w.bool(clip)
-        w.i32(algorithmVersion); w.bool(checkerBoxSet); w.floats(checkerBox)
-        return w.data
+    /// How much of the photo's red, green and blue goes into one channel.
+    private static func mix(_ channel: String, _ row: WritableKeyPath<Self, [Float]>, _ normalize: WritableKeyPath<Self, Bool>) -> [ToolSetting<Self>] {
+        [.number("mix.\(channel).red", row.appending(path: \.[0])),
+         .number("mix.\(channel).green", row.appending(path: \.[1])),
+         .number("mix.\(channel).blue", row.appending(path: \.[2])),
+         .flag("mix.\(channel).normalize", normalize)]
     }
 
     /// A white-balance-only setup for a daylight illuminant at `kelvin`.

@@ -11,7 +11,7 @@ import LightmillCore
 ///     -LightmillAlbum "Sample Raws"                       put them in a new album, opened
 ///     -LightmillAlbumOrder "IMG_0003, IMG_0001"           these first, in this order (the
 ///                                                      rest follow by file name)
-///     -LightmillEdit "IMG_0001: colorbalancergb.saturation=0.2; IMG_0002: exposure.exposure=1"
+///     -LightmillEdit "IMG_0001: color_grading.saturation=0.2; IMG_0002: exposure.exposure=1"
 ///     -LightmillCull "4,keep,reject,done"                 cull the album: these decisions,
 ///                                                      then (with "done") leave culling
 ///     -LightmillOpen "IMG_0001"                           select this photo (file name
@@ -83,6 +83,7 @@ enum DebugLaunch {
     /// A control by its id or title, else by another name for it, else the first one of the
     /// module with that name ("Tone Equalizer").
     static func control(named name: String) -> EditControl? {
+        if let control = EditControls.control(name) { return control }
         let names: [(EditControl) -> [String]] = [
             { [$0.id, $0.title] },
             { $0.aliases },

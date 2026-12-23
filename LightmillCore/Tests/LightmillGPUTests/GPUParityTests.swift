@@ -287,8 +287,8 @@ final class GPUParityTests: XCTestCase {
     /// Every tool twice in one edit, with different settings: the second's mustn't reach the
     /// first, though both are queued before either runs (two Color Mixers did, #118).
     func testTwoOfEachTool() throws {
-        func check<M: EditModule & GPUModule>(_ name: String, _ first: M, _ second: M, tolerance: Float = 5e-4) throws {
-            XCTAssertNotEqual(first.darktableBlob(), second.darktableBlob(), name)
+        func check<M: DarktableModule & GPUModule>(_ name: String, _ first: M, _ second: M, tolerance: Float = 5e-4) throws {
+            XCTAssertNotEqual(first, second, name)
             var h = EditHistory()
             h.update(first)
             h.update(second, multiPriority: 1)

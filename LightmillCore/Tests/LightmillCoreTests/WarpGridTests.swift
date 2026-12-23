@@ -14,7 +14,7 @@ final class WarpGridTests: XCTestCase {
     }
 
     /// The furthest a channel is off, in pixels, and the gain.
-    func worst(_ modules: [any EditModule], width: Int, height: Int) throws -> (pixels: Double, gain: Float) {
+    func worst(_ modules: [any DarktableModule], width: Int, height: Int) throws -> (pixels: Double, gain: Float) {
         let steps = WarpChain.merged(modules.map { PipelineStep(instance: ModuleInstanceID(operation: type(of: $0).operation), module: $0, opacity: nil) })
         guard case .warp(let warp)? = steps.first?.geometry(inputWidth: width, inputHeight: height, context: RenderContext()) else {
             throw XCTSkip("no warp")
@@ -41,7 +41,7 @@ final class WarpGridTests: XCTestCase {
         var keystone = RotatePerspectiveModule()
         keystone.rotation = -7; keystone.lensShiftV = 0.5; keystone.lensShiftH = -0.5
         for (name, modules) in [("turned 45°", [turned]), ("strong perspective", [keystone]),
-                                ("lens", [try lens()]), ("lens and perspective", [try lens(), keystone])] as [(String, [any EditModule])] {
+                                ("lens", [try lens()]), ("lens and perspective", [try lens(), keystone])] as [(String, [any DarktableModule])] {
             for (w, h) in [(300, 200), (2048, 1365), (6016, 4016)] {
                 let worst = try worst(modules, width: w, height: h)
                 print("WarpGrid \(name) \(w)×\(h): \(worst.pixels) px, gain \(worst.gain)")
@@ -49,6 +49,30 @@ final class WarpGridTests: XCTestCase {
                 XCTAssertLessThan(worst.gain, 1e-4, "\(name) at \(w)×\(h)")
             }
         }
+    }
+
+    /// The renderer keeps what it made of a step for as long as the step is the same.
+    func testStepsAreTheSameOnlyWithTheSameSettings() throws {
+        func chain(_ modules: [any DarktableModule]) -> any EditModule {
+            WarpChain.merged(modules.map { PipelineStep(instance: ModuleInstanceID(operation: type(of: $0).operation), module: $0, opacity: nil) })[0].module
+        }
+        var turned = RotatePerspectiveModule(), more = turned
+        turned.rotation = 3; more.rotation = 3.01
+        let lens = try lens()
+        var other = lens
+        other.focalLength = 35
+        XCTAssertTrue(chain([lens, turned]).isEqual(to: chain([lens, turned])))
+        XCTAssertFalse(chain([lens, turned]).isEqual(to: chain([lens, more])))
+        XCTAssertFalse(chain([lens, turned]).isEqual(to: chain([other, turned])))
+        XCTAssertFalse(chain([lens, turned]).isEqual(to: turned))
+        XCTAssertFalse(ExposureModule().isEqual(to: SharpenModule()))
+        // The same settings with another profile, as after an update of the profiles.
+        var profile = try XCTUnwrap(lens.correction())
+        var before = WarpChain(), after = WarpChain()
+        before.parts = [.init(warp: .lens(lens, profile), instance: ModuleInstanceID(operation: "lens"))]
+        profile.centerX += 0.01
+        after.parts = [.init(warp: .lens(lens, profile), instance: ModuleInstanceID(operation: "lens"))]
+        XCTAssertFalse(before.isEqual(to: after))
     }
 
     func testRedAndBlueAreOnlySplitByALens() throws {
@@ -64,7 +88,7 @@ final class WarpGridTests: XCTestCase {
 
     /// A photo without a profile, an unturned one, or an uncropped one stays as it is.
     func testGeometryThatDoesNothing() {
-        for module in [LensModule(), RotatePerspectiveModule(), CropModule(), FlipModule()] as [any EditModule] {
+        for module in [LensModule(), RotatePerspectiveModule(), CropModule(), FlipModule()] as [any DarktableModule] {
             let step = PipelineStep(instance: ModuleInstanceID(operation: type(of: module).operation), module: module, opacity: nil)
             guard case .nothing? = step.geometry(inputWidth: 30, inputHeight: 20, context: RenderContext()) else {
                 XCTFail("\(type(of: module))"); continue

@@ -99,7 +99,7 @@ struct EditorView: View {
                     focused?.value.wrappedValue = 1.85
                 }
             } else if let control = DebugLaunch.focusControl {
-                // Any control, by its title or id ("Saturation", "colorbalancergb.saturation").
+                // Any control, by its title or id ("Saturation", "color_grading.saturation").
                 focused = FocusedControl(title: .verbatim(control.title),
                                          value: Binding(get: { session.value(control) }, set: { session.set(control, $0) }),
                                          range: control.range, defaultValue: session.startValue(control), format: control.format)

@@ -1,12 +1,10 @@
 import Foundation
 
-/// Orientation: flips and 90° rotations. Binary compatible with darktable's `flip` v2.
+/// Orientation: flips and 90° rotations.
 ///
 /// Orientation is a set of bits: the flips are applied in input coordinates, then the
 /// transpose (swap x/y). -1 means "use the orientation stored in the file".
-public struct FlipModule: EditModule {
-    public static let operation = "flip"
-    public static let version: Int32 = 2
+public struct FlipModule: Tool {
     public static let displayName = localized("Orientation", comment: "A module (editing tool)")
 
     public static let auto: Int32 = -1
@@ -17,16 +15,15 @@ public struct FlipModule: EditModule {
     public init() {}
     public init(orientation: Int32) { self.orientation = orientation }
 
-    public init(darktable blob: Data, version: Int32) throws {
-        guard version == Self.version else {
-            throw ModuleDecodeError.unsupportedVersion(operation: Self.operation, found: version, supported: Self.version)
-        }
-        var r = BlobReader(blob, op: Self.operation)
-        orientation = try r.i32()
-        try r.finish()
-    }
-
-    public func darktableBlob() -> Data { var w = BlobWriter(); w.i32(orientation); return w.data }
+    public static let tool = ToolID.orientation
+    /// What's done to the photo as decoded. The diagonal mirrors are turns with a flip.
+    public static let format: [ToolSetting<Self>] = [
+        .choice("orientation", \.orientation,
+                [("from_file", auto), ("unchanged", 0), ("rotate_clockwise", flipY | swapXY), ("rotate_180", flipX | flipY),
+                 ("rotate_counterclockwise", flipX | swapXY), ("flip_horizontal", flipX), ("flip_vertical", flipY),
+                 ("flip_diagonal", swapXY), ("flip_antidiagonal", flipX | flipY | swapXY)],
+                other: "unchanged"),
+    ]
 
     /// Orientation with -1 resolved against the file.
     public func effective(_ context: RenderContext) -> Int32 {
@@ -93,11 +90,9 @@ public struct FlipModule: EditModule {
     }
 }
 
-/// Crop. Binary compatible with darktable's `crop` v3, and reads v2. Edges are fractions of the
-/// module's input: `left`, `top`, and `right`/`bottom` as positions (not widths).
-public struct CropModule: EditModule {
-    public static let operation = "crop"
-    public static let version: Int32 = 3
+/// Crop. Edges are fractions of the module's input: `left`, `top`, and `right`/`bottom` as
+/// positions (not widths).
+public struct CropModule: Tool {
     public static let displayName = localized("Crop", comment: "A module (editing tool)")
 
     public var left: Float = 0
@@ -110,24 +105,31 @@ public struct CropModule: EditModule {
 
     public init() {}
 
-    public init(darktable blob: Data, version: Int32) throws {
-        guard version == 2 || version == 3 else {
-            throw ModuleDecodeError.unsupportedVersion(operation: Self.operation, found: version, supported: Self.version)
-        }
-        var r = BlobReader(blob, op: Self.operation)
-        left = try r.f32(); top = try r.f32(); right = try r.f32(); bottom = try r.f32()
-        ratioNumerator = try r.i32(); ratioDenominator = try r.i32()
-        // v2 ends with an "aligned" flag (round a fixed-ratio crop to exact dimensions on
-        // export). darktable now derives that from the ratio, so v3 dropped it; same crop.
-        if version == 2 { _ = try r.bool() }
-        try r.finish()
-    }
-
-    public func darktableBlob() -> Data {
-        var w = BlobWriter()
-        w.f32(left); w.f32(top); w.f32(right); w.f32(bottom); w.i32(ratioNumerator); w.i32(ratioDenominator)
-        return w.data
-    }
+    public static let tool = ToolID.crop
+    public static let format: [ToolSetting<Self>] = [
+        .number("left", \.left),
+        .number("top", \.top),
+        .number("right", \.right),
+        .number("bottom", \.bottom),
+        // Doesn't change the picture, but the crop tool keeps to it. A ratio Lightmill
+        // can't use (a zero or negative side) is what it shows it as: free.
+        ToolSetting(name: "aspect_ratio", expected: localized("free, original or a ratio such as 3:2"), get: { crop in
+            let (width, height) = (crop.ratioNumerator, crop.ratioDenominator)
+            if width > 0, height > 0 { return .text("\(width):\(height)") }
+            return .text(width == 0 && height == 0 ? "original" : "free")
+        }, set: { crop, value in
+            switch value {
+            case .text("free"): (crop.ratioNumerator, crop.ratioDenominator) = (-1, -1)
+            case .text("original"): (crop.ratioNumerator, crop.ratioDenominator) = (0, 0)
+            case .text(let ratio):
+                let sides = ratio.split(separator: ":", omittingEmptySubsequences: false).map { Int32($0) ?? 0 }
+                guard sides.count == 2, sides[0] > 0, sides[1] > 0 else { return false }
+                (crop.ratioNumerator, crop.ratioDenominator) = (sides[0], sides[1])
+            default: return false
+            }
+            return true
+        }),
+    ]
 
     /// The crop's pixels in an image of this size.
     func bounds(width: Int, height: Int) -> (x0: Int, y0: Int, x1: Int, y1: Int) {

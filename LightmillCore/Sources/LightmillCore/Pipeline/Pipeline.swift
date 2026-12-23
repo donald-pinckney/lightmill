@@ -176,13 +176,6 @@ public enum Pipeline {
         return [PipelineStep(instance: id, module: balance, opacity: nil)] + steps
     }
 
-    /// The input profile's `blue_mapping` (v7: after the profile type, its 512-byte file
-    /// name, the intent and the gamut clipping).
-    static func colorinBlueMapping(_ item: HistoryItem) -> Bool {
-        guard item.moduleVersion == 7, item.params.count >= 528 else { return false }
-        return item.params.subdata(in: 524..<528).withUnsafeBytes { $0.loadUnaligned(as: Int32.self) } != 0
-    }
-
     /// Renders on the CPU. This is the reference implementation.
     ///
     /// - Parameter warp: a region's (`PreparedRegion.warp`), in place of the edit's own warps.
@@ -269,7 +262,7 @@ public extension EditHistory {
     }
 
     /// The typed settings of an instance, or the module's defaults if it isn't in the stack.
-    func settings<M: EditModule>(_ type: M.Type, multiPriority: Int32 = 0) -> M? {
+    func settings<M: DarktableModule>(_ type: M.Type, multiPriority: Int32 = 0) -> M? {
         if multiPriority == 0, let converted = convertedToneMapping(), let module = ToneMappingConversion.convert(converted)?.module as? M {
             return module
         }
@@ -278,7 +271,7 @@ public extension EditHistory {
     }
 
     /// Records new settings for an instance, keeping its blend settings and name.
-    mutating func update<M: EditModule>(_ module: M, multiPriority: Int32 = 0, enabled: Bool = true) {
+    mutating func update<M: DarktableModule>(_ module: M, multiPriority: Int32 = 0, enabled: Bool = true) {
         let id = ModuleInstanceID(operation: M.operation, multiPriority: multiPriority)
         record(module.historyItem(enabled: enabled, multiPriority: multiPriority, carryingOver: current(id)))
     }
