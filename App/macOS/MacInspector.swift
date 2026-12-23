@@ -187,9 +187,9 @@ struct MacSlider: View {
             .gesture(DragGesture(minimumDistance: 2).onChanged { g in
                 // A drag doesn't make the slider active: ← → should still move between
                 // photos afterwards. A click does.
-                if dragStart == nil { dragStart = v }
+                if dragStart == nil { session.endStep(); dragStart = v }
                 session.set(control, (dragStart ?? v) + Float(g.translation.width / max(w, 1)) * span * dragGain)
-            }.onEnded { _ in dragStart = nil })
+            }.onEnded { _ in dragStart = nil; session.endStep() })
             .onTapGesture {
                 if let result { result.choose(); return }
                 // One gesture, reading the click count, so a single click isn't held back
@@ -228,6 +228,7 @@ struct MacSlider: View {
         let id = control.id
         scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [state] event in
             guard state.hovered == id else { return event }
+            if event.phase == .began { session.endStep() }
             let dx = event.scrollingDeltaX, dy = event.scrollingDeltaY
             guard abs(dx) > abs(dy) * 1.5, dx != 0 else { return event }
             let fine: Float = event.modifierFlags.contains(.option) ? 0.1 : 1
@@ -327,6 +328,7 @@ struct MacInspector: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 8) { page }
                             .editControls(library)
+                            .environment(\.endStep, session.endStep)
                             .padding(.horizontal, 12).padding(.bottom, 16)
                     }
                     .onChange(of: state.scrollRequest) { _, request in

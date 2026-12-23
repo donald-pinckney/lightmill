@@ -119,7 +119,12 @@ struct PhotoCanvas: View {
                                     .transition(.opacity)
                             } else {
                                 CropOverlay(imageSize: size, crop: session.cropRect,
-                                            ratio: session.cropAspect.ratio(imageAspect: size.width / max(size.height, 1))) { session.setCrop($0) }
+                                            ratio: session.cropAspect.ratio(imageAspect: size.width / max(size.height, 1))) {
+                                    // Each time it's dragged is a step.
+                                    session.endStep()
+                                    session.setCrop($0)
+                                    session.endStep()
+                                }
                                     .transition(.opacity)
                             }
                         }

@@ -66,7 +66,7 @@ public struct EditDocument: Sendable {
     /// Makes a change, as one step for Undo.
     ///
     /// - Parameter node: the tool that's changing, if it's only one. Consecutive changes to it
-    ///   are one step, so that dragging a slider is.
+    ///   are one step, so that dragging a slider is. `endStep` comes in between two drags.
     public mutating func change(_ node: NodeID? = nil, _ change: (inout EditGraph) -> Void) {
         // One from a newer Lightmill can hold what this one would lose.
         guard !graph.isNewer else { return }
@@ -84,6 +84,9 @@ public struct EditDocument: Sendable {
         done = steps.count
         graph = new
     }
+
+    /// The next change is a step of its own, even to the same tool: a drag has begun, or ended.
+    public mutating func endStep() { joining = nil }
 
     /// Puts tools back where the photo's develop started.
     public mutating func reset(_ nodes: [NodeID]) {

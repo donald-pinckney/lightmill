@@ -30,6 +30,7 @@ struct RulerDial: View {
     /// Called when a drag starts and ends.
     var onEditing: (Bool) -> Void = { _ in }
 
+    @Environment(\.endStep) private var endStep
     @State private var held = false
     @State private var dragStart: Float?
     @State private var lastDetent: Int?
@@ -91,6 +92,7 @@ struct RulerDial: View {
     }
 
     func begin() {
+        endStep?()
         dragStart = value
         held = true
         if compact { haptic(.light) }
@@ -108,6 +110,7 @@ struct RulerDial: View {
         guard dragStart != nil else { return }
         dragStart = nil; lastDetent = nil
         held = false
+        endStep?()
         onEditing(false)
     }
 
@@ -313,6 +316,19 @@ extension EnvironmentValues {
     var adjusting: ((String?) -> Void)? {
         get { self[AdjustingKey.self] }
         set { self[AdjustingKey.self] = newValue }
+    }
+}
+
+private struct EndStepKey: EnvironmentKey {
+    static let defaultValue: (@MainActor () -> Void)? = nil
+}
+
+extension EnvironmentValues {
+    /// Set by the editor: what a control calls as a drag of it begins, and as it ends, so
+    /// that each is a step of its own for Undo.
+    var endStep: (@MainActor () -> Void)? {
+        get { self[EndStepKey.self] }
+        set { self[EndStepKey.self] = newValue }
     }
 }
 

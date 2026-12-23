@@ -294,6 +294,9 @@ final class EditSession {
     /// slider drag is.
     func update<T: Tool>(_ tool: T) { change(NodeID(T.tool)) { $0.update(tool) } }
 
+    /// A drag has begun, or ended: it's a step of its own for Undo.
+    func endStep() { document.endStep() }
+
     func setEnabled(_ enabled: Bool, tool: ToolID) { change(NodeID(tool)) { $0.setEnabled(enabled, NodeID(tool)) } }
 
     private func change(_ node: NodeID? = nil, _ change: (inout EditGraph) -> Void) {
@@ -381,7 +384,9 @@ final class EditSession {
         guard let size = shownSize else { return }
         let turn = RotatePerspectiveModule.levelling(dx: Double((b.x - a.x) * size.width), dy: Double((b.y - a.y) * size.height))
         let current = settings(RotatePerspectiveModule.self).displayed(orientation: shownOrientation).rotation
+        endStep()
         straighten(rotation: min(max(current + turn, -45), 45))
+        endStep()
     }
 
     /// The edit as the preview shows it: the edit itself, or without Crop while cropping.

@@ -293,6 +293,35 @@ final class EditDocumentTests: XCTestCase {
         XCTAssertFalse(untouched.canUndo)
     }
 
+    /// Each drag is one step, also of the same slider twice.
+    func testEachDragIsAStep() {
+        let exposure = EditControls.exposure
+        var document = EditDocument(isRaw: true), values = [exposure.value(in: document.graph, context: context)]
+        for drag in [[1, 1.5, 2], [1.8, 1], [3]] as [[Float]] {
+            document.endStep()
+            for value in drag { document.change(exposure.node) { exposure.set(value, in: &$0, context: context) } }
+            document.endStep()
+            values.append(drag.last!)
+        }
+        // One that moved nothing, or went back to where it was, is none.
+        document.endStep()
+        document.endStep()
+        for value in [2, 3] as [Float] { document.change(exposure.node) { exposure.set(value, in: &$0, context: context) } }
+        document.endStep()
+        XCTAssertEqual(document.steps.count, 3)
+        for value in values.dropLast().reversed() {
+            document.undo()
+            XCTAssertEqual(exposure.value(in: document.graph, context: context), value)
+        }
+        XCTAssertFalse(document.canUndo)
+        for value in values.dropFirst() {
+            // Nothing is lost by a click on a slider after Undo.
+            document.endStep()
+            document.redo()
+            XCTAssertEqual(exposure.value(in: document.graph, context: context), value)
+        }
+    }
+
     /// Dragging a slider is one step, until another tool, or Undo, comes in between.
     func testConsecutiveChangesToOneToolAreOneStep() {
         var document = EditDocument(isRaw: true)
