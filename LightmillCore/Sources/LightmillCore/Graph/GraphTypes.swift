@@ -9,7 +9,9 @@ public struct PictureType: Equatable, Sendable {
     public enum Pixels: Equatable, Sendable {
         case color(Light)
         case gray(Light)
-        /// One channel, 0 to 1.
+        /// One channel, 0 to 1: how much of a tool's change to take. It's not light, so it
+        /// isn't a scene's or a display's, and one mask fits tools before and after tone
+        /// mapping.
         case mask
     }
 
@@ -49,11 +51,15 @@ public struct ToolType: Equatable, Sendable {
     public var gives = Result.same
     /// Its result is in a new frame.
     public var movesPixels = false
+    /// It changes a mask (feathers it, say), which it takes by its mask input alone. Every
+    /// other tool needs a picture: a tone curve means nothing on a mask.
+    public var changesMasks = false
 
-    public init(takesScene: Bool = false, gives: Result = .same, movesPixels: Bool = false) {
+    public init(takesScene: Bool = false, gives: Result = .same, movesPixels: Bool = false, changesMasks: Bool = false) {
         self.takesScene = takesScene
         self.gives = gives
         self.movesPixels = movesPixels
+        self.changesMasks = changesMasks
     }
 
     public static let standard: [ToolID: ToolType] = [
@@ -112,9 +118,13 @@ extension EditGraph {
             }
             if let mask, mask.pixels != .mask { report(.pictureForMask) }
 
-            // A tool that only works on masks takes no picture.
+            let tool = nodes[id].flatMap { $0.isOn ? tools[$0.tool] : nil }
+            if image == nil, let mask, mask.pixels == .mask, let tool, !tool.changesMasks {
+                report(.maskForPicture)
+                image = PictureType(photo.pixels, frame: mask.frame)
+            }
             var result = image ?? mask ?? photo
-            if let node = nodes[id], node.isOn, let tool = tools[node.tool] {
+            if let tool {
                 if tool.takesScene, result.light == .display, photo.light == .scene { report(.sceneToolAfterToneMapping) }
                 if let image, let mask, mask.pixels == .mask, mask.frame != image.frame {
                     let shared = zip(mask.frame, image.frame).prefix { $0 == $1 }.count

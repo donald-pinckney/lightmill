@@ -6,7 +6,7 @@ final class GraphTypesTests: XCTestCase {
     /// another mask.
     static let maskTool = ToolID(rawValue: "test_mask")
     static let feather = ToolID(rawValue: "test_feather")
-    let tools = ToolType.standard.merging([maskTool: ToolType(gives: .mask), feather: ToolType()]) { a, _ in a }
+    let tools = ToolType.standard.merging([maskTool: ToolType(gives: .mask), feather: ToolType(changesMasks: true)]) { a, _ in a }
 
     /// Every standard tool on, in this order.
     private func graph(_ order: [ToolID] = Base.standardTools) -> EditGraph {
@@ -79,6 +79,25 @@ final class GraphTypesTests: XCTestCase {
         g.connect("mask", "sharpening")
         XCTAssertEqual(g.check(tools: tools).problems.map(\.kind), [.maskForPicture])
         XCTAssertEqual(g.check(tools: tools).problems.map(\.node), ["sharpening"])
+    }
+
+    /// A mask isn't light: no picture tool can take one as its picture, by either input.
+    func testAPictureToolCantRunOnAMask() {
+        for tool in Base.standardTools {
+            for input in [Link.image, Link.mask] {
+                var g = mask("exposure", from: "orientation", in: graph())
+                g.nodes["on_mask"] = testNode(0, tool: tool)
+                g.connect("mask", "on_mask", input)
+                XCTAssertEqual(g.check(tools: tools).problems.filter { $0.node == "on_mask" }.map(\.kind).first, .maskForPicture, "\(tool) \(input)")
+            }
+        }
+    }
+
+    /// It has no light of its own, so one mask fits tools on both sides of tone mapping.
+    func testOneMaskFitsBeforeAndAfterToneMapping() {
+        var g = mask("color_mixer", from: "crop", in: graph())
+        g.connect("mask", "local_contrast", Link.mask)
+        XCTAssertEqual(g.check(tools: tools).problems, [])
     }
 
     /// The point of the types: one mask, on an Exposure before Crop and on one after it.
