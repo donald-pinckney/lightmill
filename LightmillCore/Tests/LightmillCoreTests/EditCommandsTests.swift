@@ -174,6 +174,45 @@ final class EditCommandsTests: XCTestCase {
         XCTAssertEqual(EditControls.temperature.step, 200, accuracy: 1e-6)
         XCTAssertEqual(EditControls.control("color_grading.saturation")!.step, 0.05, accuracy: 1e-6, "5 % of saturation")
     }
+
+    // MARK: In a mask
+
+    /// Every slider a mask has is found by its name, and does what it does to the mask only. The
+    /// tools it can't have aren't found.
+    func testInAMask() throws {
+        let mask = MaskAdjustmentTests.sky, graph = MaskAdjustmentTests.masked().graph
+        let palette = CommandPalette(controls: EditControls.controls(ofMask: mask), actions: actions)
+        func found(_ text: String, in graph: EditGraph) -> [EditCommand] { palette.suggestions(for: text, edit: (graph, context), limit: 40).map(\.command) }
+        for control in EditControls.all {
+            let its = EditControls.control(control.id, ofMask: mask)
+            XCTAssertEqual(its != nil, EditControls.maskTools.contains(control.tool), control.id)
+            XCTAssertEqual(found((its ?? control).title, in: graph).contains(.focus(control: control.id)), its != nil, control.id)
+            guard let its else { continue }
+            let node = NodeID(control.tool, in: mask)
+            XCTAssertEqual(its.node, node)
+            // Its tools are only offered to switch off once they do something.
+            XCTAssertFalse(found(control.moduleName, in: graph).contains { $0.node(in: mask) == node && $0 != .focus(control: control.id) }, control.id)
+            var changed = graph
+            its.set(its.defaultValue == its.range.upperBound ? its.range.lowerBound : its.range.upperBound, in: &changed, context: context)
+            XCTAssertEqual(changed.nodes.filter { graph.nodes[$0.key] != $0.value }.map(\.key), [node], control.id)
+            let changedControls = changed.changedControls(from: start, context: context, controls: EditControls.controls(ofMask: mask))
+            XCTAssertTrue(changedControls.contains { $0.id == control.id }, control.id)
+            XCTAssertEqual(changed.changedControls(from: start, context: context).map(\.id), [], "not a change to the whole photo")
+            let off = EditCommand.switchModule(tool: control.tool, on: false), reset = EditCommand.resetModule(tool: control.tool)
+            for command in [off, reset] { XCTAssertTrue(found(control.moduleName, in: changed).contains(command), "\(command)") }
+            for command in [off, reset, .reset(control: control.id)] {
+                XCTAssertEqual(command.node(in: mask), node)
+                var undone = changed
+                undone.apply(command, in: mask, start: start, context: context)
+                XCTAssertNotEqual(undone.nodes[node], changed.nodes[node], "\(command)")
+                XCTAssertEqual(undone.changedControls(from: start, context: context, controls: EditControls.controls(ofMask: mask)).map(\.id).filter { $0 == control.id }, [], "\(command)")
+                XCTAssertEqual(undone.nodes.filter { $0.key != node }, graph.nodes)
+                // A slider that was put back leaves White Balance's light a rounding away.
+                if command != .reset(control: control.id) { XCTAssertEqual(undone.hasSwitch(node), command == off, "one that was put back is as good as new") }
+            }
+        }
+        XCTAssertEqual(found("next", in: graph), [.action(id: "next")])
+    }
 }
 
 final class PasteEditTests: XCTestCase {

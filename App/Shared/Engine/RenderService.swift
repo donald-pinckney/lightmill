@@ -54,6 +54,19 @@ actor RenderService {
         }
     }
 
+    /// Renders the red picture of where a mask is into the surface's overlay slot, at the size of
+    /// the preview: gradients are smooth, so it looks the same zoomed in. A mask that's off has
+    /// none.
+    func renderOverlay(of mask: NodeID, _ photo: DecodedPhoto, id: String, graph: EditGraph, surface: PreviewSurface) throws {
+        let subject = PreviewSurface.Slots.Subject(photo: id, shape: RegionRender.shape(graph, context: photo.context))
+        var isShown = false
+        try render(to: surface, present: { surface.present($0, in: .overlay, of: subject); isShown = true }) { gpu, deliver in
+            let size = try gpu.renderMaskOverlay(of: mask, photo: photo.image, graph: graph, context: photo.context, deliver: deliver)
+            return (size?.width ?? 0, size?.height ?? 0, [])
+        }
+        if !isShown { surface.hide(.overlay) }
+    }
+
     /// The cut-out source for the last detail layout, so moving a slider while zoomed in
     /// doesn't cut it out of the full-resolution photo again. The small copy of the photo in it,
     /// if the edit needs one, is used again for other layouts too, as long as the zoom stays.

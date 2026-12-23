@@ -114,4 +114,17 @@ final class PreviewSlotsTests: XCTestCase {
         }, subject())
         XCTAssertNotEqual(subject("a", crop), subject())
     }
+
+    /// The red overlay of a mask waits for its photo too, and can be put away.
+    func testAnOverlayIsOnlyOverItsPhoto() {
+        var slots = Slots()
+        _ = slots.show("cropped", in: .edited, of: subject("a", crop))
+        _ = slots.show("red", in: .overlay, of: subject())
+        XCTAssertNil(slots[.overlay])
+        _ = slots.show("whole", in: .edited, of: subject())
+        XCTAssertEqual(slots[.overlay], "red")
+        XCTAssertEqual(slots.hide(.overlay), "red")
+        XCTAssertNil(slots[.overlay])
+        XCTAssertNil(slots.hide(.overlay))
+    }
 }

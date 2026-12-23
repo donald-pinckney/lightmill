@@ -207,4 +207,138 @@ final class InspectorPagesTests: XCTestCase {
         XCTAssertFalse(showing(pages, sceneReferred: false).contains { $0.hasSuffix(".luminance") })
         XCTAssertEqual(showing(InspectorPages(page: .geometry)), [])
     }
+
+    // MARK: A mask's pages
+
+    static let sky = MaskAdjustmentTests.sky, face = MaskAdjustmentTests.face
+
+    /// Pages turned to a mask of a photo.
+    func masked(_ page: InspectorPages.Page = .group(.light), gray: Bool = false) -> InspectorPages {
+        var pages = InspectorPages(page: page)
+        pages.tools = UsableTools(MaskAdjustmentTests.masked().graph, photo: RenderContext().with { ($0.sceneReferred, $0.isGray) = (true, gray) })
+        pages.choose(Self.sky)
+        return pages
+    }
+
+    /// The same pages, with the mask's sliders and without the tools it can't have.
+    func testAMasksPages() {
+        let controls: [(InspectorPages.Page, [String])] = [
+            (.edited, []), (.masks, []), (.geometry, []),
+            (.group(.light), ["exposure.exposure", "exposure.black_level", "highlights_shadows.highlights", "highlights_shadows.shadows", "highlights_shadows.whites", "highlights_shadows.blacks"]),
+            (.group(.tone), ["local_contrast.detail"]),
+            (.group(.color), ["color_calibration.temperature", "color_calibration.tint", "color_mixer.red.hue", "color_mixer.red.saturation", "color_mixer.red.brightness"]),
+            (.group(.grade), EditControls.controls(in: .grade).map(\.id)),
+            (.group(.detail), ["sharpening.amount", "sharpening.radius", "sharpening.threshold"]),
+        ]
+        XCTAssertEqual(Set(controls.map(\.0)), Set(InspectorPages.Page.all))
+        for (page, ids) in controls {
+            var pages = masked()
+            pages.show(page)
+            XCTAssertEqual(pages.page, page)
+            let showing = pages.controls(changed: [])
+            XCTAssertEqual(showing.map(\.id), ids, "\(page)")
+            for control in showing {
+                XCTAssertEqual(control.node, NodeID(control.tool, in: Self.sky))
+                XCTAssertEqual(pages.control(control.id)?.node, control.node)
+                XCTAssertEqual(pages.node(control.tool), control.node)
+            }
+        }
+        for tool in Set(EditControls.all.map(\.tool)) { XCTAssertEqual(masked().shows(tool), EditControls.maskTools.contains(tool), "\(tool)") }
+        XCTAssertNil(masked().control("tone_mapping.contrast"))
+        // A gray photo has no color to change in a mask either, but Color Grading can tint it.
+        let gray = masked(gray: true)
+        XCTAssertFalse(gray.has(.group(.color)))
+        XCTAssertFalse(gray.shows(.colorMixer))
+        XCTAssertTrue(gray.has(.group(.grade)))
+    }
+
+    /// Cropping is of the whole photo, and the mask is back after it.
+    func testCroppingWithAMask() {
+        var pages = masked(.group(.tone))
+        pages.toggleOverlay()
+        pages.toggleCropping()
+        XCTAssertNil(pages.mask)
+        XCTAssertEqual(pages.node(.exposure), "exposure")
+        XCTAssertEqual(pages.control("exposure.exposure")?.node, "exposure")
+        XCTAssertNil(pages.escape(isDragging: false, hasActiveControl: false), "Escape has nothing to do with a mask that isn't showing")
+        pages.toggleOverlay()
+        pages.toggleCropping()
+        XCTAssertEqual(pages.mask, Self.sky)
+        XCTAssertEqual(pages.page, .group(.tone))
+        // Choosing one in the search goes to it.
+        pages.show(.geometry)
+        pages.choose(Self.face)
+        XCTAssertEqual(pages.mask, Self.face)
+        XCTAssertEqual(pages.page, .masks)
+    }
+
+    func testDrawing() {
+        var pages = masked(.geometry)
+        pages.choose(nil)
+        pages.draw(.linearGradient)
+        XCTAssertEqual(pages.page, .masks)
+        XCTAssertEqual(pages.drawing, .linearGradient)
+        pages.draw(.radialGradient)
+        XCTAssertEqual(pages.drawing, .radialGradient)
+        pages.draw(.radialGradient)
+        XCTAssertNil(pages.drawing, "a second click puts it down")
+        // So does going to another page.
+        pages.draw(.radialGradient)
+        pages.show(.group(.color))
+        XCTAssertNil(pages.drawing)
+        pages.draw(.radialGradient)
+        pages.drew(Self.face)
+        XCTAssertEqual(pages.mask, Self.face)
+        XCTAssertNil(pages.drawing)
+        XCTAssertEqual(pages.page, .group(.light))
+    }
+
+    /// Its drawing undone, or deleted here or on another device.
+    func testTheChosenMaskIsGone() {
+        var document = MaskAdjustmentTests.masked(), pages = masked()
+        pages.use(document.graph.masks)
+        XCTAssertEqual(pages.mask, Self.sky)
+        XCTAssertEqual(pages.page, .group(.light))
+        document.undo()
+        pages.use(document.graph.masks)
+        XCTAssertNil(pages.mask)
+        XCTAssertEqual(pages.page, .masks, "not the whole photo's sliders in place of the mask's")
+        // While cropping, it's where C goes back to.
+        pages = masked()
+        pages.toggleCropping()
+        pages.use(document.graph.masks)
+        XCTAssertTrue(pages.isCropping)
+        pages.toggleCropping()
+        XCTAssertNil(pages.mask)
+        XCTAssertEqual(pages.page, .masks)
+        // Without one chosen, nothing moves.
+        pages = InspectorPages(page: .group(.tone))
+        pages.use([])
+        XCTAssertEqual(pages.page, .group(.tone))
+    }
+
+    /// One thing at a time, from the innermost: what's left is still there.
+    func testEscape() {
+        var pages = masked(.masks)
+        pages.toggleOverlay()
+        pages.draw(.radialGradient)
+        var isDragging = true, isActive = true, released: [InspectorPages.Release] = []
+        while let release = pages.escape(isDragging: isDragging, hasActiveControl: isActive) {
+            released.append(release)
+            if release == .drag { isDragging = false }
+            if release == .control { isActive = false }
+            XCTAssertEqual(pages.drawing == nil, released.contains(.drawing))
+            XCTAssertEqual(pages.keepsOverlay, !released.contains(.overlay))
+            XCTAssertEqual(pages.mask == nil, released.contains(.mask))
+        }
+        XCTAssertEqual(released, [.drag, .drawing, .overlay, .control, .mask])
+        XCTAssertEqual(released, InspectorPages.Release.allCases)
+        XCTAssertEqual(pages.page, .masks)
+        // The overlay is a mask's: without one O does nothing, and the next mask starts without.
+        pages.toggleOverlay()
+        XCTAssertFalse(pages.keepsOverlay)
+        // Without a mask it's what it was before there were any.
+        XCTAssertEqual(pages.escape(isDragging: false, hasActiveControl: true), .control)
+        XCTAssertNil(pages.escape(isDragging: false, hasActiveControl: false))
+    }
 }

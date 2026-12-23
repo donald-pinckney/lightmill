@@ -56,6 +56,7 @@ final class MaskAdjustmentTests: XCTestCase {
         XCTAssertEqual(graph.masks, [PhotoMask(id: Self.face, tool: .radialGradient, name: "Radial 2", isEnabled: false)])
         graph.nodes[Self.face]!.name = "Face"
         XCTAssertEqual(graph.masks.map(\.name), ["Face"])
+        XCTAssertEqual([NodeID(.exposure), NodeID(.exposure, in: Self.face), NodeID(.exposure, in: Self.sky), NodeID(.exposure, in: "none")].map(graph.hasMask), [true, true, false, false])
     }
 
     // MARK: Adjusting

@@ -14,6 +14,11 @@ final class InspectorState {
             if pages.chosen != oldValue.chosen { LocalData.defaults.set(pages.chosen.key, forKey: "inspector.page") }
             // Geometry has no sliders: let go of another page's, so ← → move between photos.
             if pages.isCropping, !oldValue.isCropping { active = nil }
+            // Of another mask, or the whole photo.
+            if pages.mask != oldValue.mask { active = nil }
+            guard pages.mask != oldValue.mask || pages.tools != oldValue.tools else { return }
+            let now = Page.all.filter(pages.has)
+            if now != available { available = now }
         }
     }
     var page: Page { pages.page }
@@ -21,11 +26,40 @@ final class InspectorState {
     /// are only worked out again when it changes.
     private(set) var available = Page.all
     /// Follows what the photo's edit can use (`EditSession.tools`).
-    func use(_ tools: UsableTools) {
-        pages.tools = tools
-        let now = Page.all.filter(pages.has)
-        if now != available { available = now }
+    func use(_ tools: UsableTools) { pages.tools = tools }
+
+    /// Follows the photo's masks. Another photo, or the same one opened again, starts with the
+    /// whole photo's tools.
+    func use(_ masks: [PhotoMask], of session: EditSession) {
+        if self.session !== session {
+            self.session = session
+            renaming = nil
+            pages.choose(nil)
+        }
+        pages.use(masks)
     }
+    @ObservationIgnored private weak var session: EditSession?
+    /// The mask whose tools the pages have, in place of the whole photo's.
+    var mask: NodeID? { pages.mask }
+    func choose(_ mask: NodeID?) { pages.choose(mask) }
+    /// The gradient that the next drag on the photo draws.
+    var drawing: ToolID? { pages.drawing }
+    func draw(_ tool: ToolID) { closeCommandBar(); pages.draw(tool) }
+    func drew(_ mask: NodeID) { pages.drew(mask) }
+    /// The red overlay stays on.
+    var keepsOverlay: Bool { pages.keepsOverlay }
+    func toggleOverlay() { pages.toggleOverlay() }
+    func escape(isDragging: Bool) -> InspectorPages.Release? { pages.escape(isDragging: isDragging, hasActiveControl: active != nil) }
+    /// The mask whose name is being typed in the list.
+    var renaming: NodeID?
+
+    /// The mask's or the whole photo's: every control, those on the pages, one by its id, and the
+    /// node of a tool.
+    var allControls: [EditControl] { pages.allControls }
+    var controls: [EditControl] { pages.controls }
+    func control(_ id: String) -> EditControl? { pages.control(id) }
+    func node(_ tool: ToolID) -> NodeID { pages.node(tool) }
+    func shows(_ tool: ToolID) -> Bool { pages.shows(tool) }
     /// The Tone page's Mask group is open.
     var maskOpen: Bool {
         get { pages.maskOpen }
@@ -44,7 +78,7 @@ final class InspectorState {
     func toggleCropping() { closeCommandBar(); pages.toggleCropping() }
     /// The controls on the page showing, in reading order, for ↑ ↓ between them.
     func visibleControls(_ session: EditSession) -> [EditControl] {
-        pages.controls(changed: session.changedControls())
+        pages.controls(changed: session.changedControls(allControls))
     }
     /// Goes to a control, wherever it is, and makes it the active one. `changed` is what
     /// the Edited page lists.
@@ -90,6 +124,7 @@ extension InspectorPages.Page {
     var title: String {
         switch self {
         case .edited: String(localized: "Edited")
+        case .masks: String(localized: "Masks")
         case .group(let g): g.title
         }
     }
@@ -97,6 +132,7 @@ extension InspectorPages.Page {
     var symbol: String {
         switch self {
         case .edited: "circle.fill"
+        case .masks: "circle.dashed"
         case .group(.light): "sun.max"
         case .group(.tone): "circle.lefthalf.filled"
         case .group(.color): "thermometer.medium"
@@ -247,50 +283,55 @@ struct MacModuleHeader: View {
     let tool: ToolID
     let title: String
     let session: EditSession
+    @Environment(InspectorState.self) private var state
 
     var body: some View {
-        let on = session.isEnabled(tool)
+        let node = state.node(tool), hasSwitch = session.graph.hasSwitch(node), on = !hasSwitch || session.graph.isEnabled(node)
         HStack(spacing: 8) {
             Text(title.uppercased()).font(.system(size: 10.5, weight: .bold)).tracking(0.8)
                 .foregroundStyle(on ? Theme.inkSecondary : Theme.inkTertiary)
                 .fixedSize() // One line: the rule beside it takes what's left.
             Rectangle().fill(Theme.hairline).frame(height: 1)
-            Button { session.apply(.switchModule(tool: tool, on: !on)) } label: {
-                Image(systemName: "power").font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(on ? Theme.accent : Theme.inkTertiary)
+            if hasSwitch {
+                Button { session.apply(.switchModule(tool: tool, on: !on), in: state.mask) } label: {
+                    Image(systemName: "power").font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(on ? Theme.accent : Theme.inkTertiary)
+                }
+                .buttonStyle(.plain)
+                .help(on ? "Turn \(title) off" : "Turn \(title) on")
+                Menu {
+                    Button("Reset \(title)") { session.apply(.resetModule(tool: tool), in: state.mask) }
+                    Button(on ? "Turn Off" : "Turn On") { session.apply(.switchModule(tool: tool, on: !on), in: state.mask) }
+                } label: {
+                    Image(systemName: "ellipsis").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.inkSecondary)
+                }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
             }
-            .buttonStyle(.plain)
-            .help(on ? "Turn \(title) off" : "Turn \(title) on")
-            Menu {
-                Button("Reset \(title)") { session.apply(.resetModule(tool: tool)) }
-                Button(on ? "Turn Off" : "Turn On") { session.apply(.switchModule(tool: tool, on: !on)) }
-            } label: {
-                Image(systemName: "ellipsis").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.inkSecondary)
-            }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
         }
         .padding(.top, 6).padding(.bottom, 1)
     }
 }
 
 /// A module's header and its sliders, dimmed while it's off. Nothing for one that isn't
-/// on its page for this photo (`UsableTools`).
+/// on its page for this photo (`UsableTools`), or that a mask doesn't have.
 struct MacModule<Extra: View>: View {
     let tool: ToolID
     let title: String
     let session: EditSession
     var controls: [EditControl]
     @ViewBuilder var extra: () -> Extra
+    @Environment(InspectorState.self) private var state
 
     var body: some View {
-        if session.tools.shows(tool) {
+        if state.shows(tool) {
+            let node = state.node(tool)
             VStack(alignment: .leading, spacing: 4) {
                 MacModuleHeader(tool: tool, title: title, session: session)
                 VStack(alignment: .leading, spacing: 4) {
                     extra()
                     ForEach(controls) { MacSlider(control: $0, session: session) }
                 }
-                .opacity(session.isEnabled(tool) ? 1 : 0.45)
+                .opacity(!session.graph.hasSwitch(node) || session.graph.isEnabled(node) ? 1 : 0.45)
             }
         }
     }
@@ -306,8 +347,8 @@ extension MacModule where Extra == EmptyView {
 
 /// The Mac's inspector: one group of tools at a time, a rail of groups on the edge, with
 /// Edited (only what differs from the photo's start) first, and the search at the bottom
-/// (`MacCommandBar`), under the active control's readout. ⌘0 shows Edited and ⌘1…⌘6 the
-/// groups.
+/// (`MacCommandBar`), under the active control's readout. ⌘0 shows Edited, ⌘1…⌘6 the groups and
+/// ⌘7 the masks. With a mask chosen, the pages have its tools, under a bar with its name.
 struct MacInspector: View {
     let session: EditSession
     /// The search: what it finds, best first, and doing what was chosen.
@@ -317,8 +358,10 @@ struct MacInspector: View {
     @Environment(Library.self) private var library
 
     var body: some View {
+        let mask = session.graph.masks.first { $0.id == state.mask }
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
+                if let mask { MacMaskBar(mask: mask) }
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(state.page.title).font(.system(size: 15, weight: .bold))
                     Text(pageCaption).font(.caption).foregroundStyle(Theme.inkSecondary)
@@ -329,6 +372,9 @@ struct MacInspector: View {
                         VStack(alignment: .leading, spacing: 8) { page }
                             .editControls(library)
                             .environment(\.endStep, session.endStep)
+                            // Another mask's sliders are others, not the same ones moved.
+                            .id(state.mask)
+                            .opacity(mask?.isEnabled == false && state.page != .masks ? 0.45 : 1)
                             .padding(.horizontal, 12).padding(.bottom, 16)
                     }
                     .onChange(of: state.scrollRequest) { _, request in
@@ -341,7 +387,7 @@ struct MacInspector: View {
                     }
                 }
                 Divider()
-                if let control = state.active.flatMap(EditControls.control), session.tools.canAdjust(control) {
+                if let control = state.active.flatMap(state.control), session.tools.canAdjust(control) {
                     ActiveControlReadout(control: control, session: session).editControls(library)
                 }
                 // The search's box, which opens over what's above it.
@@ -369,10 +415,11 @@ struct MacInspector: View {
     }
 
     var rail: some View {
-        VStack(spacing: 4) {
+        let page = state.page, changed = Set(session.changedControls(state.allControls).map(\.group)), hasMasks = !session.graph.masks.isEmpty
+        return VStack(spacing: 4) {
             // Numbered as they all are, so that a page keeps its key.
             ForEach(Array(InspectorState.Page.all.enumerated()).filter { state.available.contains($0.element) }, id: \.element) { i, p in
-                let selected = state.page == p
+                let selected = page == p
                 Button { state.show(p) } label: {
                     VStack(spacing: 2) {
                         Image(systemName: p.symbol).font(.system(size: p == .edited ? 9 : 14, weight: .medium))
@@ -383,7 +430,7 @@ struct MacInspector: View {
                     .foregroundStyle(selected ? Theme.onAccent : (p == .edited ? Theme.accent : Theme.inkSecondary))
                     .background(selected ? Theme.accent : .clear, in: RoundedRectangle(cornerRadius: 8))
                     .overlay(alignment: .topTrailing) {
-                        if case .group(let g) = p, groupChanged(g), !selected {
+                        if !selected, p == .masks ? hasMasks : changed.contains(where: { p == .group($0) }) {
                             Circle().fill(Theme.accent).frame(width: 5, height: 5).padding(5)
                         }
                     }
@@ -399,30 +446,29 @@ struct MacInspector: View {
         .background(Theme.canvas.opacity(0.5))
     }
 
-    func groupChanged(_ g: ToolGroup) -> Bool {
-        !session.changedControls(in: g).isEmpty
-    }
-
     var pageCaption: String {
         switch state.page {
         case .edited:
-            let n = session.changedControls().count
+            let n = session.changedControls(state.allControls).count + (state.mask == nil ? session.graph.masks.count : 0)
             return n == 0 ? String(localized: "nothing changed yet") : String(localized: "\(n) changes from the start")
         case .geometry:
             return String(localized: "C or ⌘6", comment: "The keys that open the Geometry tools")
+        case .masks:
+            return "⌘7"
         case .group(let g):
             return "⌘\((ToolGroup.allCases.firstIndex(of: g) ?? 0) + 1)"
         }
     }
 
     func controls(_ group: ToolGroup, _ tool: ToolID) -> [EditControl] {
-        EditControls.controls(in: group).filter { $0.tool == tool && session.tools.shows($0) }
+        state.controls.filter { $0.group == group && $0.tool == tool }
     }
 
     @ViewBuilder
     var page: some View {
         switch state.page {
         case .edited: editedPage
+        case .masks: MacMasksPage(session: session)
         case .group(.light): lightPage
         case .group(.tone): tonePage
         case .group(.color): colorPage
@@ -435,12 +481,13 @@ struct MacInspector: View {
     // MARK: Pages
 
     var editedPage: some View {
-        let changed = session.changedControls()
+        let changed = session.changedControls(state.allControls), masks = state.mask == nil ? session.graph.masks : []
         let byModule = Dictionary(grouping: changed, by: \.tool)
         let order = changed.map(\.tool).reduce(into: [ToolID]()) { if !$0.contains($1) { $0.append($1) } }
         return VStack(alignment: .leading, spacing: 8) {
-            if changed.isEmpty {
-                Text("Nothing differs from where this photo started. Changes show up here as you make them, each still a slider.")
+            if changed.isEmpty, masks.isEmpty {
+                Text(state.mask == nil ? "Nothing differs from where this photo started. Changes show up here as you make them, each still a slider."
+                     : "This mask doesn’t change anything yet. Changes show up here as you make them, each still a slider.")
                     .font(.callout).foregroundStyle(Theme.inkSecondary).padding(.top, 8)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -448,6 +495,7 @@ struct MacInspector: View {
                 let cs = byModule[tool] ?? []
                 MacModule(tool: tool, title: cs.first?.moduleName ?? tool.rawValue, session: session, controls: cs)
             }
+            VStack(spacing: 4) { ForEach(masks) { MacMaskRow(mask: $0, session: session) } }.padding(.top, 6)
         }
     }
 
@@ -457,8 +505,10 @@ struct MacInspector: View {
             MacModule(tool: ExposureModule.tool, title: ExposureModule.displayName, session: session, controls: exposure) {
                 EmptyView()
             }
-            Toggle("Undo camera exposure compensation", isOn: binding(session, ExposureModule.self, \.compensateExposureBias))
-                .font(.system(size: 12)).toggleStyle(.checkbox)
+            if state.mask == nil {
+                Toggle("Undo camera exposure compensation", isOn: binding(session, ExposureModule.self, \.compensateExposureBias))
+                    .font(.system(size: 12)).toggleStyle(.checkbox)
+            }
             MacModule(tool: HighlightsShadowsModule.tool, title: HighlightsShadowsModule.displayName, session: session,
                       controls: controls(.light, HighlightsShadowsModule.tool))
             MacModule(tool: SigmoidModule.tool, title: SigmoidModule.displayName, session: session, controls: sigmoid)
@@ -504,15 +554,17 @@ struct MacInspector: View {
         let cal = controls(.color, ColorCalibrationModule.tool)
         return VStack(alignment: .leading, spacing: 8) {
             MacModule(tool: ColorCalibrationModule.tool, title: String(localized: "White Balance"), session: session, controls: cal) {
-                let asShot = session.settings(ColorCalibrationModule.self).isAsShot
-                Button {
-                    var m = session.settings(ColorCalibrationModule.self)
-                    m.illuminant = ColorCalibrationModule.Illuminant.asShot.rawValue
-                    session.update(m)
-                } label: {
-                    Label("As Shot", systemImage: asShot ? "checkmark.circle.fill" : "camera").font(.system(size: 12))
+                if state.mask == nil {
+                    let asShot = session.settings(ColorCalibrationModule.self).isAsShot
+                    Button {
+                        var m = session.settings(ColorCalibrationModule.self)
+                        m.illuminant = ColorCalibrationModule.Illuminant.asShot.rawValue
+                        session.update(m)
+                    } label: {
+                        Label("As Shot", systemImage: asShot ? "checkmark.circle.fill" : "camera").font(.system(size: 12))
+                    }
+                    .buttonStyle(.bordered).controlSize(.small)
                 }
-                .buttonStyle(.bordered).controlSize(.small)
             }
             MacColorMixer(session: session)
         }
@@ -520,7 +572,7 @@ struct MacInspector: View {
 
     var gradePage: some View {
         MacModule(tool: ColorBalanceRGBModule.tool, title: ColorBalanceRGBModule.displayName, session: session,
-                  controls: EditControls.gradeSliders) {
+                  controls: EditControls.gradeSliders.compactMap { state.control($0.id) }) {
             HStack(alignment: .top, spacing: 10) {
                 MacWheel(title: "Shadows", wheel: EditControls.shadowsWheel, session: session)
                 MacWheel(title: "Midtones", wheel: EditControls.midtonesWheel, session: session)
@@ -538,7 +590,7 @@ struct MacInspector: View {
                 MacModule(tool: DenoiseModule.tool, title: DenoiseModule.displayName, session: session, controls: denoise)
             }
             MacModule(tool: SharpenModule.tool, title: SharpenModule.displayName, session: session, controls: sharpen)
-            if session.isSceneReferred { LensPanel(session: session).padding(.top, 6) }
+            if session.isSceneReferred, state.mask == nil { LensPanel(session: session).padding(.top, 6) }
         }
     }
 }
@@ -548,26 +600,28 @@ struct MacInspector: View {
 /// and a click on a number takes that one. The number is lit, and the wheel has a ring.
 struct MacWheel: View {
     let title: LocalizedStringResource
+    /// The whole photo's.
     let wheel: EditControls.Wheel
     let session: EditSession
     @Environment(InspectorState.self) private var state
 
     var body: some View {
-        let active = state.active == wheel.hue.id || state.active == wheel.strength.id
+        let hue = state.control(wheel.hue.id) ?? wheel.hue, strength = state.control(wheel.strength.id) ?? wheel.strength
+        let active = state.active == hue.id || state.active == strength.id
         VStack(spacing: 3) {
-            ColorWheel(title: title, hue: value(wheel.hue), chroma: value(wheel.strength),
-                       pressed: { if state.active != wheel.strength.id { state.press(wheel.hue.id) } },
+            ColorWheel(title: title, hue: value(hue), chroma: value(strength),
+                       pressed: { if state.active != strength.id { state.press(hue.id) } },
                        released: { if let id = state.active { state.release(id) } })
                 .overlay(alignment: .top) {
                     Circle().strokeBorder(Theme.accent, lineWidth: 1.5).aspectRatio(1, contentMode: .fit)
                         .padding(-3).opacity(active ? 1 : 0).allowsHitTesting(false)
                 }
             HStack(spacing: 2) {
-                number(wheel.hue)
-                number(wheel.strength)
+                number(hue)
+                number(strength)
             }
         }
-        .accessibilityRepresentation { AccessibleSliders(controls: [wheel.hue, wheel.strength], session: session) }
+        .accessibilityRepresentation { AccessibleSliders(controls: [hue, strength], session: session) }
     }
 
     func value(_ control: EditControl) -> Binding<Float> {
@@ -613,9 +667,9 @@ struct MacColorMixer: View {
 
     var body: some View {
         let node = state.mixerColor
-        let m = session.settings(ColorEqualizerModule.self)
+        let m = session.graph.settings(ColorEqualizerModule.self, of: state.node(ColorEqualizerModule.tool))
         MacModule(tool: ColorEqualizerModule.tool, title: ColorEqualizerModule.displayName, session: session,
-                  controls: EditControls.mixer(color: node)) {
+                  controls: EditControls.mixer(color: node).compactMap { state.control($0.id) }) {
             HStack(spacing: 0) {
                 ForEach(0..<8, id: \.self) { i in
                     Button { state.mixerColor = i } label: {

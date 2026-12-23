@@ -88,6 +88,14 @@ public struct EditDocument: Sendable {
     /// The next change is a step of its own, even to the same tool: a drag has begun, or ended.
     public mutating func endStep() { joining = nil }
 
+    /// Takes back the step that's under way, and forgets it: Escape in the middle of a drag.
+    public mutating func cancelStep() {
+        guard joining != nil, let last = steps.popLast() else { return }
+        graph = last.reversed.applied(to: graph)
+        done = steps.count
+        joining = nil
+    }
+
     /// Puts tools back where the photo's develop started.
     public mutating func reset(_ nodes: [NodeID]) {
         let start = start

@@ -9,6 +9,7 @@ has a theme: one line naming what matters most in it.
 
 ## Unreleased
 
+- Masks: adjust only part of a photo with a linear or radial gradient, on the Mac.
 - Zoomed in, a darktable edit that crops the photo before straightening it no longer shows the wrong part.
 - The Tone Equalizer can flatten tones but no longer turns them inside out. Edits where it already did look the same as before.
 - Rotating, flipping or straightening a photo before its picture has appeared turns it the right way.

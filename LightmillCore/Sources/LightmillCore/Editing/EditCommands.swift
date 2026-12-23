@@ -56,9 +56,9 @@ public struct CommandPalette {
     }
 
     /// Modules, by the controls that belong to them.
-    var modules: [(tool: ToolID, name: String, group: ToolGroup)] {
-        var seen = Set<ToolID>(), out: [(ToolID, String, ToolGroup)] = []
-        for c in controls where seen.insert(c.tool).inserted { out.append((c.tool, c.moduleName, c.group)) }
+    var modules: [(tool: ToolID, node: NodeID, name: String, group: ToolGroup)] {
+        var seen = Set<ToolID>(), out: [(ToolID, NodeID, String, ToolGroup)] = []
+        for c in controls where seen.insert(c.tool).inserted { out.append((c.tool, c.node, c.moduleName, c.group)) }
         return out
     }
 
@@ -78,10 +78,11 @@ public struct CommandPalette {
         }
         for m in modules {
             guard let graph = edit?.graph else { break }
+            guard graph.hasSwitch(m.node) else { continue }
             let names = [m.name, ModuleRegistry.type(for: m.tool)?.operation ?? m.tool.rawValue] + (EditControls.moduleAliases[m.tool] ?? [])
             let s = Self.score(q, names)
             guard s > 0 else { continue }
-            let on = graph.isEnabled(NodeID(m.tool))
+            let on = graph.isEnabled(m.node)
             // Just under the module's own controls.
             out.append(CommandSuggestion(title: on ? localized("Turn \(m.name) Off") : localized("Turn \(m.name) On"),
                                          detail: localized("\(m.group.title) · module", comment: "A tool group, and that this is a module"),
@@ -161,11 +162,13 @@ extension EditGraph {
     /// Applies what the palette (or a key) asked for: a control reset, a module reset or
     /// switched. Focus and actions are the app's; they're skipped here.
     /// `start` is the photo's starting edit, which reset goes back to; `context` the photo's.
-    public mutating func apply(_ command: EditCommand, start: EditGraph, context: RenderContext) {
+    /// `mask` is the one it's for, if it isn't the whole photo.
+    public mutating func apply(_ command: EditCommand, in mask: NodeID? = nil, start: EditGraph, context: RenderContext) {
+        guard let node = command.node(in: mask) else { return }
         switch command {
-        case .reset(let id): EditControls.control(id)?.reset(in: &self, to: start, context: context)
-        case .resetModule(let tool): reset(NodeID(tool), to: start)
-        case .switchModule(let tool, let on): setEnabled(on ?? !isEnabled(NodeID(tool)), NodeID(tool))
+        case .reset(let id): command.control(id, in: mask)?.reset(in: &self, to: start, context: context)
+        case .resetModule: reset(node, to: start)
+        case .switchModule(_, let on): setEnabled(on ?? !isEnabled(node), node)
         case .focus, .action: break
         }
     }
@@ -182,12 +185,14 @@ extension EditGraph {
 }
 
 extension EditCommand {
-    /// The tool it changes, for `EditDocument.change`.
-    public var node: NodeID? {
+    /// The tool it changes, for `EditDocument.change`: the photo's, or a mask's.
+    public func node(in mask: NodeID?) -> NodeID? {
         switch self {
-        case .reset(let id): EditControls.control(id)?.node
-        case .resetModule(let tool), .switchModule(let tool, _): NodeID(tool)
+        case .reset(let id): control(id, in: mask)?.node
+        case .resetModule(let tool), .switchModule(let tool, _): mask.map { NodeID(tool, in: $0) } ?? NodeID(tool)
         case .focus, .action: nil
         }
     }
+
+    fileprivate func control(_ id: String, in mask: NodeID?) -> EditControl? { mask.map { EditControls.control(id, ofMask: $0) } ?? EditControls.control(id) }
 }

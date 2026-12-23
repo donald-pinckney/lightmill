@@ -381,18 +381,33 @@ public final class GPURenderer {
     public func renderMask(of node: NodeID, photo source: ImageBuffer, graph: EditGraph, context: RenderContext = RenderContext(),
                            planning: Pipeline.Planning = { Pipeline.plan($0, for: $1) },
                            deliver: (_ mask: GPUBuffer, _ width: Int, _ height: Int) throws -> Void) throws -> (width: Int, height: Int)? {
-        try Pipeline.plan(maskOf: node, graph, context: context, planning: planning).map { try renderMask($0, $1, photo: source, context: context, deliver: deliver) }
+        try Pipeline.plan(maskOf: node, graph, context: context, planning: planning)
+            .map { try renderMask($0, $1, photo: source, context: context, as: { $1 }, deliver: deliver) }
     }
 
     /// The same for a piece of a photo.
     @discardableResult
     public func renderMask(of node: NodeID, in region: PreparedRegion, planning: Pipeline.Planning = { Pipeline.plan($0, for: $1) },
                            deliver: (_ mask: GPUBuffer, _ width: Int, _ height: Int) throws -> Void) throws -> (width: Int, height: Int)? {
-        try Pipeline.plan(maskOf: node, in: region, planning: planning).map { try renderMask($0, $1, photo: region.image, context: region.context, deliver: deliver) }
+        try Pipeline.plan(maskOf: node, in: region, planning: planning)
+            .map { try renderMask($0, $1, photo: region.image, context: region.context, as: { $1 }, deliver: deliver) }
+    }
+
+    /// The same as a red picture to lay over the photo (`MaskOverlay`): `deliver` gets 8-bit RGBA.
+    @discardableResult
+    public func renderMaskOverlay(of node: NodeID, photo source: ImageBuffer, graph: EditGraph, context: RenderContext = RenderContext(),
+                                  deliver: (_ encoded: GPUBuffer, _ width: Int, _ height: Int) throws -> Void) throws -> (width: Int, height: Int)? {
+        guard let (plan, input) = Pipeline.plan(maskOf: node, graph, context: context, planning: { Pipeline.plan($0, for: $1) }) else { return nil }
+        return try renderMask(plan, input, photo: source, context: context, as: { f, mask in
+            let encoded = try f.scratch("encoded", floatsPerPixel: 1)
+            try f.run(.maskOverlay, [mask, encoded], [MaskOverlay.alpha])
+            return encoded
+        }, deliver: deliver)
     }
 
     private func renderMask(_ plan: PipelinePlan, _ input: PipelineStep.MaskInput, photo source: ImageBuffer, context: RenderContext,
-                            deliver: (_ mask: GPUBuffer, _ width: Int, _ height: Int) throws -> Void) throws -> (width: Int, height: Int) {
+                            as encode: (GPUFrame, GPUBuffer) throws -> GPUBuffer,
+                            deliver: (GPUBuffer, Int, Int) throws -> Void) throws -> (width: Int, height: Int) {
         let job = Job(renderer: self, source: source, plan: plan, context: context), photo = (source.width, source.height)
         let mask: Mask, size: (width: Int, height: Int)
         if let drawn = plan.drawn(input, photo: photo, context: context) {
@@ -405,7 +420,7 @@ public final class GPURenderer {
         let f = try job.frame()
         f.resize(width: size.width, height: size.height)
         f.releaseScratch()
-        try deliver(job.buffer(mask), size.width, size.height)
+        try deliver(encode(f, job.buffer(mask)), size.width, size.height)
         try finish()
         lastStats = job.stats
         return size

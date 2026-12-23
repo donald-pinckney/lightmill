@@ -73,6 +73,10 @@ struct PhotoCanvas: View {
     var showingOriginal: Bool
     /// Set while the photo is touched and held (clicked and held), for the before view.
     var pressing: Binding<Bool>? = nil
+    #if os(macOS)
+    /// The chosen mask's handles, and drawing one.
+    var masks: MacMaskTool? = nil
+    #endif
 
     /// A proxy can't show fine detail, so don't pretend: zoom stops at 2×. Cropping is at
     /// fit.
@@ -102,9 +106,16 @@ struct PhotoCanvas: View {
                 // The photo with its margin, and what's drawn on it lined up with it.
                 ZStack {
                     if let surface = session.surface, session.hasPreview {
+                        #if os(macOS)
+                        MetalPreview(surface: surface, showsBefore: showingOriginal && session.hasOriginal,
+                                     maxZoom: maxZoom, margin: Self.margin, pressing: pressing,
+                                     onDetail: { session.requestDetail($0) }, masks: showingOriginal ? nil : masks)
+                        if let masks, !showingOriginal { MacMaskHandles(masks: masks) }
+                        #else
                         MetalPreview(surface: surface, showsBefore: showingOriginal && session.hasOriginal,
                                      maxZoom: maxZoom, margin: Self.margin, pressing: pressing,
                                      onDetail: { session.requestDetail($0) })
+                        #endif
                     } else if let image = showingOriginal ? session.original : session.preview {
                         ZoomableImage(image: image, maxScale: CGFloat(maxZoom))
                             .padding(Self.margin)

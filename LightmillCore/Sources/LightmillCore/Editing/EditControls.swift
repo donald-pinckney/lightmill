@@ -234,12 +234,19 @@ public enum EditControls {
     /// The controls of a mask's own tools, with the ids that the photo's have. Each starts where
     /// it changes nothing. The first change to one adds its tool.
     public static func controls(ofMask mask: NodeID) -> [EditControl] {
-        all.filter { maskTools.contains($0.tool) }.map { photos in
-            var control = maskWhiteBalance.first { $0.id == photos.id } ?? photos
-            control.node = NodeID(control.tool, in: mask)
-            control.defaultValue = control.value(in: EditGraph(), context: RenderContext())
-            return control
-        }
+        all.filter { maskTools.contains($0.tool) }.map { inMask($0, mask) }
+    }
+
+    /// One of them. Nil for a tool that a mask can't have.
+    public static func control(_ id: String, ofMask mask: NodeID) -> EditControl? {
+        control(id).flatMap { maskTools.contains($0.tool) ? inMask($0, mask) : nil }
+    }
+
+    private static func inMask(_ photos: EditControl, _ mask: NodeID) -> EditControl {
+        var control = maskWhiteBalance.first { $0.id == photos.id } ?? photos
+        control.node = NodeID(control.tool, in: mask)
+        control.defaultValue = control.value(in: EditGraph(), context: RenderContext())
+        return control
     }
 
     /// White Balance in a mask, from the rest of the photo: kelvins would read 6504 K on every

@@ -237,7 +237,8 @@ public struct WarpGrid: Sendable {
 /// outside of it.
 public struct PointMap: Sendable {
     private let steps: [PixelGeometry]
-    private let photo, finished: SIMD2<Double>
+    /// The two pictures' sizes, in pixels.
+    let photo, finished: SIMD2<Double>
 
     /// - Parameters:
     ///   - width, height: the photo's as decoded, at any scale.

@@ -86,12 +86,14 @@ struct LightmillActions {
     var applyMode: () -> Void
     /// False in a library from a newer version: whatever changes it is off.
     var canChange: Bool
-    /// In Develop: show an inspector page (⌘0 Edited, ⌘1…⌘6 the groups).
+    /// In Develop: show an inspector page (⌘0 Edited, ⌘1…⌘6 the groups, ⌘7 Masks).
     var showInspectorPage: ((InspectorState.Page) -> Void)?
     /// The pages there are for the photo in Develop.
     var inspectorPages: [InspectorState.Page]
     /// In Develop: to the Geometry page, where the photo is cropped, or back from it.
     var crop: (() -> Void)?
+    /// In Develop, with a mask chosen: its red overlay stays on, or goes.
+    var toggleMaskOverlay: (() -> Void)?
     /// Nil unless one photo is chosen.
     var copyEdit: (() -> Void)?
     /// Nil unless an edit was copied and photos are chosen.
@@ -579,6 +581,7 @@ struct MacRootView: View {
             showInspectorPage: mode == .develop ? { inspector.show($0) } : nil,
             inspectorPages: inspector.available,
             crop: mode == .develop ? { inspector.toggleCropping() } : nil,
+            toggleMaskOverlay: mode == .develop && inspector.mask != nil ? { inspector.toggleOverlay() } : nil,
             copyEdit: ids.count == 1 ? {
                 if mode == .develop { inspector.editRequest = .copy } else { library.copyEdit(from: ids[0]) }
             } : nil,

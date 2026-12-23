@@ -289,6 +289,83 @@ final class EditSessionTests: AppTestCase {
         session.close()
     }
 
+    // MARK: Masks
+
+    /// Drawing a mask, each drag of a handle and each drag of its sliders is a step for Undo, the
+    /// red overlay follows the mask, and the whole of it is saved.
+    func testAMaskFromDrawingToDeleting() async throws {
+        let photo = try await addPhoto(.raw), session = try await open(photo), view = SIMD2<Double>(600, 900)
+        let onScreen = PhotoOnScreen(try XCTUnwrap(session.pointMap), Viewport(), in: view)
+        func overlay(_ isShown: Bool, _ what: String, line: UInt = #line) async throws {
+            try await until("the overlay is right: \(what)", { (session.surface?.imageSize(.overlay) != nil) == isShown }, line: line)
+        }
+        var steps = [session.graph]
+        var drag = MaskDrag(drawing: .radialGradient, at: [300, 450], on: onScreen)
+        let mask = drag.mask
+        for x in [350.0, 400, 450] { session.setShape(try XCTUnwrap(drag.shape(at: [x, 450], on: onScreen)), of: mask) }
+        session.endStep()
+        session.overlayMask = mask
+        try await overlay(true, "drawn")
+        steps.append(session.graph)
+
+        for y in [500.0, 400] {
+            let shape = try XCTUnwrap(MaskShape(of: mask, in: session.graph))
+            let middle = try XCTUnwrap(MaskOutline(shape, on: onScreen).knobs.first { $0.handle == .center }).point
+            var move = MaskDrag(.center, of: mask, shape: shape, at: middle, on: onScreen)
+            for part in [0.5, 1] { session.setShape(try XCTUnwrap(move.shape(at: middle + (SIMD2(300, y) - middle) * part, on: onScreen)), of: mask) }
+            session.endStep()
+            steps.append(session.graph)
+        }
+        let exposure = try XCTUnwrap(EditControls.control("exposure.exposure", ofMask: mask)), whole = try control("exposure.exposure")
+        let wholeBefore = session.value(whole)
+        for value in [0.5, 1, 1.5] as [Float] { session.set(exposure, value) }
+        session.endStep()
+        XCTAssertEqual(session.value(exposure), 1.5)
+        XCTAssertEqual(session.value(whole), wholeBefore)
+        steps.append(session.graph)
+        XCTAssertEqual(session.isInverted(mask), false)
+        session.setInverted(true, mask)
+        XCTAssertEqual(session.isInverted(mask), true)
+        steps.append(session.graph)
+        session.rename(mask, "Face")
+        XCTAssertEqual(session.graph.masks.map(\.name), ["Face"])
+        steps.append(session.graph)
+        session.delete(mask)
+        XCTAssertTrue(session.graph.masks.isEmpty)
+        steps.append(session.graph)
+        try await overlay(false, "deleted")
+
+        for (i, step) in steps.enumerated().reversed().dropFirst() {
+            session.undo()
+            XCTAssertEqual(session.graph, step, "undone to step \(i)")
+        }
+        XCTAssertFalse(session.canUndo)
+        for (i, step) in steps.enumerated().dropFirst().dropLast() {
+            session.redo()
+            XCTAssertEqual(session.graph, step, "redone to step \(i)")
+        }
+        try await overlay(true, "back")
+        session.close()
+        XCTAssertEqual(library.edit(for: photo.id), session.graph)
+        XCTAssertEqual(library.edit(for: photo.id).masks.map(\.name), ["Face"])
+    }
+
+    /// Turned off and on, and its shape: a mask off has no overlay.
+    func testAMaskThatIsOff() async throws {
+        let session = try await open(addPhoto()), mask = NodeID.random(.linearGradient)
+        let onScreen = PhotoOnScreen(try XCTUnwrap(session.pointMap), Viewport(), in: [600, 900])
+        var drag = MaskDrag(drawing: .linearGradient, at: [300, 200], on: onScreen)
+        session.setShape(try XCTUnwrap(drag.shape(at: [300, 600], on: onScreen)), of: mask)
+        XCTAssertNil(session.isInverted(mask))
+        session.overlayMask = mask
+        for isOn in [true, false, true] {
+            session.setEnabled(isOn, mask: mask)
+            XCTAssertEqual(session.graph.masks.map(\.isEnabled), [isOn])
+            try await until("the overlay is there only when the mask is on") { (session.surface?.imageSize(.overlay) != nil) == isOn }
+        }
+        session.close()
+    }
+
     // MARK: Memory
 
     /// Zoomed in, a photo holds its whole original. Closed, all of it goes.

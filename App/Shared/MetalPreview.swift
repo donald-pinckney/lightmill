@@ -22,6 +22,10 @@ struct MetalPreview {
     let pressing: Binding<Bool>?
     /// Asks for the visible region at screen resolution, or nil when the preview is enough.
     let onDetail: (EditSession.DetailRequest?) -> Void
+    #if os(macOS)
+    /// Takes the pointer where it's for a mask rather than for panning and zooming.
+    var masks: MacMaskTool? = nil
+    #endif
 }
 
 /// Behaviour shared by the iOS and Mac views.
@@ -39,6 +43,7 @@ protocol PreviewDrawing: AnyObject {
     var onDetail: ((EditSession.DetailRequest?) -> Void)? { get }
     /// The last detail request sent, so the same one isn't sent again.
     var sentDetail: EditSession.DetailRequest? { get set }
+    func redraw()
 }
 
 extension PreviewDrawing {
@@ -51,7 +56,7 @@ extension PreviewDrawing {
         metalLayer.colorspace = CGColorSpace(name: CGColorSpace.displayP3)
     }
 
-    func redraw() {
+    func draw() {
         surface.draw(slot, in: metalLayer, viewport: viewport, view: viewSize)
     }
 
@@ -140,6 +145,7 @@ final class MetalPreviewView: UIView, PreviewDrawing, UIGestureRecognizerDelegat
     }
     var viewSize: SIMD2<Double> { SIMD2(Double(bounds.width), Double(bounds.height)) }
     var screenScale: Double { Double(contentScaleFactor) }
+    func redraw() { draw() }
 
     init(surface: PreviewSurface) {
         self.surface = surface
@@ -233,6 +239,7 @@ extension MetalPreview: NSViewRepresentable {
         view.maxZoom = maxZoom
         view.fit(margin: margin, maxZoom: maxZoom)
         view.onDetail = onDetail
+        view.masks = masks
         if let pressing { view.onPressing = { pressing.wrappedValue = $0 } } else { view.onPressing = nil }
         view.slot = showsBefore ? .before : .edited
     }
@@ -250,6 +257,17 @@ final class MetalPreviewView: NSView, PreviewDrawing {
         didSet { if slot != oldValue { redraw() } }
     }
     var viewSize: SIMD2<Double> { SIMD2(Double(bounds.width), Double(bounds.height)) }
+
+    var masks: MacMaskTool? {
+        didSet { masks?.place(viewport, in: viewSize) }
+    }
+    /// Has the drag, when the press was for a mask.
+    private var masking: MacMaskTool?
+
+    func redraw() {
+        draw()
+        masks?.place(viewport, in: viewSize)
+    }
 
     private var holdTimer: Timer?
     private var holding = false
@@ -318,7 +336,17 @@ final class MetalPreviewView: NSView, PreviewDrawing {
         checkDetailSoon()
     }
 
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+    }
+
+    override func mouseMoved(with event: NSEvent) { masks?.hover(at: point(event)) }
+    override func mouseExited(with event: NSEvent) { masks?.hover(at: nil) }
+
     override func mouseDown(with event: NSEvent) {
+        if let masks, masks.press(at: point(event)) { masking = masks; return }
         if event.clickCount == 2 {
             toggleZoom(at: point(event))
             return
@@ -334,6 +362,7 @@ final class MetalPreviewView: NSView, PreviewDrawing {
     }
 
     override func mouseDragged(with event: NSEvent) {
+        if let masking { masking.drag(to: point(event)); return }
         holdTimer?.invalidate()
         let p = point(event)
         if let last = lastDrag { pan(by: p - last) }
@@ -341,6 +370,7 @@ final class MetalPreviewView: NSView, PreviewDrawing {
     }
 
     override func mouseUp(with event: NSEvent) {
+        if let masking { self.masking = nil; masking.release(); return }
         holdTimer?.invalidate()
         if lastDrag != nil { checkDetailSoon() }
         lastDrag = nil

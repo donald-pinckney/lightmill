@@ -101,6 +101,17 @@ extension EditGraph {
         insert(node, as: id)
     }
 
+    /// Whether there's a use in switching a tool on or off. In a mask there isn't until it's been
+    /// set to something: it's ready to be, and does nothing.
+    public func hasSwitch(_ id: NodeID) -> Bool {
+        guard id.mask != nil else { return true }
+        guard let node = nodes[id], !node.deleted else { return false }
+        return node.settings != ModuleRegistry.tool(for: node.tool)?.start(of: id).settings
+    }
+
+    /// Whether the mask that a node works through is there. True for the whole photo's tools.
+    public func hasMask(of id: NodeID) -> Bool { id.mask.map { nodes[$0]?.deleted == false } ?? true }
+
     /// Whether a tool is on or off, or set, differently than in `start`.
     public func differs(_ id: NodeID, from start: EditGraph) -> Bool {
         let isOn = isEnabled(id)
