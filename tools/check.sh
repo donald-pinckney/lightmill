@@ -5,8 +5,8 @@
 # tests on Linux are the Full tests workflow.
 #
 #   tools/check.sh            the quick checks, the GPU kernels' committed outputs against
-#                             Kernels.slang, the engine's tests (Apple tests included), and
-#                             both apps built
+#                             Kernels.slang, the engine's tests (Apple tests included), both
+#                             apps built, and the tests of the apps' own code
 #   tools/check.sh --quick    only the quick checks (what CI runs), in a second or two
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -49,6 +49,9 @@ xcodebuild -project Lightmill.xcodeproj -scheme LightmillMac -configuration Debu
   -derivedDataPath "$dd/mac" CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|BUILD (SUCCEEDED|FAILED)"
 xcodebuild -project Lightmill.xcodeproj -scheme Lightmill -configuration Debug -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath "$dd/ios" CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|BUILD (SUCCEEDED|FAILED)"
+
+step "App tests (the library and editing, without the app)"
+BUILD="$dd/mac" tools/app-tests.sh
 # The built apps aren't kept, so no stray copies are left for Launch Services to find.
 rm -rf "$dd"
 

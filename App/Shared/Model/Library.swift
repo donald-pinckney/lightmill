@@ -43,21 +43,22 @@ final class Library {
     }
 
     /// The album "Add to <album>" adds to (Lightroom's target collection). Per device.
-    var targetAlbumID: String? = LocalData.defaults.string(forKey: "targetAlbumID") {
-        didSet { LocalData.defaults.set(targetAlbumID, forKey: "targetAlbumID") }
+    var targetAlbumID: String? {
+        didSet { place.defaults.set(targetAlbumID, forKey: "targetAlbumID") }
     }
     /// Keywords used recently on this device, most recent first.
-    var recentKeywordIDs: [String] = LocalData.defaults.stringArray(forKey: "recentKeywordIDs") ?? [] {
-        didSet { LocalData.defaults.set(recentKeywordIDs, forKey: "recentKeywordIDs") }
+    var recentKeywordIDs: [String] {
+        didSet { place.defaults.set(recentKeywordIDs, forKey: "recentKeywordIDs") }
     }
 
+    let place: LibraryPlace
     let store: LightmillStore
     /// Syncing with other devices, when the build has a cloud (`CloudService`).
     let cloud: any CloudService
     /// The GPU, shared by rendering and the editor's preview (nil without Metal).
     let metal: MetalBackend? = try? MetalBackend()
     let renderer: RenderService
-    let proxies = ProxyCache()
+    let proxies: ProxyCache
     /// Rendered grid thumbnails with the edit each was rendered from, so scrolling back to
     /// a photo shows it at once instead of rendering it again. Bounded by memory.
     private let thumbnails: NSCache<NSString, RenderedThumbnail> = {
@@ -72,18 +73,21 @@ final class Library {
     var isReadOnly: Bool { store.isReadOnly }
 
     /// Throws if the library can't be opened or upgraded.
-    init() throws {
+    init(in place: LibraryPlace) throws {
+        self.place = place
+        targetAlbumID = place.defaults.string(forKey: "targetAlbumID")
+        recentKeywordIDs = place.defaults.stringArray(forKey: "recentKeywordIDs") ?? []
+        proxies = ProxyCache(folder: place.proxies)
         // JPEG and HEIC proxies for photos developed elsewhere (ProxyEncoding).
         if ProxyCodec.images == nil { ProxyCodec.images = ImageIOProxyImages() }
         renderer = RenderService(backend: metal ?? GPUBackends.makeDefault())
-        let support = LocalData.support
-        let device = LocalData.defaults.string(forKey: "deviceID") ?? {
+        let device = place.defaults.string(forKey: "deviceID") ?? {
             let id = UUID().uuidString.lowercased()
-            LocalData.defaults.set(id, forKey: "deviceID")
+            place.defaults.set(id, forKey: "deviceID")
             return id
         }()
         do {
-            store = try LightmillStore(path: support.appendingPathComponent("lightmill.db").path, device: device)
+            store = try LightmillStore(path: place.support.appendingPathComponent("lightmill.db").path, device: device)
         } catch {
             Log.library.error("couldn't open the library: \(String(describing: error), privacy: .public)")
             throw error
@@ -105,9 +109,6 @@ final class Library {
         cloud.onRemoteChanges = { [weak self] in self?.refresh() }
         Task { await remakeOutdatedProxies() }
         loadLensProfiles()
-        let testPhotos = LocalData.uiTestPhotos
-        importsPending += testPhotos.count
-        for url in testPhotos { importOwnedCopy(url); importsPending -= 1 }
     }
 
     /// Proxies made by an older decoder (`ProxyMetadata.isOutdated`) no longer match their
@@ -389,7 +390,7 @@ final class Library {
     /// `move`, the file is moved in rather than copied (it's the app's own temporary copy).
     func importOwnedCopy(_ url: URL, move: Bool = false) {
         guard canChange() else { return }
-        let originals = LocalData.ownedOriginals
+        let originals = place.ownedOriginals
         // Never replace a file already here: two cameras (or two years) can both make an
         // IMG_0001.
         var dest = originals.appendingPathComponent(url.lastPathComponent)
@@ -411,7 +412,7 @@ final class Library {
     /// once a photo is deleted for good nothing refers to them. The user's own files, in
     /// Files or on disk, are never touched.
     func deleteOwnedOriginals(_ ids: [String]) {
-        let owned = LocalData.ownedOriginals.standardizedFileURL.path
+        let owned = place.ownedOriginals.standardizedFileURL.path
         for id in ids {
             guard let url = originalURL(for: id), url.standardizedFileURL.path.hasPrefix(owned + "/") else { continue }
             try? FileManager.default.removeItem(at: url)
@@ -586,8 +587,7 @@ final class Library {
         if let local = originalURL(for: id) { return local }
         guard let originals = try? store.originals(for: id) else { return nil }
         for case .cloud(let key) in originals {
-            let cached = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-                .appendingPathComponent(LocalData.folderName + "/Originals", isDirectory: true).appendingPathComponent(key)
+            let cached = place.downloadedOriginals.appendingPathComponent(key)
             if FileManager.default.fileExists(atPath: cached.path) { return cached }
             guard let data = await cloud.downloadRaw(storageKey: key) else { continue }
             try? FileManager.default.createDirectory(at: cached.deletingLastPathComponent(), withIntermediateDirectories: true)

@@ -94,6 +94,9 @@ cd LightmillCore
 swift test
 ```
 
+`tools/app-tests.sh` tests the apps' own code for the library and for editing a photo, on a
+Mac. It doesn't open the app, and never uses your library.
+
 On Linux the engine needs `libsqlite3-dev`, `zlib1g-dev` and `libbz2-dev` (and
 `libvulkan-dev` and `mesa-vulkan-drivers` for the GPU tests). From a Mac,
 `tools/linux/test.sh` runs the tests in Docker.

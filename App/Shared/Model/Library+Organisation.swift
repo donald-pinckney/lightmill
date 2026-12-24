@@ -306,37 +306,6 @@ extension Library {
         }
     }
 
-    func symbol(of tool: ApplyTool) -> String {
-        switch tool {
-        case .keyword: "tag"
-        case .colorLabel: "circle.fill"
-        case .rating: "star.fill"
-        case .album: "rectangle.stack"
-        case .reject: "xmark.circle"
-        }
-    }
-
-    /// The tool's colour: the label's own, red for reject, the accent otherwise.
-    func tint(of tool: ApplyTool) -> Color {
-        switch tool {
-        case .colorLabel(let n): Thumbnail.labelColors[min(n, 4)]
-        case .reject: Theme.reject
-        case .rating: .yellow
-        default: Theme.accent
-        }
-    }
-
-    /// How apply mode marks the photos that have the tool.
-    func mark(of tool: ApplyTool) -> ApplyMark {
-        switch tool {
-        case .rating(let n): ApplyMark(badge: .stars, title: String(repeating: "★", count: n), tint: tint(of: tool))
-        case .reject: ApplyMark(badge: .reject, title: String(localized: "Rejected"), tint: tint(of: tool))
-        case .colorLabel(let n): ApplyMark(badge: .label(n), title: title(of: tool), tint: tint(of: tool))
-        case .keyword: ApplyMark(symbol: "tag.fill", title: title(of: tool), tint: tint(of: tool))
-        case .album: ApplyMark(symbol: "rectangle.stack.fill", title: title(of: tool), tint: tint(of: tool))
-        }
-    }
-
     /// Gives photos the tool or takes it off, as one step to undo (apply mode's drag).
     func apply(_ tool: ApplyTool, to ids: [String], add: Bool) {
         attempt("Couldn't apply \(title(of: tool))") { try store.set(tool, add, on: ids) }

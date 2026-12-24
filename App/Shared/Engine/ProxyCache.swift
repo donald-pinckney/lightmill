@@ -8,9 +8,7 @@ import LightmillCore
 final class ProxyCache: @unchecked Sendable {
     let folder: URL
 
-    init() {
-        folder = LocalData.proxies
-    }
+    init(folder: URL) { self.folder = folder }
 
     func url(_ photoID: String) -> URL { folder.appendingPathComponent("\(photoID).scpx") }
 

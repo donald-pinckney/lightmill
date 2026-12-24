@@ -154,7 +154,44 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.lightmill.editor.macuitests
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_STYLE: Automatic
+  # The app's own code for the library and editing a photo, tested without the app: no window
+  # and no app launch. Run by tools/app-tests.sh. LocalData.swift, which knows the user's real
+  # library and settings, isn't in it, so no test can use them.
+  LightmillAppTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: App/Tests
+      - path: App/Shared/Model
+        excludes: [LocalData.swift, DebugLaunch.swift, Updates.swift]
+      - path: App/Shared/Engine
+        excludes: [Exporter.swift, ExportJobRunner.swift]
+      - path: App/Shared/Editor/CropAspect.swift
+      - path: App/Shared/Design/Theme.swift
+      - path: App/Shared/Design/Formats.swift
+    dependencies:
+      - package: LightmillCore
+        product: LightmillCore
+      - package: LightmillCore
+        product: LightmillGPU
+      - package: LightmillCore
+        product: LightmillRaw
+      - package: LightmillCore
+        product: LightmillApple
+      - package: LightmillCore
+        product: LightmillTestSupport
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.lightmill.editor.apptests
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
+  LightmillAppTests:
+    build:
+      targets:
+        LightmillAppTests: [test]
+    test:
+      targets:
+        - LightmillAppTests
   Lightmill:
     build:
       targets:

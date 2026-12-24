@@ -25,6 +25,8 @@ let package = Package(
         .library(name: "LightmillRaw", targets: ["LightmillRaw"]),
         .library(name: "LightmillApple", targets: ["LightmillApple"]),
         .executable(name: "lightmill-cli", targets: ["lightmill-cli"]),
+        // For the tests of the app's model (App/Tests).
+        .library(name: "LightmillTestSupport", targets: ["LightmillTestSupport"]),
     ],
     targets: [
         // System libraries present on both iOS and Linux.
