@@ -11,6 +11,7 @@ has a theme: one line naming what matters most in it.
 
 - Zoomed in, a darktable edit that crops the photo before straightening it no longer shows the wrong part.
 - The Tone Equalizer can flatten tones but no longer turns them inside out. Edits where it already did look the same as before.
+- In an edit from darktable with an order of its own, noise reduction is as strong after Exposure as before it. After a tool that changes the noise in ways it can't follow, it's left out, and a note says so.
 - Rotating, flipping or straightening a photo before its picture has appeared turns it the right way.
 - Highlights, Shadows, Whites and Blacks sliders, which keep detail and never turn tones inside out.
 - Develop shows the Tone Equalizer only in photos whose edit uses it. On the Mac, ⌘K finds it for any photo.

@@ -463,6 +463,9 @@
     "The library is open read-only." : {},
     "the manual vignette" : {},
     "the specific lens model (rendered with the generic one)" : {},
+    "the tools before it changed the color noise in ways it can't follow; only luminance noise is reduced" : {},
+    "the tools before it changed the luminance noise in ways it can't follow; only color noise is reduced" : {},
+    "the tools before it changed the noise in ways it can't follow; skipped" : {},
     "there's already one called %@ there" : {},
     "This isn't a darktable library." : {},
     "This library is from a newer darktable (schema %lld; Lightmill knows up to %lld). It's open read-only." : {

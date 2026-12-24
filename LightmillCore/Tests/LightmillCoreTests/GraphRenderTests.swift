@@ -11,7 +11,13 @@ final class GraphRenderTests: XCTestCase {
 
     // MARK: As before
 
-    func assertSamePlan(_ history: EditHistory, _ context: RenderContext, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
+    /// How many edits had a Denoise after another tool, which was wrong before (#161). They're
+    /// compared without it.
+    var late = 0
+
+    func assertSamePlan(_ given: EditHistory, _ context: RenderContext, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
+        let without = given.withoutLateDenoise(isRaw: context.sceneReferred), history = without ?? given
+        if without != nil { late += 1 }
         let plan = Pipeline.plan(EditGraph(darktable: history, isRaw: context.sceneReferred), sceneReferred: context.sceneReferred, camera: context.camera)
         let before = FrozenPipeline.plan(history, sceneReferred: context.sceneReferred, camera: context.camera)
         XCTAssertEqual(plan.notes, before.notes, what, file: file, line: line)
@@ -32,6 +38,7 @@ final class GraphRenderTests: XCTestCase {
 
     func assertAsBefore(_ history: EditHistory, _ context: RenderContext, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
         assertSamePlan(history, context, what, file: file, line: line)
+        let history = history.withoutLateDenoise(isRaw: context.sceneReferred) ?? history
         assertIdentical(Pipeline.render(Self.source, graph: EditGraph(darktable: history, isRaw: context.sceneReferred), context: context).image,
                         FrozenPipeline.render(Self.source, history: history, context: context).image, what, file: file, line: line)
     }
@@ -54,6 +61,7 @@ final class GraphRenderTests: XCTestCase {
             if trial % 5 == 0 { context.noise = nil }
             assertAsBefore(DarktableGraphTests.history(&random), context, "trial \(trial)")
         }
+        XCTAssertLessThan(late, 100)
     }
 
     /// Plans are kept for the next time, unless what they depend on has changed: the lens

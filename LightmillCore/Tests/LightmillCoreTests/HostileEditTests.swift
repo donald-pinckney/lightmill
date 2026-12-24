@@ -39,6 +39,15 @@ final class HostileEditTests: XCTestCase {
         for trial in 0..<500 { check(HostileEdits.random(of: Self.tools, &random), "trial \(trial)") }
     }
 
+    /// Denoise after such an Exposure, which its picture's noise is worked out through.
+    func testDenoiseAfterAnyExposure() {
+        for (name, given) in HostileEdits.each(of: [ExposureModule(), DenoiseModule()]) {
+            var graph = given
+            graph.rewire(["exposure", "denoise"])
+            check(graph, name)
+        }
+    }
+
     /// Zoomed into a photo that's large enough for a small copy (`GPUGraphTests` has them all).
     func testAnySettingsWithASmallCopy() {
         var random = SeededRandom(143), copies = 0

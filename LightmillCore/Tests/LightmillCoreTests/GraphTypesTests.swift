@@ -30,11 +30,11 @@ final class GraphTypesTests: XCTestCase {
         let (types, takes, problems) = graph().check(tools: tools)
         XCTAssertEqual(problems, [])
         XCTAssertEqual(types["denoise"], PictureType(.color(.scene)))
-        XCTAssertEqual(types["exposure"], PictureType(.color(.scene), frame: ["lens_correction", "rotate_perspective", "orientation"]))
+        XCTAssertEqual(types["exposure"], PictureType(.color(.scene), frame: ["lens_correction", "rotate_perspective", "orientation"], noise: .unknown))
         XCTAssertEqual(types["color_grading"]?.pixels, .color(.scene))
         XCTAssertEqual(types["tone_mapping"]?.pixels, .color(.display))
         XCTAssertEqual(takes["tone_mapping"]?.pixels, .color(.scene))
-        XCTAssertEqual(types[.output], PictureType(.color(.display), frame: ["lens_correction", "rotate_perspective", "orientation", "crop"]))
+        XCTAssertEqual(types[.output], PictureType(.color(.display), frame: ["lens_correction", "rotate_perspective", "orientation", "crop"], noise: .unknown))
     }
 
     func testFramesFollowTheOrderTheToolsAreIn() {
@@ -52,7 +52,7 @@ final class GraphTypesTests: XCTestCase {
         g.nodes["film"] = testNode(5, tool: ToolID(rawValue: "from_the_future"))
         g.insert(g.nodes["film"]!, as: "film")
         let (types, _, problems) = g.check()
-        XCTAssertEqual(types[.output], PictureType(.color(.scene), frame: ["rotate_perspective"]))
+        XCTAssertEqual(types[.output], PictureType(.color(.scene), frame: ["rotate_perspective"], noise: .unknown))
         XCTAssertEqual(problems, [])
     }
 
@@ -112,6 +112,22 @@ final class GraphTypesTests: XCTestCase {
         }
     }
 
+    /// A tool whose mask is off doesn't run, so it says nothing about the picture either.
+    func testAToolWhoseMaskIsOffDoesNothing() {
+        var g = TestGraphs.graph([ColorBalanceRGBModule(), DenoiseModule(), SigmoidModule.smooth]), tinted = ColorBalanceRGBModule()
+        tinted.shadows.chroma = 0.3
+        g.update(tinted)
+        for node in ["denoise", "color_grading", "tone_mapping"] as [NodeID] { g = mask(node, from: .photo, in: g) }
+        g.connect("mask", "denoise", Link.mask)
+        g.connect("mask", "color_grading", Link.mask)
+        let photo = PictureType(.gray(.scene))
+        XCTAssertEqual(g.check(photo: photo, tools: tools).types[.output], PictureType(.color(.display), noise: .unknown))
+        g.nodes["mask"]!.enabled = false
+        let off = g.check(photo: photo, tools: tools)
+        XCTAssertEqual(off.types[.output], photo)
+        XCTAssertEqual(off.problems, ["color_grading", "denoise", "tone_mapping"].map { GraphProblem(node: $0, kind: .pictureForMask) })
+    }
+
     /// It has no light of its own, so one mask fits tools on both sides of tone mapping.
     func testOneMaskFitsBeforeAndAfterToneMapping() {
         var g = mask("color_mixer", from: "crop", in: graph())
@@ -123,7 +139,7 @@ final class GraphTypesTests: XCTestCase {
     func testAMaskedAdjustmentBeforeAndAfterCrop() {
         let before = mask("exposure", from: "orientation", in: graph())
         XCTAssertEqual(before.check(tools: tools).problems, [])
-        XCTAssertEqual(before.check(tools: tools).types["mask"], PictureType(.mask, frame: ["lens_correction", "rotate_perspective", "orientation"]))
+        XCTAssertEqual(before.check(tools: tools).types["mask"], PictureType(.mask, frame: ["lens_correction", "rotate_perspective", "orientation"], noise: .unknown))
 
         let after = mask("color_mixer", from: "orientation", in: graph())
         XCTAssertEqual(after.check(tools: tools).problems, [GraphProblem(node: "color_mixer", kind: .maskInAnotherFrame(undo: [], apply: ["crop"]))])

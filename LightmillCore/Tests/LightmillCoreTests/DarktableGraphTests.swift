@@ -183,9 +183,13 @@ final class DarktableGraphTests: XCTestCase {
         let source = sampleImage(width: 40, height: 28)
         var context = RenderContext(exposureBias: 0.5, fileOrientation: 6, asShotIlluminant: Chromaticity.daylight(kelvin: 5500))
         context.noise = DenoiseModule.estimate(source)
-        for (name, history) in Self.histories {
+        var late: Set<String> = []
+        for (name, given) in Self.histories {
             for isRaw in [true, false] {
                 context.sceneReferred = isRaw
+                // A Denoise after other tools was wrong before (#161).
+                let without = given.withoutLateDenoise(isRaw: isRaw), history = without ?? given
+                if without != nil { late.insert(name) }
                 let graph = EditGraph(darktable: history, isRaw: isRaw)
                 let want = FrozenPipeline.render(source, history: history, context: context).image
                 for image in [Pipeline.render(source, graph: graph, context: context).image,
@@ -195,6 +199,7 @@ final class DarktableGraphTests: XCTestCase {
                 }
             }
         }
+        XCTAssertEqual(late, ["every tool, reversed", "shadhi before tone mapping"])
     }
 
     func testAnyEditConvertsAndComesBack() {

@@ -50,11 +50,17 @@ public struct ExposureModule: Tool {
         return exposure - (compensateExposureBias ? context.exposureBias : 0) + hp
     }
 
+    /// What the light is multiplied by, once `black` is taken off.
+    public func gain(_ context: RenderContext) -> Float { 1 / (exp2f(-effectiveExposure(context)) - black) }
+
+    /// The noise of a picture after it, from what it was before.
+    func carry(_ noise: NoiseProfile, context: RenderContext) -> NoiseProfile {
+        let gain = gain(context)
+        return noise.carried(gain: gain, offset: -black * gain)
+    }
+
     public func process(_ image: inout ImageBuffer, context: RenderContext) {
-        let ev = effectiveExposure(context)
-        let white = exp2f(-ev)
-        let scale = 1 / (white - black)
-        let black = self.black
+        let scale = gain(context), black = self.black
         image.mapRGB { ($0 - black) * scale }
     }
 }

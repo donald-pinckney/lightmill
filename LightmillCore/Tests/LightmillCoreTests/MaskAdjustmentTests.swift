@@ -165,10 +165,99 @@ final class MaskAdjustmentTests: XCTestCase {
         var document = Self.masked()
         for photo in [gray, Self.context] {
             let tools = UsableTools(document.graph, photo: photo)
-            XCTAssertEqual(Set(EditControls.controls(ofMask: Self.sky).filter { !tools.shows($0) }.map(\.tool)), photo.isGray ? [.colorCalibration, .colorMixer] : [])
+            let hidden = EditControls.controls(ofMask: Self.sky).filter { !tools.shows($0) }
+            XCTAssertEqual(Set(hidden.map(\.tool)), photo.isGray ? [.colorCalibration, .colorMixer, .denoise] : [.denoise])
+            XCTAssertEqual(hidden.filter { $0.tool == .denoise }.map(\.id), ["denoise.color"], "the photo's own takes that")
         }
         Self.set("color_calibration.temperature", 80, &document)
         assertIdentical(Self.render(document.graph, gray).image, Self.render(.defaults(isRaw: true), gray).image)
+    }
+
+    // MARK: Denoise
+
+    /// A slider is there for the noise that's still in the picture: what neither the photo's own
+    /// Denoise takes out, nor an earlier mask's.
+    func testWhichNoiseAMaskCanReduce() {
+        func offered(_ graph: EditGraph, _ photo: RenderContext = Self.context, in mask: NodeID = Self.sky) -> [String] {
+            let tools = UsableTools(graph, photo: photo)
+            return EditControls.controls(ofMask: mask).filter { $0.tool == .denoise && tools.shows($0) }.map(\.id)
+        }
+        let luminance = "denoise.luminance", color = "denoise.color"
+        var document = Self.masked()
+        XCTAssertEqual(offered(document.graph), [luminance], "a raw as it starts")
+        XCTAssertEqual(offered(document.graph, Self.context.with { $0.isGray = true }), [luminance])
+        for (own, want) in [((0, 0), [luminance, color]), ((0.5, 0), [color]), ((0.5, 0.5), [])] as [((Float, Float), [String])] {
+            var graph = document.graph
+            graph.update(PictureNoiseTests.denoise(own.0, own.1))
+            XCTAssertEqual(Set(offered(graph)), Set(want), "\(own)")
+            graph.setEnabled(false, "denoise")
+            XCTAssertEqual(Set(offered(graph)), [luminance, color], "off")
+        }
+        XCTAssertEqual(offered(Self.masked(isRaw: false).graph, Self.context.with { $0.sceneReferred = false }), [], "a JPEG")
+
+        // Its own slider stays while it's used. A later mask's is gone.
+        document.change { $0.update(RadialGradientModule(), of: Self.face) }
+        XCTAssertEqual(offered(document.graph, in: Self.face), [luminance])
+        Self.set(luminance, 0.5, &document)
+        XCTAssertEqual(offered(document.graph), [luminance])
+        XCTAssertEqual(offered(document.graph, in: Self.face), [])
+        document.change { $0.setEnabled(false, Self.sky) }
+        XCTAssertEqual(offered(document.graph, in: Self.face), [luminance], "that mask is off")
+
+        // Right after the photo's own, wherever darktable's order has that.
+        for (order, want) in [(["exposure", "denoise", "tone_mapping"], [luminance]), (["exposure", "tone_mapping", "denoise"], [])] as [([NodeID], [String])] {
+            var graph = TestGraphs.graph([PictureNoiseTests.denoise(0, 0.5), TestGraphs.bright, SigmoidModule.smooth])
+            graph.rewire(order)
+            graph.update(LinearGradientModule(), of: Self.sky)
+            XCTAssertEqual(offered(graph), want, "\(order)")
+            Self.control(luminance).set(0.5, in: &graph, context: Self.context)
+            let path = graph.path()
+            XCTAssertEqual(path.firstIndex(of: NodeID(.denoise, in: Self.sky)), path.firstIndex(of: "denoise")! + 1)
+        }
+    }
+
+    /// Where the mask is, it's as if the photo's own Denoise had done both. Outside, nothing changes.
+    func testReducesNoiseOnlyInsideTheMask() {
+        let photo = PictureNoiseTests.photo.noisy, context = PictureNoiseTests.context.with { $0.fileOrientation = 0 }
+        func render(_ graph: EditGraph) -> RenderResult { Pipeline.render(photo, graph: graph, context: context) }
+        var document = Self.masked(), both = Self.masked()
+        document.change { $0.setEnabled(false, "sharpening") } // It looks across the mask's edge.
+        both.change { $0.setEnabled(false, "sharpening"); $0.update(PictureNoiseTests.denoise(0.8, 0.5)) }
+        let plain = render(document.graph).image, all = render(both.graph)
+        Self.set("denoise.luminance", 0.8, &document)
+        let result = render(document.graph)
+        XCTAssertEqual(result.notes, all.notes)
+        var inside: Float = 0, change: Float = 0
+        for y in 0..<photo.height {
+            for x in 0..<70 {
+                let d = result.image.rgb(x, y) - all.image.rgb(x, y), e = result.image.rgb(x, y) - plain.rgb(x, y)
+                inside = max(inside, d.max(), -d.min()); change = max(change, e.max(), -e.min())
+            }
+            for x in 185..<photo.width { XCTAssertEqual(result.image.rgb(x, y), plain.rgb(x, y)) }
+        }
+        XCTAssertLessThan(inside, 1e-5)
+        XCTAssertGreaterThan(change, 0.001)
+
+        // Once the photo's own takes the luminance noise out, the mask's has none to take.
+        document.change("denoise") { $0.update(PictureNoiseTests.denoise(0.8, 0.5)) }
+        let after = render(document.graph)
+        assertIdentical(after.image, all.image)
+        XCTAssertEqual(after.notes.map(\.kind), all.notes.map(\.kind) + [.moduleMissing])
+    }
+
+    func testAZoomedInPieceWithLessNoise() throws {
+        for warps in [[], [TestGraphs.turned]] as [[any Tool]] {
+            var graph = TestGraphs.graph(warps + [PictureNoiseTests.denoise(0, 0.5), TestGraphs.bright, TestGraphs.cropped])
+            graph.update(GradientMaskTests.linear(SIMD2(0.2, 0.3), SIMD2(0.8, 0.6)), of: Self.sky)
+            Self.control("denoise.luminance").set(0.8, in: &graph, context: Self.context)
+            try assertRegionMatches(graph, tolerance: 2e-3, "\(warps.count) warps")
+            guard let turn = graph.path().first(where: { graph.nodes[$0]?.tool == .rotatePerspective }) else { continue }
+            // Both of them between Crop and Rotate & Perspective.
+            let rest = graph.path().filter { $0 != turn && $0 != "crop" }, denoised = rest.lastIndex { graph.nodes[$0]?.tool == .denoise }! + 1
+            graph.rewire(["crop"] + rest[..<denoised] + [turn] + rest[denoised...])
+            XCTAssertEqual(Pipeline.plan(graph).steps.filter { $0.module is DenoiseModule }.count, 2)
+            try assertRegionMatches(graph, tolerance: 2e-3, "after a crop")
+        }
     }
 
     // MARK: Undo, switching off, deleting
