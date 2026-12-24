@@ -237,9 +237,10 @@ public enum EditControls {
         all.filter { maskTools.contains($0.tool) }.map { inMask($0, mask) }
     }
 
-    /// One of them. Nil for a tool that a mask can't have.
-    public static func control(_ id: String, ofMask mask: NodeID) -> EditControl? {
-        control(id).flatMap { maskTools.contains($0.tool) ? inMask($0, mask) : nil }
+    /// One of them. Nil for a tool that a mask can't have. The photo's if there's no mask.
+    public static func control(_ id: String, ofMask mask: NodeID?) -> EditControl? {
+        guard let control = control(id), let mask else { return control(id) }
+        return maskTools.contains(control.tool) ? inMask(control, mask) : nil
     }
 
     private static func inMask(_ photos: EditControl, _ mask: NodeID) -> EditControl {

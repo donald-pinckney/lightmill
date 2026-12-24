@@ -18,11 +18,9 @@
         }
       }
     },
-    "%@ brightness" : {},
     "%@ EV" : {
       "comment" : "An exposure value, in stops"
     },
-    "%@ hue" : {},
     "%@ K" : {
       "comment" : "A color temperature, in kelvin"
     },
@@ -41,7 +39,6 @@
     "%@ px" : {
       "comment" : "A length, in pixels"
     },
-    "%@ saturation" : {},
     "%@ Tools" : {},
     "%@, %lld chosen" : {
       "localizations" : {
@@ -471,6 +468,7 @@
     "About Lightmill" : {},
     "Account" : {},
     "Account and sync" : {},
+    "Add" : {},
     "Add %lld Photos to Album" : {
       "localizations" : {
         "en" : {
@@ -582,6 +580,7 @@
     "Adjust %@" : {
       "comment" : "A mask's name"
     },
+    "Adjusts only part of the photo: a linear gradient for a sky, a radial one for a face." : {},
     "Adjusts only part of the photo. Choose a gradient, then drag on the photo: a linear one for a sky, a radial one for a face." : {},
     "Album" : {},
     "Albums" : {},
@@ -610,7 +609,6 @@
     "Before" : {},
     "Before / After" : {},
     "Before/after: \\   Next/previous: → ←" : {},
-    "Black level" : {},
     "Brighten or darken by zone, keeping local contrast" : {},
     "Brighten or darken the light and dark parts, keeping detail" : {},
     "Brighter" : {},
@@ -632,8 +630,8 @@
     "Check focus at 100 % (Z, or click the photo)" : {},
     "choose" : {},
     "Choose a collection" : {},
+    "Choose a mask to adjust it." : {},
     "Choose…" : {},
-    "Chroma" : {},
     "Chromatic aberration" : {},
     "Clear filters" : {},
     "Clear Rating" : {
@@ -787,6 +785,7 @@
     "Downloading Profiles…" : {},
     "Drag along a line that should be level or upright" : {},
     "Drag along the horizon or a wall, then apply." : {},
+    "Drag its handles on the photo. The other tabs have this mask’s tools now." : {},
     "Drag near an end to place it exactly" : {},
     "Drag on the photo, from the middle of the mask to its edge" : {},
     "Drag on the photo, from where the mask is strongest to where it ends" : {},
@@ -899,10 +898,7 @@
     "Hide" : {},
     "Hide password" : {},
     "Highlights" : {},
-    "Highlights brightness" : {},
-    "Highlights saturation" : {},
     "Horizontal" : {},
-    "Hue shift" : {},
     "Import" : {},
     "Import darktable Library" : {},
     "Import darktable Library…" : {},
@@ -960,6 +956,7 @@
     "Include These" : {},
     "Info" : {},
     "Info…" : {},
+    "Invert" : {},
     "Invert Mask" : {},
     "Invert: everything outside of it" : {},
     "Issue #%lld on GitHub" : {},
@@ -1075,12 +1072,12 @@
     "Lens profiles aren't downloaded yet" : {},
     "Library" : {},
     "Light" : {},
-    "Light temperature" : {},
     "Lightmill" : {},
     "Lightmill %@ is available" : {},
     "Lightmill couldn't read the library on this device. Your original photos aren't touched. Quit and open Lightmill again, and report the problem if it keeps happening." : {},
     "Lightmill reads and writes darktable's edits so they move between the two. darktable is by the darktable developers." : {},
     "Linear" : {},
+    "Linear Gradient" : {},
     "Loading 100 %…" : {},
     "Luminance" : {},
     "Mac" : {},
@@ -1106,7 +1103,6 @@
     "Metadata for New Photos…" : {},
     "Middle of the mask" : {},
     "Midtones" : {},
-    "Midtones brightness" : {},
     "Mode" : {},
     "More" : {},
     "more highlight contrast" : {},
@@ -1174,6 +1170,7 @@
     "Nothing to organize yet" : {},
     "Off" : {},
     "OK" : {},
+    "On" : {},
     "On %@" : {
       "comment" : "Where an original is: a device"
     },
@@ -1335,6 +1332,7 @@
       }
     },
     "Radial" : {},
+    "Radial Gradient" : {},
     "Radius" : {},
     "Rate" : {
       "comment" : "An undo step"
@@ -1435,6 +1433,7 @@
       }
     },
     "Rename" : {},
+    "Rename Mask" : {},
     "Rename…" : {},
     "Report the Problem" : {},
     "reset" : {},
@@ -1445,7 +1444,6 @@
     "Reset All Edits…" : {},
     "Rotate" : {},
     "Rotate Left" : {},
-    "Saturation" : {},
     "Save" : {},
     "Save as Smart Album…" : {},
     "Save Search as Smart Album…" : {},
@@ -1476,8 +1474,6 @@
     "Separate keywords with commas; use › (or |) for a keyword inside another. {year} in the copyright becomes the year the photo was taken." : {},
     "set" : {},
     "Shadows" : {},
-    "Shadows brightness" : {},
-    "Shadows saturation" : {},
     "Shoot" : {},
     "Shoots" : {},
     "Show" : {},
@@ -1559,7 +1555,6 @@
     "This photo doesn't say which lens took it" : {},
     "Those photos already have that edit" : {},
     "Threshold" : {},
-    "Tint" : {},
     "Tint shadows, midtones and highlights" : {},
     "Title" : {},
     "To Cull" : {},
@@ -1594,7 +1589,6 @@
     "Use for “Add to Album”" : {},
     "Use This Folder" : {},
     "Vertical" : {},
-    "Vibrance" : {},
     "View" : {},
     "Vignetting" : {},
     "Where the mask ends" : {},

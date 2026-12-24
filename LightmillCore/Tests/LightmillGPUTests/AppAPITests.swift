@@ -28,8 +28,7 @@ final class AppAPITests: XCTestCase {
         XCTAssertTrue(document.graph.changedControls(from: document.start, context: RenderContext()).isEmpty)
     }
 
-    /// Every engine call the organisation screens make (App/Shared/Model/Library+Organisation,
-    /// LibraryScope, Organisation/*, iOS/LibraryView, macOS/MacRootView).
+    /// Every engine call that masks take (App/Shared/Editor/MaskTool and MasksPanel, macOS/MacMasks).
     func testMaskCalls() throws {
         var document = EditDocument(isRaw: true), pages = InspectorPages(page: .masks)
         let photo = PhotoOnScreen(PointMap(document.graph, width: 300, height: 200, context: RenderContext()), Viewport(), in: [300, 200])
@@ -48,11 +47,19 @@ final class AppAPITests: XCTestCase {
         let outline = MaskOutline(shape, on: photo), knob = try XCTUnwrap(outline.knobs.first)
         XCTAssertEqual(outline.handle(at: knob.point), knob.handle)
         XCTAssertTrue(outline.lines.contains { $0.handle == .edge && !$0.points.isEmpty })
+        // By touch.
+        let placed = MaskShape(placing: .radialGradient, on: photo), fingers: [SIMD2<Double>] = [[130, 100], [170, 100]], apart: [SIMD2<Double>] = [[120, 100], [180, 100]]
+        var pinch = try XCTUnwrap(MaskDrag(fingers, of: drag.mask, shape: placed, on: photo, for: .finger))
+        XCTAssertNil(pinch.handle)
+        XCTAssertNotEqual(pinch.shape(at: apart, on: photo), placed)
+        XCTAssertTrue(pages.tools.shows(.exposure, in: drag.mask))
         pages.toggleOverlay()
         XCTAssertTrue(pages.keepsOverlay)
         XCTAssertEqual(pages.escape(isDragging: false, hasActiveControl: false), .overlay)
     }
 
+    /// Every engine call the organisation screens make (App/Shared/Model/Library+Organisation,
+    /// LibraryScope, Organisation/*, iOS/LibraryView, macOS/MacRootView).
     func testOrganisationCalls() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("lightmill-org-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

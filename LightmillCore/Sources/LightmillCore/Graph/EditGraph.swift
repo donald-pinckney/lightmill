@@ -14,8 +14,9 @@ public struct NodeID: RawRepresentable, Hashable, Sendable, Codable, CodingKeyRe
     public init(_ rawValue: String) { self.rawValue = rawValue }
     /// The standard node of a tool.
     public init(_ tool: ToolID) { rawValue = tool.rawValue }
-    /// A mask's own node of a tool, which works through that mask.
-    public init(_ tool: ToolID, in mask: NodeID) { rawValue = "\(tool)@\(mask)" }
+    /// A mask's own node of a tool, which works through that mask. The standard one if there's no
+    /// mask.
+    public init(_ tool: ToolID, in mask: NodeID?) { rawValue = mask.map { "\(tool)@\($0)" } ?? tool.rawValue }
 
     /// The mask that a node with such an id works through: all that's after the first @, which
     /// no tool has in its name. Nil for any other.

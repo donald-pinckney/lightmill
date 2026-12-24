@@ -22,10 +22,8 @@ struct MetalPreview {
     let pressing: Binding<Bool>?
     /// Asks for the visible region at screen resolution, or nil when the preview is enough.
     let onDetail: (EditSession.DetailRequest?) -> Void
-    #if os(macOS)
-    /// Takes the pointer where it's for a mask rather than for panning and zooming.
-    var masks: MacMaskTool? = nil
-    #endif
+    /// Takes the pointer, or fingers, where they're for a mask rather than for panning and zooming.
+    var masks: MaskTool? = nil
 }
 
 /// Behaviour shared by the iOS and Mac views.
@@ -115,6 +113,7 @@ extension PreviewDrawing {
 
 #if os(iOS)
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
 extension MetalPreview: UIViewRepresentable {
     func makeUIView(context: Context) -> MetalPreviewView {
@@ -125,6 +124,7 @@ extension MetalPreview: UIViewRepresentable {
         view.maxZoom = maxZoom
         view.fit(margin: margin, maxZoom: maxZoom)
         view.onDetail = onDetail
+        view.masks = masks
         if let pressing { view.onPressing = { pressing.wrappedValue = $0 } } else { view.onPressing = nil }
         view.slot = showsBefore ? .before : .edited
     }
@@ -145,7 +145,18 @@ final class MetalPreviewView: UIView, PreviewDrawing, UIGestureRecognizerDelegat
     }
     var viewSize: SIMD2<Double> { SIMD2(Double(bounds.width), Double(bounds.height)) }
     var screenScale: Double { Double(contentScaleFactor) }
-    func redraw() { draw() }
+
+    var masks: MaskTool? {
+        didSet { masks?.place(viewport, in: viewSize) }
+    }
+
+    func redraw() {
+        draw()
+        masks?.place(viewport, in: viewSize)
+    }
+
+    /// Touch and hold, for the before view.
+    private let hold = UILongPressGestureRecognizer()
 
     init(surface: PreviewSurface) {
         self.surface = surface
@@ -161,9 +172,11 @@ final class MetalPreviewView: UIView, PreviewDrawing, UIGestureRecognizerDelegat
         let pan = UIPanGestureRecognizer(target: self, action: #selector(panned(_:)))
         let doubleTap = UITapGestureRecognizer(target: self, action: #selector(doubleTapped(_:)))
         doubleTap.numberOfTapsRequired = 2
-        let hold = UILongPressGestureRecognizer(target: self, action: #selector(held(_:)))
+        hold.addTarget(self, action: #selector(held(_:)))
         hold.minimumPressDuration = 0.15
-        for g in [pinch, pan, doubleTap, hold] as [UIGestureRecognizer] {
+        let masking = MaskTouch(target: self, action: #selector(masked(_:)))
+        masking.tool = { [weak self] in self?.masks }
+        for g in [masking, pinch, pan, doubleTap, hold] as [UIGestureRecognizer] {
             g.delegate = self
             addGestureRecognizer(g)
         }
@@ -215,15 +228,88 @@ final class MetalPreviewView: UIView, PreviewDrawing, UIGestureRecognizerDelegat
         }
     }
 
+    /// Fingers held on a mask and then moved: no before view, but the mask's drag.
+    @objc func masked(_ g: MaskTouch) {
+        guard g.state == .began else { return }
+        hold.isEnabled = false
+        hold.isEnabled = true
+    }
+
     /// Panning only means something when zoomed in; otherwise the drag goes to whatever
-    /// contains the photo.
+    /// contains the photo. A mask's handle that's held isn't for the before view.
     override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        if g === hold, let masks { return !masks.isDragging && masks.outline?.handle(at: point(g)) == nil }
         if g is UIPanGestureRecognizer && !(g is UIPinchGestureRecognizer) { return viewport.zoom > 1 }
         return true
     }
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
-        true
+        // What's a mask's is only the mask's, or the before view's until it moves.
+        !(g is MaskTouch || other is MaskTouch) || g === hold || other === hold
+    }
+}
+
+/// Fingers on the chosen mask: one on a handle, or on the mask to move it, and two to resize and
+/// turn it (`MaskTool`). The photo's own pan and pinch wait until this has failed, as it does once
+/// fingers move that aren't on the mask.
+final class MaskTouch: UIGestureRecognizer {
+    var tool: () -> MaskTool? = { nil }
+    /// Kept while fingers are down, also if the before view shows meanwhile.
+    private var masks: MaskTool?
+    private var fingers: [(touch: UITouch, start: SIMD2<Double>)] = []
+
+    private func point(_ touch: UITouch) -> SIMD2<Double> {
+        let p = touch.location(in: view)
+        return SIMD2(Double(p.x), Double(p.y))
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        if fingers.isEmpty { masks = tool() }
+        guard let masks, masks.mask != nil else { state = .failed; return }
+        for touch in touches {
+            let point = point(touch)
+            if state == .possible {
+                if fingers.count == 2 { state = .failed; return }
+                fingers.append((touch, point))
+            } else if fingers.count == 1, masks.press(at: [self.point(fingers[0].touch), point]) {
+                fingers.append((touch, point))
+            } else {
+                ignore(touch, for: event)
+            }
+        }
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let masks else { return }
+        let points = fingers.map { point($0.touch) }, starts = fingers.map(\.start)
+        if state == .possible {
+            // One that isn't on a handle may be held for the before view: that allows 10 points.
+            let slop: Double = fingers.count == 1 && masks.outline?.handle(at: starts[0]) == nil ? 10 : 3
+            guard zip(points, starts).contains(where: { hypot($0.x - $1.x, $0.y - $1.y) >= slop }) else { return }
+            state = masks.press(at: starts) ? .began : .failed
+        } else {
+            state = .changed
+        }
+        if state != .failed { masks.drag(to: points) }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { end(.ended) }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { end(.cancelled) }
+
+    /// One of two fingers is enough: what the other does after that isn't meant.
+    private func end(_ end: UIGestureRecognizer.State) {
+        if state == .possible { state = .failed; return }
+        masks?.release()
+        state = end
+    }
+
+    override func reset() {
+        fingers = []
+        masks = nil
+    }
+
+    override func shouldBeRequiredToFail(by other: UIGestureRecognizer) -> Bool {
+        other is UIPanGestureRecognizer || other is UIPinchGestureRecognizer
     }
 }
 
@@ -258,11 +344,11 @@ final class MetalPreviewView: NSView, PreviewDrawing {
     }
     var viewSize: SIMD2<Double> { SIMD2(Double(bounds.width), Double(bounds.height)) }
 
-    var masks: MacMaskTool? {
+    var masks: MaskTool? {
         didSet { masks?.place(viewport, in: viewSize) }
     }
     /// Has the drag, when the press was for a mask.
-    private var masking: MacMaskTool?
+    private var masking: MaskTool?
 
     func redraw() {
         draw()
@@ -346,7 +432,7 @@ final class MetalPreviewView: NSView, PreviewDrawing {
     override func mouseExited(with event: NSEvent) { masks?.hover(at: nil) }
 
     override func mouseDown(with event: NSEvent) {
-        if let masks, masks.press(at: point(event)) { masking = masks; return }
+        if let masks, masks.press(at: [point(event)]) { masking = masks; return }
         if event.clickCount == 2 {
             toggleZoom(at: point(event))
             return
@@ -362,7 +448,7 @@ final class MetalPreviewView: NSView, PreviewDrawing {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        if let masking { masking.drag(to: point(event)); return }
+        if let masking { masking.drag(to: [point(event)]); return }
         holdTimer?.invalidate()
         let p = point(event)
         if let last = lastDrag { pan(by: p - last) }

@@ -167,6 +167,7 @@ targets:
       - path: App/Shared/Engine
         excludes: [Exporter.swift, ExportJobRunner.swift]
       - path: App/Shared/Editor/CropAspect.swift
+      - path: App/Shared/Editor/MaskTool.swift
       - path: App/Shared/Design/Theme.swift
       - path: App/Shared/Design/Formats.swift
     dependencies:

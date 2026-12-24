@@ -253,6 +253,95 @@ final class MaskShapeTests: XCTestCase {
         XCTAssertEqual(between.outline.handle(at: b + Point(2, 0)), .end)
     }
 
+    // MARK: Fingers
+
+    /// A handle takes 44 points, and the nearest one is taken. One finger inside a radial mask moves it.
+    func testWhatAFingerTakes() throws {
+        func taken(_ shape: MaskShape, _ photo: PhotoOnScreen, _ fingers: Point...) -> MaskHandle? { MaskDrag(fingers, of: "mask", shape: shape, on: photo, for: .finger)?.handle }
+        for (name, photo) in Self.photos where name.hasSuffix(" 1.0x") {
+            for shape in [MaskShape(placing: .linearGradient, on: photo), MaskShape(placing: .radialGradient, on: photo)] {
+                let outline = MaskOutline(shape, on: photo, for: .finger), knobs = outline.knobs
+                for knob in knobs {
+                    for i in 0..<8 {
+                        let angle = Double(i) * .pi / 4, beside = Point(cos(angle), sin(angle)) * 21.9
+                        let finger = knob.point + beside
+                        let nearest = knobs.min { length($0.point - finger) < length($1.point - finger) }!
+                        XCTAssertEqual(taken(shape, photo, finger), nearest.handle, "\(name), beside \(knob.handle)")
+                    }
+                    XCTAssertTrue(knob.point.x > 0 && knob.point.y > 0 && knob.point.x < Self.view.x && knob.point.y < Self.view.y, "\(name), \(knob.handle) is on screen")
+                }
+            }
+            // Where it's placed.
+            let linear = Dragged(shape: MaskShape(placing: .linearGradient, on: photo), photo: photo), radial = Dragged(shape: MaskShape(placing: .radialGradient, on: photo), photo: photo)
+            Self.assertNear(radial.knob(.center), Self.view / 2, "\(name), the middle")
+            let start = try XCTUnwrap(linear.knob(.start)), end = try XCTUnwrap(linear.knob(.end))
+            Self.assertNear((start + end) / 2, Self.view / 2, "\(name), the middle")
+            XCTAssertTrue(start.y < end.y && abs(start.x - end.x) < 0.01, "\(name), strongest at the top")
+
+            let side = try XCTUnwrap(radial.knob(.side(1))), out = side - Self.view / 2
+            let inside = Point(out.y, -out.x) * 0.5 + out * 0.2, outside = out * 1.6 + Point(60, 0)
+            XCTAssertEqual(taken(radial.shape, photo, Self.view / 2 + inside), .center, "\(name), its inside")
+            for shape in [linear.shape, radial.shape] { XCTAssertNil(taken(shape, photo, Self.view / 2 + outside), "\(name), the photo") }
+        }
+    }
+
+    /// Two fingers on a radial mask, or around it, take it with them. Off it, or on a linear one,
+    /// they're for the photo.
+    func testTwoFingers() throws {
+        var random = SeededRandom(159)
+        for (name, photo) in Self.photos {
+            // Not all of it's straight lines on screen through a lens, or a perspective.
+            let within: Double = name.contains("all") || name.contains("straightened") ? 15 : 1
+            for _ in 0..<6 {
+                var mask = try Self.drawn(.radialGradient, on: photo, &random)
+                guard case .radial(let before) = mask.shape else { return XCTFail() }
+                if mask.shape.fills(photo) { continue }
+                let center = try XCTUnwrap(mask.knob(.center)), side = try XCTUnwrap(mask.knob(.side(0)))
+                for spread in [0.5, 1.4] {
+                    let apart = Point(side.y - center.y, center.x - side.x) * spread, middle = center + Point(8, 5)
+                    let fingers = [middle + apart, middle - apart]
+                    var drag = try XCTUnwrap(MaskDrag(fingers, of: "mask", shape: mask.shape, on: photo, for: .finger), name)
+                    XCTAssertNil(drag.handle)
+                    XCTAssertNil(drag.shape(at: fingers, on: photo))
+                    XCTAssertNotNil(drag.shape(at: [fingers[0] + Point(5, 0), fingers[1]], on: photo))
+                    // Half as large, a sixth of a turn, and moved.
+                    func moved(_ p: Point) -> Point {
+                        let d = (p - center) * 0.5, c = 0.5, s = 3.0.squareRoot() / 2
+                        let x = d.x * c - d.y * s, y = d.x * s + d.y * c
+                        return Point(center.x + 30 + x, center.y - 20 + y)
+                    }
+                    mask.shape = try XCTUnwrap(drag.shape(at: fingers.map(moved), on: photo))
+                    Self.assertNear(mask.knob(.center), moved(center), within: within, "\(name), the middle")
+                    Self.assertNear(mask.knob(.side(0)), moved(side), within: within, "\(name), a side")
+                    guard case .radial(let after) = mask.shape else { return XCTFail() }
+                    XCTAssertEqual(after.feather, before.feather)
+                    mask.shape = .radial(before)
+                }
+                let out = side - center, aside = center + Point(30, 0), off = [aside + out * 1.8, aside + out * 2.4]
+                XCTAssertNil(MaskDrag(off, of: "mask", shape: mask.shape, on: photo, for: .finger), name)
+                let line = try Self.drawn(.linearGradient, on: photo, &random), start = try XCTUnwrap(line.knob(.start))
+                XCTAssertNil(MaskDrag([start - Point(40, 0), start + Point(40, 0)], of: "mask", shape: line.shape, on: photo, for: .finger), name)
+            }
+        }
+        // Down to nothing, there's something left to take hold of.
+        let photo = Self.photos[0].photo, shape = MaskShape(placing: .radialGradient, on: photo), middle = Self.view / 2
+        var drag = try XCTUnwrap(MaskDrag([middle - Point(50, 0), middle + Point(50, 0)], of: "mask", shape: shape, on: photo, for: .finger))
+        guard case .radial(let small) = drag.shape(at: [middle, middle], on: photo) else { return XCTFail() }
+        XCTAssertGreaterThanOrEqual(small.radius.min(), MaskShape.smallest)
+    }
+
+    /// Zoomed in until there's only its inside to see, fingers move and zoom the photo.
+    func testInsideOfALargeMaskTheFingersAreForThePhoto() throws {
+        let map = PointMap(EditGraph(), width: 2400, height: 1600, context: RenderContext()), middle = Self.view / 2
+        let shape = MaskShape(placing: .radialGradient, on: PhotoOnScreen(map, Viewport(), in: Self.view))
+        for (zoom, isMask) in [(1.0, true), (2.5, true), (8.0, false)] {
+            let photo = PhotoOnScreen(map, Viewport(zoom: zoom), in: Self.view)
+            XCTAssertEqual(MaskDrag([middle + Point(-60, 40)], of: "mask", shape: shape, on: photo, for: .finger)?.handle, isMask ? .center : nil, "\(zoom)x")
+            XCTAssertEqual(MaskDrag([middle - Point(50, 0), middle + Point(50, 0)], of: "mask", shape: shape, on: photo, for: .finger) != nil, isMask, "\(zoom)x")
+            XCTAssertEqual(MaskDrag([middle], of: "mask", shape: shape, on: photo, for: .finger)?.handle, .center, "its middle can be seen")
+        }
+    }
+
     /// The outline is where the mask itself is: 1 at its start, 0 at its end, and as far as the
     /// ring and the edge say.
     func testTheOutlineIsWhereTheMaskIs() throws {
