@@ -189,8 +189,8 @@ public protocol GPUModule {
 ///
 /// For the editor's live preview, `renderDisplay` adds two things:
 /// - the photo stays on the GPU between renders, denoised (`PipelinePlan.kept`), so dragging a
-///   slider or the Straighten dial doesn't upload the photo and denoise it again for every
-///   frame;
+///   slider, the Straighten dial or a mask's handle doesn't upload the photo and denoise it again
+///   for every frame;
 /// - the output is encoded to 8-bit on the GPU, so 4 bytes a pixel come back instead of 16,
 ///   and the CPU does no per-pixel work.
 public final class GPURenderer {
@@ -200,22 +200,31 @@ public final class GPURenderer {
     /// dragging, a sharper one after, and the zoomed-in detail); a much smaller picture,
     /// like a thumbnail, gets its own.
     private var frames: [GPUFrame] = []
-    /// The last pictures kept, latest first: the editor's quick and sharp previews, the
-    /// zoomed-in detail, and the small copy of the photo that it's rendered with.
+    /// What's kept of the last photos, latest first: for the editor's quick and sharp previews,
+    /// the zoomed-in detail, and the small copy of the photo that it's rendered with.
     private var kept: [Kept] = []
-    /// The one that the render under way is making.
-    private var made: Kept?
+    /// The pictures to keep that the render under way is making, by their keys.
+    private var made: [Int: Picture] = [:]
+    /// Buffers of pictures that the render under way let go of.
+    private var dropped: [GPUBuffer] = []
+    /// What's kept takes at most this many bytes. Then the oldest photo's goes, but not that of
+    /// the last two: a zoomed-in piece and its small copy take turns, and need all of theirs.
+    private let limit: Int
 
-    public init(backend: GPUBackend) { self.backend = backend }
+    public convenience init(backend: GPUBackend) { self.init(backend: backend, keeping: 512 << 20) }
 
-    /// The result of a step (`PipelinePlan.kept`) that stays on the GPU for the next renders.
+    /// - Parameter limit: how many bytes of pictures to keep.
+    init(backend: GPUBackend, keeping limit: Int) { (self.backend, self.limit) = (backend, limit) }
+
+    /// What stays on the GPU of a photo, for its next renders.
     private struct Kept {
         /// What the caller calls the photo.
         let source: String
-        /// The step's (`PipelinePlan.keys`).
-        let key: Int
-        let picture: Picture
-        let noise: NoiseProfile?
+        /// Its key (`PipelinePlan.keys`).
+        var photo: Int
+        var noise: NoiseProfile?
+        /// `PipelinePlan.kept`, by key.
+        var pictures: [Int: Picture] = [:]
     }
 
     func frame(width: Int, height: Int) throws -> GPUFrame {
@@ -232,24 +241,29 @@ public final class GPURenderer {
         return f
     }
 
-    /// The picture with this key, if it was kept.
-    private func kept(_ key: Int) -> Kept? {
-        guard let i = kept.firstIndex(where: { $0.key == key }) else { return nil }
-        let k = kept.remove(at: i)
-        kept.insert(k, at: 0)
-        return k
+    /// What's kept of a photo, which is the latest from now on. Its pictures that a render with
+    /// these keys has no use for go.
+    private func kept(of source: String, photo: Int, keys: Set<Int>) -> Kept {
+        var latest = kept.firstIndex { $0.source == source }.map { kept.remove(at: $0) } ?? Kept(source: source, photo: photo)
+        if latest.photo != photo { (latest.photo, latest.noise) = (photo, nil) }
+        drop(latest.pictures.filter { !keys.contains($0.key) })
+        latest.pictures = latest.pictures.filter { keys.contains($0.key) }
+        kept.insert(latest, at: 0)
+        return latest
     }
 
-    /// A buffer for another picture to keep of this photo: a dropped one's if it fits.
-    private func bufferToKeep(_ source: String, byteCount: Int) throws -> GPUBuffer {
-        var dropped: GPUBuffer?
-        if let i = kept.firstIndex(where: { $0.source == source }) {
-            dropped = kept.remove(at: i).picture.onGPU
-        } else if kept.count >= 4 {
-            dropped = kept.removeLast().picture.onGPU
+    private func drop(_ pictures: [Int: Picture]) { dropped += pictures.values.compactMap(\.onGPU) }
+
+    /// A buffer for another picture to keep: a dropped one's if it fits.
+    private func bufferToKeep(byteCount: Int) throws -> GPUBuffer {
+        func fitting() -> GPUBuffer? {
+            dropped.firstIndex { $0.byteCount >= byteCount && $0.byteCount <= 4 * byteCount }.map { dropped.remove(at: $0) }
         }
-        if let dropped, dropped.byteCount >= byteCount, dropped.byteCount <= 4 * byteCount { return dropped }
-        return try backend.makeBuffer(byteCount: byteCount)
+        if let buffer = fitting() { return buffer }
+        while kept.count > 2, keptBytes + byteCount > limit { drop(kept.removeLast().pictures) }
+        let buffer = fitting()
+        dropped = []
+        return try buffer ?? backend.makeBuffer(byteCount: byteCount)
     }
 
     /// Lets go of what's kept of a photo, by the `sourceKey` it was rendered with.
@@ -258,20 +272,24 @@ public final class GPURenderer {
     /// The photos something is kept of, latest first.
     var keptSources: [String] { kept.map(\.source) }
 
-    /// Waits for the render. Only then is the picture it kept there for the next one: a render
-    /// that failed may never have made it.
+    /// What's kept takes this many bytes.
+    var keptBytes: Int { (kept.map(\.pictures) + [made]).joined().reduce(0) { $0 + ($1.value.onGPU?.byteCount ?? 0) } }
+
+    /// Waits for the render. Only then are the pictures it kept there for the next one: a render
+    /// that failed may never have made them.
     private func finish() throws {
         try backend.flush()
-        if let made { kept.insert(made, at: 0) }
-        made = nil
+        if !made.isEmpty { kept[0].pictures.merge(made) { $1 } }
+        (made, dropped) = ([:], [])
     }
 
     public struct Stats: Sendable {
         public var gpuSteps = 0
         public var cpuSteps = 0
         public var transfers = 0
-        /// It started from a picture that an earlier render kept.
-        public var reusedSource = false
+        /// How many pictures it used that an earlier render kept.
+        public var reused = 0
+        public var reusedSource: Bool { reused > 0 }
     }
 
     public private(set) var lastStats = Stats()
@@ -401,7 +419,7 @@ public final class GPURenderer {
             let made = try job.run(sourceKey: nil), moved = plan.move(input, photo: photo, context: context)
             (mask, size) = (.made(made, input), (moved?.width ?? made.width, moved?.height ?? made.height))
         }
-        made = nil // A render that failed can have left one.
+        made = [:] // A render that failed can have left some.
         let f = try job.frame()
         f.resize(width: size.width, height: size.height)
         f.releaseScratch()
@@ -443,6 +461,10 @@ public final class GPURenderer {
         private(set) var changes: [NodeID: GPUFrame.Change] = [:]
         /// The nodes whose filters take their coarsest levels from there.
         var takes: [NodeID: GPUFrame.Coarse] = [:]
+        /// The keys of what to keep, and those of it that are there: what the tools made, before
+        /// it's mixed in.
+        private var keys: [NodeID: Int] = [:]
+        private var known: [NodeID: Picture] = [:]
 
         /// - Parameter frame: another render's, to work in.
         init(renderer: GPURenderer, source: ImageBuffer, plan: PipelinePlan, context: RenderContext, frame: GPUFrame? = nil) {
@@ -461,34 +483,27 @@ public final class GPURenderer {
         /// Runs the steps, and gives the finished photo wherever the last one put it.
         func run(sourceKey: String?) throws -> Picture {
             // Whatever a render that failed left behind mustn't run into this one.
-            renderer.made = nil
+            renderer.made = [:]
             try? backend.flush()
 
             var steps = plan.steps, results: [NodeID: Picture] = [.photo: Picture(source)]
-            var keep: (node: NodeID, source: String, key: Int)?
             if let sourceKey {
                 // What an export of the whole photo needed isn't kept while editing goes on.
                 if !sharesFrame { renderer.frames.removeAll { $0.capacity > 8 * max(source.width * source.height, 1 << 18) } }
-                let node = plan.kept, key = plan.keys(photo: photoKey(sourceKey))[node]!
-                if let kept = renderer.kept(key) {
-                    stats.reusedSource = true
-                    results[node] = kept.picture
-                    steps = PipelinePlan.needed(for: plan.result, of: steps, knowing: node)
-                    if context.noise == nil { context.noise = kept.noise }
-                } else {
-                    keep = (node, sourceKey, key)
-                }
+                let photo = photoKey(sourceKey)
+                keys = plan.kept(photo: photo)
+                let kept = renderer.kept(of: sourceKey, photo: photo, keys: Set(keys.values))
+                known = keys.compactMapValues { kept.pictures[$0] }
+                stats.reused = known.count
+                steps = PipelinePlan.needed(for: plan.result, of: steps, knowing: Set(known.keys))
+                for (node, picture) in known where !steps.contains(where: { $0.node == node }) { results[node] = picture }
+                if context.noise == nil { context.noise = kept.noise }
             }
             // Denoise needs the photo's noise. The decoder's measurement normally comes in the
-            // context; without one it's measured here, once per picture kept.
-            if context.noise == nil, plan.measuresNoise { context.noise = DenoiseModule.estimate(source, scale: context.pixelScale ?? context.scale) }
-            /// From here on, what's kept is that result. The renderer has it too, so no step
-            /// changes it in place.
-            func keepIfAsked(_ node: NodeID) throws {
-                guard let keep, keep.node == node else { return }
-                let picture = try copy(results[node]!, into: renderer.bufferToKeep(keep.source, byteCount: source.pixelCount * 16))
-                results[node] = picture
-                renderer.made = Kept(source: keep.source, key: keep.key, picture: picture, noise: context.noise)
+            // context; without one it's measured here, once per photo kept.
+            if context.noise == nil, plan.measuresNoise {
+                context.noise = DenoiseModule.estimate(source, scale: context.pixelScale ?? context.scale)
+                if sourceKey != nil { renderer.kept[0].noise = context.noise }
             }
 
             let lastUse = PipelinePlan.lastUse(in: steps)
@@ -496,7 +511,8 @@ public final class GPURenderer {
                 (lastUse[node] == i ? results.removeValue(forKey: node) : results[node])
                     ?? Picture(plan.drawn(PipelineStep.MaskInput(node: node), photo: (source.width, source.height), context: context)!.image())
             }
-            try keepIfAsked(.photo)
+            // The renderer has it too, so no step changes it in place.
+            if let photo = try keep(results[.photo]!, of: .photo) { results[.photo] = photo }
             for (i, step) in steps.enumerated() where step.drawn == nil {
                 let mask = step.mask.map { input in
                     plan.drawn(input, photo: (source.width, source.height), context: context).map(Mask.drawn) ?? .made(take(input.node, for: i), input)
@@ -504,9 +520,17 @@ public final class GPURenderer {
                 var picture = step.module is any GradientMask ? Picture(ImageBuffer(width: source.width, height: source.height)) : take(step.image, for: i)
                 try run(step, on: &picture, mask: mask)
                 results[step.node] = picture
-                try keepIfAsked(step.node)
             }
             return results[plan.result]!
+        }
+
+        /// A copy of what a node's tool made that stays for the next renders, if it's to be kept
+        /// and isn't yet.
+        private func keep(_ picture: Picture, of node: NodeID) throws -> Picture? {
+            guard let key = keys[node], known[node] == nil else { return nil }
+            let copy = try copy(picture, into: renderer.bufferToKeep(byteCount: source.pixelCount * 16))
+            renderer.made[key] = copy
+            return copy
         }
 
         /// The photo's key (`PipelinePlan.keys`): its name, and all that the tools get from it.
@@ -525,12 +549,12 @@ public final class GPURenderer {
             if let geometry = step.geometry(inputWidth: picture.width, inputHeight: picture.height, context: context) {
                 picture = try moved(picture, geometry)
             } else if let module = step.module as? GPUModule, step.type.pixels != .mask {
-                let f = try frame(), mixes = step.opacity != nil || mask != nil
+                let f = try frame(), known = known[step.node]
                 _ = try onGPU(picture)
                 var before: Picture?
-                if mixes || !isKnownUniquelyReferenced(&picture) {
+                if step.mixes || !isKnownUniquelyReferenced(&picture) {
                     before = picture
-                    picture = try copy(picture, into: f.takeBuffer(width: picture.width, height: picture.height), from: f)
+                    picture = try copy(known ?? picture, into: f.takeBuffer(width: picture.width, height: picture.height), from: f)
                 }
                 picture.onCPU = nil
                 f.releaseScratch()
@@ -542,9 +566,10 @@ public final class GPURenderer {
                     // Nothing needs the picture that the last one makes.
                     f.coarse = .tell(level: level, change, andNothingElse: step.node == plan.result)
                 }
-                try module.encode(on: f, context: step.context(context))
+                if known == nil { try module.encode(on: f, context: step.context(context)) }
                 f.coarse = nil
-                if mixes, let before {
+                _ = try keep(picture, of: step.node)
+                if step.mixes, let before {
                     let maskBuffer = try mask.map { try self.buffer($0) }
                     try f.run(.mix4, [picture.onGPU!, before.onGPU!, maskBuffer ?? before.onGPU!], [step.opacity ?? 1, mask == nil ? 0 : 1])
                 }
