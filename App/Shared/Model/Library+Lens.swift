@@ -11,7 +11,7 @@ enum LensProfilesState: Equatable {
 }
 
 extension Library {
-    var lensProfileUpdater: LensProfileUpdater { LensProfileUpdater(folder: LocalData.lensProfiles) }
+    var lensProfileUpdater: LensProfileUpdater { LensProfileUpdater(folder: place.lensProfiles) }
 
     /// At launch: the profiles downloaded before, if any; refreshed in the background
     /// when they're over a month old.

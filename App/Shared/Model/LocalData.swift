@@ -41,12 +41,21 @@ enum LocalData {
         return url
     }
 
-    static var support: URL { folder(.applicationSupportDirectory, folderName) }
-    static var proxies: URL { folder(.cachesDirectory, folderName + "/Proxies") }
-    /// lensfun's database, as downloaded (it can always be downloaded again).
-    static var lensProfiles: URL { folder(.cachesDirectory, folderName).appendingPathComponent("LensProfiles", isDirectory: true) }
-    /// Originals the app holds itself (copied out of Photos, or a UI test's photos).
-    static var ownedOriginals: URL { folder(.documentDirectory, uiTesting ? "LightmillUITest/Originals" : "Originals") }
+    static var place: LibraryPlace {
+        let caches = folder(.cachesDirectory, folderName)
+        return LibraryPlace(support: folder(.applicationSupportDirectory, folderName), proxies: folder(.cachesDirectory, folderName + "/Proxies"),
+                            lensProfiles: caches.appendingPathComponent("LensProfiles", isDirectory: true),
+                            ownedOriginals: folder(.documentDirectory, uiTesting ? "LightmillUITest/Originals" : "Originals"),
+                            downloadedOriginals: caches.appendingPathComponent("Originals", isDirectory: true), defaults: defaults)
+    }
+
+    /// The app's library, with a UI test's photos in it. Throws if it can't be opened or upgraded.
+    @MainActor static func openLibrary() throws -> Library {
+        let library = try Library(in: place), photos = uiTestPhotos
+        library.importsPending += photos.count
+        for url in photos { library.importOwnedCopy(url); library.importsPending -= 1 }
+        return library
+    }
 
     /// The photos a UI test asked to start with: a folder, one photo, or "generate" for a
     /// few the app makes itself (a sandboxed Mac build can't read a folder it wasn't given,

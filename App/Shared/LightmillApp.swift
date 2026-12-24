@@ -6,7 +6,7 @@ import UIKit
 @main
 struct LightmillApp: App {
     /// The library, or why it couldn't be opened.
-    @State private var opened = Result { try Library() }
+    @State private var opened = Result { try LocalData.openLibrary() }
     #if os(macOS)
     @State private var updates = AppUpdates()
     #endif
