@@ -59,6 +59,8 @@ public struct Link: Hashable, Sendable, Codable, Comparable {
 
     public static let image = "image"
     public static let mask = "mask"
+    /// The inputs this version knows. A newer one can have others.
+    static let inputs: Set<String> = [image, mask]
 
     public init(from: NodeID, to: NodeID, input: String = Link.image) {
         self.from = from
@@ -243,6 +245,15 @@ public struct EditGraph: Equatable, Sendable {
         return path.reversed()
     }
 
+    /// The nodes that can't be put into an edit without their links: those that take something
+    /// besides the picture, such as a mask, and those off the path that it's made with. On the
+    /// path on their own, they'd change the whole photo.
+    var needingTheirLinks: Set<NodeID> {
+        let others = links.filter { $0.input != Link.image }
+        let sources = others.reduce(into: Set(others.map(\.from))) { $0.formUnion(Self.upstream(of: $1.from, in: links)) }
+        return sources.subtracting(path()).union(others.map(\.to))
+    }
+
     /// Adds a node where its priority says: on the path to `output`, right after the last
     /// node with a lower one. Nodes already there don't move, so any order of insertions
     /// gives the same graph. A node that already leads to the output stays where it is, and
@@ -264,7 +275,8 @@ public struct EditGraph: Equatable, Sendable {
         links = links.filter { !(($0.to == id || $0.to == after) && $0.input == Link.image) }
         links.formUnion([Link(from: before, to: id), Link(from: id, to: after)])
         // One that a merge left unconnected can have a mask made from what now comes after it.
-        let circular = links.filter { $0.to == id && Self.upstream(of: $0.from, in: links).contains(id) }
+        let known = links.filter { Link.inputs.contains($0.input) }
+        let circular = known.filter { $0.to == id && Self.upstream(of: $0.from, in: known).contains(id) }
         self.links = links.subtracting(circular)
     }
 

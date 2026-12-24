@@ -299,6 +299,56 @@ final class GraphMergeTests: XCTestCase {
     }
 
     /// A page of changes has arrived with a link but not yet its node.
+    /// Two devices with a newer version each add a tool at the end of the same branch. What that
+    /// comes to is for such a version to say: here both links stay, also when it's saved.
+    func testLinksIntoAnUnknownInputStay() {
+        let input = "from a newer version", into = ["a", "b"].map { Link(from: $0, to: "mix", input: input) }
+        var start = EditGraph(path: [("exposure", 1), ("mix", 5), ("tone", 9)])
+        start.nodes["branched"] = testNode(2)
+        start.connect("exposure", "branched")
+        start.connect("branched", "mix", input)
+        for (first, second) in [("a", "b"), ("b", "a")] as [(NodeID, NodeID)] {
+            var d = devices(3, start)
+            for (i, id) in [first, second].enumerated() {
+                d[i].change {
+                    $0.nodes[id] = testNode(3)
+                    $0.connect("branched", id)
+                    $0.connect(id, "mix", input)
+                }
+            }
+            d[2].receive(d[0]); d[2].receive(d[1])
+            let (graph, clocks) = (d[2].graph, d[2].clocks)
+            XCTAssertEqual(graph.links.filter { $0.input == input }, Set(into))
+            XCTAssertEqual(graph.resolved(clocks).graph, graph)
+            XCTAssertEqual(graph.resolved(clocks).dropped, [])
+            XCTAssertEqual(d[2].shown.path(), ["exposure", "mix", "tone"])
+            // A change here is saved, and nothing else.
+            d[2].change { $0.insert(testNode(7), as: "grading") }
+            XCTAssertEqual(d[2].graph.path(), ["exposure", "mix", "grading", "tone"])
+            for link in graph.links.union(into) where link.to == "mix" || ["a", "b", "branched"].contains(link.to) {
+                XCTAssert(d[2].graph.links.contains(link), "\(link)")
+                XCTAssertEqual(d[2].clocks.links[link], clocks.links[link], "\(link)")
+            }
+            // Two tools in the same place on the path are still put in one line.
+            d[0].receive(d[1])
+            d[0].change { $0.insert(testNode(6), as: "mixer") }
+            d[0].receive(d[2])
+            XCTAssertEqual(d[0].shown.path(), ["exposure", "mix", "mixer", "grading", "tone"])
+            XCTAssertEqual(d[0].shown.links.filter { $0.input == input }, Set(into))
+        }
+    }
+
+    /// A circle through such an input is left to a version that knows it, too.
+    func testACircleThroughAnUnknownInputStays() {
+        var graph = EditGraph(path: [("mix", 1), ("tone", 9)])
+        graph.connect("tone", "mix", "from a newer version")
+        let (resolved, dropped) = graph.resolved()
+        XCTAssertEqual(resolved, graph)
+        XCTAssertEqual(dropped, [])
+        graph.insert(testNode(5), as: "grading")
+        XCTAssertEqual(graph.path(), ["mix", "grading", "tone"])
+    }
+
     func testALinkCanArriveBeforeItsNode() {
         var graph = EditGraph(path: [("a", 1), ("b", 9)])
         graph.links.formUnion([Link(from: "a", to: "late"), Link(from: "late", to: "b"), Link(from: "a", to: "x"), Link(from: "x", to: "b")])

@@ -55,6 +55,44 @@ final class EditStorageTests: XCTestCase {
         XCTAssertEqual(sidecar.items.count, EditHistory.defaults(isRaw: true).items.count)
     }
 
+    /// Two devices with a newer Lightmill each add a tool at the end of the same branch, and this
+    /// one, which doesn't know what it's for, then changes the edit. All of the branch stays.
+    func testABranchFromANewerLightmillStays() async throws {
+        nonisolated(unsafe) var time: Int64 = 1_000_000
+        let stores = try ["a", "b", "old"].map { try device($0) { time += 10; return time } }, server = InMemorySyncServer()
+        for store in stores + stores { try await store.sync(with: server) }
+        let input = "from a newer version"
+        try stores[0].edit(id) {
+            $0.insert(Node(tool: ToolID(rawValue: "newer"), priority: 30, settings: ToolSettings(version: 1, values: ["mode": .text("add")])), as: "newer")
+            $0.nodes["start"] = TestGraphs.node(TestGraphs.bright)
+            $0.connect(.photo, "start")
+            $0.connect("start", "newer", input)
+        }
+        for store in stores { try await store.sync(with: server) }
+        for (store, end) in zip(stores, ["end-1", "end-2"] as [NodeID]) {
+            try store.edit(id) {
+                $0.nodes[end] = TestGraphs.node(TestGraphs.bright)
+                $0.connect("start", end)
+                $0.connect(end, "newer", input)
+            }
+        }
+        for store in stores + stores { try await store.sync(with: server) }
+        func branch(_ store: LightmillStore) throws -> [String] { try rows(store).filter { $0.contains("newer") || $0.contains("start") || $0.contains("end-") } }
+        let before = try branch(stores[2])
+        XCTAssertEqual(try stores[2].graph(for: id).links.filter { $0.input == input }.map(\.from).sorted(), ["end-1", "end-2"])
+        var document = try stores[2].document(for: id)
+        document.change("exposure") { $0.update(TestGraphs.bright) }
+        document.change("crop") { $0.update(TestGraphs.cropped) }
+        document.undo()
+        try stores[2].save(merging: &document, for: id)
+        XCTAssertGreaterThan(stores[2].pendingChangeCount, 0)
+        for store in stores + stores { try await store.sync(with: server) }
+        for store in stores {
+            XCTAssertEqual(try branch(store), before)
+            XCTAssertTrue(try store.graph(for: id).isEnabled("exposure"))
+        }
+    }
+
     /// Highlights & Shadows is kept as it is, on this device and others, though a sidecar only
     /// has a Tone Equalizer that comes close.
     func testHighlightsAndShadowsAreSaved() async throws {

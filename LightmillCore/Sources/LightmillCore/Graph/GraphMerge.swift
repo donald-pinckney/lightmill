@@ -38,6 +38,9 @@ extension EditGraph {
     ///    change: the newest link wins.
     /// 3. **In a cycle**, the newest link goes. A picture input left with nothing takes the
     ///    photo, if its node still leads anywhere.
+    ///
+    /// Links into an input that this version doesn't know are left as they are, however many:
+    /// how they go together is for a version that knows it to say.
     public func resolved(_ clocks: GraphClocks = GraphClocks()) -> (graph: EditGraph, dropped: [DroppedLink]) {
         var links = links
         var dropped: [DroppedLink] = []
@@ -46,7 +49,7 @@ extension EditGraph {
 
         while true {
             let into = Dictionary(grouping: links, by: Input.init)
-            let conflicts = into.filter { $0.value.count > 1 }
+            let conflicts = into.filter { $0.value.count > 1 && Link.inputs.contains($0.key.name) }
             if conflicts.isEmpty { break }
             // Those furthest upstream first, so that the paths into the next are settled.
             let ready = conflicts.compactMap { input, links -> (input: Input, paths: [[Link]])? in
@@ -67,10 +70,13 @@ extension EditGraph {
             }
         }
 
+        let unknown = links.filter { !Link.inputs.contains($0.input) }
+        links.subtract(unknown)
         while let link = links.filter({ Self.upstream(of: $0.from, in: links).contains($0.to) || $0.from == $0.to }).max(by: isOlder) {
             links.remove(link)
             dropped.append(DroppedLink(link: link, instead: link.input == Link.image ? .photo : nil))
         }
+        links.formUnion(unknown)
         // A node that leads nowhere needs none: one that Reset All took out, say.
         let fed = Set(links.map(Input.init)), leading = Set(links.map(\.from))
         for link in base.links.union(dropped.map(\.link)) where link.input == Link.image && !fed.contains(Input(link))

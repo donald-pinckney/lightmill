@@ -206,9 +206,13 @@ extension EditDocument {
             if let imported, graph.imported == imported.before { graph.imported = imported.after }
             let isRelinked = links.map { graph.links == $0.before } ?? false
             if isRelinked { graph.links = links!.after }
+            // Its place is what the links just said, or else where its priority says. Some have
+            // none without their links; a mask and its own tools do, by their ids (`insert`).
+            var after = graph
+            if let links { after.links = links.after }
+            let unplaced = after.needingTheirLinks.filter { $0.mask == nil && nodes[$0]?.after?.isMask != true }
             for (id, node) in nodes where graph.nodes[id] == node.before {
-                // Its place is what the links just said, or else where its priority says.
-                if let after = node.after, !isRelinked { graph.insert(after, as: id) } else { graph.nodes[id] = node.after }
+                if let after = node.after, !isRelinked, !unplaced.contains(id) { graph.insert(after, as: id) } else { graph.nodes[id] = node.after }
             }
             return graph
         }

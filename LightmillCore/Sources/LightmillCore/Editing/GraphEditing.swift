@@ -187,11 +187,12 @@ extension EditGraph {
     /// `source` has, except `pasteKeepsOwn`, takes `source`'s settings and on/off state.
     /// Tools only this edit has stay as they are.
     ///
-    /// Masks, and the tools that work through one, are left alone both ways, like the crop: they
-    /// belong to each photo's composition. Without its mask a tool would change the whole photo.
+    /// Masks, and the tools that take one or anything else besides the picture, are left alone both
+    /// ways, like the crop: they belong to each photo's composition. Without its mask a tool would
+    /// change the whole photo.
     public mutating func paste(_ source: EditGraph) {
-        let masked = Set(source.links.filter { $0.input == Link.mask }.map(\.to))
-        for id in source.path() where id != .blueMapping && !masked.contains(id) {
+        let left = source.needingTheirLinks
+        for id in source.path() where id != .blueMapping && !left.contains(id) {
             guard var node = source.nodes[id], !node.deleted, !Self.pasteKeepsOwn.contains(node.tool) else { continue }
             // What import added there is a setting like any other here.
             if node.imported?.item == nil { node.imported = nil }
