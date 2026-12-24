@@ -72,6 +72,21 @@ final class GPUSmallCopyTests: XCTestCase {
         try renderer.render(region) { TestGraphs.plan($0, $1) }.image.shown(region.inner)
     }
 
+    /// Color Grading on pixels that a raised black level and Shadows put around black (#202). Black
+    /// raised this far shows the copy's differences more: Shadows brightness alone gets to 5 levels.
+    func testColorsBelowBlack() throws {
+        var graph = TestGraphs.graph([Self.turn])
+        let settings: [(String, Float)] = [("exposure.exposure", 1.2), ("exposure.black_level", 0.015), ("highlights_shadows.shadows", 1),
+                                           ("color_grading.hue_shift", 54), ("color_grading.shadows.brightness", 0.3)]
+        for (id, value) in settings { EditControls.control(id)!.set(value, in: &graph, context: Self.context) }
+        let whole = try renderer.render(Self.photo, graph: graph, context: Self.context).image
+        let part = part(0.45, 0.4, of: whole.width, whole.height), truth = whole.shown(part).rgba
+        let piece = try shown(region(Self.photo, graph, part)).rgba
+        let off = zip(piece, truth).map { abs(Int($0) - Int($1)) }
+        XCTAssertLessThanOrEqual(off.max()!, 8)
+        XCTAssertLessThan(off.filter { $0 > 4 }.count, off.count / 5000)
+    }
+
     /// Four pieces, from the middle to the corners, together.
     func check(_ graph: EditGraph, _ what: String, photo: ImageBuffer = photo, mean: Double = 0.5, most: Int = 2, area: Double = 3,
                file: StaticString = #filePath, line: UInt = #line) throws {
