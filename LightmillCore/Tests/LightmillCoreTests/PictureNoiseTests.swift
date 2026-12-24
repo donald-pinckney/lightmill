@@ -149,6 +149,15 @@ final class PictureNoiseTests: XCTestCase {
         XCTAssertLessThan(difference(render([Self.denoise(0, 0.5), exposure, Self.denoise(1, 0)]), render([Self.denoise(1, 0.5), exposure]), gain: 4), 1e-6)
     }
 
+    /// Luminance alone needs no brightness for color to go by, and leaves color as it is: the same
+    /// as with next to no color noise reduction, which does. It looks half as far.
+    func testLuminanceAloneTakesOnePass() {
+        let alone = Self.denoise(1, 0), both = Self.denoise(1, 1e-4)
+        XCTAssertLessThan(difference(render([alone]), render([both])), 1e-6)
+        XCTAssertGreaterThan(difference(render([alone]), Self.photo.noisy), 0.005, "it does something")
+        XCTAssertEqual(2 * alone.reach(longEdge: 1000), both.reach(longEdge: 1000))
+    }
+
     func testAfterAToneCurveItDoesntRun() {
         for (tools, detail) in [
             ([SigmoidModule.smooth, Self.denoise(1, 0.5)], "the tools before it changed the noise in ways it can't follow; skipped"),

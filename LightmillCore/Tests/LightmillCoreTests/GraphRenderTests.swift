@@ -360,20 +360,52 @@ final class GraphRenderTests: XCTestCase {
         XCTAssertTrue(zip(keys.keys(photo: 1).sorted { $0.key < $1.key }, keys.keys(photo: 2).sorted { $0.key < $1.key }).allSatisfy { $0.value != $1.value })
     }
 
-    /// The GPU keeps the photo after Denoise, if that sees it as decoded.
-    func testWhatsKeptIsTheResultOfDenoise() {
+    /// The GPU keeps what Denoise makes, if that sees the photo as decoded, and the photo if
+    /// that's still needed.
+    func testWhatsKept() {
+        func kept(_ graph: EditGraph) -> Set<NodeID> { Set(TestGraphs.plan(graph, Self.context()).kept(photo: 1).keys) }
+        func run(_ graph: EditGraph, knowing known: Set<NodeID>) -> [NodeID] {
+            let plan = TestGraphs.plan(graph, Self.context())
+            return PipelinePlan.needed(for: plan.result, of: plan.steps, knowing: known).map(\.node).sorted()
+        }
         let graph = TestGraphs.graph([DenoiseModule(), TestGraphs.turned, TestGraphs.bright])
-        XCTAssertEqual(TestGraphs.plan(graph, Self.context()).kept, "denoise")
-        let masked = TestGraphs.masking("denoise", from: .photo, in: graph), plan = TestGraphs.plan(masked, Self.context())
-        XCTAssertEqual(plan.kept, "denoise")
-        // With it there, neither it nor its mask runs again; another tool's mask from the photo does.
-        XCTAssertEqual(PipelinePlan.needed(for: plan.result, of: plan.steps, knowing: "denoise").map(\.node), ["rotate_perspective", "exposure"])
-        let other = TestGraphs.plan(TestGraphs.masking("exposure", from: .photo, in: graph), Self.context())
-        XCTAssertEqual(PipelinePlan.needed(for: other.result, of: other.steps, knowing: "denoise").map(\.node).sorted(), ["exposure", "mask", "rotate_perspective"])
+        XCTAssertEqual(kept(graph), ["denoise"])
+        XCTAssertEqual(run(graph, knowing: ["denoise"]), ["exposure", "rotate_perspective"])
+        // Through a mask, it's mixed with the photo again, so that has to be there.
+        let masked = TestGraphs.masking("denoise", from: .photo, in: graph)
+        XCTAssertEqual(kept(masked), ["denoise", .photo])
+        XCTAssertEqual(run(masked, knowing: ["denoise"]), ["denoise", "exposure", "mask", "rotate_perspective"])
+        XCTAssertEqual(kept(TestGraphs.masking("exposure", from: .photo, in: graph)), ["denoise", .photo], "for the mask")
+        XCTAssertEqual(kept(TestGraphs.masking("exposure", from: "denoise", in: graph)), ["denoise"])
         var late = graph
         late.rewire(["rotate_perspective", "denoise", "exposure"])
-        XCTAssertEqual(TestGraphs.plan(late, Self.context()).kept, .photo)
-        XCTAssertEqual(TestGraphs.plan(TestGraphs.graph([TestGraphs.bright]), Self.context()).kept, .photo)
+        XCTAssertEqual(kept(late), [.photo])
+        XCTAssertEqual(kept(TestGraphs.graph([TestGraphs.bright])), [.photo])
+
+        // Two: the second is mixed with the first's, and needs no photo.
+        var two = PictureNoiseTests.graph([PictureNoiseTests.denoise(0, 0.5), PictureNoiseTests.denoise(1, 0), TestGraphs.bright])
+        two.nodes["n1"]!.opacity = 0.5
+        XCTAssertEqual(kept(two), ["n0", "n1"])
+        XCTAssertEqual(run(two, knowing: ["n0", "n1"]), ["n1", "n2"])
+    }
+
+    /// What's kept has another key if anything about it changed, but not for how it's mixed in.
+    func testTheKeysOfWhatsKept() {
+        let graph = PictureNoiseTests.graph([TestGraphs.bright, PictureNoiseTests.denoise(0, 0.5), PictureNoiseTests.denoise(1, 0)])
+        let bright: NodeID = "n0", color: NodeID = "n1", luminance: NodeID = "n2"
+        func check(_ want: Set<NodeID>, _ what: String, line: UInt = #line, _ change: (inout EditGraph) -> Void) {
+            var after = graph
+            change(&after)
+            let a = TestGraphs.plan(graph, Self.context()).kept(photo: 1), b = TestGraphs.plan(after, Self.context()).kept(photo: 1)
+            XCTAssertEqual(Set(a.filter { b[$0.key] != $0.value }.keys), want, what, line: line)
+        }
+        check([], "nothing") { _ in }
+        check([], "how much of it") { $0.nodes[luminance]!.opacity = 0.5 }
+        check([], "through a mask") { $0 = TestGraphs.masking(luminance, from: .photo, in: $0) }
+        check([luminance], "its settings") { $0.nodes[luminance]!.settings.values["luminance"] = .number(0.3) }
+        check([color, luminance], "the first one's") { $0.nodes[color]!.settings.values["color"] = .number(0.3) }
+        check([luminance], "how much of the first") { $0.nodes[color]!.opacity = 0.5 }
+        check([color, luminance], "what's before them") { $0.nodes[bright]!.settings.values["exposure"] = .number(0.3) }
     }
 
     // MARK: Memory

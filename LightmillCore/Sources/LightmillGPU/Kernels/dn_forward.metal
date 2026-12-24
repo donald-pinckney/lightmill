@@ -47,7 +47,7 @@ struct KernelContext_0
     float _S6 = v_0.y;
     float _S7 = v_0.z;
     *((&kernelContext_0)->entryPointParams_c_0+i_1) = packed_float4(float4((_S5 + _S6 + _S7) / 3.0f, (_S5 - _S7) / 2.0f, (_S5 + _S7) / 2.0f - _S6, 0.0f)) ;
-    *((&kernelContext_0)->entryPointParams_acc_0+i_1) = packed_float4(float4(0.0f) ) ;
+    *((&kernelContext_0)->entryPointParams_acc_0+i_1) = packed_float4(float4(0.0f, 0.0f, 0.0f, 1.0f)) ;
     return;
 }
 

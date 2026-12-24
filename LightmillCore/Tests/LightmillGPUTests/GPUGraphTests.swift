@@ -6,10 +6,10 @@ import LightmillTestSupport
 /// The GPU rendering a graph: masks, results that are needed again later, and the picture it
 /// keeps for the next render. Everything is compared with the CPU's.
 final class GPUGraphTests: XCTestCase {
-    /// Counts the buffers that are made.
+    /// Counts the buffers that are made and what runs, and can fail.
     final class CountingBackend: GPUBackend {
         let backend: GPUBackend
-        var made: [Int] = []
+        var made: [Int] = [], kernels: [GPUKernel] = [], fails = false
         init(_ backend: GPUBackend) { self.backend = backend }
         var deviceName: String { backend.deviceName }
         func makeBuffer(byteCount: Int) throws -> GPUBuffer { made.append(byteCount); return try backend.makeBuffer(byteCount: byteCount) }
@@ -17,9 +17,13 @@ final class GPUGraphTests: XCTestCase {
         func read(_ buffer: GPUBuffer, count: Int) -> [Float] { backend.read(buffer, count: count) }
         func readBytes(_ buffer: GPUBuffer, count: Int) -> [UInt8] { backend.readBytes(buffer, count: count) }
         func encode(_ kernel: GPUKernel, buffers: [GPUBuffer], params: [Float], width: Int, height: Int) throws {
+            kernels.append(kernel)
             try backend.encode(kernel, buffers: buffers, params: params, width: width, height: height)
         }
-        func flush() throws { try backend.flush() }
+        func flush() throws {
+            if fails { throw GPUError("a test") }
+            try backend.flush()
+        }
     }
 
     static let shared: GPUBackend? = GPUBackends.makeDefault()

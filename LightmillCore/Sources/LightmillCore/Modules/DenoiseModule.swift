@@ -239,8 +239,9 @@ public struct DenoiseModule: Tool {
     /// The à trous transform's reach: 2·2^j for each level.
     public static var transformReach: Int { (0..<levels).reduce(0) { $0 + 2 << $1 } }
 
-    /// Twice the transform's: colour within its reach is over a brightness that has its own.
-    public func reach(longEdge: Float) -> Int { isActive ? 2 * Self.transformReach : 0 }
+    /// The transform's, and twice that for colour: within its reach it's over a brightness that
+    /// has its own.
+    public func reach(longEdge: Float) -> Int { isActive ? (color > 0 ? 2 : 1) * Self.transformReach : 0 }
 
     /// Its luminance alone.
     public func onGray() -> Self? {
@@ -270,10 +271,10 @@ public struct DenoiseModule: Tool {
         let scale = context.pixelScale ?? context.scale, noise = (context.noise ?? Self.estimate(image, scale: scale)).at(scale: scale)
         let w = image.width, h = image.height, n = w * h
         // Y, U/g, V/g, with g the brightness colour is relative to, kept in acc's fourth
-        // float for the way back.
+        // float for the way back. It's 1 if colour's noise stays.
         var c = Self.opponent(image.pixels)
         let floor = Self.brightnessFloor(noise)
-        let g = Self.brightness(c, width: w, height: h, noise: noise)
+        let g = color > 0 ? Self.brightness(c, width: w, height: h, noise: noise) : [Float](repeating: 1, count: n)
         var acc = [Float](repeating: 0, count: n * 4)
         c.withUnsafeMutableBufferPointer { cp in
             acc.withUnsafeMutableBufferPointer { ap in

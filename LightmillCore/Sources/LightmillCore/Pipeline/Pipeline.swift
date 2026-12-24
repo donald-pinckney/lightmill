@@ -62,6 +62,20 @@ public struct PipelineStep: @unchecked Sendable {
         }
     }
 
+    /// Its result isn't its tool's, but that mixed with the picture before it.
+    package var mixes: Bool { opacity != nil || mask != nil }
+
+    /// A key for its tool's result, before it's mixed in, on the picture with that key.
+    fileprivate func key(on image: Int?) -> Int {
+        var hasher = Hasher()
+        hasher.combine(ObjectIdentifier(Swift.type(of: module)))
+        hasher.combine(module)
+        hasher.combine(longEdge)
+        hasher.combine(light)
+        hasher.combine(image)
+        return hasher.finalize()
+    }
+
     /// The gradient it makes, which is only drawn where a later step uses it (`PipelinePlan.drawn`).
     /// Nil for any other step, and for a gradient through another mask.
     package var drawn: (any GradientMask)? { mask == nil ? module as? any GradientMask : nil }
@@ -107,11 +121,17 @@ public struct PipelinePlan: Sendable {
         return path.reversed()
     }
 
-    /// The node whose result the GPU renderer keeps while later steps change: Denoise, which
-    /// takes most of a render's time there, if it comes before the photo's geometry. If not,
-    /// the photo.
-    package var kept: NodeID {
-        path.prefix { $0.type.frame.isEmpty }.last { $0.module is DenoiseModule }?.node ?? .photo
+    /// What the GPU renderer keeps while other steps change, each with its key. That's what
+    /// Denoise makes, before it's mixed in: it takes most of a render's time there. It's only kept
+    /// if it comes before the photo's geometry, and only of the last two. And it's the photo, if
+    /// what's left to run needs it. So there are at most three.
+    ///
+    /// - Parameter photo: as for `keys`.
+    package func kept(photo: Int) -> [NodeID: Int] {
+        let denoised = path.prefix { $0.type.frame.isEmpty }.filter { $0.module is DenoiseModule }.suffix(2), keys = keys(photo: photo)
+        var kept = Dictionary(uniqueKeysWithValues: denoised.map { ($0.node, $0.key(on: keys[$0.image])) })
+        if kept.isEmpty || Self.lastUse(in: Self.needed(for: result, of: steps, knowing: Set(kept.keys)))[.photo] != nil { kept[.photo] = photo }
+        return kept
     }
 
     /// The last of the steps that takes each result: there it can be changed in place. A gradient
@@ -132,10 +152,11 @@ public struct PipelinePlan: Sendable {
         return plan
     }
 
-    /// The steps that `node`'s result needs, if `known`'s is there already.
-    package static func needed(for node: NodeID, of steps: [PipelineStep], knowing known: NodeID = .photo) -> [PipelineStep] {
+    /// The steps that `node`'s result needs, if what the tools of `known` make is there already.
+    /// One of those is still needed if that has to be mixed in.
+    package static func needed(for node: NodeID, of steps: [PipelineStep], knowing known: Set<NodeID> = []) -> [PipelineStep] {
         var needed: Set = [node], result: [PipelineStep] = []
-        for step in steps.reversed() where needed.contains(step.node) && step.node != known {
+        for step in steps.reversed() where needed.contains(step.node) && (step.mixes || !known.contains(step.node)) {
             result.append(step)
             needed.insert(step.image)
             if let mask = step.mask { needed.insert(mask.node) }
@@ -154,11 +175,8 @@ public struct PipelinePlan: Sendable {
         var keys: [NodeID: Int] = [.photo: photo]
         for step in steps {
             var hasher = Hasher()
-            hasher.combine(ObjectIdentifier(type(of: step.module)))
-            hasher.combine(step.module)
+            hasher.combine(step.key(on: keys[step.image]))
             hasher.combine(step.opacity)
-            hasher.combine(step.longEdge)
-            hasher.combine(keys[step.image])
             if let mask = step.mask {
                 hasher.combine(keys[mask.node])
                 hasher.combine(mask.undo.count)
