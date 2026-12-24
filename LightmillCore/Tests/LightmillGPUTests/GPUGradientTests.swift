@@ -87,7 +87,7 @@ final class GPUGradientTests: XCTestCase {
         func number() -> Float { numbers.randomElement(using: &random)! }
         func point() -> SIMD2<Float> { SIMD2(number(), number()) }
         let photo = GPUGraphTests.image(width: 23, height: 17)
-        for _ in 0..<150 {
+        for _ in 0..<trials(150) {
             var linear = Self.linear, radial = Self.radial
             (linear.start, linear.end) = (point(), point())
             (radial.center, radial.radius, radial.rotation, radial.feather, radial.isInverted) = (point(), point(), number(), number(), .random(using: &random))

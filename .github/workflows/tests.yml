@@ -7,6 +7,10 @@ name: Full tests
 on:
   workflow_dispatch:
 
+env:
+  # Every random trial, not the part that's enough while working (LightmillTestSupport/Trials.swift).
+  LIGHTMILL_FULL_TESTS: 1
+
 jobs:
   linux:
     name: Engine on Linux
@@ -23,7 +27,7 @@ jobs:
             libsqlite3-dev zlib1g-dev libbz2-dev libvulkan-dev mesa-vulkan-drivers
       - name: Test
         working-directory: LightmillCore
-        run: swift test
+        run: swift test --parallel
 
   macos:
     name: Engine on macOS
@@ -35,4 +39,4 @@ jobs:
       - uses: actions/checkout@v5
       - name: Test
         working-directory: LightmillCore
-        run: swift test
+        run: swift test --parallel

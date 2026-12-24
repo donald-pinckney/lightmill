@@ -199,7 +199,7 @@ final class DarktableGraphTests: XCTestCase {
 
     func testAnyEditConvertsAndComesBack() {
         var random = SeededRandom(129)
-        for trial in 0..<1000 {
+        for trial in 0..<trials(1000) {
             let history = Self.history(&random)
             XCTAssertEqual(ConversionCheck.problems(history, isRaw: trial % 4 != 0), [], "trial \(trial)")
         }

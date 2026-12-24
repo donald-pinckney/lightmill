@@ -246,7 +246,7 @@ final class EditStorageTests: XCTestCase {
     /// Any changes on three devices, synced in any order and in small pages: in the end they
     /// all have the same edit, no node lost, and one that a renderer can follow.
     func testAnyChangesOnThreeDevices() async throws {
-        for seed in 0..<24 as Range<UInt64> {
+        for seed in 0..<UInt64(trials(24)) {
             var random = SeededRandom(seed)
             nonisolated(unsafe) var time: Int64 = 1_000_000
             let server = InMemorySyncServer(cursorKey: "memory", pageSize: 3)
