@@ -71,6 +71,12 @@ public struct UsableTools: Equatable, Sendable {
     /// Whether a tool is on its group's page.
     public func shows(_ tool: ToolID) -> Bool { canUse(tool) && isRequested(tool) }
 
+    /// The same with a mask's own tools on the pages, if there is one.
+    public func shows(_ tool: ToolID, in mask: NodeID?) -> Bool {
+        guard let mask else { return shows(tool) }
+        return EditControls.controls(ofMask: mask).contains { $0.tool == tool && shows($0) }
+    }
+
     /// Whether a control is on its group's page.
     public func shows(_ control: EditControl) -> Bool { finds(control) && isRequested(control.tool) }
 

@@ -5,11 +5,11 @@ import SwiftUI
 /// What the Mac's Develop view shares between the inspector, the command palette and the
 /// keyboard: the page showing, and the active and hovered controls.
 @MainActor @Observable
-final class InspectorState {
+final class InspectorState: PagesHolder {
     typealias Page = InspectorPages.Page
 
     /// The page showing (remembered between launches), and what's open on it.
-    private var pages = InspectorPages(page: .from(LocalData.defaults.string(forKey: "inspector.page") ?? "Light")) {
+    var pages = InspectorPages(page: .from(LocalData.defaults.string(forKey: "inspector.page") ?? "Light")) {
         didSet {
             if pages.chosen != oldValue.chosen { LocalData.defaults.set(pages.chosen.key, forKey: "inspector.page") }
             // Geometry has no sliders: let go of another page's, so ← → move between photos.
@@ -361,7 +361,7 @@ struct MacInspector: View {
         let mask = session.graph.masks.first { $0.id == state.mask }
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                if let mask { MacMaskBar(mask: mask) }
+                if let mask { MaskBar(mask: mask, holder: state) }
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(state.page.title).font(.system(size: 15, weight: .bold))
                     Text(pageCaption).font(.caption).foregroundStyle(Theme.inkSecondary)

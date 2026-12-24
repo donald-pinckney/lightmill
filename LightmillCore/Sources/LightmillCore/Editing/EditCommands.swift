@@ -166,7 +166,7 @@ extension EditGraph {
     public mutating func apply(_ command: EditCommand, in mask: NodeID? = nil, start: EditGraph, context: RenderContext) {
         guard let node = command.node(in: mask) else { return }
         switch command {
-        case .reset(let id): command.control(id, in: mask)?.reset(in: &self, to: start, context: context)
+        case .reset(let id): EditControls.control(id, ofMask: mask)?.reset(in: &self, to: start, context: context)
         case .resetModule: reset(node, to: start)
         case .switchModule(_, let on): setEnabled(on ?? !isEnabled(node), node)
         case .focus, .action: break
@@ -188,11 +188,9 @@ extension EditCommand {
     /// The tool it changes, for `EditDocument.change`: the photo's, or a mask's.
     public func node(in mask: NodeID?) -> NodeID? {
         switch self {
-        case .reset(let id): control(id, in: mask)?.node
-        case .resetModule(let tool), .switchModule(let tool, _): mask.map { NodeID(tool, in: $0) } ?? NodeID(tool)
+        case .reset(let id): EditControls.control(id, ofMask: mask)?.node
+        case .resetModule(let tool), .switchModule(let tool, _): NodeID(tool, in: mask)
         case .focus, .action: nil
         }
     }
-
-    fileprivate func control(_ id: String, in mask: NodeID?) -> EditControl? { mask.map { EditControls.control(id, ofMask: $0) } ?? EditControls.control(id) }
 }

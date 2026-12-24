@@ -295,27 +295,31 @@ final class EditSessionTests: AppTestCase {
     /// red overlay follows the mask, and the whole of it is saved.
     func testAMaskFromDrawingToDeleting() async throws {
         let photo = try await addPhoto(.raw), session = try await open(photo), view = SIMD2<Double>(600, 900)
-        let onScreen = PhotoOnScreen(try XCTUnwrap(session.pointMap), Viewport(), in: view)
+        let pages = Pages(), tool = MaskTool(session, pages)
+        tool.place(Viewport(), in: view)
         func overlay(_ isShown: Bool, _ what: String, line: UInt = #line) async throws {
             try await until("the overlay is right: \(what)", { (session.surface?.imageSize(.overlay) != nil) == isShown }, line: line)
         }
         var steps = [session.graph]
-        var drag = MaskDrag(drawing: .radialGradient, at: [300, 450], on: onScreen)
-        let mask = drag.mask
-        for x in [350.0, 400, 450] { session.setShape(try XCTUnwrap(drag.shape(at: [x, 450], on: onScreen)), of: mask) }
-        session.endStep()
-        session.overlayMask = mask
-        try await overlay(true, "drawn")
-        steps.append(session.graph)
-
-        for y in [500.0, 400] {
-            let shape = try XCTUnwrap(MaskShape(of: mask, in: session.graph))
-            let middle = try XCTUnwrap(MaskOutline(shape, on: onScreen).knobs.first { $0.handle == .center }).point
-            var move = MaskDrag(.center, of: mask, shape: shape, at: middle, on: onScreen)
-            for part in [0.5, 1] { session.setShape(try XCTUnwrap(move.shape(at: middle + (SIMD2(300, y) - middle) * part, on: onScreen)), of: mask) }
-            session.endStep()
+        func drag(_ from: SIMD2<Double>, _ to: SIMD2<Double>) {
+            XCTAssertTrue(tool.press(at: [from]))
+            for part in [0.3, 0.7, 1] { tool.drag(to: [from + (to - from) * part]) }
+            tool.release()
+            pages.pages.use(session.graph.masks)
             steps.append(session.graph)
         }
+        pages.pages.draw(.radialGradient)
+        drag([300, 450], [450, 450])
+        let mask = try XCTUnwrap(pages.pages.mask)
+        session.overlayMask = mask
+        try await overlay(true, "drawn")
+        for y in [500.0, 400] {
+            let middle = try XCTUnwrap(tool.outline?.knobs.first { $0.handle == .center }).point
+            drag(middle, [300, y])
+            let moved = try XCTUnwrap(tool.outline?.knobs.first { $0.handle == .center }).point
+            XCTAssertEqual(moved.y, y, accuracy: 0.1)
+        }
+        XCTAssertFalse(tool.press(at: [[10, 10]]), "that's the photo's")
         let exposure = try XCTUnwrap(EditControls.control("exposure.exposure", ofMask: mask)), whole = try control("exposure.exposure")
         let wholeBefore = session.value(whole)
         for value in [0.5, 1, 1.5] as [Float] { session.set(exposure, value) }
@@ -348,6 +352,36 @@ final class EditSessionTests: AppTestCase {
         session.close()
         XCTAssertEqual(library.edit(for: photo.id), session.graph)
         XCTAssertEqual(library.edit(for: photo.id).masks.map(\.name), ["Face"])
+    }
+
+    /// The iPhone's +: in the middle of what's on screen, and the pages turn to it. Deleted during
+    /// a drag, it stays deleted.
+    func testAddingAMaskInTheMiddle() async throws {
+        let session = try await open(addPhoto()), pages = Pages(), tool = MaskTool(session, pages)
+        tool.place(Viewport(), in: [600, 900])
+        for gradient in [ToolID.linearGradient, .radialGradient] {
+            tool.add(gradient)
+            let mask = try XCTUnwrap(pages.pages.mask), handle = gradient == .linearGradient ? MaskHandle.line : .center
+            XCTAssertEqual(session.graph.masks.map(\.tool), [gradient])
+            let middle = try XCTUnwrap(tool.outline?.knobs.first { $0.handle == handle }).point
+            XCTAssertEqual(middle.x, 300, accuracy: 0.1)
+            XCTAssertEqual(middle.y, 450, accuracy: 0.1)
+            XCTAssertTrue(tool.press(at: [middle]))
+            session.delete(mask)
+            pages.pages.use(session.graph.masks)
+            tool.drag(to: [[100, 100]])
+            tool.release()
+            XCTAssertTrue(session.graph.masks.isEmpty)
+            session.undo()
+            session.undo()
+            XCTAssertEqual(session.graph, session.start)
+            XCTAssertFalse(session.canUndo)
+        }
+        session.close()
+    }
+
+    private final class Pages: PagesHolder {
+        var pages = InspectorPages(page: .masks)
     }
 
     /// Turned off and on, and its shape: a mask off has no overlay.

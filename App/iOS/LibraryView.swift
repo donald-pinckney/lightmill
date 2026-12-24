@@ -217,12 +217,12 @@ struct PhotoDestination: View {
     /// The photo shown: the route's, then whichever the filmstrip or keys move to. It
     /// changes in place, without a push for every photo.
     @State private var current: String?
-    @State private var tab: ToolTab = .light
+    @State private var editor = EditorState()
 
     var body: some View {
         let id = current ?? route.id
         if let photo = library.photo(id) ?? (try? library.store.summary(id)) {
-            EditorView(session: EditSession(photo: photo, library: library), neighbours: route.neighbours, chosenTab: $tab) { next in
+            EditorView(session: EditSession(photo: photo, library: library), neighbours: route.neighbours, state: editor) { next in
                 current = next
             }
             .id(id)

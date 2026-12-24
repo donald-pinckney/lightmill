@@ -44,6 +44,25 @@ public enum MaskShape: Equatable, Sendable {
         }
     }
 
+    /// A new one in the middle of what's on screen, to be dragged from there: a linear gradient
+    /// that's strongest at the top, or a circle.
+    public init(placing tool: ToolID, on photo: PhotoOnScreen) {
+        let middle = photo.view / 2, shown = SIMD2(min(photo.size.x, photo.view.x), min(photo.size.y, photo.view.y))
+        let half = tool == .linearGradient ? SIMD2(0, shown.y * 0.2) : .zero, reach = tool == .linearGradient ? half : SIMD2(min(shown.x, shown.y) * 0.3, 0)
+        self.init(drawing: tool, from: photo.onPhoto(middle - half), to: photo.onPhoto(middle + reach), proportions: photo.proportions)
+    }
+
+    /// Whether a point of the view is inside of a radial one.
+    func isInside(_ point: SIMD2<Double>, on photo: PhotoOnScreen) -> Bool {
+        guard case .radial(let radial) = self else { return false }
+        return length(Ellipse(radial, photo.proportions).place(photo.onPhoto(point))) < 1
+    }
+
+    /// Whether the view shows nothing but the inside of a radial one.
+    func fills(_ photo: PhotoOnScreen) -> Bool {
+        [SIMD2(0, 0), SIMD2(1, 0), SIMD2(0, 1), SIMD2(1, 1)].allSatisfy { isInside($0 * photo.view, on: photo) }
+    }
+
     /// Sets the mask to it, and adds the mask if it's new.
     public func write(to mask: NodeID, in graph: inout EditGraph) {
         switch self {
@@ -71,17 +90,40 @@ public enum MaskShape: Equatable, Sendable {
             case .side(let i):
                 let axis = i % 2, sign: Float = i < 2 ? 1 : -1
                 radial.radius[axis] += sign * Float(to[axis] - from[axis]) * radial.radius[axis]
-            case .rotation:
-                func angle(_ p: SIMD2<Double>) -> Double { atan2(ellipse.center.y - p.y, p.x - ellipse.center.x) * 180 / .pi }
-                radial.rotation = Float(remainder(Double(radial.rotation) + angle(b) - angle(a), 360))
+            case .rotation: radial.turn(by: angle(b - ellipse.center) - angle(a - ellipse.center))
             case .feather: radial.feather = min(max(radial.feather - Float(length(to) - length(from)), 0), 1)
             case .start, .end, .line: break
             }
-            radial.radius = SIMD2(max(radial.radius.x, Self.smallest), max(radial.radius.y, Self.smallest))
-            return .radial(radial)
+            return .radial(radial.sized())
         }
     }
+
+    /// After two fingers went from `a` to `b`: a radial one moved, resized and turned with them.
+    func pinched(from a: [SIMD2<Double>], to b: [SIMD2<Double>], proportions: SIMD2<Double>) -> MaskShape {
+        guard case .radial(var radial) = self else { return self }
+        let from = a[1] - a[0], to = b[1] - b[0], scale = length(to) / max(length(from), 1e-6), turn = angle(to) - angle(from)
+        let c = cos(turn), s = sin(turn), center = SIMD2<Double>(radial.center) * proportions - (a[0] + a[1]) / 2
+        let turned = SIMD2(center.x * c + center.y * s, center.y * c - center.x * s)
+        radial.center = SIMD2<Float>(((b[0] + b[1]) / 2 + turned * scale) / proportions)
+        radial.radius *= Float(scale)
+        radial.turn(by: turn)
+        return .radial(radial.sized())
+    }
 }
+
+private extension RadialGradientModule {
+    mutating func turn(by angle: Double) { rotation = Float(remainder(Double(rotation) + angle * 180 / .pi, 360)) }
+
+    /// With something of it left to take hold of.
+    func sized() -> Self {
+        var sized = self
+        sized.radius = SIMD2(max(radius.x, MaskShape.smallest), max(radius.y, MaskShape.smallest))
+        return sized
+    }
+}
+
+/// Counterclockwise from the x axis, as seen: y is down.
+private func angle(_ v: SIMD2<Double>) -> Double { atan2(-v.y, v.x) }
 
 /// A radial gradient's ellipse, in fractions of the photo's long edge.
 struct Ellipse {
@@ -108,35 +150,59 @@ struct Ellipse {
 func dot(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> Double { a.x * b.x + a.y * b.y }
 func length(_ v: SIMD2<Double>) -> Double { dot(v, v).squareRoot() }
 
-/// A drag on the photo that moves a mask's handle, or draws a new mask. It moves the handle by as
-/// much as the pointer moves, so nothing jumps when it's taken hold of beside its middle.
+/// A drag on the photo that moves a mask's handle, or draws a new mask; or two fingers on a mask. It
+/// moves the handle by as much as the pointer moves, so nothing jumps when it's taken hold of beside
+/// its middle, and a finger beside it doesn't cover it.
 public struct MaskDrag: Sendable {
     public let mask: NodeID
-    private enum Kind { case moving(MaskHandle, of: MaskShape), drawing(ToolID) }
+    private enum Kind { case moving(MaskHandle, of: MaskShape), pinching(MaskShape), drawing(ToolID) }
     private let kind: Kind
-    /// Where the drag began, on the photo and in the view.
-    private let start: SIMD2<Double>, press: SIMD2<Double>
+    /// Where the drag began, on the photo and in the view: a point for each finger.
+    private let start: [SIMD2<Double>], press: [SIMD2<Double>]
     private var hasBegun = false
 
     /// A press on a handle.
-    public init(_ handle: MaskHandle, of mask: NodeID, shape: MaskShape, at press: SIMD2<Double>, on photo: PhotoOnScreen) {
-        (self.mask, kind, self.press, start) = (mask, .moving(handle, of: shape), press, photo.onPhoto(press))
+    init(_ handle: MaskHandle, of mask: NodeID, shape: MaskShape, at press: SIMD2<Double>, on photo: PhotoOnScreen) {
+        (self.mask, kind, self.press, start) = (mask, .moving(handle, of: shape), [press], [photo.onPhoto(press)])
     }
 
     /// A press that will draw a new mask.
     public init(drawing tool: ToolID, at press: SIMD2<Double>, on photo: PhotoOnScreen) {
-        (mask, kind, self.press, start) = (.random(tool), .drawing(tool), press, photo.onPhoto(press))
+        (mask, kind, self.press, start) = (.random(tool), .drawing(tool), [press], [photo.onPhoto(press)])
     }
+
+    /// A press on a mask: on the handle that's nearest. A finger also takes a radial mask by its
+    /// inside, to move it, and two fingers on it or around it move, resize and turn it. Nil if the
+    /// press is for the photo. Fingers are, inside of a mask, when its edge is nowhere to be seen:
+    /// the photo has to be moved and zoomed out somehow.
+    public init?(_ press: [SIMD2<Double>], of mask: NodeID, shape: MaskShape, on photo: PhotoOnScreen, for pointer: MaskOutline.Pointer) {
+        let middle = press.reduce(.zero, +) / Double(max(press.count, 1))
+        let isInside = pointer == .finger && shape.isInside(middle, on: photo) && !shape.fills(photo)
+        guard let handle = MaskOutline(shape, on: photo, for: pointer).handle(at: middle) ?? (isInside ? .center : nil) else { return nil }
+        switch (press.count, shape) {
+        case (1, _): kind = .moving(handle, of: shape)
+        case (2, .radial) where !shape.fills(photo): kind = .pinching(shape)
+        default: return nil
+        }
+        (self.mask, self.press, start) = (mask, press, press.map(photo.onPhoto))
+    }
+
+    /// What it has hold of. Nil for a new mask, and for two fingers, which have all of it.
+    public var handle: MaskHandle? { if case .moving(let handle, _) = kind { handle } else { nil } }
 
     /// The mask with the pointer at a point of the view. Nil until it has moved a little: a click
     /// changes nothing.
-    public mutating func shape(at pointer: SIMD2<Double>, on photo: PhotoOnScreen) -> MaskShape? {
-        hasBegun = hasBegun || length(pointer - press) >= 3
-        guard hasBegun else { return nil }
-        let point = photo.onPhoto(pointer)
+    public mutating func shape(at pointer: SIMD2<Double>, on photo: PhotoOnScreen) -> MaskShape? { shape(at: [pointer], on: photo) }
+
+    /// The same with as many fingers as it began with.
+    public mutating func shape(at pointers: [SIMD2<Double>], on photo: PhotoOnScreen) -> MaskShape? {
+        hasBegun = hasBegun || zip(pointers, press).contains { length($0 - $1) >= 3 }
+        guard hasBegun, pointers.count == start.count else { return nil }
+        let points = pointers.map(photo.onPhoto)
         switch kind {
-        case .moving(let handle, let shape): return shape.dragged(handle, from: start, to: point, proportions: photo.proportions)
-        case .drawing(let tool): return MaskShape(drawing: tool, from: start, to: point, proportions: photo.proportions)
+        case .moving(let handle, let shape): return shape.dragged(handle, from: start[0], to: points[0], proportions: photo.proportions)
+        case .pinching(let shape): return shape.pinched(from: start, to: points, proportions: photo.proportions)
+        case .drawing(let tool): return MaskShape(drawing: tool, from: start[0], to: points[0], proportions: photo.proportions)
         }
     }
 }

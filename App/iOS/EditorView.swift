@@ -2,6 +2,12 @@ import LightmillCore
 import SwiftUI
 import UIKit
 
+/// Which tab the editor shows, and the mask whose tools the tabs have (`InspectorPages`).
+@MainActor @Observable
+final class EditorState: PagesHolder {
+    var pages = InspectorPages(page: .group(.light))
+}
+
 /// iPhone and iPad editor. On iPhone: the photo, the current tool's controls under it,
 /// and the tools in a row at the bottom, in reach of a thumb. On iPad, and on an iPhone
 /// held sideways, the controls sit in a sidebar beside the photo. Tapping a slider's name brings it forward as a large dial, and the photo
@@ -11,8 +17,8 @@ struct EditorView: View {
     @State var session: EditSession
     /// Photo ids in library order, for keyboard ← → on iPad.
     let neighbours: [String]
-    /// The tool chosen last; kept by the caller, so it stays put from photo to photo.
-    @Binding var chosenTab: ToolTab
+    /// Which tab shows; kept by the caller, so it stays put from photo to photo.
+    let state: EditorState
     /// Opens another photo in place of this one.
     let go: (String) -> Void
     @Environment(Library.self) private var library
@@ -29,8 +35,9 @@ struct EditorView: View {
     /// The slider being dragged, and its value, shown over the photo.
     @State private var adjustingText: String?
 
-    /// The tool shown: Light in place of one with nothing for this photo.
-    var tab: ToolTab { session.tools.shows(chosenTab.group) ? chosenTab : .light }
+    @State private var masks: MaskTool?
+
+    var tab: ToolTab { ToolTab(state.pages.page) }
 
     var body: some View {
         Group {
@@ -63,6 +70,8 @@ struct EditorView: View {
                 }
             }
         }
+        // Renaming a mask, the keyboard goes over the controls: the photo stays where it is.
+        .ignoresSafeArea(.keyboard)
         .background(Theme.canvas.ignoresSafeArea())
         // The editor has its own tool row; the app's tabs would only crowd it.
         .toolbar(.hidden, for: .tabBar)
@@ -76,11 +85,18 @@ struct EditorView: View {
             withAnimation(.easeInOut(duration: 0.2)) { session.cropEditing = t == .crop }
         }
         .onAppear {
+            // Another photo starts with the whole photo's tools.
+            state.pages.choose(nil)
+            masks = MaskTool(session, state)
             #if DEBUG
-            if let t = LocalData.debugEditorTab.flatMap(ToolTab.init(rawValue:)) { chosenTab = t }
+            if let t = LocalData.debugEditorTab.flatMap(ToolTab.init(rawValue:)) { state.pages.show(t.page) }
             #endif
             session.cropEditing = tab == .crop
         }
+        .onChange(of: session.tools, initial: true) { state.pages.tools = session.tools }
+        .onChange(of: session.graph.masks, initial: true) { state.pages.use(session.graph.masks) }
+        .onChange(of: state.pages.mask) { focused = nil }
+        .onChange(of: masks?.overlay) { _, mask in session.overlayMask = mask }
         #if DEBUG
         .task {
             guard let name = LocalData.debugFocus else { return }
@@ -104,7 +120,7 @@ struct EditorView: View {
             } else if let control = DebugLaunch.focusControl {
                 // Any control, by its title or id ("Saturation", "color_grading.saturation").
                 focused = FocusedControl(title: .verbatim(control.title),
-                                         value: Binding(get: { session.value(control) }, set: { session.set(control, $0) }),
+                                         value: binding(session, control),
                                          range: control.range, defaultValue: session.startValue(control), format: control.format)
             }
         }
@@ -153,8 +169,8 @@ struct EditorView: View {
     }
 
     var toolBar: some View {
-        EditorToolBar(tab: Binding(get: { tab }, set: { chosenTab = $0 }),
-                      tabs: ToolTab.allCases.filter { session.tools.shows($0.group) }, edited: editedTabs)
+        EditorToolBar(tab: Binding(get: { tab }, set: { state.pages.show($0.page) }),
+                      tabs: ToolTab.allCases.filter { state.pages.has($0.page) }, edited: editedTabs)
     }
 
     /// The tool's controls, or the slider brought forward.
@@ -167,8 +183,11 @@ struct EditorView: View {
             // Color Mixer's colour). A scroll view that shrinks loses its place.
             Color.clear
                 .overlay(alignment: .top) {
-                    ToolPanel(tab: tab, session: session)
-                        .frame(height: panelHeight)
+                    VStack(spacing: 0) {
+                        if let mask = session.graph.masks.first(where: { $0.id == state.pages.mask }) { MaskBar(mask: mask, holder: state) }
+                        ToolPanel(tab: tab, session: session, holder: state, masks: masks)
+                    }
+                    .frame(height: panelHeight)
                 }
                 .clipped()
                 .opacity(focused == nil ? 1 : 0)
@@ -185,17 +204,21 @@ struct EditorView: View {
         }
     }
 
-    /// Tabs with a tool changed from where the photo started.
+    /// Tabs with a tool changed from where the photo started, or of the chosen mask.
     var editedTabs: Set<ToolTab> {
+        var always: Set<ToolTab> = session.graph.masks.isEmpty ? [] : [.masks]
+        if session.isCropTabChanged { always.insert(.crop) }
+        if state.pages.mask != nil {
+            return always.union(session.changedControls(state.pages.allControls).map { ToolTab(.group($0.group)) })
+        }
         let tools: [ToolTab: [ToolID]] = [
             .light: [ExposureModule.tool, HighlightsShadowsModule.tool, SigmoidModule.tool],
             .tone: [ToneEqualizerModule.tool, LocalContrastModule.tool],
             .color: [ColorCalibrationModule.tool, ColorEqualizerModule.tool],
             .grade: [ColorBalanceRGBModule.tool],
             .detail: [DenoiseModule.tool, SharpenModule.tool, LensModule.tool],
-            .crop: EditSession.cropTabTools,
         ]
-        return Set(tools.filter { $0.value.contains(where: session.isChanged) }.map(\.key))
+        return always.union(tools.filter { $0.value.contains(where: session.isChanged) }.map(\.key))
     }
 
     /// The photo's rating, reject and labels: a quick mark while editing (culling has
@@ -229,7 +252,7 @@ struct EditorView: View {
     }
 
     var photo: some View {
-        PhotoCanvas(session: session, showingOriginal: showingOriginal, pressing: $showingOriginal)
+        PhotoCanvas(session: session, showingOriginal: showingOriginal, pressing: $showingOriginal, masks: masks)
             .overlay(alignment: .top) {
                 if let adjustingText {
                     Text(adjustingText)

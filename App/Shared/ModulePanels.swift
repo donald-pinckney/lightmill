@@ -3,9 +3,9 @@ import SwiftUI
 
 /// The editing tools, grouped the way people think about a photo rather than by
 /// pipeline position. darktable's dozens of overlapping modules become six tabs, each
-/// backed by scene-referred modules.
+/// backed by scene-referred modules. The last one has the photo's masks.
 enum ToolTab: String, CaseIterable, Identifiable {
-    case light = "Light", tone = "Tone", color = "Color", grade = "Grade", detail = "Detail", crop = "Crop"
+    case light = "Light", tone = "Tone", color = "Color", grade = "Grade", detail = "Detail", crop = "Crop", masks = "Masks"
     var id: String { rawValue }
     /// What the tab is called (its raw value is only an identifier).
     var title: LocalizedStringResource {
@@ -16,19 +16,22 @@ enum ToolTab: String, CaseIterable, Identifiable {
         case .grade: "Grade"
         case .detail: "Detail"
         case .crop: "Crop"
+        case .masks: "Masks"
         }
     }
-    /// The engine's group of the same tools.
-    var group: ToolGroup {
+    /// The engine's page of the same tools.
+    var page: InspectorPages.Page {
         switch self {
-        case .light: .light
-        case .tone: .tone
-        case .color: .color
-        case .grade: .grade
-        case .detail: .detail
+        case .light: .group(.light)
+        case .tone: .group(.tone)
+        case .color: .group(.color)
+        case .grade: .group(.grade)
+        case .detail: .group(.detail)
         case .crop: .geometry
+        case .masks: .masks
         }
     }
+    init(_ page: InspectorPages.Page) { self = Self.allCases.first { $0.page == page } ?? .light }
     var symbol: String {
         switch self {
         case .light: "sun.max"
@@ -37,14 +40,18 @@ enum ToolTab: String, CaseIterable, Identifiable {
         case .grade: "paintpalette"
         case .detail: "camera.aperture"
         case .crop: "crop.rotate"
+        case .masks: "circle.dashed"
         }
     }
 }
 
+/// A tab's tools: the whole photo's, or those of the mask that's chosen.
 struct ToolPanel: View {
     @Environment(Library.self) private var library
     let tab: ToolTab
-    @Bindable var session: EditSession
+    let session: EditSession
+    let holder: any PagesHolder
+    let masks: MaskTool?
 
     var body: some View {
         ScrollView {
@@ -56,8 +63,12 @@ struct ToolPanel: View {
                 case .grade: GradePanel(session: session)
                 case .detail: DetailPanel(session: session)
                 case .crop: CropPanel(session: session)
+                case .masks: MasksPanel(session: session, holder: holder, tool: masks)
                 }
             }
+            .environment(\.mask, holder.pages.mask)
+            // Another mask's sliders are others, not the same ones moved.
+            .id(holder.pages.mask)
             .padding(.horizontal, 18).padding(.vertical, 14)
             .editControls(library)
             .environment(\.endStep, session.endStep)
@@ -75,20 +86,54 @@ func binding<M: Tool, V>(_ session: EditSession, _ type: M.Type, _ keyPath: Writ
     )
 }
 
+extension EnvironmentValues {
+    /// The mask whose tools the panels have. Nil: the whole photo's.
+    @Entry var mask: NodeID? = nil
+}
+
+/// A control's value; setting it changes the edit.
+@MainActor
+func binding(_ session: EditSession, _ control: EditControl) -> Binding<Float> {
+    Binding(get: { session.value(control) },
+            set: { $0 == session.startValue(control) ? session.reset(control) : session.set(control, $0) })
+}
+
+/// The slider of a control, of the whole photo or the chosen mask. Nothing if this photo or a
+/// mask has no use for it.
+struct ToolSlider: View {
+    let session: EditSession
+    /// The control's (`EditControls`).
+    let id: String
+    /// In place of the control's own, which names its tool too.
+    var title: LocalizedStringResource? = nil
+    var format: ((Float) -> String)? = nil
+    var track: [Color]? = nil
+    @Environment(\.mask) private var mask
+
+    var body: some View {
+        if let control = EditControls.control(id, ofMask: mask), session.tools.shows(control) {
+            LightmillSlider(title: title ?? .verbatim(control.title), value: binding(session, control), range: control.range,
+                            defaultValue: session.startValue(control), format: format ?? control.format, track: track)
+        }
+    }
+}
+
 /// A module's controls under its header; dimmed while it's switched off. Nothing for one
-/// that isn't on its page for this photo (`UsableTools`).
+/// that isn't on its page for this photo (`UsableTools`), or that a mask doesn't have.
 struct ModuleSection<M: Tool, Content: View>: View {
     let type: M.Type
     let session: EditSession
     var subtitle: LocalizedStringResource? = nil
     @ViewBuilder var content: Content
+    @Environment(\.mask) private var mask
 
     var body: some View {
-        if session.tools.shows(M.tool) {
+        if session.tools.shows(M.tool, in: mask) {
+            let node = NodeID(M.tool, in: mask)
             VStack(alignment: .leading, spacing: 10) {
                 ModuleHeader(type: type, session: session, subtitle: subtitle)
                 VStack(alignment: .leading, spacing: 6) { content }
-                    .opacity(session.isEnabled(M.tool) ? 1 : 0.4)
+                    .opacity(!session.graph.hasSwitch(node) || session.graph.isEnabled(node) ? 1 : 0.4)
             }
         }
     }
@@ -99,42 +144,47 @@ struct ModuleHeader<M: Tool>: View {
     let type: M.Type
     let session: EditSession
     var subtitle: LocalizedStringResource? = nil
+    @Environment(\.mask) private var mask
+
+    private func turn(on: Bool) { session.apply(.switchModule(tool: M.tool, on: on), in: mask) }
 
     var body: some View {
-        let on = session.isEnabled(M.tool)
+        let node = NodeID(M.tool, in: mask), hasSwitch = session.graph.hasSwitch(node), on = session.graph.isEnabled(node)
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(M.displayName).font(.headline).foregroundStyle(Theme.ink)
                 if let subtitle { Text(subtitle).font(.caption).foregroundStyle(Theme.inkSecondary).lineLimit(2) }
             }
             Spacer(minLength: 8)
-            Menu {
-                Button { session.reset(type) } label: { Label("Reset \(M.displayName)", systemImage: "arrow.counterclockwise") }
-                Button { session.setEnabled(!on, tool: M.tool) } label: {
-                    Label(on ? "Turn Off" : "Turn On", systemImage: "power")
+            if hasSwitch {
+                Menu {
+                    Button { session.apply(.resetModule(tool: M.tool), in: mask) } label: { Label("Reset \(M.displayName)", systemImage: "arrow.counterclockwise") }
+                    Button { turn(on: !on) } label: {
+                        Label(on ? "Turn Off" : "Turn On", systemImage: "power")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.inkSecondary)
+                        .frame(width: 32, height: 32)
+                        .contentShape(Rectangle())
                 }
-            } label: {
-                Image(systemName: "ellipsis").font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.inkSecondary)
-                    .frame(width: 32, height: 32)
-                    .contentShape(Rectangle())
+                .menuStyle(.button).buttonStyle(.plain)
+                .accessibilityLabel(Text("\(M.displayName) options"))
+                Button {
+                    turn(on: !on)
+                    #if os(iOS)
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    #endif
+                } label: {
+                    Image(systemName: "power").font(.footnote.weight(.bold))
+                        .foregroundStyle(on ? Theme.onAccent : Theme.inkTertiary)
+                        .frame(width: 30, height: 30)
+                        .background(on ? Theme.accent : Theme.raised, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(on ? Text("\(M.displayName) on") : Text("\(M.displayName) off"))
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
-            .menuStyle(.button).buttonStyle(.plain)
-            .accessibilityLabel(Text("\(M.displayName) options"))
-            Button {
-                session.setEnabled(!on, tool: M.tool)
-                #if os(iOS)
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                #endif
-            } label: {
-                Image(systemName: "power").font(.footnote.weight(.bold))
-                    .foregroundStyle(on ? Theme.onAccent : Theme.inkTertiary)
-                    .frame(width: 30, height: 30)
-                    .background(on ? Theme.accent : Theme.raised, in: Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(on ? Text("\(M.displayName) on") : Text("\(M.displayName) off"))
-            .accessibilityAddTraits(on ? .isSelected : [])
         }
     }
 }
@@ -143,20 +193,19 @@ struct ModuleHeader<M: Tool>: View {
 
 struct LightPanel: View {
     let session: EditSession
+    @Environment(\.mask) private var mask
+
     var body: some View {
         ModuleSection(type: ExposureModule.self, session: session, subtitle: "Brightness of the scene, in stops") {
-            LightmillSlider(title: "Exposure", value: binding(session, ExposureModule.self, \.exposure), range: -4...4,
-                         defaultValue: session.startValue(ExposureModule.self, \.exposure), format: { Formats.ev($0) })
-            LightmillSlider(title: "Black level", value: binding(session, ExposureModule.self, \.black), range: -0.05...0.05,
-                         format: { Formats.number($0, digits: 3, signed: true) })
-            Toggle("Undo camera exposure compensation", isOn: binding(session, ExposureModule.self, \.compensateExposureBias))
-                .font(.subheadline).tint(Theme.accent)
+            ToolSlider(session: session, id: "exposure.exposure", format: { Formats.ev($0) })
+            ToolSlider(session: session, id: "exposure.black_level", format: { Formats.number($0, digits: 3, signed: true) })
+            if mask == nil {
+                Toggle("Undo camera exposure compensation", isOn: binding(session, ExposureModule.self, \.compensateExposureBias))
+                    .font(.subheadline).tint(Theme.accent)
+            }
         }
         ModuleSection(type: HighlightsShadowsModule.self, session: session, subtitle: "Brighten or darken the light and dark parts, keeping detail") {
-            ForEach(EditControls.controls(of: .highlightsShadows)) { control in
-                LightmillSlider(title: .verbatim(control.title), value: Binding(get: { session.value(control) }, set: { session.set(control, $0) }),
-                             range: control.range, defaultValue: session.startValue(control), format: control.format)
-            }
+            ForEach(EditControls.controls(of: .highlightsShadows)) { ToolSlider(session: session, id: $0.id) }
         }
         ModuleSection(type: SigmoidModule.self, session: session, subtitle: "Fits the scene's range to the screen") {
             LightmillSlider(title: "Contrast", value: binding(session, SigmoidModule.self, \.contrast), range: 0.5...3,
@@ -197,8 +246,7 @@ struct TonePanel: View {
             .font(.subheadline).tint(Theme.inkSecondary)
         }
         ModuleSection(type: LocalContrastModule.self, session: session, subtitle: "Brings out texture and detail, without halos") {
-            LightmillSlider(title: "Detail", value: binding(session, LocalContrastModule.self, \.detail), range: -0.5...2,
-                         defaultValue: 0.25, format: { Formats.percent($0, signed: true) })
+            ToolSlider(session: session, id: "local_contrast.detail", format: { Formats.percent($0, signed: true) })
         }
     }
 }
@@ -207,33 +255,31 @@ struct TonePanel: View {
 
 struct ColorPanel: View {
     let session: EditSession
-
-    func value(_ control: EditControl) -> Binding<Float> {
-        Binding(get: { session.value(control) },
-                set: { $0 == session.startValue(control) ? session.reset(control) : session.set(control, $0) })
-    }
+    @Environment(\.mask) private var mask
 
     var isAsShot: Bool { session.settings(ColorCalibrationModule.self).isAsShot }
 
     var body: some View {
         ModuleSection(type: ColorCalibrationModule.self, session: session, subtitle: "The color of the light in the scene") {
-            HStack {
-                Button {
-                    var m = session.settings(ColorCalibrationModule.self)
-                    m.illuminant = ColorCalibrationModule.Illuminant.asShot.rawValue
-                    session.update(m)
-                } label: {
-                    Label("As Shot", systemImage: isAsShot ? "checkmark.circle.fill" : "camera")
+            if mask == nil {
+                HStack {
+                    Button {
+                        var m = session.settings(ColorCalibrationModule.self)
+                        m.illuminant = ColorCalibrationModule.Illuminant.asShot.rawValue
+                        session.update(m)
+                    } label: {
+                        Label("As Shot", systemImage: isAsShot ? "checkmark.circle.fill" : "camera")
+                    }
+                    .buttonStyle(LightmillButtonStyle(.secondary))
+                    .fixedSize()
+                    Spacer()
                 }
-                .buttonStyle(LightmillButtonStyle(.secondary))
-                .fixedSize()
-                Spacer()
             }
-            LightmillSlider(title: "Light temperature", value: value(EditControls.temperature), range: EditControls.temperature.range,
-                         defaultValue: session.startValue(EditControls.temperature), format: { Formats.kelvin($0) },
-                         track: [.orange, .white, .cyan])
-            LightmillSlider(title: "Tint", value: value(EditControls.tint), range: EditControls.tint.range,
-                         defaultValue: session.startValue(EditControls.tint), format: EditControls.tint.format)
+            // The photo's is the light it was taken in, orange when low. A mask's goes from cooler
+            // to warmer.
+            ToolSlider(session: session, id: EditControls.temperature.id, format: mask == nil ? { Formats.kelvin($0) } : nil,
+                       track: mask == nil ? [.orange, .white, .cyan] : [.cyan, .white, .orange])
+            ToolSlider(session: session, id: EditControls.tint.id)
         }
         ColorMixerSection(session: session)
     }
@@ -244,9 +290,10 @@ struct ColorPanel: View {
 struct ColorMixerSection: View {
     let session: EditSession
     @State private var node = 0
+    @Environment(\.mask) private var mask
 
     var body: some View {
-        let m = session.settings(ColorEqualizerModule.self)
+        let m = session.graph.settings(ColorEqualizerModule.self, of: NodeID(ColorEqualizerModule.tool, in: mask))
         ModuleSection(type: ColorEqualizerModule.self, session: session, subtitle: "One color at a time: its hue, saturation and brightness") {
             HStack(spacing: 0) {
                 ForEach(0..<8, id: \.self) { i in
@@ -274,13 +321,9 @@ struct ColorMixerSection: View {
                 }
             }
             .padding(.bottom, 4)
-            let name = ColorEqualizerModule.nodeNames[node]
-            LightmillSlider(title: "\(name) hue", value: binding(session, ColorEqualizerModule.self, \.hue[node]), range: -60...60,
-                         format: { Formats.degrees($0) })
-            LightmillSlider(title: "\(name) saturation", value: binding(session, ColorEqualizerModule.self, \.saturation[node]),
-                         range: 0...2, defaultValue: 1, format: Self.percent)
-            LightmillSlider(title: "\(name) brightness", value: binding(session, ColorEqualizerModule.self, \.brightness[node]),
-                         range: 0...2, defaultValue: 1, format: Self.percent)
+            ForEach(EditControls.mixer(color: node)) { control in
+                ToolSlider(session: session, id: control.id, format: control.display == .degrees ? { Formats.degrees($0) } : Self.percent)
+            }
         }
     }
 
@@ -303,32 +346,37 @@ struct ColorMixerSection: View {
 
 struct GradePanel: View {
     let session: EditSession
+    @Environment(\.mask) private var mask
 
-    func wheel(_ title: LocalizedStringResource, _ kp: WritableKeyPath<ColorBalanceRGBModule, ColorBalanceRGBModule.Wheel>) -> some View {
-        ColorWheel(title: title,
-                   hue: binding(session, ColorBalanceRGBModule.self, kp.appending(path: \.hue)),
-                   chroma: binding(session, ColorBalanceRGBModule.self, kp.appending(path: \.chroma)))
+    @ViewBuilder
+    func wheel(_ title: LocalizedStringResource, _ wheel: EditControls.Wheel) -> some View {
+        if let hue = EditControls.control(wheel.hue.id, ofMask: mask), let strength = EditControls.control(wheel.strength.id, ofMask: mask) {
+            ColorWheel(title: title, hue: binding(session, hue), chroma: binding(session, strength))
+        }
+    }
+
+    func slider(_ id: String, _ title: LocalizedStringResource? = nil) -> ToolSlider {
+        ToolSlider(session: session, id: "color_grading." + id, title: title, format: pct)
     }
 
     var body: some View {
         ModuleSection(type: ColorBalanceRGBModule.self, session: session, subtitle: "Tint shadows, midtones and highlights") {
             HStack(spacing: 12) {
-                wheel("Shadows", \.shadows)
-                wheel("Midtones", \.midtones)
-                wheel("Highlights", \.highlights)
+                wheel("Shadows", EditControls.shadowsWheel)
+                wheel("Midtones", EditControls.midtonesWheel)
+                wheel("Highlights", EditControls.highlightsWheel)
             }
-            LightmillSlider(title: "Vibrance", value: binding(session, ColorBalanceRGBModule.self, \.vibrance), range: -1...1, format: pct)
-            LightmillSlider(title: "Chroma", value: binding(session, ColorBalanceRGBModule.self, \.chroma.global), range: -1...1, format: pct)
-            LightmillSlider(title: "Saturation", value: binding(session, ColorBalanceRGBModule.self, \.saturation.global), range: -1...1, format: pct)
-            LightmillSlider(title: "Contrast", value: binding(session, ColorBalanceRGBModule.self, \.contrast), range: -1...1, format: pct)
-            LightmillSlider(title: "Hue shift", value: binding(session, ColorBalanceRGBModule.self, \.hueAngle), range: -180...180,
-                         format: { Formats.degrees($0) })
+            slider("vibrance")
+            slider("chroma")
+            slider("saturation")
+            slider("contrast", "Contrast")
+            ToolSlider(session: session, id: "color_grading.hue_shift", format: { Formats.degrees($0) })
             DisclosureGroup("By tonal range") {
-                LightmillSlider(title: "Shadows brightness", value: binding(session, ColorBalanceRGBModule.self, \.shadows.luminance), range: -1...1, format: pct)
-                LightmillSlider(title: "Midtones brightness", value: binding(session, ColorBalanceRGBModule.self, \.midtones.luminance), range: -1...1, format: pct)
-                LightmillSlider(title: "Highlights brightness", value: binding(session, ColorBalanceRGBModule.self, \.highlights.luminance), range: -1...1, format: pct)
-                LightmillSlider(title: "Shadows saturation", value: binding(session, ColorBalanceRGBModule.self, \.saturation.shadows), range: -1...1, format: pct)
-                LightmillSlider(title: "Highlights saturation", value: binding(session, ColorBalanceRGBModule.self, \.saturation.highlights), range: -1...1, format: pct)
+                slider("shadows.brightness")
+                slider("midtones.brightness")
+                slider("highlights.brightness")
+                slider("shadows.saturation")
+                slider("highlights.saturation")
             }
             .font(.subheadline).tint(Theme.inkSecondary)
         }
@@ -342,6 +390,8 @@ struct GradePanel: View {
 /// Sharpening, and the lens's own corrections.
 struct DetailPanel: View {
     let session: EditSession
+    @Environment(\.mask) private var mask
+
     var body: some View {
         if session.isSceneReferred {
             // First, as in the pipeline: noise is taken out before anything sharpens it.
@@ -355,14 +405,12 @@ struct DetailPanel: View {
             }
         }
         ModuleSection(type: SharpenModule.self, session: session, subtitle: "Crisper edges and fine detail") {
-            LightmillSlider(title: "Amount", value: binding(session, SharpenModule.self, \.amount), range: 0...2,
-                         defaultValue: 0.5, format: { Formats.percent($0) })
-            LightmillSlider(title: "Radius", value: binding(session, SharpenModule.self, \.radius), range: 0.3...6,
-                         defaultValue: 2, format: { Formats.pixels($0) })
-            LightmillSlider(title: "Threshold", value: binding(session, SharpenModule.self, \.threshold), range: 0...5,
-                         defaultValue: 0.5, format: { String(localized: "\(Formats.number($0, digits: 1)) L*", comment: "A lightness difference, in CIE L*") })
+            ToolSlider(session: session, id: "sharpening.amount", title: "Amount", format: { Formats.percent($0) })
+            ToolSlider(session: session, id: "sharpening.radius", title: "Radius", format: { Formats.pixels($0) })
+            ToolSlider(session: session, id: "sharpening.threshold", title: "Threshold",
+                       format: { String(localized: "\(Formats.number($0, digits: 1)) L*", comment: "A lightness difference, in CIE L*") })
         }
-        if session.isSceneReferred { LensPanel(session: session) }
+        if session.isSceneReferred, mask == nil { LensPanel(session: session) }
     }
 }
 

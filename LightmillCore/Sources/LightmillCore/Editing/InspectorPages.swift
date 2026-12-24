@@ -1,4 +1,4 @@
-/// Which page of tools Develop's inspector shows on the Mac, and with it whether the photo
+/// Which page of tools Develop shows (a tab, on the iPhone), and with it whether the photo
 /// is being cropped: cropping is being on the Geometry page, with no switch of its own that
 /// could disagree with it. Also whether they're the whole photo's or one mask's, and what's
 /// open on them, so which controls are showing.
@@ -118,10 +118,10 @@ public struct InspectorPages: Equatable, Sendable {
     }
 
     /// The tool's node that the pages change.
-    public func node(_ tool: ToolID) -> NodeID { mask.map { NodeID(tool, in: $0) } ?? NodeID(tool) }
+    public func node(_ tool: ToolID) -> NodeID { NodeID(tool, in: mask) }
 
     /// The control with an id, of the mask or the whole photo.
-    public func control(_ id: String) -> EditControl? { mask.map { EditControls.control(id, ofMask: $0) } ?? EditControls.control(id) }
+    public func control(_ id: String) -> EditControl? { EditControls.control(id, ofMask: mask) }
 
     /// Every control of the mask or the whole photo, also those that this photo has no use for.
     public var allControls: [EditControl] { mask.map(EditControls.controls(ofMask:)) ?? EditControls.all }
@@ -130,7 +130,7 @@ public struct InspectorPages: Equatable, Sendable {
     public var controls: [EditControl] { allControls.filter(tools.shows) }
 
     /// Whether a tool is on the pages.
-    public func shows(_ tool: ToolID) -> Bool { mask == nil ? tools.shows(tool) : controls.contains { $0.tool == tool } }
+    public func shows(_ tool: ToolID) -> Bool { tools.shows(tool, in: mask) }
 
     // MARK: Controls
 

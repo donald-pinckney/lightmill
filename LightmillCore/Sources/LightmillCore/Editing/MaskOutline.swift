@@ -5,13 +5,15 @@ import Foundation
 public struct PhotoOnScreen: Sendable {
     private let map: PointMap
     /// The finished photo in the view.
-    private let origin, size: SIMD2<Double>
+    private let origin: SIMD2<Double>
+    let size: SIMD2<Double>
+    let view: SIMD2<Double>
     /// The photo's width and height in its long edges.
     let proportions: SIMD2<Double>
 
     /// - Parameter view: the view's size.
     public init(_ map: PointMap, _ viewport: Viewport, in view: SIMD2<Double>) {
-        self.map = map
+        (self.map, self.view) = (map, view)
         size = viewport.displayedSize(map.finished, in: view)
         origin = (view - size) / 2 + viewport.pan
         proportions = map.photo / map.photo.max()
@@ -44,13 +46,25 @@ public struct MaskOutline: Equatable, Sendable {
         public let points: [SIMD2<Double>]
     }
 
+    /// What takes hold of them.
+    public enum Pointer: Sendable {
+        case mouse, finger
+
+        /// How far from it a knob, or a line, can be: 44 points across is what a finger needs.
+        var reach: (knob: Double, line: Double) { self == .mouse ? (11, 6) : (22, 22) }
+        /// For a finger, the ring is only taken by its knob: a band 44 points wide all along it would
+        /// leave little of the mask's inside to move it by.
+        func takes(_ line: MaskHandle?) -> Bool { self == .mouse || line != .feather }
+        /// How far outside of a radial mask the knob is that turns it, to be apart from the side's.
+        var stem: Double { self == .mouse ? 24 : 44 }
+    }
+
     public private(set) var knobs: [Knob] = []
     public private(set) var lines: [Line] = []
+    private let pointer: Pointer
 
-    /// How far from the pointer a knob, or a line, can be taken hold of.
-    static let reach = (knob: 11.0, line: 6.0)
-
-    public init(_ shape: MaskShape, on photo: PhotoOnScreen) {
+    public init(_ shape: MaskShape, on photo: PhotoOnScreen, for pointer: Pointer = .mouse) {
+        self.pointer = pointer
         switch shape {
         case .linear(let linear): add(linear, photo)
         case .radial(let radial): add(radial, photo)
@@ -98,7 +112,7 @@ public struct MaskOutline: Equatable, Sendable {
         add(.feather, through: ring(inner))
         // The handle that turns it is a little further out than the last side.
         if let top = sides[3], length(top - center) > 0 {
-            let knob = top + (top - center) / length(top - center) * 24
+            let knob = top + (top - center) / length(top - center) * pointer.stem
             add(.rotation, at: knob)
             add(nil, through: [top, knob])
         }
@@ -107,8 +121,8 @@ public struct MaskOutline: Equatable, Sendable {
     /// What a press there takes hold of: the nearest knob within reach, or else the nearest line.
     public func handle(at point: SIMD2<Double>) -> MaskHandle? {
         func nearest(_ all: [(MaskHandle, Double)], _ reach: Double) -> MaskHandle? { all.filter { $0.1 <= reach }.min { $0.1 < $1.1 }?.0 }
-        return nearest(knobs.map { ($0.handle, length($0.point - point)) }, Self.reach.knob)
-            ?? nearest(lines.compactMap { line in line.handle.map { ($0, Self.distance(from: point, to: line.points)) } }, Self.reach.line)
+        return nearest(knobs.map { ($0.handle, length($0.point - point)) }, pointer.reach.knob)
+            ?? nearest(lines.filter { pointer.takes($0.handle) }.compactMap { line in line.handle.map { ($0, Self.distance(from: point, to: line.points)) } }, pointer.reach.line)
     }
 
     private static func distance(from point: SIMD2<Double>, to line: [SIMD2<Double>]) -> Double {

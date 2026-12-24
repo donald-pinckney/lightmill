@@ -24,7 +24,7 @@ struct MacDevelopView: View {
     @State private var showingOriginal = false
     @State private var pressing = false
     @State private var exporting = false
-    @State private var masks: MacMaskTool?
+    @State private var masks: MaskTool?
     /// The keyboard: Develop's keys work once it has it. Taken on opening, after the
     /// palette closes, and when a slider becomes the active control.
     @FocusState private var keyboard: Bool
@@ -48,7 +48,7 @@ struct MacDevelopView: View {
                 .frame(height: 92)
         }
         .cullingKeys(library, targets: { [session.photoID] }, previous: { arrow(-1) }, next: { arrow(1) }, focusable: false)
-        .onAppear { takeKeyboard(); masks = MacMaskTool(session, inspector) }
+        .onAppear { takeKeyboard(); masks = MaskTool(session, inspector) }
         #if DEBUG
         .onAppear { if let c = DebugLaunch.focusControl { session.show(c.tool) } }
         #endif
