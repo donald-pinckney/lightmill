@@ -9,6 +9,7 @@ has a theme: one line naming what matters most in it.
 
 ## Unreleased
 
+- Masks: adjust only part of a photo with a linear or radial gradient, on the Mac.
 - Zoomed in, a darktable edit that crops the photo before straightening it no longer shows the wrong part.
 - The Tone Equalizer can flatten tones but no longer turns them inside out. Edits where it already did look the same as before.
 - Rotating, flipping or straightening a photo before its picture has appeared turns it the right way.
@@ -22,6 +23,7 @@ has a theme: one line naming what matters most in it.
 - One Undo takes back all of a turn or a flip of a cropped photo, a new album made with photos in it, or Keep Only This in Compare.
 - Lightmill upgrades your library the first time it opens, and keeps a copy of it from before. Don't go back to 0.1.0-alpha.3 or earlier after that: edits made there would be lost.
 - Undo takes back a pasted edit in one step, and Reset All can be undone.
+- Undo takes back one drag at a time, also when you drag the same slider, wheel or crop twice in a row.
 - In an edit from darktable without a tone mapping Lightmill can read, Tone Mapping's sliders show what the photo is shown with, and moving one no longer changes the others.
 - Photos with only a gray channel, from monochrome cameras or in grayscale JPEGs and TIFFs, stay gray: White Balance no longer tints them. Develop leaves out the tools that do nothing to them, and Color Grading can still tint them.
 - Zoomed in to 100%, sliders respond several times faster in photos with Local Contrast, and Lightmill needs much less memory for it.

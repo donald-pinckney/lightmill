@@ -293,6 +293,108 @@ final class EditDocumentTests: XCTestCase {
         XCTAssertFalse(untouched.canUndo)
     }
 
+    /// Each drag is one step, also of the same slider twice.
+    func testEachDragIsAStep() {
+        let exposure = EditControls.exposure
+        var document = EditDocument(isRaw: true), values = [exposure.value(in: document.graph, context: context)]
+        for drag in [[1, 1.5, 2], [1.8, 1], [3]] as [[Float]] {
+            document.endStep()
+            for value in drag { document.change(exposure.node) { exposure.set(value, in: &$0, context: context) } }
+            document.endStep()
+            values.append(drag.last!)
+        }
+        // One that moved nothing, or went back to where it was, is none.
+        document.endStep()
+        document.endStep()
+        for value in [2, 3] as [Float] { document.change(exposure.node) { exposure.set(value, in: &$0, context: context) } }
+        document.endStep()
+        XCTAssertEqual(document.steps.count, 3)
+        for value in values.dropLast().reversed() {
+            document.undo()
+            XCTAssertEqual(exposure.value(in: document.graph, context: context), value)
+        }
+        XCTAssertFalse(document.canUndo)
+        for value in values.dropFirst() {
+            // Nothing is lost by a click on a slider after Undo.
+            document.endStep()
+            document.redo()
+            XCTAssertEqual(exposure.value(in: document.graph, context: context), value)
+        }
+    }
+
+    /// Escape in the middle of a drag: as if it hadn't begun, and there's nothing of it to redo.
+    func testADragCanBeCancelled() {
+        let mask = NodeID.random(.linearGradient)
+        var document = EditDocument(isRaw: true)
+        document.change("exposure") { $0.update(TestGraphs.bright) }
+        let before = document.graph
+        for changesAnything in [true, false] {
+            document.endStep()
+            if changesAnything {
+                for x in [0.2, 0.4] as [Float] { document.change(mask) { $0.update(GradientMaskTests.linear(SIMD2(0, 0), SIMD2(x, 1)), of: mask) } }
+                XCTAssertEqual(document.graph.masks.count, 1)
+            }
+            document.cancelStep()
+            XCTAssertEqual(document.graph, before)
+            XCTAssertEqual(document.steps.count, 1)
+            XCTAssertFalse(document.canRedo)
+        }
+        document.undo()
+        XCTAssertFalse(document.canUndo)
+        document.cancelStep()
+        XCTAssertTrue(document.canRedo)
+    }
+
+    /// Escape in the middle of drawing or moving a mask, after another device's change arrived.
+    func testADragCancelledAfterAnotherDevicesChange() async throws {
+        let mask = NodeID.random(.linearGradient), other = NodeID.random(.radialGradient), exposure = NodeID(.exposure, in: other)
+        func end(_ x: Float) -> LinearGradientModule { GradientMaskTests.linear(SIMD2(0, 0), SIMD2(x, 1)) }
+        func refresh() async throws {
+            try devices[1].store.save(merging: &devices[1].document, for: Self.photo.id)
+            try await sync()
+            try devices[0].store.refresh(&devices[0].document, for: Self.photo.id)
+        }
+        func save() async throws {
+            try devices[0].store.save(merging: &devices[0].document, for: Self.photo.id)
+            try await sync()
+            try devices[1].store.refresh(&devices[1].document, for: Self.photo.id)
+            XCTAssertEqual(devices[0].document.graph, devices[1].document.graph)
+        }
+        var (devices, sync) = try await devices("a", "b")
+        // The other draws one of its own while this one is drawn, saved or not.
+        for isSaved in [false, true] {
+            devices[0].document.endStep()
+            devices[0].document.change(mask) { $0.update(end(0.2), of: mask) }
+            if isSaved { try await save() }
+            devices[1].document.change(other) { $0.update(RadialGradientModule(), of: other) }
+            devices[1].document.change(exposure) { $0.update(TestGraphs.bright, of: exposure) }
+            try await refresh()
+            devices[0].document.change(mask) { $0.update(end(0.4), of: mask) }
+            devices[0].document.cancelStep()
+            try await save()
+            XCTAssertEqual(devices[0].document.graph.masks.map(\.id), [other])
+            XCTAssertTrue(devices[0].document.graph.isEnabled(exposure))
+            XCTAssertTrue(devices[0].document.graph.links.contains(Link(from: other, to: exposure, input: Link.mask)))
+            XCTAssertEqual(devices[0].document.steps, [])
+            devices[1].document.undo(); devices[1].document.undo()
+            try await refresh()
+            XCTAssertEqual(devices[0].document.graph.masks, [])
+        }
+        // The other moves the same one. What's dragged here after that goes back to the other's.
+        devices[0].document.change(mask) { $0.update(end(0.2), of: mask) }
+        try await save()
+        devices[0].document.endStep()
+        devices[0].document.change(mask) { $0.update(end(0.4), of: mask) }
+        try await save()
+        devices[1].document.change(mask) { $0.update(end(0.9), of: mask) }
+        try await refresh()
+        for goesOn in [false, true] {
+            if goesOn { devices[0].document.change(mask) { $0.update(end(0.5), of: mask) } }
+            devices[0].document.cancelStep()
+            XCTAssertEqual(devices[0].document.graph.settings(LinearGradientModule.self, of: mask), end(0.9), "\(goesOn)")
+        }
+    }
+
     /// Dragging a slider is one step, until another tool, or Undo, comes in between.
     func testConsecutiveChangesToOneToolAreOneStep() {
         var document = EditDocument(isRaw: true)

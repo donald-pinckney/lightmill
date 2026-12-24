@@ -1079,3 +1079,15 @@ KERNEL void gradient(uint3 id : SV_DispatchThreadID,
     if (p[10] != 0.0) value = 1.0 - value;
     mask[i] = value * p[11];
 }
+
+/// The red picture that shows where a mask is (MaskOverlay), as 8-bit RGBA with the color
+/// multiplied by the alpha.      p: w, h, the most alpha
+KERNEL void mask_overlay(uint3 id : SV_DispatchThreadID,
+                         uniform RWStructuredBuffer<float> mask,
+                         uniform RWStructuredBuffer<uint> encoded,
+                         uniform StructuredBuffer<float> p)
+{
+    uint i; if (outside(id, p, i)) return;
+    uint a = uint(clamp(mask[i], 0.0, 1.0) * p[2] * 255.0 + 0.5);
+    encoded[i] = a | (a << 24);
+}

@@ -160,7 +160,7 @@ struct MacCommandBar: View {
     /// The chosen result's control, when it's a tool.
     func chosenControl(_ results: CommandResults) -> EditControl? {
         guard results.ranked.indices.contains(selected), case .focus(let id) = results.ranked[selected].command else { return nil }
-        return EditControls.control(id)
+        return state.control(id)
     }
 
     // MARK: Keys
@@ -205,9 +205,10 @@ struct CommandRow: View {
     let selected: Bool
     let session: EditSession?
     let go: () -> Void
+    @Environment(InspectorState.self) private var state
 
     var body: some View {
-        if let session, case .focus(let id) = suggestion.command, let control = EditControls.control(id) {
+        if let session, case .focus(let id) = suggestion.command, let control = state.control(id) {
             MacSlider(control: control, session: session, result: .init(selected: selected, choose: go))
                 .help(suggestion.detail)
         } else {

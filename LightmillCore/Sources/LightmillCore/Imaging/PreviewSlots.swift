@@ -4,17 +4,17 @@ import Foundation
 /// be shown.
 ///
 /// The preview is the whole photo (`edited`) and, zoomed in, a sharp piece of it (`detail`)
-/// drawn over it. Renders take a while, and by the time a piece is ready the photo can have
+/// drawn over it, and the red picture of where a mask is (`overlay`) over both. Renders take a while, and by the time a piece is ready the photo can have
 /// been cropped, straightened or zoomed out, or another one opened. So:
 /// - a piece is only taken if it's the one wanted when it finishes, whatever was wanted
 ///   when it started;
-/// - a piece is only drawn over a render of the same photo in the same shape, so the two
-///   can't disagree whichever finishes first.
+/// - a piece, or an overlay, is only drawn over a render of the same photo in the same shape,
+///   so the two can't disagree whichever finishes first.
 ///
 /// Changes to light and color don't count: while a slider moves, each piece that finishes
 /// is a step behind, and showing none of them would freeze the picture until it stops.
 public struct PreviewSlots<Image> {
-    public enum Slot: Hashable, Sendable { case edited, before, detail }
+    public enum Slot: Hashable, Sendable { case edited, before, detail, overlay }
 
     /// What a render is of.
     public struct Subject: Hashable, Sendable {
@@ -46,7 +46,7 @@ public struct PreviewSlots<Image> {
     /// The image to draw for a slot.
     public subscript(slot: Slot) -> Image? {
         guard let entry = shown[slot] else { return nil }
-        if slot == .detail, entry.subject != shown[.edited]?.subject { return nil }
+        if slot == .detail || slot == .overlay, entry.subject != shown[.edited]?.subject { return nil }
         return entry.image
     }
 
@@ -58,6 +58,9 @@ public struct PreviewSlots<Image> {
         precondition(slot != .detail, "pieces go through finish(_:for:)")
         return shown.updateValue((image, subject), forKey: slot)?.image
     }
+
+    /// Takes an image away, and returns it.
+    public mutating func hide(_ slot: Slot) -> Image? { shown.removeValue(forKey: slot)?.image }
 
     /// Asks for a piece. The one shown stays until this one is ready, if it's of the same
     /// thing; nil, or a piece of something else, takes it away. Returns the image taken away.

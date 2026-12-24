@@ -177,6 +177,7 @@ struct EditorView: View {
             if let focused {
                 FocusPanel(control: focused) { withAnimation(.snappy(duration: 0.28)) { self.focused = nil } }
                     .padding(.horizontal, 18).padding(.vertical, 12)
+                    .environment(\.endStep, session.endStep)
                     .frame(maxHeight: .infinity, alignment: .top)
                     .background(Theme.surface)
                     .transition(.move(edge: .bottom).combined(with: .opacity))

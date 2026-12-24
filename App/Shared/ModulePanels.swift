@@ -60,6 +60,7 @@ struct ToolPanel: View {
             }
             .padding(.horizontal, 18).padding(.vertical, 14)
             .editControls(library)
+            .environment(\.endStep, session.endStep)
         }
         .scrollIndicators(.hidden)
     }

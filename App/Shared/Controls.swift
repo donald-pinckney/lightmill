@@ -170,6 +170,7 @@ struct ZoneEqualizer: View {
     @Binding var gains: [Float]
     var range: ClosedRange<Float> = -2...2
     let labels: [String]
+    @Environment(\.endStep) private var endStep
     #if os(macOS)
     /// A fader was pressed, right as it is; let go of; and double-clicked.
     var pressed: (Int) -> Void = { _ in }
@@ -221,6 +222,7 @@ struct ZoneEqualizer: View {
                     let event = NSApp.currentEvent
                     press = Press(fader: i, clicks: event?.type == .leftMouseDown ? event?.clickCount ?? 1 : 1,
                                   drag: FaderDrag(track: track, start: gains[i]))
+                    endStep?()
                     pressed(i)
                 }
                 guard let i = press?.fader, let v = press?.drag.value(draggedBy: g.translation.height, gain: dragGain) else { return }
@@ -234,7 +236,7 @@ struct ZoneEqualizer: View {
             .gesture(DragGesture(minimumDistance: 0).onChanged { g in
                 let i = min(max(Int(g.location.x / colW), 0), n - 1)
                 gains[i] = (track.value(at: g.location.y) * 20).rounded() / 20  // 0.05 EV steps
-            })
+            }.onEnded { _ in endStep?() })
             #endif
         }
     }
@@ -245,6 +247,7 @@ extension ZoneEqualizer {
     private func letGo() {
         guard let i = press?.fader else { return }
         press = nil
+        endStep?()
         released(i)
     }
 }
@@ -261,6 +264,7 @@ struct ColorWheel: View {
     /// The wheel is held (from the press on, and as it's dragged), and let go of.
     var pressed: () -> Void = {}
     var released: () -> Void = {}
+    @Environment(\.endStep) private var endStep
 
     private static let drawing = try? PhotoWriter.cgImage(GradingWheel.image(size: 256), space: .sRGB)
 
@@ -284,7 +288,7 @@ struct ColorWheel: View {
                     let tint = GradingWheel.tint(at: SIMD2(Float((g.location.x - c.x) / r), Float((g.location.y - c.y) / r)))
                     hue = tint.hue
                     chroma = tint.strength * maxChroma
-                }.onEnded { _ in released() })
+                }.onEnded { _ in endStep?(); released() })
                 .onTapGesture(count: 2) { chroma = 0 }
             }
             .aspectRatio(1, contentMode: .fit)

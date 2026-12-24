@@ -20,7 +20,7 @@ final class AppAPITests: XCTestCase {
         document.redo()
         XCTAssertTrue(document.graph.differs(NodeID(.exposure), from: document.start))
         let command = EditCommand.reset(control: "exposure.exposure")
-        document.change(command.node) { [start = document.start] in $0.apply(command, start: start, context: RenderContext()) }
+        document.change(command.node(in: nil)) { [start = document.start] in $0.apply(command, start: start, context: RenderContext()) }
         document.reset([NodeID(.exposure), NodeID(.crop)])
         document.paste(.defaults(isRaw: true))
         document.resetAll()
@@ -30,6 +30,29 @@ final class AppAPITests: XCTestCase {
 
     /// Every engine call the organisation screens make (App/Shared/Model/Library+Organisation,
     /// LibraryScope, Organisation/*, iOS/LibraryView, macOS/MacRootView).
+    func testMaskCalls() throws {
+        var document = EditDocument(isRaw: true), pages = InspectorPages(page: .masks)
+        let photo = PhotoOnScreen(PointMap(document.graph, width: 300, height: 200, context: RenderContext()), Viewport(), in: [300, 200])
+        pages.draw(.radialGradient)
+        var drag = MaskDrag(drawing: try XCTUnwrap(pages.drawing), at: [100, 100], on: photo)
+        let shape = try XCTUnwrap(drag.shape(at: [150, 100], on: photo))
+        document.change(drag.mask) { shape.write(to: drag.mask, in: &$0) }
+        document.endStep()
+        pages.use(document.graph.masks)
+        pages.drew(drag.mask)
+        let control = try XCTUnwrap(pages.allControls.first), command = EditCommand.resetModule(tool: control.tool)
+        document.change(control.node) { control.set(1, in: &$0, context: RenderContext()) }
+        XCTAssertTrue(document.graph.hasMask(of: control.node) && document.graph.hasSwitch(pages.node(control.tool)) && pages.shows(control.tool))
+        document.change(command.node(in: pages.mask)) { [start = document.start] in $0.apply(command, in: pages.mask, start: start, context: RenderContext()) }
+        document.cancelStep()
+        let outline = MaskOutline(shape, on: photo), knob = try XCTUnwrap(outline.knobs.first)
+        XCTAssertEqual(outline.handle(at: knob.point), knob.handle)
+        XCTAssertTrue(outline.lines.contains { $0.handle == .edge && !$0.points.isEmpty })
+        pages.toggleOverlay()
+        XCTAssertTrue(pages.keepsOverlay)
+        XCTAssertEqual(pages.escape(isDragging: false, hasActiveControl: false), .overlay)
+    }
+
     func testOrganisationCalls() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("lightmill-org-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

@@ -80,6 +80,33 @@ final class GPUGradientTests: XCTestCase {
         XCTAssertNil(try shown(off, photo))
     }
 
+    /// The red picture of it: more red where there's more of the mask, and see-through where there's
+    /// none.
+    func testTheOverlayMatches() throws {
+        let photo = GPUGraphTests.image()
+        for (i, mask) in Self.masks.enumerated() {
+            for tools in [[], [TestGraphs.turned, FlipModule(orientation: 6), GPUGraphTests.crop]] as [[any Tool]] {
+                let graph = Self.masking("exposure", mask, in: TestGraphs.graph(tools + [TestGraphs.bright]))
+                var gpu: [UInt8] = []
+                let size = try XCTUnwrap(renderer.renderMaskOverlay(of: "mask", photo: photo, graph: graph) { encoded, width, height in
+                    try backend.flush()
+                    gpu = backend.readBytes(encoded, count: width * height * 4)
+                })
+                let cpu = MaskOverlay.rgba8(try XCTUnwrap(Pipeline.mask(of: "mask", photo: photo, graph: graph)))
+                XCTAssertEqual(gpu.count, cpu.count)
+                XCTAssertEqual(size.width * size.height * 4, cpu.count)
+                XCTAssertLessThanOrEqual(zip(gpu, cpu).map { abs(Int($0) - Int($1)) }.max()!, 1, "\(i)")
+                XCTAssertEqual(cpu.max(), 128)
+                XCTAssertEqual(cpu.min(), 0)
+                for p in stride(from: 0, to: gpu.count, by: 4) where gpu[p] != gpu[p + 3] || gpu[p + 1] != 0 || gpu[p + 2] != 0 { return XCTFail("not red at \(p / 4)") }
+                XCTAssertEqual(renderer.lastStats.transfers, 0, "the photo isn't needed for it")
+            }
+        }
+        var off = Self.masking("exposure", Self.linear, in: TestGraphs.graph([TestGraphs.bright]))
+        off.nodes["mask"]!.enabled = false
+        XCTAssertNil(try renderer.renderMaskOverlay(of: "mask", photo: photo, graph: off) { _, _, _ in XCTFail("nothing to show") })
+    }
+
     /// The numbers a stored edit can hold, whatever they are.
     func testAnyNumbersMatch() throws {
         let numbers: [Float] = [0, 0.5, 1, -3, 1e-30, 1e-45, 1e20, -1e38, .greatestFiniteMagnitude]

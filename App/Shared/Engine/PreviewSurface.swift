@@ -12,6 +12,7 @@ import LightmillCore
 /// - `detail`: when zoomed in past the preview's resolution, the visible part rendered
 ///   from the full-resolution original at screen resolution ("true zoom"), drawn over
 ///   `edited` where it belongs.
+/// - `overlay`: the red picture of where a mask is, drawn over both.
 ///
 /// Textures and the layer are 8-bit, sRGB-encoded Display P3: exactly what an export holds.
 ///
@@ -32,6 +33,8 @@ final class PreviewSurface: @unchecked Sendable {
     let device: MTLDevice
     let queue: MTLCommandQueue
     private let pipeline: MTLRenderPipelineState
+    /// The same for a picture that's see-through (its color multiplied by its alpha).
+    private let blending: MTLRenderPipelineState
     private let sampler: MTLSamplerState
     private let lock = NSLock()
     private var shown = Slots()
@@ -45,12 +48,19 @@ final class PreviewSurface: @unchecked Sendable {
     init?(device: MTLDevice, queue: MTLCommandQueue) {
         guard let library = try? device.makeLibrary(source: Self.shaders, options: nil),
               let vertex = library.makeFunction(name: "preview_vertex"),
-              let fragment = library.makeFunction(name: "preview_fragment") else { return nil }
+              let fragment = library.makeFunction(name: "preview_fragment"),
+              let overlay = library.makeFunction(name: "overlay_fragment") else { return nil }
         let d = MTLRenderPipelineDescriptor()
         d.vertexFunction = vertex
         d.fragmentFunction = fragment
         d.colorAttachments[0].pixelFormat = Self.format
         guard let pipeline = try? device.makeRenderPipelineState(descriptor: d) else { return nil }
+        d.fragmentFunction = overlay
+        let over = d.colorAttachments[0]!
+        over.isBlendingEnabled = true
+        (over.sourceRGBBlendFactor, over.sourceAlphaBlendFactor) = (.one, .one)
+        (over.destinationRGBBlendFactor, over.destinationAlphaBlendFactor) = (.oneMinusSourceAlpha, .oneMinusSourceAlpha)
+        guard let blending = try? device.makeRenderPipelineState(descriptor: d) else { return nil }
         let s = MTLSamplerDescriptor()
         s.minFilter = .linear
         s.magFilter = .linear
@@ -61,6 +71,7 @@ final class PreviewSurface: @unchecked Sendable {
         self.device = device
         self.queue = queue
         self.pipeline = pipeline
+        self.blending = blending
         self.sampler = sampler
     }
 
@@ -101,6 +112,9 @@ final class PreviewSurface: @unchecked Sendable {
     func present(_ texture: MTLTexture, region: NormalizedRect, inner: NormalizedRect, for piece: Slots.Piece) {
         update { $0.finish(Entry(texture: texture, region: region, inner: inner), for: piece).free }
     }
+
+    /// Takes a slot's image away.
+    func hide(_ slot: Slot) { update { $0.hide(slot) } }
 
     /// What the zoomed-in view needs now, or nil when it doesn't: see `PreviewSlots`.
     func want(_ piece: Slots.Piece?) {
@@ -150,6 +164,10 @@ final class PreviewSurface: @unchecked Sendable {
                 draw(base, image: image, viewport: viewport, view: view, encoder: encoder)
                 if slot == .edited, let detail = shown[.detail] {
                     draw(detail, image: image, viewport: viewport, view: view, encoder: encoder)
+                }
+                if slot == .edited, let overlay = shown[.overlay] {
+                    encoder.setRenderPipelineState(blending)
+                    draw(overlay, image: image, viewport: viewport, view: view, encoder: encoder)
                 }
             }
             encoder.endEncoding()
@@ -209,6 +227,11 @@ final class PreviewSurface: @unchecked Sendable {
     fragment float4 preview_fragment(Varyings in [[stage_in]], texture2d<float> image [[texture(0)]],
                                      sampler s [[sampler(0)]]) {
         return float4(image.sample(s, in.uv).rgb, 1.0);
+    }
+
+    fragment float4 overlay_fragment(Varyings in [[stage_in]], texture2d<float> image [[texture(0)]],
+                                     sampler s [[sampler(0)]]) {
+        return image.sample(s, in.uv);
     }
     """
 }

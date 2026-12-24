@@ -12,7 +12,9 @@ import SwiftUI
 ///   under the pointer;
 /// - C goes to Geometry, where the photo shows the crop's frame, and back;
 /// - \ toggles before/after (hold the mouse on the photo for a quick look); rating and
-///   label keys work as in the library.
+///   label keys work as in the library;
+/// - with a mask chosen, all of this is about its tools. O keeps its red overlay on, and Esc goes
+///   back to the whole photo, once there's nothing else to let go of.
 struct MacDevelopView: View {
     @State var session: EditSession
     let photos: [PhotoSummary]
@@ -22,6 +24,7 @@ struct MacDevelopView: View {
     @State private var showingOriginal = false
     @State private var pressing = false
     @State private var exporting = false
+    @State private var masks: MacMaskTool?
     /// The keyboard: Develop's keys work once it has it. Taken on opening, after the
     /// palette closes, and when a slider becomes the active control.
     @FocusState private var keyboard: Bool
@@ -29,7 +32,7 @@ struct MacDevelopView: View {
     var body: some View {
         VStack(spacing: 0) {
             HSplitView {
-                PhotoCanvas(session: session, showingOriginal: showingOriginal || pressing, pressing: $pressing)
+                PhotoCanvas(session: session, showingOriginal: showingOriginal || pressing, pressing: $pressing, masks: masks)
                     .frame(minWidth: 400)
                     // Develop's keys work while the photo has the keyboard: the handlers
                     // below see what it gets. Not the whole view, as that would hand the
@@ -45,7 +48,7 @@ struct MacDevelopView: View {
                 .frame(height: 92)
         }
         .cullingKeys(library, targets: { [session.photoID] }, previous: { arrow(-1) }, next: { arrow(1) }, focusable: false)
-        .onAppear { takeKeyboard() }
+        .onAppear { takeKeyboard(); masks = MacMaskTool(session, inspector) }
         #if DEBUG
         .onAppear { if let c = DebugLaunch.focusControl { session.show(c.tool) } }
         #endif
@@ -55,6 +58,9 @@ struct MacDevelopView: View {
         .onChange(of: inspector.isCropping, initial: true) { syncCropping() }
         .onChange(of: session.levelling) { _, on in if on { takeKeyboard() } }
         .onChange(of: session.tools, initial: true) { inspector.use(session.tools) }
+        .onChange(of: session.graph.masks, initial: true) { inspector.use(session.graph.masks, of: session) }
+        .onChange(of: masks?.overlay) { _, mask in session.overlayMask = mask }
+        .onChange(of: inspector.renaming) { _, mask in if mask == nil { takeKeyboard() } }
         .onChange(of: inspector.active) { _, id in if id != nil, !inspector.commandBarOpen { takeKeyboard() } }
         .onKeyPress(.upArrow) { guard !TextEntry.active else { return .ignored }; return vertical(-1) }
         .onKeyPress(.downArrow) { guard !TextEntry.active else { return .ignored }; return vertical(1) }
@@ -72,14 +78,18 @@ struct MacDevelopView: View {
         .onKeyPress(.escape) {
             guard !TextEntry.active else { return .ignored }
             if session.levelling { session.levelling = false; return .handled }
-            guard inspector.active != nil else { return .ignored }
-            inspector.active = nil
+            switch inspector.escape(isDragging: masks?.isDragging == true) {
+            case .drag: masks?.cancel()
+            case .control: inspector.active = nil
+            case .drawing, .overlay, .mask: break
+            case nil: return .ignored
+            }
             return .handled
         }
         // The Delete key sends U+007F; SwiftUI's `.delete` is U+0008.
         .onKeyPress(keys: [.delete, "\u{7F}"]) { _ in
             guard let c = activeControl, !TextEntry.active else { return .ignored }
-            session.apply(.reset(control: c.id))
+            session.reset(c)
             return .handled
         }
         .onKeyPress(keys: ["=", .return]) { _ in
@@ -133,7 +143,7 @@ struct MacDevelopView: View {
 
     /// None if the one from the photo before isn't for this one.
     var activeControl: EditControl? {
-        inspector.active.flatMap(EditControls.control).flatMap { session.tools.canAdjust($0) ? $0 : nil }
+        inspector.active.flatMap(inspector.control).flatMap { session.tools.canAdjust($0) ? $0 : nil }
     }
 
     /// Gives Develop's keys the keyboard (the photo takes it).
@@ -160,7 +170,7 @@ struct MacDevelopView: View {
             inspector.activate(list[min(max(i + dir, 0), list.count - 1)])
             return .handled
         }
-        if let id = inspector.hovered, let c = EditControls.control(id) {
+        if let id = inspector.hovered, let c = inspector.control(id) {
             session.nudge(c, -dir)
             return .handled
         }
@@ -209,32 +219,50 @@ struct MacDevelopView: View {
             actions.append(CommandAction(id: "export." + f.rawValue, title: String(localized: "Export \(f.rawValue)…"), aliases: ["export", "save"]))
         }
         for p in inspector.available {
-            actions.append(CommandAction(id: "page." + p.key, title: p == .edited ? String(localized: "Show Edited") : String(localized: "Show \(p.title) Tools"),
-                                         aliases: p == .edited ? ["edited", "changes", "what changed"] : ["go " + p.title.lowercased()]))
+            actions.append(CommandAction(id: "page." + p.key, title: p == .edited ? String(localized: "Show Edited") : p == .masks ? String(localized: "Show Masks") : String(localized: "Show \(p.title) Tools"),
+                                         aliases: p == .edited ? ["edited", "changes", "what changed"] : p == .masks ? ["masks", "gradients"] : ["go " + p.title.lowercased()]))
         }
-        return CommandPalette(controls: EditControls.all.filter(session.tools.finds), actions: actions)
+        return CommandPalette(controls: inspector.allControls.filter(session.tools.finds), actions: actions + maskActions)
+    }
+
+    /// Adding a mask, going to one, and what there is to do with the chosen one.
+    var maskActions: [CommandAction] {
+        var actions = [
+            CommandAction(id: "draw.linear", title: String(localized: "New Linear Gradient"), aliases: ["linear gradient", "graduated filter", "add mask", "new mask"]),
+            CommandAction(id: "draw.radial", title: String(localized: "New Radial Gradient"), aliases: ["radial gradient", "radial filter", "add mask", "new mask"]),
+        ]
+        for mask in session.graph.masks where mask.id != inspector.mask {
+            actions.append(CommandAction(id: "mask." + mask.id.rawValue, title: String(localized: "Adjust \(mask.name)", comment: "A mask's name"), aliases: [mask.name, "mask"]))
+        }
+        if let mask = inspector.mask {
+            actions.append(CommandAction(id: "wholePhoto", title: String(localized: "Back to the Whole Photo"), aliases: ["whole photo", "done"], detail: "esc"))
+            actions.append(CommandAction(id: "overlay", title: String(localized: "Mask Overlay"), aliases: ["overlay", "show mask", "red"], detail: "O"))
+            if session.isInverted(mask) != nil { actions.append(CommandAction(id: "invertMask", title: String(localized: "Invert Mask"), aliases: ["invert"])) }
+            actions.append(CommandAction(id: "deleteMask", title: String(localized: "Delete Mask"), aliases: ["remove mask"]))
+        }
+        return actions
     }
 
     /// Runs a palette row: going to a control here, edits through the session.
     func run(_ command: EditCommand) {
         switch command {
         case .focus(let id):
-            guard let c = EditControls.control(id) else { return }
+            guard let c = inspector.control(id) else { return }
             session.show(c.tool)
             inspector.use(session.tools)
-            inspector.focus(c, changed: session.changedControls())
+            inspector.focus(c, changed: session.changedControls(inspector.allControls))
         case .action(let id):
             perform(id)
         case .switchModule(let tool, _):
-            let wasThere = session.tools.shows(tool)
-            session.apply(command)
+            let wasThere = inspector.shows(tool)
+            session.apply(command, in: inspector.mask)
             // One that wasn't on its page yet: go and see it.
             if !wasThere, session.tools.shows(tool), let group = EditControls.controls(of: tool).first?.group {
                 inspector.use(session.tools)
                 inspector.show(.group(group))
             }
         default:
-            session.apply(command)
+            session.apply(command, in: inspector.mask)
         }
     }
 
@@ -254,6 +282,14 @@ struct MacDevelopView: View {
         case "resetAll": session.resetAll()
         case "copyEdit": session.saveNow(); library.copyEdit(from: session.photoID)
         case "pasteEdit": if let source = library.copiedEdit?.edit { session.paste(source) }
+        case "draw.linear", "draw.radial":
+            guard library.canChange(), session.canEdit else { return }
+            let tool: ToolID = id == "draw.linear" ? .linearGradient : .radialGradient
+            if inspector.drawing != tool { inspector.draw(tool) }
+        case "wholePhoto": inspector.choose(nil)
+        case "overlay": inspector.toggleOverlay()
+        case "invertMask": if let mask = inspector.mask, let inverted = session.isInverted(mask) { session.setInverted(!inverted, mask) }
+        case "deleteMask": if let mask = inspector.mask { session.delete(mask) }
         case "sidecar": session.saveNow(); library.exportDarktableSidecars(for: [session.photoID])
         default:
             if id.hasPrefix("export."), let f = Exporter.Format.allCases.first(where: { "export." + $0.rawValue == id }) {
@@ -263,6 +299,8 @@ struct MacDevelopView: View {
             } else if id.hasPrefix("aspect."), let aspect = CropAspect.allCases.first(where: { "aspect.\($0)" == id }) {
                 startCropping()
                 session.setCropAspect(aspect)
+            } else if id.hasPrefix("mask.") {
+                inspector.choose(NodeID(rawValue: String(id.dropFirst(5))))
             } else if id.hasPrefix("page.") {
                 inspector.show(.from(String(id.dropFirst(5))))
             }

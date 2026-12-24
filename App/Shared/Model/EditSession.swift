@@ -105,6 +105,14 @@ final class EditSession {
     }
     private var lastBefore: Before?
     private var beforeTask: Task<Void, Never>?
+    /// What the red overlay on screen was rendered from: the mask, and the photo's shape.
+    private struct OverlayKey: Equatable {
+        var mask: NodeID
+        var node: Node?
+        var subject: PreviewSurface.Slots.Subject
+    }
+    private var lastOverlay: OverlayKey?
+    private var overlayTask: Task<Void, Never>?
     private var detailTask: Task<Void, Never>?
     private var pendingDetail = false
     /// The original at full resolution, loaded the first time the view zooms in past the
@@ -290,15 +298,24 @@ final class EditSession {
 
     func isEnabled(_ tool: ToolID) -> Bool { graph.isEnabled(NodeID(tool)) }
 
+    /// False in a library that's only looked at, and for an edit from a newer Lightmill.
+    var canEdit: Bool { !library.isReadOnly && !graph.isNewer }
+
     /// Applies a change. Consecutive changes to the same tool are one step for Undo, so a
     /// slider drag is.
     func update<T: Tool>(_ tool: T) { change(NodeID(T.tool)) { $0.update(tool) } }
+
+    /// A drag has begun, or ended: it's a step of its own for Undo.
+    func endStep() { document.endStep() }
 
     func setEnabled(_ enabled: Bool, tool: ToolID) { change(NodeID(tool)) { $0.setEnabled(enabled, NodeID(tool)) } }
 
     private func change(_ node: NodeID? = nil, _ change: (inout EditGraph) -> Void) {
         edit { $0.change(node, change) }
     }
+
+    /// Escape in the middle of a drag: takes it back.
+    func cancelStep() { edit { $0.cancelStep() } }
 
     /// Every edit goes through here. In a library that can't be changed it isn't made, so
     /// nothing on screen looks as if it was saved.
@@ -338,6 +355,42 @@ final class EditSession {
 
     /// Whether a tool does something else to this photo than where it started.
     func isChanged(_ tool: ToolID) -> Bool { tools.isChanged(tool, in: graph, from: start) }
+
+    // MARK: Masks
+
+    /// Sets a mask's shape, as a handle is dragged; adds the mask if it's being drawn.
+    func setShape(_ shape: MaskShape, of mask: NodeID) { change(mask) { shape.write(to: mask, in: &$0) } }
+
+    func setEnabled(_ enabled: Bool, mask: NodeID) { change { $0.setEnabled(enabled, mask) } }
+
+    /// Without a name it's called by its kind and number again.
+    func rename(_ mask: NodeID, _ name: String) {
+        let name = name.trimmingCharacters(in: .whitespaces)
+        change { $0.nodes[mask]?.name = name.isEmpty ? nil : name }
+    }
+
+    func delete(_ mask: NodeID) { change { $0.delete(mask) } }
+
+    /// Whether a radial mask is everything outside its ellipse. Nil for another kind.
+    func isInverted(_ mask: NodeID) -> Bool? {
+        if case .radial(let radial) = MaskShape(of: mask, in: graph) { radial.isInverted } else { nil }
+    }
+
+    func setInverted(_ inverted: Bool, _ mask: NodeID) {
+        guard case .radial(var radial) = MaskShape(of: mask, in: graph) else { return }
+        radial.isInverted = inverted
+        change { $0.update(radial, of: mask) }
+    }
+
+    /// The mask whose red overlay is over the photo.
+    var overlayMask: NodeID? {
+        didSet { if overlayMask != oldValue { renderOverlay() } }
+    }
+
+    /// From the photo as decoded to what the preview shows, and back.
+    var pointMap: PointMap? {
+        decoded.map { PointMap(shownGraph, width: $0.image.width, height: $0.image.height, context: $0.context) }
+    }
 
     // MARK: Cropping on the photo
 
@@ -381,7 +434,9 @@ final class EditSession {
         guard let size = shownSize else { return }
         let turn = RotatePerspectiveModule.levelling(dx: Double((b.x - a.x) * size.width), dy: Double((b.y - a.y) * size.height))
         let current = settings(RotatePerspectiveModule.self).displayed(orientation: shownOrientation).rotation
+        endStep()
         straighten(rotation: min(max(current + turn, -45), 45))
+        endStep()
     }
 
     /// The edit as the preview shows it: the edit itself, or without Crop while cropping.
@@ -488,31 +543,33 @@ final class EditSession {
     }
 
     /// White balance starts from the light the camera recorded, which isn't known until the
-    /// photo is read: a moment, usually. And a gray picture has none to change.
-    private func canSet(_ control: String) -> Bool {
-        if let control = EditControls.control(control), !tools.canUse(control) { return false }
-        return decoded != nil || !control.hasPrefix(ColorCalibrationModule.tool.rawValue + ".")
+    /// photo is read: a moment, usually. And a gray picture has none to change. A mask can be
+    /// gone in the middle of a drag, undone or deleted on another device.
+    private func canSet(_ control: EditControl) -> Bool {
+        tools.canUse(control) && graph.hasMask(of: control.node) && (decoded != nil || control.tool != .colorCalibration)
     }
 
     /// Sets one control, as a slider does (a drag's changes merge into one undo step).
     func set(_ control: EditControl, _ value: Float) {
-        guard canSet(control.id) else { return }
+        guard canSet(control) else { return }
         change(control.node) { control.set(value, in: &$0, context: context) }
     }
 
     /// Puts one control back where the photo started.
-    func reset(_ control: EditControl) { apply(.reset(control: control.id)) }
-
-    /// The controls that differ from where the photo started, in a group or anywhere.
-    func changedControls(in group: ToolGroup? = nil) -> [EditControl] {
-        graph.changedControls(from: start, context: context, controls: group.map(EditControls.controls(in:)) ?? EditControls.all)
+    func reset(_ control: EditControl) {
+        guard canSet(control) else { return }
+        change(control.node) { control.reset(in: &$0, to: start, context: context) }
     }
 
-    /// Runs what the command bar or a key asked for (controls and modules; the view runs
-    /// actions and focus).
-    func apply(_ command: EditCommand) {
-        if case .reset(let id) = command, !canSet(id) { return }
-        change(command.node) { $0.apply(command, start: start, context: context) }
+    /// Those of some controls that differ from where the photo started.
+    func changedControls(_ controls: [EditControl] = EditControls.all) -> [EditControl] {
+        graph.changedControls(from: start, context: context, controls: controls)
+    }
+
+    /// Runs what the command bar or a header asked for (modules; the view runs actions and
+    /// focus), for the whole photo or a mask.
+    func apply(_ command: EditCommand, in mask: NodeID? = nil) {
+        change(command.node(in: mask)) { $0.apply(command, in: mask, start: start, context: context) }
     }
 
     /// Pastes a copied edit over this one.
@@ -561,6 +618,7 @@ final class EditSession {
         let changes = waiting
         waiting = []
         for change in changes { change(self) }
+        renderOverlay()
     }
 
     /// Renders the before view if it has changed: the photo's default develop (for a raw, not
@@ -594,6 +652,7 @@ final class EditSession {
     /// shape changed: then the whole photo comes first, and the detail once it's settled.
     func render() {
         guard decoded != nil else { return }
+        renderOverlay()
         var shown = shownGraph
         if !shown.isEnabled(NodeID(.crop)) { shown.nodes[NodeID(.crop)] = nil }
         let now = Shown(graph: shown, lensProfiles: LensProfiles.shared.revision)
@@ -645,6 +704,31 @@ final class EditSession {
                 self.pendingRender = nil
                 self.request(next)
             }
+        }
+    }
+
+    /// Renders the mask's red overlay if the mask or the photo's shape changed, or takes it
+    /// away. Like the preview, only the latest waits behind one that's running.
+    private func renderOverlay() {
+        guard let surface, interactive != nil else { return }
+        let key = overlayMask.map { OverlayKey(mask: $0, node: graph.nodes[$0], subject: shownSubject) }
+        guard key != lastOverlay else { return }
+        lastOverlay = key
+        guard overlayTask == nil else { return }
+        let renderer = library.renderer
+        overlayTask = Task {
+            var drawn: OverlayKey?
+            repeat {
+                drawn = self.lastOverlay
+                guard let drawn, let source = self.interactive else { surface.hide(.overlay); continue }
+                do {
+                    try await renderer.renderOverlay(of: drawn.mask, source, id: self.photoID, graph: self.shownGraph, surface: surface)
+                } catch {
+                    surface.hide(.overlay)
+                    Log.editor.error("\(String(describing: error), privacy: .public)")
+                }
+            } while self.lastOverlay != drawn
+            self.overlayTask = nil
         }
     }
 

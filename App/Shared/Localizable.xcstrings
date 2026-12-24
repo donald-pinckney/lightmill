@@ -579,6 +579,10 @@
       }
     },
     "adjust" : {},
+    "Adjust %@" : {
+      "comment" : "A mask's name"
+    },
+    "Adjusts only part of the photo. Choose a gradient, then drag on the photo: a linear one for a sky, a radial one for a face." : {},
     "Album" : {},
     "Albums" : {},
     "All culled" : {},
@@ -601,6 +605,8 @@
     "B adds to “%@”" : {},
     "Back to all controls" : {},
     "Back to the library (Esc)" : {},
+    "Back to the Whole Photo" : {},
+    "Back to the whole photo (Esc)" : {},
     "Before" : {},
     "Before / After" : {},
     "Before/after: \\   Next/previous: → ←" : {},
@@ -758,6 +764,7 @@
     "Date" : {},
     "Delete" : {},
     "Delete “%@”?" : {},
+    "Delete Mask" : {},
     "Delete Now" : {},
     "Delete Now…" : {},
     "Delete the keyword “%@”?" : {},
@@ -781,10 +788,15 @@
     "Drag along a line that should be level or upright" : {},
     "Drag along the horizon or a wall, then apply." : {},
     "Drag near an end to place it exactly" : {},
+    "Drag on the photo, from the middle of the mask to its edge" : {},
+    "Drag on the photo, from where the mask is strongest to where it ends" : {},
     "Drag raw files or folders here, or import them. Your originals stay where they are." : {},
     "Draw a Line" : {},
     "Draw a line on the photo" : {},
+    "Draw a linear gradient on the photo" : {},
+    "Draw a radial gradient on the photo" : {},
     "Edge detection" : {},
+    "Edge of the mask" : {},
     "Edit Details" : {
       "comment" : "An undo step"
     },
@@ -850,6 +862,7 @@
     "f/%@" : {
       "comment" : "An aperture"
     },
+    "Feather of the mask" : {},
     "File" : {},
     "Find" : {},
     "Find a keyword" : {},
@@ -947,6 +960,8 @@
     "Include These" : {},
     "Info" : {},
     "Info…" : {},
+    "Invert Mask" : {},
+    "Invert: everything outside of it" : {},
     "Issue #%lld on GitHub" : {},
     "It's removed from every photo, along with the keywords under it." : {},
     "Its %lld photos move to the Trash. The original files aren't touched." : {
@@ -1065,6 +1080,7 @@
     "Lightmill %@ is available" : {},
     "Lightmill couldn't read the library on this device. Your original photos aren't touched. Quit and open Lightmill again, and report the problem if it keeps happening." : {},
     "Lightmill reads and writes darktable's edits so they move between the two. darktable is by the darktable developers." : {},
+    "Linear" : {},
     "Loading 100 %…" : {},
     "Luminance" : {},
     "Mac" : {},
@@ -1073,6 +1089,8 @@
     "Mask" : {},
     "Mask contrast" : {},
     "Mask exposure" : {},
+    "Mask Overlay" : {},
+    "Masks" : {},
     "Merge Into" : {},
     "Merged “%@” into “%@”" : {
       "localizations" : {
@@ -1086,6 +1104,7 @@
     },
     "Metadata" : {},
     "Metadata for New Photos…" : {},
+    "Middle of the mask" : {},
     "Midtones" : {},
     "Midtones brightness" : {},
     "Mode" : {},
@@ -1117,6 +1136,7 @@
         }
       }
     },
+    "Moves the mask" : {},
     "Name" : {},
     "New Album" : {},
     "New Album with Selection…" : {},
@@ -1124,7 +1144,9 @@
     "New Album…" : {},
     "New Folder" : {},
     "New Folder…" : {},
+    "New Linear Gradient" : {},
     "New Photos" : {},
+    "New Radial Gradient" : {},
     "New Smart Album" : {},
     "New Smart Album…" : {},
     "next" : {},
@@ -1150,6 +1172,7 @@
     "Nothing here yet." : {},
     "Nothing to cull here: every photo has stars or is rejected." : {},
     "Nothing to organize yet" : {},
+    "Off" : {},
     "OK" : {},
     "On %@" : {
       "comment" : "Where an original is: a device"
@@ -1311,6 +1334,7 @@
         }
       }
     },
+    "Radial" : {},
     "Radius" : {},
     "Rate" : {
       "comment" : "An undo step"
@@ -1459,10 +1483,12 @@
     "Show" : {},
     "Show %@ Tools" : {},
     "Show Edited" : {},
+    "Show Masks" : {},
     "Show Original in Finder" : {},
     "Show password" : {},
     "Show Stack" : {},
     "Show the default develop (\\)" : {},
+    "Show where the mask is, in red (O)" : {},
     "Shows the dial on its own" : {},
     "Sign In to Bring Your Library Across" : {},
     "Sign in to sync…" : {},
@@ -1518,6 +1544,7 @@
     "The color of the light in the scene" : {},
     "The original isn't here: %@." : {},
     "The original isn't on this device: %@." : {},
+    "The other pages have this mask’s tools now." : {},
     "The photo goes back to how it looked when you imported it." : {},
     "The photos stay in your library." : {},
     "The preview needs Metal." : {},
@@ -1527,6 +1554,7 @@
     "This is version %@." : {},
     "This library needs a newer version of Lightmill to be changed." : {},
     "This library was last used by a newer version of Lightmill. You can look at your photos, but changes need the newer version." : {},
+    "This mask doesn’t change anything yet. Changes show up here as you make them, each still a slider." : {},
     "this photo" : {},
     "This photo doesn't say which lens took it" : {},
     "Those photos already have that edit" : {},
@@ -1547,6 +1575,7 @@
     "Turn %@ on" : {},
     "Turn Off" : {},
     "Turn On" : {},
+    "Turns the mask" : {},
     "type" : {},
     "Type a value" : {},
     "Type a value (=)" : {},
@@ -1568,6 +1597,8 @@
     "Vibrance" : {},
     "View" : {},
     "Vignetting" : {},
+    "Where the mask ends" : {},
+    "Where the mask is strongest" : {},
     "White Balance" : {},
     "Write darktable Sidecar" : {},
     "Write darktable Sidecars" : {},

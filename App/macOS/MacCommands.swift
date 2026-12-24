@@ -110,6 +110,12 @@ struct LightmillCommands: Commands {
                     .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
                     .disabled(actions?.showInspectorPage == nil || actions?.inspectorPages.contains(.group(g)) != true)
             }
+            Button("Masks") { actions?.showInspectorPage?(.masks) }
+                .keyboardShortcut("7", modifiers: .command)
+                .disabled(actions?.showInspectorPage == nil)
+            Button("Mask Overlay") { actions?.toggleMaskOverlay?() }
+                .keyboardShortcut("o", modifiers: [])
+                .disabled(actions?.toggleMaskOverlay == nil)
             Button("Crop") { actions?.crop?() }
                 .keyboardShortcut("c", modifiers: [])
                 .disabled(actions?.crop == nil)
