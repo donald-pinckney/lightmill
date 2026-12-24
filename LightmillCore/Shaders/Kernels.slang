@@ -884,8 +884,10 @@ KERNEL void dn_finish(uint3 id : SV_DispatchThreadID,
 // Color Mixer (ColorEqualizerModule): per-hue saturation, hue and brightness in Oklab.
 // lut holds three curves of p[2] entries over 0…360° of Oklab hue: chroma gain, hue shift
 // (degrees), brightness (log2).
-//                    p: w, h, lut size, entries per degree, threshold, to LMS (9), from LMS (9), M2 (9), M2⁻¹ (9)
-static const int CE_TO_LMS = 5, CE_FROM_LMS = 14, CE_M2 = 23, CE_M2_INV = 32;
+//                    p: w, h, lut size, entries per degree, threshold, to LMS (9), from LMS (9), M2 (9), M2⁻¹ (9), luminance (3)
+static const int CE_TO_LMS = 5, CE_FROM_LMS = 14, CE_M2 = 23, CE_M2_INV = 32, CE_LUM = 41;
+
+float largest(float3 v) { return max(v.x, max(v.y, v.z)); }
 
 KERNEL void ceq_apply(uint3 id : SV_DispatchThreadID,
                       uniform RWStructuredBuffer<float4> image,
@@ -894,7 +896,8 @@ KERNEL void ceq_apply(uint3 id : SV_DispatchThreadID,
 {
     uint i; if (outside(id, p, i)) return;
     float4 px = image[i];
-    float3 lms = mul3(p, CE_TO_LMS, px.xyz);
+    float3 below = min(px.xyz, float3(0.0)), light = px.xyz - below;
+    float3 lms = mul3(p, CE_TO_LMS, light);
     float3 lab = mul3(p, CE_M2, float3(signedCbrt(lms.x), signedCbrt(lms.y), signedCbrt(lms.z)));
     float c = sqrt(lab.y * lab.y + lab.z * lab.z);
     if (c <= 1e-6) return;
@@ -922,7 +925,11 @@ KERNEL void ceq_apply(uint3 id : SV_DispatchThreadID,
     float newC = max(c * gain, 0.0) * k;
     float3 lab2 = float3(lab.x * k, newC * cos(newHue), newC * sin(newHue));
     float3 l = mul3(p, CE_M2_INV, lab2);
-    image[i] = float4(mul3(p, CE_FROM_LMS, l * l * l), px.w);
+    // ColorEqualizerModule.adjusted.
+    float3 gray = float3(dot(p3(p, CE_LUM), below));
+    float3 all = (gray + (below - gray) * min(gain, 1.0)) * (k * k * k);
+    below += (all - below) * (largest(light) / (largest(light) + largest(-below)));
+    image[i] = float4(mul3(p, CE_FROM_LMS, l * l * l) + below, px.w);
 }
 
 // ---------------------------------------------------------------------------------------

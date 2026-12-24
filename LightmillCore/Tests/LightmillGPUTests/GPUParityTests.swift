@@ -251,7 +251,7 @@ final class GPUParityTests: XCTestCase {
     }
 
     /// Noise around black, below it too.
-    func testColorBalanceAroundBlack() throws {
+    func testColorToolsAroundBlack() throws {
         var random = SeededRandom(202)
         var noise = ImageBuffer(width: 64, height: 48)
         for i in 0..<noise.pixelCount {
@@ -263,6 +263,11 @@ final class GPUParityTests: XCTestCase {
         try compare(m, input: noise)
         m.shadows.luminance = 0.3; m.midtones.luminance = 0.4; m.contrast = -0.6
         try compare(m, input: noise, tolerance: 5e-4)
+        var mixer = ColorEqualizerModule()
+        mixer.hue = [30, 30, 30, 10, -20, 0, 40, 5]
+        mixer.saturation = [1.5, 0.4, 1, 1.8, 1, 0.6, 1, 0]
+        mixer.brightness = [1.4, 1, 0.5, 1, 1.8, 1, 0.2, 1]
+        try compare(mixer, input: noise)
     }
 
     // MARK: Renderer
