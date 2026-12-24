@@ -43,6 +43,16 @@ float signedCbrt_0(float v_1)
     return _S7;
 }
 
+float3 p3_0(float device* p_2, int o_1)
+{
+    return float3(p_2[o_1], p_2[o_1 + int(1)], p_2[o_1 + int(2)]);
+}
+
+float largest_0(float3 v_2)
+{
+    return max(v_2.x, max(v_2.y, v_2.z));
+}
+
 struct KernelContext_0
 {
     packed_float4 device* entryPointParams_image_0;
@@ -63,11 +73,14 @@ struct KernelContext_0
         return;
     }
     float4 _S9 = float4(*((&kernelContext_0)->entryPointParams_image_0+i_1)) ;
-    float3 lms_0 = mul3_0((&kernelContext_0)->entryPointParams_p_0, int(5), _S9.xyz);
+    float3 _S10 = _S9.xyz;
+    float3 _S11 = min(_S10, float3(0.0f) );
+    float3 light_0 = _S10 - _S11;
+    float3 lms_0 = mul3_0((&kernelContext_0)->entryPointParams_p_0, int(5), light_0);
     float3 lab_0 = mul3_0((&kernelContext_0)->entryPointParams_p_0, int(23), float3(signedCbrt_0(lms_0.x), signedCbrt_0(lms_0.y), signedCbrt_0(lms_0.z)));
-    float _S10 = lab_0.y;
-    float _S11 = lab_0.z;
-    float c_0 = sqrt(_S10 * _S10 + _S11 * _S11);
+    float _S12 = lab_0.y;
+    float _S13 = lab_0.z;
+    float c_0 = sqrt(_S12 * _S12 + _S13 * _S13);
     if(c_0 <= 9.99999997475242708e-07f)
     {
         return;
@@ -76,8 +89,8 @@ struct KernelContext_0
     float w_1;
     if(threshold_0 > 0.0f)
     {
-        float _S12 = min(c_0 / (0.15000000596046448f * threshold_0), 1.0f);
-        w_1 = _S12 * _S12 * (3.0f - 2.0f * _S12);
+        float _S14 = min(c_0 / (0.15000000596046448f * threshold_0), 1.0f);
+        w_1 = _S14 * _S14 * (3.0f - 2.0f * _S14);
     }
     else
     {
@@ -87,7 +100,7 @@ struct KernelContext_0
     {
         return;
     }
-    float h_1 = atan2(_S11, _S10) * 180.0f / 3.1415927410125732f;
+    float h_1 = atan2(_S13, _S12) * 180.0f / 3.1415927410125732f;
     float h_2;
     if(h_1 < 0.0f)
     {
@@ -102,15 +115,18 @@ struct KernelContext_0
     int i0_0 = clamp(int(xf_0), int(0), n_0 - int(1));
     float f_0 = xf_0 - float(i0_0);
     int i1_0 = (i0_0 + int(1)) % n_0;
-    int _S13 = n_0 + i0_0;
-    int _S14 = int(2) * n_0;
-    int _S15 = _S14 + i0_0;
-    float newHue_0 = (h_2 + (*((&kernelContext_0)->entryPointParams_lut_0+_S13) + (*((&kernelContext_0)->entryPointParams_lut_0+(n_0 + i1_0)) - *((&kernelContext_0)->entryPointParams_lut_0+_S13)) * f_0) * w_1) * 3.1415927410125732f / 180.0f;
-    float _S16 = lab_0.x;
-    float k_0 = exp2((*((&kernelContext_0)->entryPointParams_lut_0+_S15) + (*((&kernelContext_0)->entryPointParams_lut_0+(_S14 + i1_0)) - *((&kernelContext_0)->entryPointParams_lut_0+_S15)) * f_0) * min(11.199999809265137f * c_0 / max(_S16, 0.05000000074505806f), 3.0f) * w_1 / 3.0f);
-    float newC_0 = max(c_0 * (1.0f + (*((&kernelContext_0)->entryPointParams_lut_0+i0_0) + (*((&kernelContext_0)->entryPointParams_lut_0+i1_0) - *((&kernelContext_0)->entryPointParams_lut_0+i0_0)) * f_0 - 1.0f) * w_1), 0.0f) * k_0;
-    float3 l_0 = mul3_0((&kernelContext_0)->entryPointParams_p_0, int(32), float3(_S16 * k_0, newC_0 * cos(newHue_0), newC_0 * sin(newHue_0)));
-    *((&kernelContext_0)->entryPointParams_image_0+i_1) = packed_float4(float4(mul3_0((&kernelContext_0)->entryPointParams_p_0, int(14), l_0 * l_0 * l_0), _S9.w)) ;
+    int _S15 = n_0 + i0_0;
+    int _S16 = int(2) * n_0;
+    int _S17 = _S16 + i0_0;
+    float gain_0 = 1.0f + (*((&kernelContext_0)->entryPointParams_lut_0+i0_0) + (*((&kernelContext_0)->entryPointParams_lut_0+i1_0) - *((&kernelContext_0)->entryPointParams_lut_0+i0_0)) * f_0 - 1.0f) * w_1;
+    float newHue_0 = (h_2 + (*((&kernelContext_0)->entryPointParams_lut_0+_S15) + (*((&kernelContext_0)->entryPointParams_lut_0+(n_0 + i1_0)) - *((&kernelContext_0)->entryPointParams_lut_0+_S15)) * f_0) * w_1) * 3.1415927410125732f / 180.0f;
+    float _S18 = lab_0.x;
+    float k_0 = exp2((*((&kernelContext_0)->entryPointParams_lut_0+_S17) + (*((&kernelContext_0)->entryPointParams_lut_0+(_S16 + i1_0)) - *((&kernelContext_0)->entryPointParams_lut_0+_S17)) * f_0) * min(11.199999809265137f * c_0 / max(_S18, 0.05000000074505806f), 3.0f) * w_1 / 3.0f);
+    float newC_0 = max(c_0 * gain_0, 0.0f) * k_0;
+    float3 l_0 = mul3_0((&kernelContext_0)->entryPointParams_p_0, int(32), float3(_S18 * k_0, newC_0 * cos(newHue_0), newC_0 * sin(newHue_0)));
+    float3 gray_0 = float3(dot(p3_0((&kernelContext_0)->entryPointParams_p_0, int(41)), _S11)) ;
+    float _S19 = largest_0(light_0);
+    *((&kernelContext_0)->entryPointParams_image_0+i_1) = packed_float4(float4(mul3_0((&kernelContext_0)->entryPointParams_p_0, int(14), l_0 * l_0 * l_0) + (_S11 + ((gray_0 + (_S11 - gray_0) * float3(min(gain_0, 1.0f)) ) * float3((k_0 * k_0 * k_0))  - _S11) * float3((_S19 / (_S19 + largest_0(- _S11)))) ), _S9.w)) ;
     return;
 }
 

@@ -9,7 +9,7 @@ has a theme: one line naming what matters most in it.
 
 ## Unreleased
 
-- Color Grading no longer turns the darkest parts of a photo into green and other colored specks, which zooming in changed.
+- Color Grading and the Color Mixer no longer turn the darkest parts of a photo into green and other colored specks, which zooming in changed.
 - Zoomed in, a darktable edit that crops the photo before straightening it no longer shows the wrong part.
 - The Tone Equalizer can flatten tones but no longer turns them inside out. Edits where it already did look the same as before.
 - Rotating, flipping or straightening a photo before its picture has appeared turns it the right way.

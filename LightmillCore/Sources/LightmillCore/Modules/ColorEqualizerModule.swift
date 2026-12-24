@@ -23,6 +23,10 @@ import Foundation
 /// - **Saturation threshold** fades all of it out for near-greys (chroma below about
 ///   0.15 × the threshold), so neutral things stay neutral.
 ///
+/// A pixel's channels below 0 aren't light, and Oklab is endlessly steep there, so the
+/// adjustments are worked out from the channels above 0. What's below changes with them (see
+/// `adjusted`).
+///
 /// darktable also smooths its corrections spatially with a guided filter; Lightmill applies
 /// them per pixel (noted for imported edits that use it). Its "contrast" and "white
 /// level" had no measurable effect on flat colours and are carried over unchanged.
@@ -180,7 +184,8 @@ public struct ColorEqualizerModule: Tool {
     }
 
     func apply(_ rgb: SIMD3<Float>, lut: UnsafeBufferPointer<Float>) -> SIMD3<Float> {
-        let lms = Self.toLMS * rgb
+        let below = rgb.replacing(with: 0, where: rgb .> 0), light = rgb - below
+        let lms = Self.toLMS * light
         var lab = Oklab.m2 * SIMD3(Oklab.cbrt(lms.x), Oklab.cbrt(lms.y), Oklab.cbrt(lms.z))
         let c = (lab.y * lab.y + lab.z * lab.z).squareRoot()
         guard c > 1e-6 else { return rgb }
@@ -199,6 +204,14 @@ public struct ColorEqualizerModule: Tool {
         let newC = max(c * gain, 0) * k
         lab = SIMD3(lab.x * k, newC * cosf(newHue), newC * sinf(newHue))
         let l = Oklab.m2Inv * lab
-        return Self.fromLMS * (l * l * l)
+        return Self.fromLMS * (l * l * l) + Self.adjusted(below, light: light, saturation: gain, brightness: k * k * k)
+    }
+
+    /// What's below black, which loses its color and changes in brightness as the pixel's light
+    /// does, but less the more it outweighs the light: next to none, that has no color to go by.
+    private static func adjusted(_ below: SIMD3<Float>, light: SIMD3<Float>, saturation: Float, brightness: Float) -> SIMD3<Float> {
+        let gray = SIMD3(repeating: (RGBSpace.rec2020.luminance * below).sum())
+        let all = (gray + (below - gray) * min(saturation, 1)) * brightness
+        return below + (all - below) * (light.max() / (light.max() - below.min()))
     }
 }

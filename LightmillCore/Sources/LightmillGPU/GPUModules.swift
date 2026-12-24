@@ -274,6 +274,7 @@ extension ColorEqualizerModule: GPUModule {
         func m(_ x: Mat3) -> [Float] { [x.r0.x, x.r0.y, x.r0.z, x.r1.x, x.r1.y, x.r1.z, x.r2.x, x.r2.y, x.r2.z] }
         let p: [Float] = [Float(Self.lutSize), Float(Self.lutPerDegree), threshold]
             + m(Self.toLMS) + m(Self.fromLMS) + m(Oklab.m2) + m(Oklab.m2Inv)
+            + [RGBSpace.rec2020.luminance.x, RGBSpace.rec2020.luminance.y, RGBSpace.rec2020.luminance.z]
         try frame.run(.ceqApply, [frame.image, buffer], p)
     }
 }
