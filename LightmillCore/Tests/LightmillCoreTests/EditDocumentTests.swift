@@ -206,6 +206,75 @@ final class EditDocumentTests: XCTestCase {
         XCTAssertEqual(document.graph, document.start)
     }
 
+    /// An edit with what this version doesn't know: a tool that takes a second picture, from a
+    /// branch, and one with a mask.
+    static let newer: EditGraph = {
+        var graph = EditGraph.defaults(isRaw: true)
+        graph.insert(Node(tool: ToolID(rawValue: "newer"), priority: 30, settings: ToolSettings(version: 1, values: [:])), as: "newer")
+        graph.nodes["branched"] = TestGraphs.node(TestGraphs.bright)
+        graph.connect(.photo, "branched")
+        graph.connect("branched", "newer", "from a newer version")
+        graph.insert(TestGraphs.node(TestGraphs.bright), as: "exposure-2")
+        return TestGraphs.masking("exposure-2", from: .photo, in: graph)
+    }()
+
+    /// A tool that takes more than the picture isn't pasted: without its mask, it would change
+    /// the whole photo.
+    func testPasteLeavesOutWhatTakesMoreThanThePicture() {
+        var source = Self.newer, document = EditDocument(isRaw: true)
+        document.paste(source)
+        XCTAssertEqual(document.graph, document.start)
+        source.update(TestGraphs.bright)
+        document.paste(source)
+        var want = document.start
+        want.update(TestGraphs.bright)
+        XCTAssertEqual(document.graph, want)
+    }
+
+    /// Undoing Reset All brings all of it back. If another device has changed the links since,
+    /// tools that need theirs don't come back over the whole photo.
+    func testUndoingResetAllOfANewerEdit() {
+        for changed in [false, true] {
+            var document = EditDocument(Self.newer, isRaw: true)
+            document.change("crop") { $0.update(TestGraphs.cropped) }
+            let before = document.graph
+            document.resetAll()
+            if changed {
+                var library = document.graph
+                library.insert(TestGraphs.node(ColorBalanceRGBModule()), as: "grade-2")
+                document.saved = document.graph
+                document.merge(library, GraphClocks())
+            }
+            document.undo()
+            if changed {
+                XCTAssertTrue(document.graph.isEnabled("crop"))
+                XCTAssertTrue(document.graph.path().contains("grade-2"))
+                XCTAssertEqual(document.graph.path().filter { ["newer", "branched", "exposure-2", "mask"].contains($0) }, [])
+            } else {
+                XCTAssertEqual(document.graph, before)
+            }
+        }
+    }
+
+    /// A mask and its adjustments come back whatever another device did to the links.
+    func testUndoingResetAllBringsMasksBack() {
+        var document = EditDocument(isRaw: true)
+        let mask = NodeID.random(.linearGradient), exposure = NodeID(.exposure, in: mask)
+        document.change(mask) { $0.update(LinearGradientModule(), of: mask) }
+        document.change(exposure) { $0.update(TestGraphs.bright, of: exposure) }
+        document.resetAll()
+        XCTAssertEqual(document.graph.masks, [])
+        var library = document.graph
+        library.insert(TestGraphs.node(ColorBalanceRGBModule()), as: "grade-2")
+        document.saved = document.graph
+        document.merge(library, GraphClocks())
+        document.undo()
+        XCTAssertEqual(document.graph.masks.map(\.id), [mask])
+        XCTAssertTrue(document.graph.isEnabled(exposure))
+        XCTAssertTrue(document.graph.links.contains(Link(from: mask, to: exposure, input: Link.mask)))
+        XCTAssertTrue(document.graph.path().contains("grade-2"))
+    }
+
     func testResetAllCanBeUndone() {
         var document = EditDocument(isRaw: true)
         document.change("exposure") { $0.update(TestGraphs.bright) }
