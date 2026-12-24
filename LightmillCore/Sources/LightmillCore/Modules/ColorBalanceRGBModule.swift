@@ -6,6 +6,11 @@ import Foundation
 /// Lightmill's colour model is its own: hue and chroma in Oklab, tonal ranges from smooth
 /// weights over perceptual lightness, and the 4 ways as lift / power / gain / offset in
 /// linear RGB. It aims for the same feel as darktable's module, not the same numbers.
+///
+/// A pixel can be below black, in one channel or all: noise around black, a raised black level, or
+/// a color outside of Rec.2020. That isn't light, and Oklab and powers only mean something for
+/// light. Near 0 they're so steep that the smallest difference gives another color. So they work
+/// on the pixel's light, its channels above 0, and what's below is added again.
 public struct ColorBalanceRGBModule: Tool {
     public static let displayName = localized("Color Grading", comment: "A module (editing tool)")
 
@@ -82,10 +87,28 @@ public struct ColorBalanceRGBModule: Tool {
 
     // MARK: - Processing
 
+    /// Below this, 9.6 EV under middle gray, the weights go straight to black's: the root they're
+    /// made from is endlessly steep there.
+    static let nearBlack: Float = 1 / 4096
+    /// The most that a power brightens (5 EV), for the same reason.
+    static let mostGain: Float = 32
+
+    /// How much brighter a power makes `x`: x^gamma / x.
+    static func gain(_ x: Float, gamma: Float) -> Float { min(powf(max(x, 1e-6), gamma - 1), mostGain) }
+
     /// Tonal weights (shadows, midtones, highlights) for a luminance, summing to 1.
     func weights(luminance y: Float, white: Float) -> SIMD3<Float> {
+        let y = y / white
+        if y < Self.nearBlack {
+            let black = SIMD3<Float>(1, 0, 0)
+            return black + (weights(Self.nearBlack) - black) * (y / Self.nearBlack)
+        }
+        return weights(y)
+    }
+
+    private func weights(_ y: Float) -> SIMD3<Float> {
         // Perceptual lightness relative to white, so the ranges split where they look even.
-        let u = clamp(powf(max(y, 0) / white, 1 / 2.4), 0, 1)
+        let u = clamp(powf(y, 1 / 2.4), 0, 1)
         let s = powf(1 - u, 2 * max(shadowsWeight, 0.01))
         let h = powf(u, 2 * max(highlightsWeight, 0.01))
         let m = max(0, 1 - s - h)
@@ -130,8 +153,7 @@ public struct ColorBalanceRGBModule: Tool {
 
         image.mapRGB { input in
             var rgb = input
-            let y0 = (lumW * rgb).sum()
-            let w = weights(luminance: y0, white: white)
+            let w = weights(luminance: (lumW * rgb.replacing(with: 0, where: rgb .< 0)).sum(), white: white)
 
             // Brilliance: luminance by range, colour ratios unchanged.
             if !brilliance.isNeutral {
@@ -143,38 +165,36 @@ public struct ColorBalanceRGBModule: Tool {
             rgb += 0.0185 * (SIMD3(repeating: global.luminance) + tOffset)
             rgb += 0.1845 * w.x * (SIMD3(repeating: shadows.luminance) + tLift)
             rgb *= SIMD3(repeating: 1) + w.z * (SIMD3(repeating: highlights.luminance) + tGain)
+
+            // The rest is for light alone.
+            var below = rgb.replacing(with: 0, where: rgb .> 0)
+            rgb -= below
             if midtones.luminance != 0 || midtones.chroma != 0 {
                 let gamma = SIMD3(repeating: 1) + midtones.luminance + tPower
-                for c in 0..<3 where rgb[c] > 0 {
-                    rgb[c] = white * powf(rgb[c] / white, 1 / max(gamma[c], 0.05))
-                }
+                for c in 0..<3 { rgb[c] *= Self.gain(rgb[c] / white, gamma: 1 / max(gamma[c], 0.05)) }
             }
 
             // Contrast around the grey fulcrum, on luminance.
-            if contrast != 0 {
-                let y = (lumW * rgb).sum()
-                if y > 1e-6 { rgb *= grey * powf(y / grey, 1 + contrast) / y }
-            }
+            if contrast != 0 { rgb *= Self.gain((lumW * rgb).sum() / grey, gamma: 1 + contrast) }
 
-            guard needsLab else { return rgb }
+            guard needsLab else { return rgb + below }
             var lab = Oklab.fromXYZ(toXYZ * rgb)
             var a = lab.y, b = lab.z
             if hueAngle != 0 { (a, b) = (a * cosH - b * sinH, a * sinH + b * cosH) }
-            var c = sqrtf(a * a + b * b)
-            if c > 1e-6 {
-                var gainC = 1 + chroma.global + (SIMD3(chroma.shadows, chroma.midtones, chroma.highlights) * w).sum()
-                // Vibrance favours muted colours.
-                gainC *= 1 + vibrance * max(0, 1 - c / 0.2)
-                // Saturation: chroma and lightness move together, so more saturated
-                // colours also get denser, like film.
-                let sat = saturation.global + (SIMD3(saturation.shadows, saturation.midtones, saturation.highlights) * w).sum()
-                gainC *= 1 + sat
-                lab.x *= max(0.2, 1 - 0.5 * sat * c / (c + 0.05))
-                let newC = max(c * gainC, 0)
-                a *= newC / c; b *= newC / c; c = newC
-            }
-            lab.y = a; lab.z = b
-            return fromXYZ * Oklab.toXYZ(lab)
+            let c = sqrtf(a * a + b * b)
+            var gainC = 1 + chroma.global + (SIMD3(chroma.shadows, chroma.midtones, chroma.highlights) * w).sum()
+            // Vibrance favours muted colours.
+            gainC *= 1 + vibrance * max(0, 1 - c / 0.2)
+            // Saturation: chroma and lightness move together, so more saturated
+            // colours also get denser, like film.
+            let sat = saturation.global + (SIMD3(saturation.shadows, saturation.midtones, saturation.highlights) * w).sum()
+            gainC = max(gainC * (1 + sat), 0)
+            lab.x *= max(0.2, 1 - 0.5 * sat * c / (c + 0.05))
+            lab.y = a * gainC; lab.z = b * gainC
+            // What's below black loses its color as the light does, so that no color at all is gray.
+            let gray = SIMD3(repeating: (lumW * below).sum())
+            below = gray + (below - gray) * min(gainC, 1)
+            return fromXYZ * Oklab.toXYZ(lab) + below
         }
     }
 }

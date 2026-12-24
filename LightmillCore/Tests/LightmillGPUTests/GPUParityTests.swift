@@ -250,6 +250,21 @@ final class GPUParityTests: XCTestCase {
         try compare(c)
     }
 
+    /// Noise around black, below it too.
+    func testColorBalanceAroundBlack() throws {
+        var random = SeededRandom(202)
+        var noise = ImageBuffer(width: 64, height: 48)
+        for i in 0..<noise.pixelCount {
+            let size = powf(10, .random(in: -6 ... -1, using: &random))
+            for c in 0..<3 { noise.pixels[4 * i + c] = size * .random(in: -1...1, using: &random) }
+        }
+        var m = ColorBalanceRGBModule()
+        m.hueAngle = 54; m.saturation.global = -0.3
+        try compare(m, input: noise)
+        m.shadows.luminance = 0.3; m.midtones.luminance = 0.4; m.contrast = -0.6
+        try compare(m, input: noise, tolerance: 5e-4)
+    }
+
     // MARK: Renderer
 
     func testFullEditMatchesCPUWithTwoTransfers() throws {

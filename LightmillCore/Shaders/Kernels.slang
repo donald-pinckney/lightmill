@@ -276,6 +276,10 @@ static const int CB_CHROMA = 91;          // global, shadows, midtones, highligh
 static const int CB_VIBRANCE = 95;
 static const int CB_SATURATION = 96;      // global, shadows, midtones, highlights
 
+/// ColorBalanceRGBModule.nearBlack, mostGain and gain.
+static const float CB_NEAR_BLACK = 1.0 / 4096.0, CB_MOST_GAIN = 32.0;
+float powerGain(float x, float gamma) { return min(pow(max(x, 1e-6), gamma - 1.0), CB_MOST_GAIN); }
+
 KERNEL void colorbalance(uint3 id : SV_DispatchThreadID,
                          uniform RWStructuredBuffer<float4> image,
                          uniform StructuredBuffer<float> p)
@@ -286,11 +290,12 @@ KERNEL void colorbalance(uint3 id : SV_DispatchThreadID,
     float white = p[CB_WHITE];
 
     // Tonal weights (shadows, midtones, highlights).
-    float y0 = dot(p3(p, CB_LUM), rgb);
-    float u = clamp(pow(max(y0, 0.0) / white, 1.0 / 2.4), 0.0, 1.0);
+    float y0 = dot(p3(p, CB_LUM), max(rgb, float3(0.0))) / white;
+    float u = clamp(pow(max(y0, CB_NEAR_BLACK), 1.0 / 2.4), 0.0, 1.0);
     float ws = pow(1.0 - u, 2.0 * max(p[CB_SHADOWS_W], 0.01));
     float wh = pow(u, 2.0 * max(p[CB_HIGHLIGHTS_W], 0.01));
     float3 w = float3(ws, max(0.0, 1.0 - ws - wh), wh);
+    if (y0 < CB_NEAR_BLACK) w = lerp(float3(1.0, 0.0, 0.0), w, y0 / CB_NEAR_BLACK);
 
     if (p[CB_FLAGS] != 0.0) {
         float b = 1.0 + p[CB_BRILLIANCE] + dot(float3(p[CB_BRILLIANCE + 1], p[CB_BRILLIANCE + 2], p[CB_BRILLIANCE + 3]), w);
@@ -300,17 +305,16 @@ KERNEL void colorbalance(uint3 id : SV_DispatchThreadID,
     rgb += 0.0185 * (float3(p[CB_OFFSET]) + p3(p, CB_OFFSET + 1));
     rgb += 0.1845 * w.x * (float3(p[CB_LIFT]) + p3(p, CB_LIFT + 1));
     rgb *= float3(1.0) + w.z * (float3(p[CB_GAIN]) + p3(p, CB_GAIN + 1));
+
+    // The rest is for light alone.
+    float3 below = min(rgb, float3(0.0));
+    rgb -= below;
     if (p[CB_FLAGS + 1] != 0.0) {
         float3 gamma = float3(1.0 + p[CB_POWER]) + p3(p, CB_POWER + 1);
-        for (int c = 0; c < 3; c++)
-            if (rgb[c] > 0.0) rgb[c] = white * pow(rgb[c] / white, 1.0 / max(gamma[c], 0.05));
+        for (int c = 0; c < 3; c++) rgb[c] *= powerGain(rgb[c] / white, 1.0 / max(gamma[c], 0.05));
     }
 
-    if (p[CB_FLAGS + 2] != 0.0) {
-        float y = dot(p3(p, CB_LUM), rgb);
-        float grey = p[CB_GREY];
-        if (y > 1e-6) rgb *= grey * pow(y / grey, 1.0 + p[CB_CONTRAST]) / y;
-    }
+    if (p[CB_FLAGS + 2] != 0.0) rgb *= powerGain(dot(p3(p, CB_LUM), rgb) / p[CB_GREY], 1.0 + p[CB_CONTRAST]);
 
     if (p[CB_FLAGS + 3] != 0.0) {
         float3 lms = mul3(p, CB_OK_M1, mul3(p, CB_TO_XYZ, rgb));
@@ -323,21 +327,19 @@ KERNEL void colorbalance(uint3 id : SV_DispatchThreadID,
             a = a2;
         }
         float c = sqrt(a * a + bb * bb);
-        if (c > 1e-6) {
-            float gainC = 1.0 + p[CB_CHROMA] + dot(float3(p[CB_CHROMA + 1], p[CB_CHROMA + 2], p[CB_CHROMA + 3]), w);
-            gainC *= 1.0 + p[CB_VIBRANCE] * max(0.0, 1.0 - c / 0.2);
-            float sat = p[CB_SATURATION] + dot(float3(p[CB_SATURATION + 1], p[CB_SATURATION + 2], p[CB_SATURATION + 3]), w);
-            gainC *= 1.0 + sat;
-            lab.x *= max(0.2, 1.0 - 0.5 * sat * c / (c + 0.05));
-            float newC = max(c * gainC, 0.0);
-            a *= newC / c;
-            bb *= newC / c;
-        }
-        lab.y = a; lab.z = bb;
+        float gainC = 1.0 + p[CB_CHROMA] + dot(float3(p[CB_CHROMA + 1], p[CB_CHROMA + 2], p[CB_CHROMA + 3]), w);
+        gainC *= 1.0 + p[CB_VIBRANCE] * max(0.0, 1.0 - c / 0.2);
+        float sat = p[CB_SATURATION] + dot(float3(p[CB_SATURATION + 1], p[CB_SATURATION + 2], p[CB_SATURATION + 3]), w);
+        gainC = max(gainC * (1.0 + sat), 0.0);
+        lab.x *= max(0.2, 1.0 - 0.5 * sat * c / (c + 0.05));
+        lab.y = a * gainC; lab.z = bb * gainC;
+        // What's below black loses its color as the light does.
+        float3 gray = float3(dot(p3(p, CB_LUM), below));
+        below = gray + (below - gray) * min(gainC, 1.0);
         float3 l = mul3(p, CB_OK_M2_INV, lab);
         rgb = mul3(p, CB_FROM_XYZ, mul3(p, CB_OK_M1_INV, l * l * l));
     }
-    image[i] = float4(rgb, px.w);
+    image[i] = float4(rgb + below, px.w);
 }
 
 // ---------------------------------------------------------------------------------------
