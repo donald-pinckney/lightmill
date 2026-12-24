@@ -18,6 +18,23 @@
   before asking for review of anything that touches the engine or the apps, and say in the
   pull request what ran. `tools/release-alpha.sh` runs it before every release, and the
   engine's tests on Linux and macOS too (the Full tests workflow, also on demand).
+- **Checks run once, and Linux's run on GitHub** (the maintainer, 2026-12-24), so that
+  nobody waits for a queue on the maintainer's Mac:
+  - **While working,** run only the tests that cover the change (`swift test --filter …`).
+    Run `tools/check.sh` once, on the commit that's handed over.
+  - **Linux tests run on GitHub,** where several can run at once: push the branch, start
+    `gh-bot workflow run tests.yml --ref <branch>`, and read it with `gh-bot run view <id>`.
+    Check that it ran on the right commit. `tools/linux/test.sh` is for finding a Linux bug.
+  - **A result counts for every commit with the same files** (the same
+    `git rev-parse HEAD^{tree}`), so a rebase that changes none needs no new run.
+  - **Pull requests that merge together need one full run,** on the last of them, over the
+    current `main`. Two that each passed can still fail together.
+  - **Only one heavy run at a time on the Mac** (`tools/check.sh`, `xcodebuild`), when several
+    agents work there: `lockf -k <one lock file they share> <command>`.
+  - **Read the result itself** ("All checks passed", the count of failures), not only that
+    the command has ended.
+  - **Keep array and arithmetic expressions in tests short:** GitHub's machine is slower, and
+    the compiler gives up on long ones there.
 - **Apple-only code is tested too.** Anything that needs Core Image, ImageIO or other
   Apple frameworks goes in `LightmillApple` (or another package target), not `App/`, with
   tests that run on a Mac. Test the property the user sees, end to end (file in, file
