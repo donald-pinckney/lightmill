@@ -63,6 +63,8 @@ final class KeptDenoiseTests: XCTestCase {
             backend.kernels = []
             let shown = try renderer.renderDisplay(photo, graph: graph, context: context, space: .sRGB, sourceKey: "photo")
             XCTAssertEqual(backend.kernels.filter { $0 == .dnFinish }.count, denoised, what, line: line)
+            // Only color takes two passes.
+            if denoised == 1 { XCTAssertEqual(backend.kernels.filter { $0 == .dnShrink }.count, DenoiseModule.levels, what, line: line) }
             XCTAssertEqual(renderer.lastStats.transfers, uploads, what, line: line)
             XCTAssertEqual(shown.rgba, try GPURenderer(backend: backend.backend).renderDisplay(photo, graph: graph, context: context, space: .sRGB).rgba, what, line: line)
         }

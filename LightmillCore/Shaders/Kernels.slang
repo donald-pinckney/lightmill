@@ -770,7 +770,8 @@ KERNEL void sharpen_apply(uint3 id : SV_DispatchThreadID,
 // accumulator again (keeping g for the way back) for the second. Per level, dn_atrous_h
 // then dn_atrous_v blur with the B3 kernel, taps `step` apart, and dn_shrink adds the
 // garrote-shrunk detail (fine − coarse) to the accumulator; dn_finish turns coarse +
-// accumulated detail back into RGB.
+// accumulated detail back into RGB. Without colour's noise there's only one pass, from
+// dn_forward, and g is 1.
 
 static const float DN_TAPS[5] = { 1.0 / 16.0, 4.0 / 16.0, 6.0 / 16.0, 4.0 / 16.0, 1.0 / 16.0 };
 
@@ -782,7 +783,7 @@ float dnTrust(float y, float a, float b, float lo, float hi)
     return x * x * (3.0 - 2.0 * x);
 }
 
-/// c = (Y, U, V, 0) of image; acc = 0.                                        p: w, h
+/// c = (Y, U, V, 0) of image; acc = (0, 0, 0, 1).                             p: w, h
 KERNEL void dn_forward(uint3 id : SV_DispatchThreadID,
                        uniform RWStructuredBuffer<float4> image,
                        uniform RWStructuredBuffer<float4> c,
@@ -792,7 +793,7 @@ KERNEL void dn_forward(uint3 id : SV_DispatchThreadID,
     uint i; if (outside(id, p, i)) return;
     float3 v = image[i].xyz;
     c[i] = float4((v.x + v.y + v.z) / 3.0, (v.x - v.z) / 2.0, (v.x + v.z) / 2.0 - v.y, 0.0);
-    acc[i] = float4(0.0);
+    acc[i] = float4(0.0, 0.0, 0.0, 1.0);
 }
 
 /// From the first pass's coarse + acc, g = Y with its noise removed, giving way to Y itself

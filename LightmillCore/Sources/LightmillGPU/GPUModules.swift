@@ -255,9 +255,11 @@ extension DenoiseModule: GPUModule {
             }
         }
         try frame.run(.dnForward, [frame.image, c, acc])
-        try levels { _ in SIMD3(Self.brightnessK, 0, 0) }
-        try frame.run(.dnRelative, [frame.image, c, acc],
-                      brightness)
+        if color > 0 {
+            try levels { _ in SIMD3(Self.brightnessK, 0, 0) }
+            try frame.run(.dnRelative, [frame.image, c, acc],
+                          brightness)
+        }
         try levels { thresholds(level: $0, scale: scale) }
         try frame.run(.dnFinish, [frame.image, c, acc])
     }
