@@ -189,6 +189,10 @@
     "detail" : 0.25,
     "version" : 1
   },
+  "mix" : {
+    "mode" : "normal",
+    "version" : 1
+  },
   "orientation" : {
     "orientation" : "from_file",
     "version" : 1

@@ -51,10 +51,13 @@ public struct PreparedRegion: Sendable {
         package var level: Int
         package var places: [NodeID: SmallCopy.Place]
 
-        /// Up to the last of the filters: nothing needs the finished photo.
+        /// Up to the last of the filters: nothing needs the finished photo. In two branches, one
+        /// isn't made from the other.
         package func plan(_ planning: Pipeline.Planning) -> PipelinePlan {
             let plan = planning(graph, context).sized(by: frames, scale: shrink)
-            return plan.steps.last { places[$0.node] != nil }.map { plan.upTo($0.node) } ?? plan
+            var needed = plan
+            needed.steps = PipelinePlan.needed(for: Set(places.keys), of: plan.steps)
+            return needed
         }
     }
     /// Nil if no filter needs one. If it's there, `image` has too little around the region to
@@ -189,12 +192,13 @@ public enum RegionRender {
                 step.module is CropModule ? 2 : step.module is FlipModule ? 1 : WarpChain.parts(step).isEmpty ? nil : 0
             }
             guard kinds == kinds.sorted(), kinds.filter({ $0 == 1 }).count < 2, kinds.filter({ $0 == 2 }).count < 2 else { return nil }
-            let geometry = Set(path.filter { $0.module is FlipModule || !WarpChain.parts($0).isEmpty }.map(\.node)), onPath = Set(path.map(\.node))
+            let geometry = Set(path.filter { $0.module is FlipModule || !WarpChain.parts($0).isEmpty }.map(\.node))
+            let pictures = Set(PipelinePlan.needed(for: [plan.result], of: plan.steps, masks: false).map(\.node))
             for step in plan.steps {
                 guard let tool = step.module as? any PyramidTool, tool.reach(longEdge: 1000) > 0 else { continue }
                 // ...and that its filters come after the first two. An edit from darktable can
                 // have another order. A filter that only a mask needs may be anywhere.
-                guard onPath.contains(step.node), geometry.isSubset(of: step.type.frame) else { return nil }
+                guard pictures.contains(step.node), geometry.isSubset(of: step.type.frame) else { return nil }
                 let long = frames[plan.frame(of: step, in: frames)].longEdge
                 let spacing = type(of: tool).filter.spacing(longEdge: Float(Double(long) * scale))
                 // In a very tight crop, Local Contrast's pyramid may end before this level.
@@ -232,7 +236,7 @@ public enum RegionRender {
         // How far each way through the graph looks in each frame.
         var reaches: [NodeID: [Int]] = [:]
         for step in plan.steps {
-            let inputs = [step.image, step.mask?.node].compactMap { $0.flatMap { reaches[$0] } }, at = plan.frame(of: step, in: frames)
+            let inputs = [step.image, step.over, step.mask?.node].compactMap { $0.flatMap { reaches[$0] } }, at = plan.frame(of: step, in: frames)
             var reach = frames.indices.map { i in inputs.map { $0[i] }.max() ?? 0 }
             reach[at] += coarse?.reaches[step.node] ?? step.module.reach(longEdge: Float(frames[at].longEdge))
             reaches[step.node] = reach

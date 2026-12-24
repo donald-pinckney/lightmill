@@ -495,7 +495,7 @@ public final class GPURenderer {
                 let kept = renderer.kept(of: sourceKey, photo: photo, keys: Set(keys.values))
                 known = keys.compactMapValues { kept.pictures[$0] }
                 stats.reused = known.count
-                steps = PipelinePlan.needed(for: plan.result, of: steps, knowing: Set(known.keys))
+                steps = PipelinePlan.needed(for: [plan.result], of: steps, knowing: Set(known.keys))
                 for (node, picture) in known where !steps.contains(where: { $0.node == node }) { results[node] = picture }
                 if context.noise == nil { context.noise = kept.noise }
             }
@@ -517,8 +517,14 @@ public final class GPURenderer {
                 let mask = step.mask.map { input in
                     plan.drawn(input, photo: (source.width, source.height), context: context).map(Mask.drawn) ?? .made(take(input.node, for: i), input)
                 }
+                // A branch with nothing in it is the picture itself.
+                let over = step.over.map { $0 == step.image ? results[$0]! : take($0, for: i) }
                 var picture = step.module is any GradientMask ? Picture(ImageBuffer(width: source.width, height: source.height)) : take(step.image, for: i)
-                try run(step, on: &picture, mask: mask)
+                if let over, let mix = step.module as? MixModule {
+                    try self.mix(over, into: &picture, mix.mode, step.opacity, mask)
+                } else {
+                    try run(step, on: &picture, mask: mask)
+                }
                 results[step.node] = picture
             }
             return results[plan.result]!
@@ -586,6 +592,21 @@ public final class GPURenderer {
                 picture = Picture(image)
                 stats.cpuSteps += 1
             }
+        }
+
+        /// Mixes a branch into the picture under it.
+        private func mix(_ over: Picture, into picture: inout Picture, _ mode: MixModule.Mode, _ opacity: Float?, _ mask: Mask?) throws {
+            if mode == .normal, opacity == nil, mask == nil { return picture = over }
+            let f = try frame(), under = try onGPU(picture), branch = try onGPU(over), (width, height) = (picture.width, picture.height)
+            if isKnownUniquelyReferenced(&picture) {
+                picture.onCPU = nil
+            } else {
+                picture = Picture(try f.takeBuffer(width: width, height: height), width: width, height: height, from: f)
+            }
+            f.releaseScratch()
+            f.work(on: picture.onGPU!, width: width, height: height)
+            try f.run(.mixOver, [picture.onGPU!, under, branch, mask.map { try buffer($0) } ?? under], [opacity ?? 1, mask == nil ? 0 : 1, Float(mode.rawValue)])
+            stats.gpuSteps += 1
         }
 
         // MARK: Where a picture is

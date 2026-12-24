@@ -86,6 +86,9 @@ public struct ToolType: Equatable, Sendable {
     /// Its mask is drawn on the photo as decoded, and is in that frame, whatever picture the
     /// tool is linked to.
     public var isDrawn = false
+    /// It mixes a branch, its `Link.over` input, into the picture it takes. The two have to be of
+    /// the same type, but for color.
+    public var mixes = false
     /// The settings that add color to a gray picture, unless they're 0. No other tool gives a
     /// gray picture color (`EditModule.onGray`).
     public var tints: [String] = []
@@ -93,13 +96,14 @@ public struct ToolType: Equatable, Sendable {
     /// a tool that keeps or carries it loses it.
     public var noise = NoiseEffect.loses
 
-    public init(takesScene: Bool = false, gives: Result = .same, movesPixels: Bool = false, changesMasks: Bool = false, isDrawn: Bool = false,
+    public init(takesScene: Bool = false, gives: Result = .same, movesPixels: Bool = false, changesMasks: Bool = false, isDrawn: Bool = false, mixes: Bool = false,
                 tints: [String] = [], noise: NoiseEffect = .loses) {
         self.takesScene = takesScene
         self.gives = gives
         self.movesPixels = movesPixels
         self.changesMasks = changesMasks
         self.isDrawn = isDrawn
+        self.mixes = mixes
         self.tints = tints
         self.noise = noise
     }
@@ -121,6 +125,7 @@ public struct ToolType: Equatable, Sendable {
         .localContrast: ToolType(),
         .linearGradient: ToolType(gives: .mask, isDrawn: true),
         .radialGradient: ToolType(gives: .mask, isDrawn: true),
+        .mix: ToolType(mixes: true),
     ]
 }
 
@@ -135,6 +140,13 @@ public struct GraphProblem: Equatable, Sendable {
         /// The mask has been through other geometry than the picture. To fit, it goes back
         /// through `undo`, in that order, then through `apply`.
         case maskInAnotherFrame(undo: [NodeID], apply: [NodeID])
+        /// Only one of a Mix's branch and the picture under it has been through these. They'd show
+        /// different parts of the photo, so they aren't mixed.
+        case branchInAnotherFrame([NodeID])
+        /// One of a Mix's branch and the picture under it is after tone mapping, and the other isn't.
+        case branchInOtherLight
+        /// A Mix in a mode for a display's light, before tone mapping.
+        case modeNeedsDisplay
         /// Denoise should remove noise whose strength isn't known: it leaves that alone.
         case unknownNoise
     }
@@ -159,7 +171,7 @@ extension EditGraph {
             let mask = inputs[id]?[Link.mask].map(type)
             // One whose mask can't be used, because that's off, say, does nothing.
             let isUsable = mask.map { $0.pixels == .mask } ?? true
-            let tool = nodes[id].flatMap { $0.isOn && isUsable ? tools[$0.tool] : nil }
+            var tool = nodes[id].flatMap { $0.isOn && isUsable ? tools[$0.tool] : nil }
             var image = inputs[id]?[Link.image].map(type)
             if tool?.isDrawn == true { image = photo }
             func report(_ kind: GraphProblem.Kind) { problems[id, default: []].append(GraphProblem(node: id, kind: kind)) }
@@ -175,6 +187,26 @@ extension EditGraph {
             }
             var result = image ?? mask ?? photo
             takes[id] = result
+            if tool?.mixes == true {
+                var over = inputs[id]?[Link.over].map(type)
+                if over?.pixels == .mask {
+                    report(.maskForPicture)
+                    over?.pixels = photo.pixels
+                }
+                let apart = over.map { Set($0.frame).symmetricDifference(result.frame) } ?? []
+                var mixed = false
+                if let over, over.frame != result.frame {
+                    report(.branchInAnotherFrame((over.frame + result.frame).filter(apart.contains)))
+                } else if let over, over.light != result.light {
+                    report(.branchInOtherLight)
+                } else if over != nil, result.light == .scene, let node = nodes[id], (try? MixModule(settings: node.settings))?.mode == .screen {
+                    report(.modeNeedsDisplay)
+                } else if let over {
+                    if result.isGray { result.pixels = over.pixels }
+                    mixed = true
+                }
+                if !mixed { tool = nil } // It does nothing.
+            }
             if let tool {
                 if tool.takesScene, result.light == .display, photo.light == .scene { report(.sceneToolAfterToneMapping) }
                 if let image, let mask, mask.pixels == .mask, mask.frame != image.frame {

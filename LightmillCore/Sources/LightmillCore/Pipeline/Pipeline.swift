@@ -41,6 +41,8 @@ public struct PipelineStep: @unchecked Sendable {
     public var node = NodeID.output
     /// The node whose result it changes, or the photo.
     public var image = NodeID.photo
+    /// For a Mix: the node whose result it mixes in.
+    public var over: NodeID?
     /// How much of its change to keep, for each pixel.
     public var mask: MaskInput?
     /// What its result is.
@@ -111,7 +113,8 @@ public struct PipelinePlan: Sendable {
     /// Whether the render needs `RenderContext.noise`.
     public var measuresNoise: Bool { steps.contains { ($0.module as? DenoiseModule)?.isActive == true } }
 
-    /// The steps the finished photo itself goes through, without those that make masks.
+    /// The steps the finished photo itself goes through, without its branches and those that make
+    /// masks. All of its geometry is there: a branch has none of its own.
     var path: [PipelineStep] {
         var path: [PipelineStep] = [], at = steps.last?.node
         for step in steps.reversed() where step.node == at {
@@ -123,14 +126,15 @@ public struct PipelinePlan: Sendable {
 
     /// What the GPU renderer keeps while other steps change, each with its key. That's what
     /// Denoise makes, before it's mixed in: it takes most of a render's time there. It's only kept
-    /// if it comes before the photo's geometry, and only of the last two. And it's the photo, if
-    /// what's left to run needs it. So there are at most three.
+    /// if it comes before the photo's geometry, and only of the last two, also in branches. And
+    /// it's the photo, if what's left to run needs it. So there are at most three.
     ///
     /// - Parameter photo: as for `keys`.
     package func kept(photo: Int) -> [NodeID: Int] {
-        let denoised = path.prefix { $0.type.frame.isEmpty }.filter { $0.module is DenoiseModule }.suffix(2), keys = keys(photo: photo)
+        let denoised = Self.needed(for: [result], of: steps, masks: false).filter { $0.type.frame.isEmpty && $0.module is DenoiseModule }.suffix(2)
+        let keys = keys(photo: photo)
         var kept = Dictionary(uniqueKeysWithValues: denoised.map { ($0.node, $0.key(on: keys[$0.image])) })
-        if kept.isEmpty || Self.lastUse(in: Self.needed(for: result, of: steps, knowing: Set(kept.keys)))[.photo] != nil { kept[.photo] = photo }
+        if kept.isEmpty || Self.lastUse(in: Self.needed(for: [result], of: steps, knowing: Set(kept.keys)))[.photo] != nil { kept[.photo] = photo }
         return kept
     }
 
@@ -140,6 +144,7 @@ public struct PipelinePlan: Sendable {
         var lastUse: [NodeID: Int] = [:]
         for (i, step) in steps.enumerated() {
             if !(step.module is any GradientMask) { lastUse[step.image] = i }
+            if let over = step.over { lastUse[over] = i }
             if let mask = step.mask { lastUse[mask.node] = i }
         }
         return lastUse
@@ -148,18 +153,21 @@ public struct PipelinePlan: Sendable {
     /// The steps up to a node, whose result is then this plan's.
     func upTo(_ node: NodeID) -> PipelinePlan {
         var plan = self
-        plan.steps = Self.needed(for: node, of: steps)
+        plan.steps = Self.needed(for: [node], of: steps)
         return plan
     }
 
-    /// The steps that `node`'s result needs, if what the tools of `known` make is there already.
-    /// One of those is still needed if that has to be mixed in.
-    package static func needed(for node: NodeID, of steps: [PipelineStep], knowing known: Set<NodeID> = []) -> [PipelineStep] {
-        var needed: Set = [node], result: [PipelineStep] = []
+    /// The steps that these nodes' results need, if what the tools of `known` make is there
+    /// already. One of those is still needed if that has to be mixed in.
+    ///
+    /// - Parameter masks: also those that only make masks.
+    package static func needed(for nodes: Set<NodeID>, of steps: [PipelineStep], knowing known: Set<NodeID> = [], masks: Bool = true) -> [PipelineStep] {
+        var needed = nodes, result: [PipelineStep] = []
         for step in steps.reversed() where needed.contains(step.node) && (step.mixes || !known.contains(step.node)) {
             result.append(step)
             needed.insert(step.image)
-            if let mask = step.mask { needed.insert(mask.node) }
+            if let over = step.over { needed.insert(over) }
+            if masks, let mask = step.mask { needed.insert(mask.node) }
         }
         return result.reversed()
     }
@@ -177,6 +185,7 @@ public struct PipelinePlan: Sendable {
             var hasher = Hasher()
             hasher.combine(step.key(on: keys[step.image]))
             hasher.combine(step.opacity)
+            hasher.combine(step.over.map { keys[$0] })
             if let mask = step.mask {
                 hasher.combine(keys[mask.node])
                 hasher.combine(mask.undo.count)
@@ -263,8 +272,10 @@ public enum Pipeline {
         }
         for (i, step) in plan.steps.enumerated() where step.drawn == nil {
             let mask = step.mask.map { plan.drawn($0, photo: photo, context: context)?.image() ?? plan.moved(take($0.node, for: i), $0, photo: photo, context: context) }
+            // A branch with nothing in it is the picture itself.
+            let over = step.over.map { $0 == step.image ? results[$0]! : take($0, for: i) }
             var image = step.module is any GradientMask ? ImageBuffer(width: source.width, height: source.height) : take(step.image, for: i)
-            if let change = run(step, on: &image, mask: mask, context: context, coarse: coarse[step.node]) { changes[step.node] = change }
+            if let change = run(step, on: &image, over: over, mask: mask, context: context, coarse: coarse[step.node]) { changes[step.node] = change }
             results[step.node] = image
         }
         return RenderResult(image: results[plan.result]!, notes: plan.notes)
@@ -273,14 +284,15 @@ public enum Pipeline {
     /// Runs one step on the CPU, and mixes the picture before and after it by its opacity and
     /// its mask. A picture that changed size can't be mixed.
     public static func run(_ step: PipelineStep, on image: inout ImageBuffer, mask: ImageBuffer? = nil, context: RenderContext) {
-        _ = run(step, on: &image, mask: mask, context: context, coarse: nil)
+        _ = run(step, on: &image, over: nil, mask: mask, context: context, coarse: nil)
     }
 
     /// The same, with `coarse` for a step that's a `PyramidTool`.
-    private static func run(_ step: PipelineStep, on image: inout ImageBuffer, mask: ImageBuffer?, context: RenderContext, coarse: CoarseLevels?) -> Plane? {
-        guard step.opacity != nil || mask != nil else { return process(step, &image, context: context, coarse: coarse) }
+    private static func run(_ step: PipelineStep, on image: inout ImageBuffer, over: ImageBuffer?, mask: ImageBuffer?, context: RenderContext,
+                            coarse: CoarseLevels?) -> Plane? {
+        guard step.opacity != nil || mask != nil else { return process(step, &image, over: over, context: context, coarse: coarse) }
         let before = step.makesMask ? ImageBuffer(width: image.width, height: image.height) : image
-        let change = process(step, &image, context: context, coarse: coarse)
+        let change = process(step, &image, over: over, context: context, coarse: coarse)
         guard before.width == image.width && before.height == image.height else { return change }
         if let mask {
             guard mask.width == image.width && mask.height == image.height else {
@@ -294,7 +306,11 @@ public enum Pipeline {
         return change
     }
 
-    private static func process(_ step: PipelineStep, _ image: inout ImageBuffer, context: RenderContext, coarse: CoarseLevels?) -> Plane? {
+    private static func process(_ step: PipelineStep, _ image: inout ImageBuffer, over: ImageBuffer?, context: RenderContext, coarse: CoarseLevels?) -> Plane? {
+        if let over, let mix = step.module as? MixModule {
+            mix.process(&image, over: over)
+            return nil
+        }
         let context = step.context(context)
         if let coarse, let tool = step.module as? any PyramidTool { return tool.process(&image, context: context, coarse: coarse) }
         if context.pixelScale != nil, case .warp(let warp) = step.geometry(inputWidth: image.width, inputHeight: image.height, context: context) {

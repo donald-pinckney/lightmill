@@ -11,6 +11,8 @@ extension PipelinePlan {
     ///   those above, so that a picture arrives in its place; and for a tool that moves
     ///   pixels, where before and after can't be mixed. For a mask that someone switched off or
     ///   deleted there's no note: they asked for it.
+    /// - **A Mix whose branch doesn't fit the picture under it** (`GraphProblem.Kind`) passes that
+    ///   on, and the notes say why.
     /// - **A mask where a picture belongs** stands for the picture it was made from. For a
     ///   gradient that's the photo.
     /// - **An input with no link** takes the photo.
@@ -58,7 +60,13 @@ extension PipelinePlan {
         while true {
             let unusable = Set(checked.problems.filter { $0.kind == .pictureForMask }.map(\.node).filter { running[$0] != nil }
                 + masked.filter { running[$0]?.type.movesPixels == true })
-            if unusable.isEmpty { break }
+            if unusable.isEmpty {
+                guard let problem = checked.problems.first(where: { running[$0.node] != nil && Self.refusal($0, in: given) != nil }) else { break }
+                let id = problem.node
+                running[id] = nil
+                graph.nodes[id]!.enabled = false
+                notes.append(RenderNote(instance: instance(id), kind: .moduleMissing, detail: Self.refusal(problem, in: given)!))
+            }
             for id in unusable.sorted() {
                 running[id] = nil
                 graph.nodes[id]!.enabled = false
@@ -80,8 +88,8 @@ extension PipelinePlan {
         func result(_ id: NodeID) -> NodeID {
             if let known = results[id] { return known }
             results[id] = .photo // For a cycle, which a resolved graph doesn't have.
-            let image = inputs[id]?[Link.image], mask = inputs[id]?[Link.mask]
-            guard let (module, type) = running[id] else {
+            let image = inputs[id]?[Link.image], mask = inputs[id]?[Link.mask], over = inputs[id]?[Link.over]
+            guard let (module, type) = running[id], !type.mixes || over != nil else {
                 results[id] = image.map(picture) ?? mask.map(result) ?? .photo
                 return results[id]!
             }
@@ -92,6 +100,7 @@ extension PipelinePlan {
                 step.image = result(mask)
             } else {
                 step.image = type.isDrawn ? .photo : (image ?? mask).map(picture) ?? .photo
+                if type.mixes { step.over = over.map(picture) }
                 if (steps[step.image]?.type ?? photo).isGray {
                     guard let gray = module.onGray() else {
                         results[id] = step.image
@@ -140,7 +149,19 @@ extension PipelinePlan {
 
         // Without those that only a joined step or a mask's picture needed.
         let output = inputs[.output]?[Link.image].map(picture) ?? .photo
-        self.init(steps: Self.needed(for: output, of: order.map { steps[$0]! }), notes: notes, geometry: geometry)
+        self.init(steps: Self.needed(for: [output], of: order.map { steps[$0]! }), notes: notes, geometry: geometry)
+    }
+
+    /// Why a Mix can't do anything, in words, if that's what the problem is.
+    private static func refusal(_ problem: GraphProblem, in graph: EditGraph) -> String? {
+        switch problem.kind {
+        case .branchInAnotherFrame(let nodes):
+            let names = nodes.map { id in graph.nodes[id].flatMap { ModuleRegistry.tool(for: $0.tool)?.displayName } ?? id.rawValue }.joined(separator: ", ")
+            return localized("only one of the branch and the picture under it goes through \(names); left out")
+        case .branchInOtherLight: return localized("only one of the branch and the picture under it is after Tone Mapping; left out")
+        case .modeNeedsDisplay: return localized("Screen only works after Tone Mapping; left out")
+        default: return nil
+        }
     }
 
     // MARK: Masks in another frame

@@ -312,17 +312,19 @@ final class GraphRenderTests: XCTestCase {
 
     /// Whatever a graph links to what, in cycles too, there's a picture.
     func testAnyGraphRenders() {
-        var random = SeededRandom(132), masked = 0
+        var random = SeededRandom(132), masked = 0, branched = 0
         let source = sampleImage(width: 12, height: 9)
         let tools: [any Tool] = [TestGraphs.bright, Self.edited(CropModule.self), TestGraphs.turned, FlipModule(orientation: 5), Self.edited(LensModule.self),
-                                 BrightnessMask(), BrightnessMask(), InverseMask(), LinearGradientModule(), RadialGradientModule(), SigmoidModule.smooth, SharpenModule()]
+                                 BrightnessMask(), BrightnessMask(), InverseMask(), LinearGradientModule(), RadialGradientModule(), SigmoidModule.smooth, SharpenModule(), MixModule(), MixModule(.add), MixModule(.screen)]
         for _ in 0..<3000 {
             let graph = TestGraphs.random(tools, &random)
             let plan = TestGraphs.plan(graph, Self.context()), image = Pipeline.render(source, plan: plan, context: Self.context()).image
             if plan.steps.contains(where: { $0.mask != nil }) { masked += 1 }
+            if plan.steps.contains(where: { $0.over != nil && $0.over != $0.image }) { branched += 1 }
             XCTAssertFalse(image.pixels.contains { !$0.isFinite }, "\(graph.links.sorted())")
         }
         XCTAssertGreaterThan(masked, 100)
+        XCTAssertGreaterThan(branched, 40)
     }
 
     // MARK: Keys
@@ -366,7 +368,7 @@ final class GraphRenderTests: XCTestCase {
         func kept(_ graph: EditGraph) -> Set<NodeID> { Set(TestGraphs.plan(graph, Self.context()).kept(photo: 1).keys) }
         func run(_ graph: EditGraph, knowing known: Set<NodeID>) -> [NodeID] {
             let plan = TestGraphs.plan(graph, Self.context())
-            return PipelinePlan.needed(for: plan.result, of: plan.steps, knowing: known).map(\.node).sorted()
+            return PipelinePlan.needed(for: [plan.result], of: plan.steps, knowing: known).map(\.node).sorted()
         }
         let graph = TestGraphs.graph([DenoiseModule(), TestGraphs.turned, TestGraphs.bright])
         XCTAssertEqual(kept(graph), ["denoise"])

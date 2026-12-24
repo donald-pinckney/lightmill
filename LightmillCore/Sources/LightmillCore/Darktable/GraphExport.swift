@@ -17,12 +17,17 @@ extension EditGraph {
     /// Highlights & Shadows, which darktable has no module for, is written as a Tone Equalizer
     /// of its own beside the edit's, as close as that comes.
     ///
+    /// A branch has no equal in darktable, and is left out. But one tool that's mixed back in as it
+    /// is, is that tool with the Mix's opacity and mask, and is written as that.
+    ///
     /// Settings are written at the versions Lightmill follows, like its own edits;
     /// `EditHistory.forDarktableRelease` takes them to the ones a sidecar needs. For a graph
     /// that has been resolved.
     public func forDarktable() -> (history: EditHistory, notes: [RenderNote]) {
         var graph = self, approximate: Set<NodeID> = []
-        for (id, node) in nodes where node.tool == .highlightsShadows {
+        let branched = Set(branched)
+        for (id, node) in nodes where node.tool == .mix && node.isOn { graph.nodes[id] = branchedTool(id) ?? node }
+        for (id, node) in graph.nodes where node.tool == .highlightsShadows {
             guard let tones = try? HighlightsShadowsModule(settings: node.settings) else { continue }
             guard !tones.isNeutral else { graph.nodes[id] = nil; continue }
             graph.nodes[id]!.tool = .toneEqualizer
@@ -42,6 +47,10 @@ extension EditGraph {
             // What works through a deleted mask is gone with it.
             guard var node = nodes[id], let instance = instances[id], masks[id].flatMap({ nodes[$0] })?.deleted != true else { continue }
             func note(_ detail: String) { notes.append(RenderNote(instance: instance, kind: .partial, detail: detail)) }
+            if node.tool == .mix {
+                if node.isOn, links.contains(where: { $0.to == id && $0.input == Link.over }) { note(localized("darktable has no branches; left out")) }
+                continue
+            }
             // Without its mask it would change the whole photo.
             if node.isOn, let mask = masks[id] {
                 if nodes[mask]?.enabled != false { note(localized("its mask isn't written for darktable, so it's switched off there")) }
@@ -86,7 +95,7 @@ extension EditGraph {
             order.append(instance)
             if id != NodeID(importing: instance) { new.append(instance) }
         }
-        for (id, node) in nodes.sorted(by: { $0.key < $1.key }) where !node.deleted && !node.isMask && !path.contains(id) {
+        for (id, node) in nodes.sorted(by: { $0.key < $1.key }) where !node.deleted && !node.isMask && !path.contains(id) && !branched.contains(id) {
             notes.append(RenderNote(instance: ModuleInstanceID(operation: node.tool.rawValue), kind: .partial,
                                     detail: localized("it isn't connected to the finished photo; left out for darktable")))
         }
@@ -105,6 +114,24 @@ extension EditGraph {
         let items = raw + kept + tools + switchedOff
         var seen: Set<ModuleInstanceID> = []
         return (EditHistory(items: items, order: Self.moduleOrder(imported?.order ?? .v50, running: order.filter { seen.insert($0).inserted }, new: new)), notes)
+    }
+
+    /// The tool that a Mix and its branch come to, if there's one that does the same: when the
+    /// branch is that tool alone, on the picture that's under it.
+    private func branchedTool(_ mix: NodeID) -> Node? {
+        let from = Dictionary(grouping: links, by: \.to).mapValues { Dictionary($0.map { ($0.input, $0.from) }, uniquingKeysWith: min) }
+        /// What gives an input its picture: the last node on the way that's on, or the photo.
+        func source(_ to: NodeID, _ input: String = Link.image) -> NodeID? {
+            var at = from[to]?[input], seen: Set<NodeID> = []
+            while let id = at, id != .photo, nodes[id]?.isOn != true, seen.insert(id).inserted { at = from[id]?[Link.image] ?? .photo }
+            return at
+        }
+        guard let mixed = nodes[mix], (try? MixModule(settings: mixed.settings))?.mode == .normal,
+              let id = source(mix, Link.over), var node = nodes[id], source(id) == source(mix), from[id]?[Link.mask] == nil,
+              let type = ToolType.standard[node.tool], type.gives == .same, !type.movesPixels, !type.mixes else { return nil }
+        node.opacity *= mixed.opacity
+        node.name = node.name ?? mixed.name
+        return node
     }
 
     /// A node of one of our tools as an item. What a conversion came from is up to the caller.
@@ -243,8 +270,9 @@ extension EditGraph {
             else if id == NodeID(.toneMapping), let module = try? type.init(settings: node.settings) { hasNewToneMapping = !Self.isAsImported(node, module) }
         }
 
-        for id in path {
-            guard let node = nodes[id], node.isOn, let instance = instances[id] else { continue }
+        for id in path + branched {
+            guard let node = nodes[id], node.isOn else { continue }
+            let instance = instances[id] ?? ModuleInstanceID(operation: node.tool.rawValue)
             let item = node.imported?.item
             func note(_ instance: ModuleInstanceID, _ kind: RenderNote.Kind, _ detail: String) {
                 notes[instance, default: []].append(RenderNote(instance: instance, kind: kind, detail: detail))
