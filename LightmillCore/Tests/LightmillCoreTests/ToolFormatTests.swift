@@ -107,7 +107,7 @@ final class ToolFormatTests: XCTestCase {
                     for value in values { try assertSamePicture(with: UInt32(bitPattern: value)) }
                 } else {
                     let now = Float(bitPattern: UInt32(littleEndian: blob.subdata(in: 4 * word..<4 * word + 4).withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }))
-                    for value in [0, 0.3, -0.2, 1.5, now * 1.1] as [Float] { try assertSamePicture(with: value.bitPattern) }
+                    for value in (fullTests ? [0, 0.3, -0.2, 1.5, now * 1.1] : [0.3, now * 1.1]) as [Float] { try assertSamePicture(with: value.bitPattern) }
                 }
             }
         }

@@ -105,7 +105,7 @@ final class GraphMergeTests: XCTestCase {
     /// not a device saves a settled merge in between.
     func testInsertionsMergeToWhatOneDeviceWouldMake() {
         var random = SeededRandom(10)
-        for trial in 0..<1500 {
+        for trial in 0..<trials(1500) {
             var start = EditGraph.randomPath(&random)
             var outputs: [NodeID] = [.output]
             if Bool.random(using: &random) {
@@ -401,7 +401,7 @@ final class GraphMergeTests: XCTestCase {
     func testDevicesThatDoAnythingEndUpWithTheSameEdit() {
         var random = SeededRandom(20)
         var drops = 0, circles = 0
-        for trial in 0..<1200 {
+        for trial in 0..<trials(1200) {
             var start = EditGraph.randomPath(&random)
             start.connect(([.photo] + start.path()).randomElement(using: &random)!, "output2")
             var devices = devices(Int.random(in: 2...4, using: &random), start)
@@ -425,7 +425,7 @@ final class GraphMergeTests: XCTestCase {
             drops += devices[0].graph.resolved(devices[0].clocks).dropped.isEmpty ? 0 : 1
         }
         // The changes do meet: this isn't testing nothing.
-        XCTAssertGreaterThan(drops, 200)
-        XCTAssertGreaterThan(circles, 50)
+        XCTAssertGreaterThan(drops, trials(200))
+        XCTAssertGreaterThan(circles, trials(50))
     }
 }

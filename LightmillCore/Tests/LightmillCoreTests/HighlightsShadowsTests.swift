@@ -169,7 +169,7 @@ final class HighlightsShadowsTests: XCTestCase {
     func testAHalfSizeRenderLooksTheSame() {
         let full = TestScene.make(width: 2048, height: 1366, illuminantKelvin: 3200), half = full.resampled(maxEdge: 1024)
         let context = RenderContext(asShotIlluminant: Chromaticity.planckian(kelvin: 3200)).with { $0.noise = DenoiseModule.estimate(full) }
-        for module in [Self.tones(-1, 1), Self.tones(1, -1, 1, -1), Self.tones(-1, 1, -1, 1)] {
+        for module in [Self.tones(-1, 1), Self.tones(1, -1, 1, -1), Self.tones(-1, 1, -1, 1)].suffix(fullTests ? 3 : 1) {
             var graph = EditGraph.defaults(isRaw: true)
             graph.update(module)
             let large = Pipeline.render(full, graph: graph, context: context).image.resampled(maxEdge: 1024)

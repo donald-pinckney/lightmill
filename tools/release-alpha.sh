@@ -34,7 +34,7 @@ fi
 # Everything verified first: the checks, the engine's tests and both app builds on this Mac,
 # then (for a real release) the engine's tests on Linux and macOS in GitHub's Full tests
 # workflow, for the commit being released. Pull requests get only the quick checks.
-tools/check.sh
+tools/check.sh --full
 if [ $dry = 0 ]; then
   sha="$(git rev-parse HEAD)"
   ${GH:-gh} workflow run tests.yml --ref main

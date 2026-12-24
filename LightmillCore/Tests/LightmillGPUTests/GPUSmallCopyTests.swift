@@ -195,7 +195,7 @@ final class GPUSmallCopyTests: XCTestCase {
     /// Stripes are the hardest: a pixel says nothing about the area it stands for. They get wider
     /// limits, and would be off by 18 levels if the copy's pixels were evenly spaced.
     func testStripes() throws {
-        for period in [4, 7.3, 16] {
+        for period in fullTests ? [4, 7.3, 16] : [7.3] {
             let stripes = Self.make { x, y in
                 SIMD3(repeating: 0.12 * exp2f(((Double(x) / period).truncatingRemainder(dividingBy: 1) < 0.5 ? 1.5 : -1.5) + 2 * Float(x + y) / 4000 - 1))
             }

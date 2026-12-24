@@ -165,14 +165,14 @@ final class GPUGraphTests: XCTestCase {
         let source = Self.image(width: 48, height: 36)
         let tools: [any Tool] = [TestGraphs.bright, Self.crop, TestGraphs.turned, FlipModule(orientation: 5), Self.lens, ColorEqualizerModule(),
                                  BrightnessMask(), BrightnessMask(), InverseMask(), GPUGradientTests.linear, GPUGradientTests.inverse, SigmoidModule.smooth, SharpenModule()]
-        for trial in 0..<1000 {
+        for trial in 0..<trials(1000) {
             let graph = TestGraphs.random(tools, &random), context = RenderContext()
             let plan = TestGraphs.plan(graph, context)
             if plan.steps.contains(where: { $0.mask != nil }) { masked += 1 }
             assertMatches(try renderer.render(source, plan: plan, context: context).image, Pipeline.render(source, plan: plan, context: context).image,
                           "\(trial): \(plan.steps.map(\.node)) \(graph.links.sorted())", tolerance: 5e-4)
         }
-        XCTAssertGreaterThan(masked, 50)
+        XCTAssertGreaterThan(masked, trials(50))
     }
 
     /// Numbers that no slider gives (#142) don't stop the GPU either, whole or zoomed in, and
@@ -183,9 +183,9 @@ final class GPUGraphTests: XCTestCase {
         var random = SeededRandom(142), copies = 0
         let edits = HostileEdits.each(of: tools) + (0..<200).map { ("trial \($0)", HostileEdits.random(of: tools, &random)) }
         #if os(Linux)
-        let every = 3 // A GPU made of software: all of them take over two minutes.
+        let every = fullTests ? 3 : 9 // A GPU made of software: all of them take over two minutes.
         #else
-        let every = 1
+        let every = fullTests ? 1 : 5
         #endif
         for (i, (name, graph)) in edits.enumerated() where i % every == 0 {
             let plan = Pipeline.plan(graph, for: context)

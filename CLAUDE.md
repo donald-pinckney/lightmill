@@ -22,6 +22,9 @@
   nobody waits for a queue on the maintainer's Mac:
   - **While working,** run only the tests that cover the change (`swift test --filter …`).
     Run `tools/check.sh` once, on the commit that's handed over.
+    It runs a quarter of the engine tests' random trials; `tools/check.sh --full` runs them
+    all, as GitHub and `tools/release-alpha.sh` do. A test that repeats something many times
+    says how often with `trials(…)` (`LightmillTestSupport/Trials.swift`).
   - **Linux tests run on GitHub,** where several can run at once: push the branch, start
     `gh-bot workflow run tests.yml --ref <branch>`, and read it with `gh-bot run view <id>`.
     Check that it ran on the right commit. `tools/linux/test.sh` is for finding a Linux bug.

@@ -48,7 +48,7 @@ final class GraphRenderTests: XCTestCase {
 
     func testAnyEditRendersAsBefore() {
         var random = SeededRandom(130)
-        for trial in 0..<1000 {
+        for trial in 0..<trials(1000) {
             var context = Self.context(isRaw: trial % 4 != 0)
             if trial % 3 == 0 { context.camera = nil }
             if trial % 5 == 0 { context.noise = nil }

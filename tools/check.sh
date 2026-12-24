@@ -8,9 +8,12 @@
 #                             Kernels.slang, the engine's tests (Apple tests included), both
 #                             apps built, and the tests of the apps' own code
 #   tools/check.sh --quick    only the quick checks (what CI runs), in a second or two
+#   tools/check.sh --full     with every random trial of the engine's tests, not a quarter of
+#                             them (as before a release, and on GitHub)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 quick=0; [ "${1:-}" = "--quick" ] && quick=1
+if [ "${1:-}" = "--full" ]; then export LIGHTMILL_FULL_TESTS=1; fi
 start=$SECONDS
 step() { printf '\n== %s\n' "$1"; }
 
@@ -35,7 +38,7 @@ echo "Shader outputs match."
 
 step "Engine tests (with Metal's validation layer)"
 log="${TMPDIR:-/tmp}/lightmill-check-tests.log"
-rc=0; (cd LightmillCore && MTL_DEBUG_LAYER=1 swift test >"$log" 2>&1) || rc=$?
+rc=0; (cd LightmillCore && MTL_DEBUG_LAYER=1 swift test --parallel >"$log" 2>&1) || rc=$?
 if [ $rc != 0 ] || grep -qE "error:|with [1-9][0-9]* failures|Fatal error" "$log"; then
   grep -E "error:|Fatal error" "$log" | sort -u | head -20 >&2
   echo "Engine tests failed (full log: $log)." >&2; exit 1
@@ -43,7 +46,8 @@ fi
 echo "Engine tests passed (log: $log)."
 
 step "Apps build (Mac, iOS Simulator)"
-dd="${TMPDIR:-/tmp}/lightmill-check-build"
+# Kept for the next time, except the apps themselves (below).
+dd="$PWD/.build/check"
 xcodegen generate >/dev/null
 xcodebuild -project Lightmill.xcodeproj -scheme LightmillMac -configuration Debug -destination 'platform=macOS' \
   -derivedDataPath "$dd/mac" CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|BUILD (SUCCEEDED|FAILED)"
@@ -52,7 +56,7 @@ xcodebuild -project Lightmill.xcodeproj -scheme Lightmill -configuration Debug -
 
 step "App tests (the library and editing, without the app)"
 BUILD="$dd/mac" tools/app-tests.sh
-# The built apps aren't kept, so no stray copies are left for Launch Services to find.
-rm -rf "$dd"
+# So no stray copies are left for Launch Services to find.
+find "$dd" -name '*.app' -type d -prune -exec rm -rf {} +
 
 echo; echo "All checks passed ($((SECONDS - start)) s)."

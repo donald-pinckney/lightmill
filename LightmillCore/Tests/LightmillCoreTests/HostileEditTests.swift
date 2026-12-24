@@ -36,14 +36,14 @@ final class HostileEditTests: XCTestCase {
 
     func testAnySettings() {
         var random = SeededRandom(142)
-        for trial in 0..<500 { check(HostileEdits.random(of: Self.tools, &random), "trial \(trial)") }
+        for trial in 0..<trials(500) { check(HostileEdits.random(of: Self.tools, &random), "trial \(trial)") }
     }
 
     /// Zoomed into a photo that's large enough for a small copy (`GPUGraphTests` has them all).
     func testAnySettingsWithASmallCopy() {
         var random = SeededRandom(143), copies = 0
         let source = sampleImage(width: 600, height: 12), context = Self.context
-        for trial in 0..<60 {
+        for trial in 0..<trials(60) {
             let graph = HostileEdits.random(of: Self.tools, &random)
             guard let piece = RegionRender.prepare(source: source, graph: graph, plan: Pipeline.plan(graph, for: context), context: context, region: Self.region, scale: 1, longest: 400) else {
                 XCTFail("no piece: trial \(trial)"); continue
@@ -51,7 +51,7 @@ final class HostileEditTests: XCTestCase {
             if piece.small != nil { copies += 1 }
             _ = OutputEncoder.rgba8(Pipeline.render(piece).image)
         }
-        XCTAssertGreaterThan(copies, 20)
+        XCTAssertGreaterThan(copies, trials(60) / 3)
     }
 
     /// Every number of darktable's settings, in a sidecar: also those Lightmill doesn't store.

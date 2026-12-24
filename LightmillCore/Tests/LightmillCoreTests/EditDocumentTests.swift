@@ -667,7 +667,7 @@ final class EditDocumentTests: XCTestCase {
     /// Whatever two devices change, links too: it's the same whether this one saved just
     /// before the other's changes arrived or just after, on both and for undo.
     func testSavingJustAfterIsSavingJustBefore() async throws {
-        for seed in 0..<40 as Range<UInt64> {
+        for seed in 0..<UInt64(trials(40)) {
             var results: [[EditGraph]] = []
             for isSavedBefore in [true, false] {
                 var random = SeededRandom(seed), (devices, sync) = try await devices("a", "b")
@@ -734,7 +734,7 @@ final class EditDocumentTests: XCTestCase {
     /// again in between, against a plain list of what each step changed. Half of them have masks,
     /// and paste from the other device.
     func testAnySequence() async throws {
-        for seed in 0..<150 as Range<UInt64> {
+        for seed in 0..<UInt64(trials(150)) {
             var random = SeededRandom(seed)
             let hasMasks = seed % 2 == 1
             var (devices, sync) = try await devices("a", "b")
@@ -817,7 +817,7 @@ final class EditDocumentTests: XCTestCase {
     /// Edits with masks render, in any order of changes.
     func testAnyMasksRender() {
         let source = sampleImage(width: 24, height: 16)
-        for seed in 0..<60 as Range<UInt64> {
+        for seed in 0..<UInt64(trials(60)) {
             var random = SeededRandom(seed), document = EditDocument(isRaw: seed % 2 == 0)
             for _ in 0..<12 {
                 switch Int.random(in: 0..<8, using: &random) {
@@ -835,7 +835,7 @@ final class EditDocumentTests: XCTestCase {
 
     /// Without other devices, undoing everything is the start and redoing it is the end.
     func testAnySequenceGoesAllTheWayBackAndForward() throws {
-        for seed in 0..<100 as Range<UInt64> {
+        for seed in 0..<UInt64(trials(100)) {
             var random = SeededRandom(seed)
             var document = EditDocument(EditGraph(darktable: DarktableGraphTests.histories.randomElement(using: &random)!.history, isRaw: true), isRaw: true)
             let start = document.graph
